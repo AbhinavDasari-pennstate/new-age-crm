@@ -94,7 +94,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
       <ul>
         {staff.map((s) => (
           <li key={s.id}>
-            <MarginRow margin={<MarginNote strong={s.mfa_enrolled ? "Authenticator on" : "No authenticator"} />} marginClassName="pt-[9px]" columnClassName="border-t border-rule py-2">
+            <MarginRow margin={<MarginNote strong={s.mfa_enrolled ? "2-step on" : "No 2-step"} />} marginClassName="pt-[9px]" columnClassName="border-t border-rule py-2">
               <p className="text-lead font-semibold">{s.name}</p>
               <p className="text-small text-mut">
                 {s.work_email}

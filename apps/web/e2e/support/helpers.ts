@@ -30,6 +30,15 @@ export async function expectAccessible(page: Page): Promise<void> {
     return found;
   });
   expect(small, "tap targets under 44px").toEqual([]);
+  // Nothing may spill out of its box: a narrow margin column with a long word in it breaks mid-word and the rest lands on the page colour.
+  const clipped = await page.evaluate(() =>
+    [...document.querySelectorAll("body *")]
+      .filter((el) => !["INPUT", "SELECT", "TEXTAREA", "svg"].includes(el.tagName) && el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1 && (el.textContent ?? "").trim() !== "")
+      .map((el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}"`),
+  );
+  expect(clipped, "text spills out of its box").toEqual([]);
+  // Nothing may push the page wider than the screen: a long unbroken line is the usual cause.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "page scrolls sideways").toBeLessThanOrEqual(0);
 }
 
 export async function signInAsStaff(page: Page, account = "admin@college.test", provider = "Google"): Promise<void> {
