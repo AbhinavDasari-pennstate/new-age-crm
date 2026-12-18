@@ -72,7 +72,7 @@ To add a check: add the job, a bad fixture in `ci/fixtures/bad/`, and a case in 
 - **Materialised views** never go in `public`, `api` or `graphql_public`; use a private schema.
 - **P2 and P3 tables** (`leads`, `lead_contact`, `lead_sensitive`, `applicants`, `applicant_sensitive`, `guardians`, `academic_records`, `documents`, `interactions`, `payments`): migrations never grant on them or disable RLS for them.
 - **Dropping a column** takes two migrations. First one runs `comment on column t.c is 'deprecated: ...'`. The dropping migration starts with `-- two-step: <that earlier file name>`.
-- **Applicant routes**: `pnpm budget:bundle` checks `/` today. Add each new applicant route to that script in `package.json`. It reads the prerendered HTML, so an applicant route must be static or the check must be extended.
+- **Applicant routes**: `pnpm budget:bundle` checks the static design routes. Every real applicant page reads the database or the query string, so it is dynamic and has no prerendered HTML; those (`/sign-in`, `/`, `/programmes`, `/programmes/<slug>`, `/enquire`, `/privacy`) are measured in a browser by `apps/web/e2e/applicant-bundle.spec.ts`. Add each new applicant page to that spec.
 
 ## RBAC and row-level security
 

@@ -14,7 +14,7 @@
     "assert:tap": "tsx ci/src/assert-nonzero-tests.ts tap",
     "lint:migrations": "tsx ci/src/lint-migrations.ts supabase/migrations",
     "e2e": "pnpm --filter @newage/web exec playwright test",
-    "budget:bundle": "tsx ci/src/bundle-budget.ts apps/web/.next / /design/light-en/portal /design/light-hi/start",
+    "budget:bundle": "tsx ci/src/bundle-budget.ts apps/web/.next /design/light-en/portal /design/light-hi/start",
     "infra:synth": "tsx infra/src/synth.ts infra/cdk.out --example",
     "lint:infra": "tsx ci/src/lint-infra.ts infra/cdk.out",
     "lint:workflows": "tsx ci/src/lint-workflows.ts .github/workflows",
