@@ -1,7 +1,7 @@
 -- The audit log (blueprint 2.3 audit_log, 4.5 item 10): every write on an R1 table adds a row, nobody can
 -- change or delete a row, and editing history makes app.verify_audit_chain() fail.
 begin;
-select plan(69);
+select plan(72);
 
 -- Run one statement as `p_role` with a JWT for p_sub at p_aal. A select returns its row count, a write the rows it
 -- touched, a refused statement its SQLSTATE. Nothing it does is kept.
@@ -175,8 +175,41 @@ select is(
 );
 select is(
   (select ip || ' | ' || user_agent || ' | ' || request_id from app.audit_log where table_name = 'leads' and action = 'update' and row_id = '77777777-7777-4777-8777-000000000001' order by id desc limit 1),
-  '203.0.113.9 | Mozilla/5.0 test | req-123',
-  'the row carries the caller IP (first forwarded address), user agent and request id from the request headers'
+  '203.0.113.9, 10.0.0.1 | Mozilla/5.0 test | req-123',
+  'the row carries the forwarded chain as received, the user agent and the request id from the request headers'
+);
+
+-- ---- the forwarded chain is recorded, not believed -------------------------------------------------------------------------
+-- Proxies append to the right of X-Forwarded-For, so anything to the left is whatever the caller wrote. The row keeps the
+-- whole chain (capped) and never presents the leftmost entry alone as the caller's address.
+create function pg_temp.update_with_headers(p_headers text, p_stage text) returns void language plpgsql as $fn$
+begin
+  perform set_config('request.jwt.claims', '{"role":"authenticated","sub":"44444444-4444-4444-8444-000000000001","aal":"aal2"}', true);
+  perform set_config('request.headers', p_headers, true);
+  set local role app_owner;
+  update app.leads set stage = p_stage where id = '77777777-7777-4777-8777-000000000001';
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.headers', '', true);
+end
+$fn$;
+select pg_temp.update_with_headers('{"x-forwarded-for":"10.9.9.9, 198.51.100.4"}', 'contacted');
+select is(
+  (select ip from app.audit_log where table_name = 'leads' and action = 'update' and row_id = '77777777-7777-4777-8777-000000000001' order by id desc limit 1),
+  '10.9.9.9, 198.51.100.4',
+  'a forged leftmost address is kept inside the chain, so the platform entry beside it is still there and the forgery is never alone'
+);
+select pg_temp.update_with_headers(jsonb_build_object('x-forwarded-for', repeat('1.1.1.1, ', 100) || '198.51.100.4')::text, 'applied');
+select is(
+  (select char_length(ip) from app.audit_log where table_name = 'leads' and action = 'update' and row_id = '77777777-7777-4777-8777-000000000001' order by id desc limit 1),
+  200,
+  'a long header is cut at 200 characters'
+);
+select pg_temp.update_with_headers('{"x-forwarded-for":"   "}', 'admitted');
+select is(
+  (select ip from app.audit_log where table_name = 'leads' and action = 'update' and row_id = '77777777-7777-4777-8777-000000000001' order by id desc limit 1),
+  null,
+  'a header with nothing in it records no address'
 );
 
 -- ---- 3. Insert-only for every role --------------------------------------------------------------------------------

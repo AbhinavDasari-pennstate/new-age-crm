@@ -102,7 +102,7 @@ The seed migration is rewritten in place until a deploy has applied it. After th
 
 ## Audit log, field encryption and reveal
 
-**What is recorded.** `app.audit_log` holds one row for every write to the 17 R1 tables (row triggers), and for every reveal, refused access, privileged read and shipment. A row names the actor, the table, the row id and the column names that changed, never the values. It is insert-only for every role, the migration role included (the triggers also fire under `session_replication_role = replica`), and each row carries the SHA-256 of its content and of the row before it, assigned under one lock so concurrent writers still form one chain.
+**What is recorded.** `app.audit_log` holds one row for every write to the 17 R1 tables (row triggers), and for every reveal, refused access, privileged read and shipment. A row names the actor, the table, the row id and the column names that changed, never the values. Its `ip` is the `X-Forwarded-For` chain as received, cut at 200 characters: proxies append to the right, so only the entries our own platform added (the right-most) can be believed, and anything to their left was written by the caller. The layer that reports a 401 or 403 passes on only the one entry its own proxy added (`trustedHops`, default 1). It is insert-only for every role, the migration role included (the triggers also fire under `session_replication_role = replica`), and each row carries the SHA-256 of its content and of the row before it, assigned under one lock so concurrent writers still form one chain.
 
 | `action` | Written when |
 |---|---|

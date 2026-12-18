@@ -77,7 +77,9 @@ begin
   ) values (
     coalesce(p_tenant, app.tenant_id()), v_actor.o_kind, v_actor.o_id, v_actor.o_label, p_action, p_table, p_row_id,
     coalesce(p_fields, '{}'), p_reason, coalesce(p_detail, '{}'::jsonb),
-    nullif(left(btrim(split_part(coalesce(app.request_header('x-forwarded-for'), app.request_header('x-real-ip'), ''), ',', 1)), 64), ''),
+    -- The whole chain as received, capped. Proxies append to the right, so the left of it is what the caller wrote: no part
+    -- of it is trusted here, and the leftmost entry is never taken alone as the caller's address.
+    nullif(left(btrim(coalesce(app.request_header('x-forwarded-for'), app.request_header('x-real-ip'), '')), 200), ''),
     app.request_header('user-agent'),
     coalesce(app.request_header('x-request-id'), app.request_header('x-amzn-trace-id')),
     app.audit_genesis(), app.audit_genesis()
