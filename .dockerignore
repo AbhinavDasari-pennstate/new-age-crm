@@ -1,0 +1,17 @@
+.git
+.github
+.claude
+**/node_modules
+**/.next
+**/.turbo
+reports
+plan
+infra/cdk.out
+ci/fixtures
+supabase/.temp
+supabase/.branches
+**/.env
+**/.env.*
+!**/.env.example
+**/test-results
+**/playwright-report
