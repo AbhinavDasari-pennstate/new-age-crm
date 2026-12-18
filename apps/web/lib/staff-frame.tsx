@@ -7,7 +7,7 @@ import type { NavGroup, NavItem } from "../components/shell/staff-nav";
 import { StaffShell, staffShellLabels, type StaffShellLabels } from "../components/shell/staff-shell";
 import { Button } from "../components/ui/button";
 import type { Lang } from "./messages";
-import { followUpSummary } from "./leads-api";
+import { overdueFollowUps } from "./leads-api";
 import { copy, type CopyKey } from "./leads-copy";
 import { LogOut } from "./portal";
 
@@ -77,7 +77,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   let overdue: number | undefined;
   if (hasItem(roles, "follow_ups")) {
     try {
-      overdue = (await followUpSummary(session))?.overdue;
+      overdue = (await overdueFollowUps(session)) ?? undefined;
     } catch {
       overdue = undefined;
     }

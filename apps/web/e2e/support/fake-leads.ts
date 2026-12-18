@@ -118,7 +118,7 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       const sort = String(a.p_sort ?? "recent");
       all.sort((x, y) => (sort === "oldest" ? x.created_at.localeCompare(y.created_at) : sort === "name" ? leadName(x).localeCompare(leadName(y)) : sort === "quiet" ? (x.last_activity_at ?? x.created_at).localeCompare(y.last_activity_at ?? y.created_at) : y.created_at.localeCompare(x.created_at)));
       const page = all.slice(Number(a.p_offset ?? 0), Number(a.p_offset ?? 0) + Number(a.p_limit ?? 50));
-      return ok(page.map((l) => ({ ...row(st, l), total: all.length })));
+      return ok(page.map((l) => ({ ...row(st, l), total: a.p_total === false ? -1 : all.length })));
     }
     case "lead_counts": {
       const all = visible(st, who).filter((l) => matches(st, who, l, f));
@@ -158,6 +158,7 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       });
       return ok(pick.sort((x, y) => x.due_at.localeCompare(y.due_at)).map((t) => followRow(st, t)));
     }
+    case "overdue_follow_ups": return ok(st.tasks.filter((x) => x.status === "open" && Date.parse(x.due_at) < Date.now() && canSee(st, who, survivor(st, x.lead_id))).length);
     case "follow_up_summary": {
       const day = dayStart();
       const t = st.tasks.filter((x) => canSee(st, who, survivor(st, x.lead_id)));

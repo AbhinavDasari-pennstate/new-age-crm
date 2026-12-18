@@ -140,7 +140,7 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
         </MarginRow>
       ) : null}
 
-      <MarginRow margin={<MarginNote strong={lead.enquiry_ref}>opened {fmtDay(lead.created_at, lang)}</MarginNote>} columnClassName="pb-2">
+      <MarginRow margin={<MarginNote strong={lead.enquiry_ref}>{c("opened")} {fmtDay(lead.created_at, lang)}</MarginNote>} columnClassName="pb-2">
         <dl className="flex flex-wrap gap-x-6 gap-y-1 text-body">
           {(
             [

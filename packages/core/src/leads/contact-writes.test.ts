@@ -15,7 +15,9 @@ const sources = (dir: string): string[] =>
     return /\.(ts|tsx)$/.test(n) && !/\.(test|spec)\.tsx?$/.test(n) ? [p] : [];
   });
 
-const ALLOWED = new Set(["packages/core/src/leads/leads.ts"]);
+// The second file is the end-to-end stand-in for the database: it receives the arguments the builders made, as the real functions do,
+// and builds none.
+const ALLOWED = new Set(["packages/core/src/leads/leads.ts", "apps/web/e2e/support/fake-leads.ts"]);
 
 describe("contact data is written through protectContact only", () => {
   it("finds the sources it is meant to check", () => {

@@ -4,7 +4,7 @@ import { MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin
 import { Notice } from "../../../components/leads/notice";
 import { Pick, TextBox } from "../../../components/leads/field";
 import { fmtDay, fmtTime } from "../../../lib/dates";
-import { fullName, leadCounts, listAssignees, listProgrammes, listSavedViews, listStages, listTeams, searchLeads, type LeadRow } from "../../../lib/leads-api";
+import { fullName, leadCounts, listAssignees, listProgrammes, listSavedViews, listStages, listTeams, overdueFollowUps, searchLeads, type LeadRow } from "../../../lib/leads-api";
 import { copy, doneNotice, errorNotice, reasonName, stageName } from "../../../lib/leads-copy";
 import { api, requireStaff } from "../../../lib/session-server";
 import { StaffFrame, staffLang } from "../../../lib/staff-frame";
@@ -30,6 +30,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
   const who = await api<Who>(session, "whoami");
   const roles = who.kind === "staff" ? (who.roles ?? []) : [];
 
+  // The badge in the nav is asked for here, with the rest, so the frame finds it already on its way (overdueFollowUps is cached per request).
   const [rows, counts, stages, assignees, programmes, teams, views] = await Promise.all([
     searchLeads(session, filters, PAGE_SIZE, (page - 1) * PAGE_SIZE, sort),
     leadCounts(session, filters),
@@ -38,8 +39,9 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
     listProgrammes(session),
     listTeams(session),
     listSavedViews(session),
+    overdueFollowUps(session).catch(() => null),
   ]);
-  const total = rows[0]?.total ?? 0;
+  const total = counts?.in_view ?? rows.length;
   const here = (extra: Record<string, string | undefined> = {}, f: LeadFilters = filters): string => `/staff/leads${filtersToQuery(f, { sort: sort === "recent" ? undefined : sort, ...extra })}`;
   const active = stages.filter((s) => s.active);
   const bulk = canBulk(roles);

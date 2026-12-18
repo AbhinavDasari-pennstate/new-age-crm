@@ -7,10 +7,11 @@ import { backendState, resetBackend } from "./support/helpers";
 // one the idle rule must refuse, whatever the server's clock says. The rules themselves are unit tested with an
 // injected clock (packages/core/src/auth/session.test.ts); this proves the guard in front of every signed-in page uses them.
 const now = () => Math.floor(Date.now() / 1000);
-const token = (aal = "aal2") => `e2e.${Buffer.from(JSON.stringify({ sub: "00000000-0000-4000-8000-0000000000a1", aal, exp: now() + 3600 })).toString("base64url")}.sig`;
+// A staff token carries the provider it signed in with, as Supabase Auth puts it in app_metadata: staff pages refuse a session that did not come from college SSO.
+const token = (aal = "aal2", provider?: string) => `e2e.${Buffer.from(JSON.stringify({ sub: "00000000-0000-4000-8000-0000000000a1", aal, exp: now() + 3600, ...(provider ? { app_metadata: { provider } } : {}) })).toString("base64url")}.sig`;
 
 async function setSession(context: BrowserContext, kind: "staff" | "applicant", ago: { issued: number; active: number }, lang?: "hi"): Promise<void> {
-  const data: SessionData = { kind, sub: "00000000-0000-4000-8000-0000000000a1", accessToken: token(), refreshToken: "rt-1", accessExp: now() + 3600, issuedAt: now() - ago.issued, lastActive: now() - ago.active, ...(lang ? { lang } : {}) };
+  const data: SessionData = { kind, sub: "00000000-0000-4000-8000-0000000000a1", accessToken: token("aal2", kind === "staff" ? "google" : undefined), refreshToken: "rt-1", accessExp: now() + 3600, issuedAt: now() - ago.issued, lastActive: now() - ago.active, ...(lang ? { lang } : {}) };
   await context.addCookies([{ name: "na_session", value: sealSession(data, SESSION_SECRET), url: APP, httpOnly: true, sameSite: "Lax" }]);
 }
 const sessionCookie = async (context: BrowserContext) => (await context.cookies()).find((c) => c.name === "na_session");

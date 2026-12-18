@@ -1,4 +1,5 @@
 import type { SessionData } from "@newage/core/auth";
+import { cache } from "react";
 import { api } from "./session-server";
 
 // The shapes the lead functions of the database return, and one typed call for each read. Writes go through the route
@@ -8,7 +9,7 @@ export type LeadRow = {
   id: string; enquiry_ref: string; first_name: string | null; last_name: string | null; phone_masked: string | null; email_masked: string | null;
   state: string | null; city: string | null; source: string | null; campaign: string | null; stage: string; sub_reason: string | null;
   owner_id: string | null; owner_name: string | null; team_id: string | null; programme_ids: string[]; verified: boolean; adult: boolean;
-  created_at: string; last_activity_at: string | null; next_follow_up_at: string | null; total: number | null;
+  created_at: string; last_activity_at: string | null; next_follow_up_at: string | null; total: number | null; // -1 when the page asked for no count
 };
 export type LeadCounts = { in_view: number; untouched: number; overdue: number; unassigned: number };
 export type LeadDetail = {
@@ -39,15 +40,17 @@ export type DuplicatePair = {
 export type DuplicateSummary = { open_pairs: number; auto_merged: number; merged_this_week: number };
 export type AssignmentRule = { id: string; name: string; team_id: string; team_name: string; programme_ids: string[]; priority: number; active: boolean; members: number; assigned: number };
 
-/** The page of leads, the counts over the same filters, and the paging total. */
+/** One page of leads. The paging total is `counts.in_view` of leadCounts with the same filters: counting twice over 50,000 leads is slow. */
 export async function searchLeads(s: SessionData, filters: object, limit: number, offset: number, sort: string): Promise<LeadRow[]> {
-  return api<LeadRow[]>(s, "search_leads", { p_filters: filters, p_limit: limit, p_offset: offset, p_sort: sort, p_total: true });
+  return api<LeadRow[]>(s, "search_leads", { p_filters: filters, p_limit: limit, p_offset: offset, p_sort: sort, p_total: false });
 }
 export const leadCounts = (s: SessionData, filters: object) => api<LeadCounts | null>(s, "lead_counts", { p_filters: filters });
 export const getLead = (s: SessionData, id: string) => api<LeadDetail | null>(s, "get_lead", { p_id: id });
 export const leadTimeline = (s: SessionData, id: string) => api<TimelineLine[]>(s, "lead_timeline", { p_lead_id: id, p_limit: 100 });
 export const leadFollowUps = (s: SessionData, id: string) => api<LeadFollowUp[]>(s, "lead_follow_ups", { p_lead_id: id });
 export const listFollowUps = (s: SessionData, scope: string, from?: string, to?: string) => api<FollowUpRow[]>(s, "list_follow_ups", { p_scope: scope, p_from: from ?? null, p_to: to ?? null, p_limit: 500 });
+/** The badge beside Follow-ups. Cached for the request: the Leads page asks for it with its own data, so the nav does not wait for a second round trip. */
+export const overdueFollowUps = cache((s: SessionData) => api<number | null>(s, "overdue_follow_ups"));
 export const followUpSummary = (s: SessionData) => api<FollowUpSummary | null>(s, "follow_up_summary");
 export const listStages = (s: SessionData) => api<Stage[]>(s, "list_stages");
 export const listAssignees = (s: SessionData) => api<Assignee[]>(s, "list_assignees");
