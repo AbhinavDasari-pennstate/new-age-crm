@@ -9,7 +9,9 @@
   "scripts": {
     "typecheck": "turbo run typecheck",
     "lint": "eslint .",
-    "build": "turbo run build"
+    "build": "turbo run build",
+    "test": "vitest run --reporter=default --reporter=json --outputFile.json=reports/vitest.json && tsx ci/src/assert-nonzero-tests.ts vitest reports/vitest.json",
+    "assert:tap": "tsx ci/src/assert-nonzero-tests.ts tap"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
