@@ -45,6 +45,18 @@ describe("POST /staff/setup/action", () => {
     expect(set).toMatch(/Path=\/staff\/setup/);
     expect(openValue<Record<string, string>>(/=([^;]*)/.exec(set)?.[1], ENV.SESSION_SECRET ?? "", "setup", now())).toMatchObject({ name: "BSc Physics", fees: "Tuition | 45000" });
   });
+  it("keeps a long bilingual form, refused on one line, inside the 4096 bytes a browser takes for one cookie", async () => {
+    vi.stubGlobal("fetch", fakeFetch({}).fetch);
+    // Summaries of 400 characters in both languages, with the other long boxes filled in as a real programme would.
+    const en = (n: number) => Array.from({ length: 200 }, (_, i) => ["laboratory", "theory", "seminar", "project", "viva", "field", "visit", "tutorial", "reading", "practical"][(i * 7 + (i >> 2)) % 10] + String(i % 13)).join(" ").slice(0, n);
+    const hi = (n: number) => Array.from({ length: 200 }, (_, i) => ["प्रयोगशाला", "सिद्धांत", "संगोष्ठी", "परियोजना", "मौखिकी", "क्षेत्र", "भ्रमण", "अभ्यास", "पठन", "प्रायोगिक"][(i * 7 + (i >> 2)) % 10] + String(i % 13)).join(" ").slice(0, n);
+    const long = { ...programme, fees: "Tuition | ट्यूशन | 45000 | year\nTuition | ट्यूशन | abc | year", summary_en: en(400), summary_hi: hi(400), qualification_en: en(200), qualification_hi: hi(200), min_percent: "60", subjects: `Physics | भौतिकी | 55\nChemistry | रसायन | 55`, scholarships: `Merit | मेरिट | ${en(150)} | ${hi(150)}`, requirements: `${en(150)} | ${hi(150)}`, entrance_basis: en(300) };
+    const res = await POST(post(long));
+    expect(res.headers.get("location")).toMatch(/error=fees&line=2/);
+    const set = res.headers.getSetCookie().find((c) => c.startsWith("na_setup=")) ?? "";
+    expect(set.length).toBeLessThan(4096);
+    expect(openValue<Record<string, string>>(/=([^;]*)/.exec(set)?.[1], ENV.SESSION_SECRET ?? "", "setup", now())).toMatchObject({ summary_en: long.summary_en, summary_hi: long.summary_hi, scholarships: long.scholarships });
+  });
   it("shows the database's refusal as a code, whatever its text", async () => {
     vi.stubGlobal("fetch", fakeFetch({ save_programme: { status: 403, json: { code: "42501", message: "setup.manage required" } } }).fetch);
     expect((await POST(post(programme))).headers.get("location")).toBe("https://app.test/staff/setup?edit=new&error=forbidden");

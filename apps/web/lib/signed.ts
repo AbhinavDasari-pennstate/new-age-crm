@@ -1,16 +1,18 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
+import { deflateRawSync, inflateRawSync } from "node:zlib";
 
 // A small sealed value for a short-lived cookie (who a code was sent to, what an enquiry form held). Encrypted and
 // authenticated with AES-256-GCM under a key derived from the server secret and the purpose, so the browser that holds
 // the cookie cannot read it or change it, and a value made for one purpose never opens for another. Not a session: no
-// tokens, one purpose.
+// tokens, one purpose. Deflated first, so a long form (Hindi takes three bytes a letter) still fits the 4096 bytes a
+// browser keeps for one cookie.
 const key = (secret: string, purpose: string): Buffer => createHmac("sha256", secret).update(`seal-key|${purpose}`).digest();
 
 export function sealValue(value: unknown, secret: string, purpose: string, expiresAtSeconds: number): string {
   const iv = randomBytes(12);
   const c = createCipheriv("aes-256-gcm", key(secret, purpose), iv);
   c.setAAD(Buffer.from(purpose));
-  const body = Buffer.concat([c.update(JSON.stringify({ v: value, e: expiresAtSeconds }), "utf8"), c.final()]);
+  const body = Buffer.concat([c.update(deflateRawSync(JSON.stringify({ v: value, e: expiresAtSeconds }))), c.final()]);
   return [iv, body, c.getAuthTag()].map((b) => b.toString("base64url")).join(".");
 }
 
@@ -22,7 +24,7 @@ export function openValue<T>(sealed: string | undefined, secret: string, purpose
     const d = createDecipheriv("aes-256-gcm", key(secret, purpose), iv);
     d.setAAD(Buffer.from(purpose));
     d.setAuthTag(tag);
-    const text = Buffer.concat([d.update(body), d.final()]).toString("utf8");
+    const text = inflateRawSync(Buffer.concat([d.update(body), d.final()]), { maxOutputLength: 65536 }).toString("utf8");
     const parsed = JSON.parse(text) as { v: T; e: number };
     return typeof parsed.e === "number" && parsed.e > nowSeconds ? parsed.v : null;
   } catch {
