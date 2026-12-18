@@ -83,7 +83,8 @@ create table app.interactions (
   detail jsonb not null default '{}'::jsonb,
   actor_id uuid references app.staff_users (id),
   actor_kind text not null default 'staff' check (actor_kind in ('staff', 'system', 'agent')),
-  occurred_at timestamptz not null default now(),
+  -- clock_timestamp, not now(): two lines written in one transaction keep the order they were written in.
+  occurred_at timestamptz not null default clock_timestamp(),
   created_at timestamptz not null default now(),
   created_by uuid
 );

@@ -178,19 +178,55 @@ create policy assignment_rules_delete on app.assignment_rules for delete
 -- ---- interactions and tasks: whoever may work the lead; an interaction is never changed or deleted ----------------------
 -- Read needs the right to edit the lead, so an applicant (who reads their own lead) never reads staff notes, and a role
 -- that only reads lead lists (the DPO, a leader) never reads the timeline.
+--
+-- A lead that was merged into another keeps its own timeline and follow-ups, unchanged. Who may read them follows the lead it
+-- was merged into: the survivor's people see the whole history, and the duplicate's former owner, who no longer has the lead,
+-- does not. For any other lead the two scopes are the same.
+
+-- The lead a lead was merged into, or the lead itself. The migration role reads it: the caller may not see the duplicate.
+create function app.survivor_of(p_lead_id uuid)
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(l.duplicate_of, l.id) from app.leads l where l.id = p_lead_id and l.tenant_id = app.tenant_id()
+$$;
+
+-- The leads that were merged into p_lead_id.
+create function app.merged_ids(p_lead_id uuid)
+returns uuid[]
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(array_agg(l.id), '{}'::uuid[]) from app.leads l where l.duplicate_of = p_lead_id and l.tenant_id = app.tenant_id()
+$$;
+
+create function app.history_scope(p_lead_id uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select app.lead_scope(app.survivor_of(p_lead_id))
+$$;
 
 create policy interactions_select on app.interactions for select
-  using (tenant_id = app.tenant_id() and app.mfa_ok() and app.can('lead.edit', app.lead_scope(lead_id)));
+  using (tenant_id = app.tenant_id() and app.mfa_ok() and app.can('lead.edit', app.history_scope(lead_id)));
 create policy interactions_insert on app.interactions for insert
-  with check (tenant_id = app.tenant_id() and app.mfa_ok() and app.can('lead.edit', app.lead_scope(lead_id)));
+  with check (tenant_id = app.tenant_id() and app.mfa_ok() and app.can('lead.edit', app.history_scope(lead_id)));
 
 create policy tasks_select on app.tasks for select
-  using (tenant_id = app.tenant_id() and app.mfa_ok() and app.can('lead.edit', app.lead_scope(lead_id)));
+  using (tenant_id = app.tenant_id() and app.mfa_ok() and app.can('lead.edit', app.history_scope(lead_id)));
 create policy tasks_insert on app.tasks for insert
-  with check (tenant_id = app.tenant_id() and app.mfa_ok() and app.can('lead.edit', app.lead_scope(lead_id)));
+  with check (tenant_id = app.tenant_id() and app.mfa_ok() and app.can('lead.edit', app.history_scope(lead_id)));
 create policy tasks_update on app.tasks for update
-  using (tenant_id = app.tenant_id() and app.mfa_ok() and app.can('lead.edit', app.lead_scope(lead_id)))
-  with check (tenant_id = app.tenant_id() and app.mfa_ok() and app.can('lead.edit', app.lead_scope(lead_id)));
+  using (tenant_id = app.tenant_id() and app.mfa_ok() and app.can('lead.edit', app.history_scope(lead_id)))
+  with check (tenant_id = app.tenant_id() and app.mfa_ok() and app.can('lead.edit', app.history_scope(lead_id)));
 
 -- ---- saved views: the owner's, plus the team's when shared -------------------------------------------------------------
 
@@ -221,5 +257,5 @@ begin
 end
 $$;
 
-revoke all on function app.lead_row_scope_moved(uuid, uuid, uuid, text, uuid[]), app.leads_guard() from public;
-grant execute on function app.lead_row_scope_moved(uuid, uuid, uuid, text, uuid[]), app.leads_guard() to app_owner;
+revoke all on function app.lead_row_scope_moved(uuid, uuid, uuid, text, uuid[]), app.leads_guard(), app.survivor_of(uuid), app.merged_ids(uuid), app.history_scope(uuid) from public;
+grant execute on function app.lead_row_scope_moved(uuid, uuid, uuid, text, uuid[]), app.leads_guard(), app.survivor_of(uuid), app.merged_ids(uuid), app.history_scope(uuid) to app_owner;
