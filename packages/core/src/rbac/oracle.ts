@@ -40,7 +40,8 @@ function activeMemberships(p: Principal): Membership[] {
 
 const grantFor = (model: Model, perm: string, role: string): Grant | undefined => model.permissions.find((x) => x.code === perm)?.grants[role];
 
-type Scope = { lead_id: string; owner_id: string | null; team_id: string | null; stage: string; programme_ids: string[] };
+// stageAny: a queue grant ignores the stage (the check on the new row of an update, so a lead may leave the queue).
+type Scope = { lead_id: string; owner_id: string | null; team_id: string | null; stage: string; programme_ids: string[]; stageAny?: boolean };
 
 const overlaps = (a: string[], b: string[]) => a.some((x) => b.includes(x));
 
@@ -53,7 +54,7 @@ export function can(model: Model, p: Principal, perm: string, scope: Scope | nul
     if (g.scope === "A" || g.scope === "Y") return true;
     if (g.scope === "T" && m.teamId !== null && scope.team_id === m.teamId) return true;
     if (g.scope === "O" && scope.owner_id === p.sub) return true;
-    if (g.scope === "Q" && m.queueStages.includes(scope.stage) && overlaps(scope.programme_ids, m.programmeIds)) return true;
+    if (g.scope === "Q" && (scope.stageAny || m.queueStages.includes(scope.stage)) && overlaps(scope.programme_ids, m.programmeIds)) return true;
     if (g.scope === "G" && overlaps(scope.programme_ids, m.programmeIds)) return true;
   }
   if (p.kind === "holder" && p.holder) {
@@ -122,6 +123,8 @@ function termPasses(model: Model, p: Principal, table: TableSpec, term: Term, ro
       return p.kind === "staff";
     case "self":
       return p.sub !== null && row.cols[term.column] === p.sub;
+    case "team":
+      return activeMemberships(p).some((m) => m.teamId !== null && row.cols[term.column] === m.teamId);
     case "via":
       return selectLeadIds().has(String(row.cols[term.column]));
     case "perm":
@@ -135,6 +138,7 @@ function termPasses(model: Model, p: Principal, table: TableSpec, term: Term, ro
 function rulePasses(model: Model, p: Principal, table: TableSpec, rule: Rule, row: { tenant: TenantKey | null; cols: Record<string, Val> }, selectLeadIds: () => Set<string>): boolean {
   if (row.tenant !== null && row.tenant !== "T1") return false;
   if (rule.mfa && p.kind === "staff" && p.aal !== "aal2") return false;
+  if (rule.staff && p.kind !== "staff") return false;
   // A not_self guard: the row's column must not be the caller's own id (nobody changes their own grants).
   if (rule.notSelf.some((column) => p.sub !== null && row.cols[column] === p.sub)) return false;
   return rule.terms.some((t) => termPasses(model, p, table, t, row, selectLeadIds));
@@ -162,6 +166,8 @@ export type Template = {
 };
 
 const T1 = "T1" as const;
+// In an insert template, this column holds the id of whoever runs the statement.
+const SELF = "$self";
 const tid = (k: TenantKey) => (k === "T1" ? "11111111-1111-4111-8111-000000000001" : "11111111-1111-4111-8111-000000000002");
 const idOfRoleLookup = (code: string) => `(select id from pg_temp.matrix_ids where name = 'role:${code}')`;
 const idOfPermLookup = (code: string) => `(select id from pg_temp.matrix_ids where name = 'perm:${code}')`;
@@ -279,6 +285,37 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.lead_contact set updated_at = now()",
     deleteSql: `delete from app.lead_contact where lead_id = '${ID.lead.L1}'`, deleteRowId: ID.lead.L1,
   },
+  stages: {
+    selectMode: "ids", selectSql: "select id from app.stages",
+    insertSql: `insert into app.stages (tenant_id, code, name_en, name_hi, position, kind) values ('${tid("T1")}', 'tmp', 'Tmp', 'Tmp', 99, 'open')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.stages set updated_at = now()",
+    deleteSql: `delete from app.stages where id = '${ID.stage.disposable}'`, deleteRowId: ID.stage.disposable,
+  },
+  assignment_rules: {
+    selectMode: "ids", selectSql: "select id from app.assignment_rules",
+    insertSql: `insert into app.assignment_rules (tenant_id, name, team_id) values ('${tid("T1")}', 'Tmp rule', '${ID.teamA}')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.assignment_rules set updated_at = now()",
+    deleteSql: `delete from app.assignment_rules where id = '${ID.rule.disposable}'`, deleteRowId: ID.rule.disposable,
+  },
+  interactions: {
+    selectMode: "ids", selectSql: "select id from app.interactions",
+    insertSql: `insert into app.interactions (tenant_id, lead_id, kind) values ('${tid("T1")}', '${ID.lead.L6}', 'note')`, insertRow: { tenant: T1, cols: { lead_id: ID.lead.L6 } },
+    updateSql: "update app.interactions set detail = '{}'::jsonb",
+    deleteSql: `delete from app.interactions where id = '${ID.interaction.L1}'`, deleteRowId: ID.interaction.L1,
+  },
+  tasks: {
+    selectMode: "ids", selectSql: "select id from app.tasks",
+    insertSql: `insert into app.tasks (tenant_id, lead_id, due_at) values ('${tid("T1")}', '${ID.lead.L6}', now())`, insertRow: { tenant: T1, cols: { lead_id: ID.lead.L6 } },
+    updateSql: "update app.tasks set updated_at = now()",
+    deleteSql: `delete from app.tasks where id = '${ID.task.L1}'`, deleteRowId: ID.task.L1,
+  },
+  saved_views: {
+    selectMode: "ids", selectSql: "select id from app.saved_views",
+    // owner_id is the caller (app.uid()): the oracle fills in the principal where the marker stands.
+    insertSql: `insert into app.saved_views (tenant_id, owner_id, name) values ('${tid("T1")}', app.uid(), 'Tmp view')`, insertRow: { tenant: T1, cols: { owner_id: SELF } },
+    updateSql: "update app.saved_views set updated_at = now()",
+    deleteSql: `delete from app.saved_views where id = '${ID.view.cnsA}'`, deleteRowId: ID.view.cnsA,
+  },
   audit_log: {
     selectMode: "any", selectSql: "select gen_random_uuid() from app.audit_log",
     insertSql: `insert into app.audit_log (tenant_id, actor_kind, actor_id, action, prev_hash, hash) values ('${tid("T1")}', 'user', '${ID.staff.DIR}', 'insert', decode('00', 'hex'), decode('00', 'hex'))`, insertRow: { tenant: T1, cols: {} },
@@ -325,7 +362,7 @@ export function expectation(model: Model, p: Principal, table: TableSpec, op: Op
       return { mode: "ids", sql: tpl.selectSql, expected: labels.sort(byCode).join(",") };
     }
     case "insert": {
-      const row = { tenant: tpl.insertRow.tenant, cols: tpl.insertRow.cols };
+      const row = { tenant: tpl.insertRow.tenant, cols: Object.fromEntries(Object.entries(tpl.insertRow.cols).map(([k, v]) => [k, v === SELF ? p.sub : v])) };
       const ok = rulePasses(model, p, table, rule, row, () => leadIds);
       return { mode: "insert", sql: tpl.insertSql, expected: ok ? "allowed" : "denied" };
     }
@@ -344,6 +381,53 @@ export function expectation(model: Model, p: Principal, table: TableSpec, op: Op
       return { mode: "rows", sql: tpl.deleteSql, expected: `rows:${n}` };
     }
   }
+}
+
+// ---- moving a lead (R1-M3 follow-up 1) ---------------------------------------------------------
+// Statements that change which stage, owner or team a lead is in, or create a lead for someone else.
+// An update runs over every row the caller may edit, and one row that breaks the rule fails the whole
+// statement, so the expected answer is 'denied' or the number of rows the caller may edit.
+
+export type Move =
+  | { name: string; kind: "update"; sql: string; column: "stage" | "owner_id" | "team_id"; value: string }
+  | { name: string; kind: "insert"; sql: string; owner: "none" | "self" | string; team: string | null };
+
+const NEW_LEAD = `insert into app.leads (tenant_id, enquiry_ref, owner_id, team_id) values ('${tid("T1")}', 'NA-27-TMP002'`;
+export const MOVES: Move[] = [
+  { name: "move_stage", kind: "update", sql: "update app.leads set stage = 'contacted'", column: "stage", value: "contacted" },
+  { name: "move_owner", kind: "update", sql: `update app.leads set owner_id = '${ID.staff.CNS_B}'`, column: "owner_id", value: ID.staff.CNS_B },
+  { name: "move_team", kind: "update", sql: `update app.leads set team_id = '${ID.teamB}'`, column: "team_id", value: ID.teamB },
+  { name: "create_own", kind: "insert", sql: `${NEW_LEAD}, app.uid(), null)`, owner: "self", team: null },
+  { name: "create_own_team_a", kind: "insert", sql: `${NEW_LEAD}, app.uid(), '${ID.teamA}')`, owner: "self", team: ID.teamA },
+  { name: "create_for_other", kind: "insert", sql: `${NEW_LEAD}, '${ID.staff.CNS_B}', null)`, owner: ID.staff.CNS_B, team: null },
+  { name: "create_for_other_team_a", kind: "insert", sql: `${NEW_LEAD}, '${ID.staff.CNS_A}', '${ID.teamA}')`, owner: ID.staff.CNS_A, team: ID.teamA },
+  { name: "create_in_team_b", kind: "insert", sql: `${NEW_LEAD}, null, '${ID.teamB}')`, owner: "none", team: ID.teamB },
+];
+
+const myTeams = (p: Principal): string[] => activeMemberships(p).flatMap((m) => (m.teamId ? [m.teamId] : []));
+const moved = (s: Scope | null): Scope | null => (s ? { ...s, stageAny: true } : null);
+
+export function moveExpectation(model: Model, p: Principal, move: Move): string {
+  const leads = model.tables.find((t) => t.name === "leads") as TableSpec;
+  if (move.kind === "insert") {
+    const owner = move.owner === "none" ? null : move.owner === "self" ? p.sub : move.owner;
+    const row = { tenant: T1, cols: { id: "tmp", owner_id: owner, team_id: move.team, stage: "new", interested_programme_ids: raw("'{}'::uuid[]") } };
+    if (!rulePasses(model, p, leads, leads.ops.insert, row, () => new Set())) return "denied";
+    const away = moved(rowScope(leads, row));
+    if (owner !== null && owner !== p.sub && !can(model, p, "lead.assign", away)) return "denied";
+    if (move.team !== null && !myTeams(p).includes(move.team) && !can(model, p, "lead.assign", away)) return "denied";
+    return "allowed";
+  }
+  const editable = passingRows(model, p, leads, leads.ops.update);
+  for (const r of editable) {
+    const to = { ...r, cols: { ...r.cols, [move.column]: move.value } };
+    // The policy on the new row, then the guard on an owner or team change.
+    if (!can(model, p, "lead.edit", moved(rowScope(leads, to)))) return "denied";
+    if (move.column !== "stage" && r.cols[move.column] !== move.value) {
+      if (!can(model, p, "lead.assign", rowScope(leads, r)) || !can(model, p, "lead.assign", moved(rowScope(leads, to)))) return "denied";
+    }
+  }
+  return `rows:${editable.length}`;
 }
 
 // What the exposed api functions return for a principal: api.whoami() names the kind of caller,

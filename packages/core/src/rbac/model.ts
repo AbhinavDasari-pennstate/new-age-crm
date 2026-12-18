@@ -19,11 +19,13 @@ export type Term =
   | { type: "identity" }
   | { type: "staff" }
   | { type: "self"; column: string }
+  | { type: "team"; column: string }
   | { type: "via"; table: string; column: string }
   | { type: "perm"; code: string }
   | { type: "perm_wide"; code: string };
 // notSelf: columns of the row that must not hold the caller's own user id (nobody changes their own grants).
-export type Rule = { terms: Term[]; mfa: boolean; notSelf: string[] };
+// staff: the caller must be an active staff member of this college, whatever the terms say.
+export type Rule = { terms: Term[]; mfa: boolean; notSelf: string[]; staff: boolean };
 export type TableSpec = { name: string; cls: "P0" | "P1" | "P2" | "P3"; scope: "lead" | "lead_child" | null; ops: Record<Op, Rule> };
 export type NavItem = { id: string; label: string; permission: string | null };
 export type RoleNav = { home: string; items: string[]; mobile: string[] };
@@ -66,6 +68,7 @@ export function parseRule(text: string, label: string): Rule {
   // A rule is terms joined by `or`, then optional suffixes joined by `+`: `mfa` and `not_self:<column>`.
   const [body, ...suffixes] = text.trim().split(/\s+\+\s+/) as [string, ...string[]];
   let mfa = false;
+  let staff = false;
   const notSelf: string[] = [];
   for (const raw of suffixes) {
     const suffix = raw.trim();
@@ -73,6 +76,9 @@ export function parseRule(text: string, label: string): Rule {
     if (suffix === "mfa") {
       if (mfa) throw new Error(`rbac.yaml: ${label}: repeated rule suffix mfa`);
       mfa = true;
+    } else if (suffix === "staff") {
+      if (staff) throw new Error(`rbac.yaml: ${label}: repeated rule suffix staff`);
+      staff = true;
     } else if ((x = /^not_self:([a-z_]+)$/.exec(suffix))) {
       const column = x[1] as string;
       if (notSelf.includes(column)) throw new Error(`rbac.yaml: ${label}: repeated rule suffix ${suffix}`);
@@ -86,13 +92,14 @@ export function parseRule(text: string, label: string): Rule {
     if (t === "none" || t === "any" || t === "identity" || t === "staff") return { type: t };
     let x: RegExpExecArray | null;
     if ((x = /^self:([a-z_]+)$/.exec(t))) return { type: "self", column: x[1] as string };
+    if ((x = /^team:([a-z_]+)$/.exec(t))) return { type: "team", column: x[1] as string };
     if ((x = /^via:([a-z_]+)\.([a-z_]+)$/.exec(t))) return { type: "via", table: x[1] as string, column: x[2] as string };
     if ((x = /^perm:([a-z_.]+)$/.exec(t))) return { type: "perm", code: x[1] as string };
     if ((x = /^perm_wide:([a-z_.]+)$/.exec(t))) return { type: "perm_wide", code: x[1] as string };
     throw new Error(`rbac.yaml: ${label}: unknown rule term ${t}`);
   });
   if (terms.some((t) => t.type === "none") && terms.length > 1) throw new Error(`rbac.yaml: ${label}: none cannot be combined with another term`);
-  return { terms, mfa, notSelf };
+  return { terms, mfa, notSelf, staff };
 }
 
 export function loadModel(text: string): Model {

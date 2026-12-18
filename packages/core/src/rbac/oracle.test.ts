@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateMatrix } from "./matrix";
 import { loadModel, type Op } from "./model";
-import { TEMPLATES, expectation, principals } from "./oracle";
+import { MOVES, TEMPLATES, expectation, moveExpectation, principals } from "./oracle";
 
 const model = loadModel(readFileSync(new URL("../../../../rbac.yaml", import.meta.url), "utf8"));
 const table = (name: string) => {
@@ -98,6 +98,42 @@ describe("the audit log (blueprint 4.3 audit.view, 4.5 item 10)", () => {
       expect(run(p.label, "audit_log", "insert"), `${p.label} insert`).toBe("denied");
       expect(run(p.label, "audit_log", "update"), `${p.label} update`).toBe("rows:0");
       expect(run(p.label, "audit_log", "delete"), `${p.label} delete`).toBe("rows:0");
+    }
+  });
+});
+
+// Written by hand from the blueprint and the R1-M3 review, not computed: moving a lead across owner, team and stage.
+describe("the oracle reads the write rules on leads", () => {
+  const move = (label: string, name: string) => {
+    const p = principals().find((x) => x.label === label);
+    const m = MOVES.find((x) => x.name === name);
+    if (!p || !m) throw new Error(`no ${label} or ${name}`);
+    return moveExpectation(model, p, m);
+  };
+  it("lets a tele-caller move a queue lead to another stage (queue grants ignore the stage of the new row)", () => {
+    expect(move("TC aal2", "move_stage")).toBe("rows:3"); // L1, L5 and L6: stage new, programme P1
+    expect(move("CNS_A aal2", "move_stage")).toBe("rows:2"); // their own leads
+    expect(move("TL_A aal2", "move_stage")).toBe("rows:4");
+  });
+  it("stops a counsellor moving a lead to another team, and a creator giving a lead to someone else", () => {
+    expect(move("CNS_A aal2", "move_team")).toBe("denied");
+    expect(move("CNS_A aal2", "create_for_other")).toBe("denied"); // owner CNS_B
+    expect(move("CNS_B aal2", "create_for_other_team_a")).toBe("denied"); // owner CNS_A
+    expect(move("CNS_A aal2", "create_for_other_team_a")).toBe("allowed"); // owner CNS_A is themselves
+    expect(move("CNS_A aal2", "create_own_team_a")).toBe("allowed");
+  });
+  it("lets a team leader hand leads inside the team and nowhere else", () => {
+    expect(move("TL_A aal2", "move_owner")).toBe("rows:4"); // the four team A leads they may edit
+    expect(move("TL_A aal2", "move_team")).toBe("denied");
+    expect(move("TL_A aal2", "create_for_other_team_a")).toBe("allowed");
+    expect(move("TL_A aal2", "create_in_team_b")).toBe("denied");
+  });
+  it("lets the director and the administrator do all of it", () => {
+    for (const who of ["DIR aal2", "ADM aal2"]) for (const m of MOVES) expect(move(who, m.name), `${who} ${m.name}`).not.toBe("denied");
+  });
+  it("lets nobody without a second factor, an applicant or an outsider write", () => {
+    for (const who of ["APL", "GRD", "NOBODY", "ANON", "STAFF_X aal2", "LDR aal2", "DPO aal2"]) {
+      for (const m of MOVES.filter((x) => x.kind === "insert")) expect(move(who, m.name), `${who} ${m.name}`).toBe("denied");
     }
   });
 });

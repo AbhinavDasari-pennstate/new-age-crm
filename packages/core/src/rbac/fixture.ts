@@ -28,6 +28,11 @@ export const ID = {
   holder: { APL: uuid("5", 1), GRD: uuid("5", 2), PAR_ADULT: uuid("5", 3), HOLDER_X: uuid("5", 4), SPARE_HOLDER: uuid("5", 5), NOBODY: uuid("6", 1) },
   lead: { L1: uuid("7", 1), L2: uuid("7", 2), L3: uuid("7", 3), L4: uuid("7", 4), L5: uuid("7", 5), L6: uuid("7", 6), LX: uuid("7", 7) },
   grant: { appliedDir: uuid("a", 1), inviteCns: uuid("a", 2), otherCollege: uuid("a", 3) },
+  stage: { new: uuid("b", 1), contacted: uuid("b", 2), lost: uuid("b", 3), disposable: uuid("b", 4), x: uuid("b", 5) },
+  rule: { a: uuid("b", 11), b: uuid("b", 12), disposable: uuid("b", 13), x: uuid("b", 14) },
+  interaction: { L1: uuid("b", 21), L2: uuid("b", 22), L3: uuid("b", 23), L6: uuid("b", 24), LX: uuid("b", 25) },
+  task: { L1: uuid("b", 31), L2: uuid("b", 32), L3: uuid("b", 33), LX: uuid("b", 34) },
+  view: { cnsA: uuid("b", 41), tlATeam: uuid("b", 42), tlB: uuid("b", 43), x: uuid("b", 44) },
 };
 
 export type StaffKey = "DIR" | "LDR" | "ADM" | "DPO" | "TL_A" | "TL_B" | "CNS_A" | "CNS_B" | "TC" | "STAFF_X" | "STAFF_DISPOSABLE" | "STAFF_BARE";
@@ -170,10 +175,46 @@ export function fixtureRows(): Record<string, Row[]> {
       owner: k.owner, can_view: k.canView, can_pay: k.canPay, consent_giver: k.owner,
     },
   }));
+  // R1-M8. Setup: three stages for the home college (one with a sub-reason), a spare one to delete, one for the other college.
+  const subReason = raw(`'[{"code":"fees","name_en":"Fees","name_hi":"Fees"}]'::jsonb`);
+  rows.stages = [
+    { label: "S_NEW", id: ID.stage.new, tenant: "T1", cols: { id: ID.stage.new, tenant_id: t("T1"), code: "new", name_en: "New", name_hi: "New", position: 10, kind: "open" } },
+    { label: "S_CONTACTED", id: ID.stage.contacted, tenant: "T1", cols: { id: ID.stage.contacted, tenant_id: t("T1"), code: "contacted", name_en: "Contacted", name_hi: "Contacted", position: 20, kind: "open" } },
+    { label: "S_LOST", id: ID.stage.lost, tenant: "T1", cols: { id: ID.stage.lost, tenant_id: t("T1"), code: "lost", name_en: "Lost", name_hi: "Lost", position: 30, kind: "closed", sub_reasons: subReason } },
+    { label: "S_DISPOSABLE", id: ID.stage.disposable, tenant: "T1", cols: { id: ID.stage.disposable, tenant_id: t("T1"), code: "spare", name_en: "Spare", name_hi: "Spare", position: 40, kind: "open" } },
+    { label: "S_X", id: ID.stage.x, tenant: "T2", cols: { id: ID.stage.x, tenant_id: t("T2"), code: "new", name_en: "New", name_hi: "New", position: 10, kind: "open" } },
+  ];
+  rows.assignment_rules = [
+    { label: "R_A", id: ID.rule.a, tenant: "T1", cols: { id: ID.rule.a, tenant_id: t("T1"), name: "Computing", team_id: ID.teamA, programme_ids: arr([ID.p1]), priority: 10 } },
+    { label: "R_B", id: ID.rule.b, tenant: "T1", cols: { id: ID.rule.b, tenant_id: t("T1"), name: "Everything else", team_id: ID.teamB, priority: 20 } },
+    { label: "R_DISPOSABLE", id: ID.rule.disposable, tenant: "T1", cols: { id: ID.rule.disposable, tenant_id: t("T1"), name: "Spare", team_id: ID.teamB, priority: 30 } },
+    { label: "R_X", id: ID.rule.x, tenant: "T2", cols: { id: ID.rule.x, tenant_id: t("T2"), name: "Other college", team_id: ID.teamX, priority: 10 } },
+  ];
+  const lead = (k: LeadKey) => ({ lead_id: ID.lead[k], tenant_id: t(LEADS.find((l) => l.key === k)?.tenant ?? "T1") });
+  rows.interactions = [
+    { label: "I_L1", id: ID.interaction.L1, tenant: "T1", cols: { id: ID.interaction.L1, ...lead("L1"), kind: "call" } },
+    { label: "I_L2", id: ID.interaction.L2, tenant: "T1", cols: { id: ID.interaction.L2, ...lead("L2"), kind: "note" } },
+    { label: "I_L3", id: ID.interaction.L3, tenant: "T1", cols: { id: ID.interaction.L3, ...lead("L3"), kind: "call" } },
+    { label: "I_L6", id: ID.interaction.L6, tenant: "T1", cols: { id: ID.interaction.L6, ...lead("L6"), kind: "created" } },
+    { label: "I_LX", id: ID.interaction.LX, tenant: "T2", cols: { id: ID.interaction.LX, ...lead("LX"), kind: "call" } },
+  ];
+  const due = raw("now() + interval '1 day'");
+  rows.tasks = [
+    { label: "K_L1", id: ID.task.L1, tenant: "T1", cols: { id: ID.task.L1, ...lead("L1"), due_at: due } },
+    { label: "K_L2", id: ID.task.L2, tenant: "T1", cols: { id: ID.task.L2, ...lead("L2"), due_at: due } },
+    { label: "K_L3", id: ID.task.L3, tenant: "T1", cols: { id: ID.task.L3, ...lead("L3"), due_at: due } },
+    { label: "K_LX", id: ID.task.LX, tenant: "T2", cols: { id: ID.task.LX, ...lead("LX"), due_at: due } },
+  ];
+  rows.saved_views = [
+    { label: "V_CNS_A", id: ID.view.cnsA, tenant: "T1", cols: { id: ID.view.cnsA, tenant_id: t("T1"), owner_id: ID.staff.CNS_A, name: "My leads" } },
+    { label: "V_TL_A_TEAM", id: ID.view.tlATeam, tenant: "T1", cols: { id: ID.view.tlATeam, tenant_id: t("T1"), owner_id: ID.staff.TL_A, team_id: ID.teamA, name: "Team A hot" } },
+    { label: "V_TL_B", id: ID.view.tlB, tenant: "T1", cols: { id: ID.view.tlB, tenant_id: t("T1"), owner_id: ID.staff.TL_B, name: "Mine too" } },
+    { label: "V_X", id: ID.view.x, tenant: "T2", cols: { id: ID.view.x, tenant_id: t("T2"), owner_id: ID.staff.STAFF_X, name: "Other college" } },
+  ];
   return rows;
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links"];
+export const INSERT_ORDER = ["tenants", "campuses", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "stages", "assignment_rules", "interactions", "tasks", "saved_views"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";

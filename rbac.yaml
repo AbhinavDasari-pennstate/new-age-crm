@@ -469,6 +469,42 @@ tables:
     insert: perm:lead.edit + mfa
     update: perm:lead.edit + mfa
     delete: none
+  # R1-M8. Stages and assignment rules are the college's own setup: everyone on staff reads them, setup.manage changes them.
+  stages:
+    class: P1
+    select: staff
+    insert: perm_wide:setup.manage + mfa
+    update: perm_wide:setup.manage + mfa
+    delete: perm_wide:setup.manage + mfa
+  assignment_rules:
+    class: P1
+    select: staff
+    insert: perm_wide:setup.manage + mfa
+    update: perm_wide:setup.manage + mfa
+    delete: perm_wide:setup.manage + mfa
+  # The timeline and the follow-ups of a lead. Whoever may edit the lead reads and adds to them (an applicant, who reads
+  # their own lead, does not read staff notes). A timeline row is never changed or deleted.
+  interactions:
+    class: P2
+    scope: lead_child
+    select: perm:lead.edit + mfa
+    insert: perm:lead.edit + mfa
+    update: none
+    delete: none
+  tasks:
+    class: P2
+    scope: lead_child
+    select: perm:lead.edit + mfa
+    insert: perm:lead.edit + mfa
+    update: perm:lead.edit + mfa
+    delete: none
+  # A saved filter. The owner's, plus the owner's team's when it was shared with the team.
+  saved_views:
+    class: P1
+    select: self:owner_id or team:team_id + staff
+    insert: self:owner_id + staff
+    update: self:owner_id + staff
+    delete: self:owner_id + staff
   # Append-only. Rows arrive only through the security definer writers (app.audit_event and the write triggers),
   # never through a policy, so insert, update and delete are none for every role, ADM included.
   audit_log:
@@ -515,6 +551,9 @@ nav_items:
   - id: setup_home
     label: Setup
     permission: setup.manage
+  - id: stages_rules
+    label: Stages and Rules
+    permission: setup.manage
   - id: users_roles
     label: Users and Roles
     permission: user.manage
@@ -544,7 +583,7 @@ nav:
     mobile: [overview]
   ADM:
     home: setup_home
-    items: [overview, leads, duplicates, imports, setup_home, users_roles, integrations, audit_log]
+    items: [overview, leads, duplicates, imports, setup_home, stages_rules, users_roles, integrations, audit_log]
     mobile: [setup_home, integrations, users_roles, audit_log]
   DPO:
     home: consent_requests
