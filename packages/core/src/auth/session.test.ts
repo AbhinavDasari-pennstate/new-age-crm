@@ -78,6 +78,20 @@ describe("openSession", () => {
   });
 });
 
+describe("page language", () => {
+  it("travels in the session, so a sign-out or an expiry can answer in the person's language", () => {
+    const s = make({ lang: "hi" });
+    expect(openSession(sealSession(s, SECRET), SECRET, T0 + 10)).toEqual({ ok: true, session: s });
+    expect(touchSession(s, T0 + 20).lang).toBe("hi");
+    const expired = openSession(sealSession(s, SECRET), SECRET, T0 + 31 * 60);
+    expect(expired).toMatchObject({ ok: false, reason: "idle", session: { lang: "hi" } });
+  });
+  it("is optional, and a language we do not have is not a session", () => {
+    expect(openSession(sealSession(make(), SECRET), SECRET, T0 + 10).ok).toBe(true);
+    expect(openSession(sealSession(make({ lang: "fr" as never }), SECRET), SECRET, T0 + 10)).toEqual({ ok: false, reason: "malformed" });
+  });
+});
+
 describe("touchSession", () => {
   it("moves only the last activity, so the absolute limit does not slide", () => {
     const s = touchSession(make(), T0 + 600);

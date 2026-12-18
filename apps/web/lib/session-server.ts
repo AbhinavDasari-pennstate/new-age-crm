@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { NextResponse } from "next/server";
 import { baseConfig, type BaseConfig } from "./config";
+import type { Lang } from "./messages";
 
 export const SESSION_COOKIE = "na_session";
 export const PKCE_COOKIE = "na_pkce";
@@ -12,9 +13,9 @@ export const nowSeconds = (): number => Math.floor(Date.now() / 1000);
 
 export const gotrue = (cfg: BaseConfig = baseConfig()): GoTrue => new GoTrue({ baseUrl: cfg.supabaseUrl, anonKey: cfg.anonKey });
 
-export function newSessionData(kind: SessionKind, s: Session, now: number, keep?: { issuedAt: number }): SessionData {
+export function newSessionData(kind: SessionKind, s: Session, now: number, keep?: { issuedAt?: number; lang?: Lang }): SessionData {
   const claims = decodeClaims(s.accessToken);
-  return { kind, sub: s.userId, accessToken: s.accessToken, refreshToken: s.refreshToken, accessExp: claims.exp ?? now + s.expiresIn, issuedAt: keep?.issuedAt ?? now, lastActive: now };
+  return { kind, sub: s.userId, accessToken: s.accessToken, refreshToken: s.refreshToken, accessExp: claims.exp ?? now + s.expiresIn, issuedAt: keep?.issuedAt ?? now, lastActive: now, ...(keep?.lang ? { lang: keep.lang } : {}) };
 }
 
 const cookieBase = (cfg: BaseConfig) => ({ httpOnly: true, secure: cfg.secureCookies, sameSite: "lax" as const, path: "/" });

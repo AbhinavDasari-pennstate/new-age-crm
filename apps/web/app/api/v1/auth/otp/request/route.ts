@@ -1,7 +1,8 @@
 import { normaliseEmail, normalisePhone } from "@newage/core/auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { otpConfig } from "../../../../../../lib/config";
-import { sameOrigin, to } from "../../../../../../lib/http";
+import { parseLang } from "../../../../../../lib/messages";
+import { sameOrigin, to, withQuery } from "../../../../../../lib/http";
 import { otpService } from "../../../../../../lib/services";
 import { requestIp } from "../../../../../../lib/config";
 import { nowSeconds, OTP_COOKIE, setShortCookie } from "../../../../../../lib/session-server";
@@ -21,7 +22,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const form = await req.formData();
   const channel = form.get("channel") === "email" ? "email" : "sms";
   const raw = String(form.get("identifier") ?? "");
-  const back = (error: string, wait?: number): NextResponse => to(cfg.appUrl, `/sign-in?error=${error}${wait ? `&wait=${wait}` : ""}`);
+  const lang = parseLang(String(form.get("lang") ?? ""));
+  const back = (error: string, wait?: number): NextResponse => to(cfg.appUrl, withQuery("/sign-in", { error, wait, lang, by: channel === "email" ? "email" : undefined }));
 
   let result;
   try {
@@ -32,7 +34,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!result.ok) return back(result.reason, "retryAfterSeconds" in result ? result.retryAfterSeconds : undefined);
 
   const identifier = channel === "email" ? normaliseEmail(raw) : normalisePhone(raw);
-  const res = to(cfg.appUrl, "/sign-in/verify");
+  const res = to(cfg.appUrl, withQuery("/sign-in/verify", { lang }));
   setShortCookie(res, OTP_COOKIE, sealValue({ channel, identifier }, cfg.sessionSecret, "otp", nowSeconds() + OTP_COOKIE_SECONDS), OTP_COOKIE_SECONDS, "/", cfg);
   return res;
 }

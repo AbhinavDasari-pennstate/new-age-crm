@@ -1,7 +1,7 @@
 import { openSession } from "@newage/core/auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { baseConfig } from "../../lib/config";
-import { sameOrigin, to } from "../../lib/http";
+import { sameOrigin, to, withQuery } from "../../lib/http";
 import { clearSession, gotrue, nowSeconds, SESSION_COOKIE } from "../../lib/session-server";
 
 // "Log out on this device": the cookie goes, the Supabase session ends, and the browser drops what it cached.
@@ -17,7 +17,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const opened = raw ? openSession(raw, cfg.sessionSecret, nowSeconds()) : null;
   const session = opened && (opened.ok || "session" in opened) ? opened.session : null;
   if (session) await gotrue(cfg).logout(session.accessToken);
-  const res = to(cfg.appUrl, `${session?.kind === "staff" ? "/staff/sign-in" : "/sign-in"}?error=signed_out`);
+  const res = to(cfg.appUrl, withQuery(session?.kind === "staff" ? "/staff/sign-in" : "/sign-in", { error: "signed_out", lang: session?.lang }));
   clearSession(res, cfg);
   res.headers.set("Clear-Site-Data", '"cache", "storage"');
   return res;

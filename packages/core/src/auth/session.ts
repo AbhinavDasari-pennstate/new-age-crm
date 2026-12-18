@@ -18,6 +18,8 @@ export type SessionData = {
   accessExp: number; // seconds since the epoch, from the access token
   issuedAt: number;
   lastActive: number;
+  // The language the person chose, so a sign-out or an expiry can answer in it.
+  lang?: "en" | "hi";
 };
 
 const b64 = (b: Buffer | string): string => Buffer.from(b).toString("base64url");
@@ -39,7 +41,8 @@ const isSession = (v: unknown): v is SessionData => {
   if (typeof v !== "object" || v === null) return false;
   const s = v as Record<string, unknown>;
   return (s.kind === "applicant" || s.kind === "staff") && typeof s.sub === "string" && typeof s.accessToken === "string" && typeof s.refreshToken === "string"
-    && [s.accessExp, s.issuedAt, s.lastActive].every((n) => typeof n === "number" && Number.isFinite(n));
+    && [s.accessExp, s.issuedAt, s.lastActive].every((n) => typeof n === "number" && Number.isFinite(n))
+    && (s.lang === undefined || s.lang === "en" || s.lang === "hi");
 };
 
 export function openSession(cookie: string, secret: string, nowSeconds: number): OpenResult {

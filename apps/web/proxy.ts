@@ -1,7 +1,7 @@
 import { GoTrue, openSession, sealSession, sessionPolicy, touchSession, type SessionData } from "@newage/core/auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { baseConfig, ConfigError } from "./lib/config";
-import { replaceCookie } from "./lib/http";
+import { replaceCookie, withQuery } from "./lib/http";
 import { newSessionData, nowSeconds, SESSION_COOKIE } from "./lib/session-server";
 
 // The session guard for the signed-in areas (blueprint section 5): every request checks both clocks, moves the idle
@@ -23,7 +23,7 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
   }
   const kind = area(path);
   const signIn = kind === "staff" ? "/staff/sign-in" : "/sign-in";
-  const go = (query = ""): NextResponse => NextResponse.redirect(new URL(`${signIn}${query}`, cfg.appUrl), 303);
+  const go = (q: Record<string, string | undefined> = {}): NextResponse => NextResponse.redirect(new URL(withQuery(signIn, q), cfg.appUrl), 303);
   const clear = (res: NextResponse): NextResponse => {
     res.cookies.set(SESSION_COOKIE, "", { httpOnly: true, secure: cfg.secureCookies, sameSite: "lax", path: "/", maxAge: 0 });
     return res;
@@ -37,7 +37,7 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
   if (!opened.ok) {
     if (opened.reason === "idle" || opened.reason === "absolute") {
       await gotrue.logout(opened.session.accessToken);
-      return clear(go(`?expired=${opened.reason}`));
+      return clear(go({ expired: opened.reason, lang: opened.session.lang }));
     }
     return clear(go());
   }
@@ -47,9 +47,9 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
   if (session.accessExp - now < REFRESH_WITHIN_SECONDS) {
     try {
       const fresh = await gotrue.refresh(session.refreshToken);
-      session = newSessionData(session.kind, fresh, now, { issuedAt: session.issuedAt });
+      session = newSessionData(session.kind, fresh, now, { issuedAt: session.issuedAt, ...(session.lang ? { lang: session.lang } : {}) });
     } catch {
-      return clear(go("?expired=refresh"));
+      return clear(go({ expired: "refresh", lang: session.lang }));
     }
   }
 

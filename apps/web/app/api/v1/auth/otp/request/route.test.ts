@@ -48,7 +48,7 @@ describe("POST /api/v1/auth/otp/request", () => {
     const f = fakeFetch({ "turnstile.test": { json: { success: true } }, "svc_otp_gate": { json: { allowed: false, reason: "identifier_limit", retry_after_seconds: 1800 } } });
     vi.stubGlobal("fetch", f.fetch);
     const res = await POST(post({ channel: "email", identifier: "Asha@Example.com", "cf-turnstile-response": "ok" }));
-    expect(res.headers.get("location")).toBe("https://app.test/sign-in?error=rate_limited&wait=1800");
+    expect(res.headers.get("location")).toBe("https://app.test/sign-in?error=rate_limited&wait=1800&by=email");
     expect(f.calls.some((c) => c.url.includes("/auth/v1/otp"))).toBe(false);
   });
 
@@ -58,6 +58,27 @@ describe("POST /api/v1/auth/otp/request", () => {
     const res = await POST(post({ channel: "sms", identifier: "9876543210", "cf-turnstile-response": "ok" }));
     expect(res.headers.get("location")).toBe("https://app.test/sign-in?error=unavailable");
     expect(f.calls.some((c) => c.url.includes("/auth/v1/otp"))).toBe(false);
+  });
+
+  it("answers in the page language: the language rides along on a refusal and on the way to the code page", async () => {
+    vi.stubGlobal("fetch", fakeFetch({}).fetch);
+    const refused = await POST(post({ channel: "sms", identifier: "123", lang: "hi", "cf-turnstile-response": "ok" }));
+    expect(refused.headers.get("location")).toBe("https://app.test/sign-in?error=invalid_identifier&lang=hi");
+    const f = fakeFetch({ "turnstile.test": { json: { success: true } }, "svc_otp_gate": { json: allowed }, "/auth/v1/otp": { json: {} } });
+    vi.stubGlobal("fetch", f.fetch);
+    const sent = await POST(post({ channel: "sms", identifier: "9876543210", lang: "hi", "cf-turnstile-response": "ok" }));
+    expect(sent.headers.get("location")).toBe("https://app.test/sign-in/verify?lang=hi");
+    const other = await POST(post({ channel: "sms", identifier: "9876543210", lang: "fr", "cf-turnstile-response": "" }));
+    expect(other.headers.get("location")).toBe("https://app.test/sign-in?error=captcha_required");
+  });
+
+  it("strips spaces, +91 and a leading 0 down to the ten digits before anything is asked", async () => {
+    for (const typed of ["+91 98765 43210", "098765 43210", "9876543210", "91-98765-43210"]) {
+      const f = fakeFetch({ "turnstile.test": { json: { success: true } }, "svc_otp_gate": { json: allowed }, "/auth/v1/otp": { json: {} } });
+      vi.stubGlobal("fetch", f.fetch);
+      await POST(post({ channel: "sms", identifier: typed, "cf-turnstile-response": "ok" }));
+      expect(JSON.parse(f.calls[2]?.body ?? "{}"), typed).toMatchObject({ phone: "+919876543210" });
+    }
   });
 
   it("refuses a post from another site and answers 503 when sign-in is not configured", async () => {

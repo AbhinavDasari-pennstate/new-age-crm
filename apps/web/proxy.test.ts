@@ -1,0 +1,75 @@
+import { sealSession, type SessionData } from "@newage/core/auth";
+import { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ENV, fakeFetch, tokenResponse } from "./lib/test-support";
+import { proxy } from "./proxy";
+
+const now = () => Math.floor(Date.now() / 1000);
+const session = (over: Partial<SessionData> = {}): SessionData => ({ kind: "staff", sub: "u1", accessToken: "AT", refreshToken: "RT", accessExp: now() + 3000, issuedAt: now() - 60, lastActive: now() - 10, ...over });
+const req = (path: string, s?: SessionData | string) => new NextRequest(`https://app.test${path}`, { headers: s ? { cookie: `na_session=${typeof s === "string" ? s : sealSession(s, ENV.SESSION_SECRET ?? "")}` } : {} });
+const cleared = (res: Response) => (res.headers.getSetCookie().find((c) => c.startsWith("na_session=")) ?? "").includes("Max-Age=0");
+
+beforeEach(() => { for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v); });
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+describe("the session guard", () => {
+  it("lets a live session through and moves only the idle clock", async () => {
+    vi.stubGlobal("fetch", fakeFetch({}).fetch);
+    const res = await proxy(req("/staff", session()));
+    expect(res.headers.get("location")).toBeNull();
+    const set = res.headers.getSetCookie().find((c) => c.startsWith("na_session=")) ?? "";
+    const data = JSON.parse(Buffer.from(set.slice("na_session=".length).split(".")[0] ?? "", "base64url").toString()) as SessionData;
+    expect(data.issuedAt).toBe(now() - 60);
+    expect(data.lastActive).toBeGreaterThanOrEqual(now() - 1);
+  });
+
+  it("signs out an idle session in the person's language and ends it at Supabase Auth", async () => {
+    const f = fakeFetch({ "/auth/v1/logout": { json: {} } });
+    vi.stubGlobal("fetch", f.fetch);
+    const res = await proxy(req("/account", session({ kind: "applicant", lastActive: now() - 31 * 60, lang: "hi" })));
+    expect(res.headers.get("location")).toBe("https://app.test/sign-in?expired=idle&lang=hi");
+    expect(cleared(res)).toBe(true);
+    expect(f.calls[0]?.headers.authorization).toBe("Bearer AT");
+  });
+
+  it("signs out a session past its absolute limit even when the person was just active", async () => {
+    vi.stubGlobal("fetch", fakeFetch({ "/auth/v1/logout": { json: {} } }).fetch);
+    const res = await proxy(req("/staff/users", session({ issuedAt: now() - 13 * 3600, lastActive: now() - 2 })));
+    expect(res.headers.get("location")).toBe("https://app.test/staff/sign-in?expired=absolute");
+    expect(cleared(res)).toBe(true);
+  });
+
+  it("sends a forged cookie, no cookie, and the wrong kind of session to the right sign-in", async () => {
+    vi.stubGlobal("fetch", fakeFetch({}).fetch);
+    expect((await proxy(req("/staff"))).headers.get("location")).toBe("https://app.test/staff/sign-in");
+    const forged = await proxy(req("/staff", "eyJraW5kIjoic3RhZmYifQ.AAAA"));
+    expect(forged.headers.get("location")).toBe("https://app.test/staff/sign-in");
+    expect(cleared(forged)).toBe(true);
+    expect((await proxy(req("/staff", session({ kind: "applicant" })))).headers.get("location")).toBe("https://app.test/staff/sign-in");
+    expect((await proxy(req("/account", session({ kind: "staff" })))).headers.get("location")).toBe("https://app.test/sign-in");
+  });
+
+  it("renews the Supabase tokens before they lapse, keeping the sign-in time and the language", async () => {
+    const f = fakeFetch({ "grant_type=refresh_token": { json: tokenResponse({ aal: "aal2", exp: now() + 3600 }) } });
+    vi.stubGlobal("fetch", f.fetch);
+    const res = await proxy(req("/account", session({ kind: "applicant", accessExp: now() + 30, lang: "hi" })));
+    expect(JSON.parse(f.calls[0]?.body ?? "{}")).toEqual({ refresh_token: "RT" });
+    const set = res.headers.getSetCookie().find((c) => c.startsWith("na_session=")) ?? "";
+    const data = JSON.parse(Buffer.from(set.slice("na_session=".length).split(".")[0] ?? "", "base64url").toString()) as SessionData;
+    expect(data).toMatchObject({ refreshToken: "r1", issuedAt: now() - 60, lang: "hi" });
+  });
+
+  it("signs out a session whose tokens cannot be renewed", async () => {
+    vi.stubGlobal("fetch", fakeFetch({ "grant_type=refresh_token": { status: 400, json: {} } }).fetch);
+    const res = await proxy(req("/staff", session({ accessExp: now() + 5 })));
+    expect(res.headers.get("location")).toBe("https://app.test/staff/sign-in?expired=refresh");
+    expect(cleared(res)).toBe(true);
+  });
+
+  it("lets the staff sign-in page open without a session, and says so plainly when sign-in is not configured", async () => {
+    expect((await proxy(req("/staff/sign-in"))).headers.get("location")).toBeNull();
+    vi.stubEnv("SESSION_SECRET", "");
+    const res = await proxy(req("/staff"));
+    expect(res.status).toBe(503);
+  });
+});

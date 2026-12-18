@@ -1,24 +1,34 @@
 import { ApiError } from "@newage/core/auth";
 import { navByRole } from "@newage/core/nav";
-import { api, requireSession } from "../../../lib/session-server";
+import { Button } from "../../../components/ui/button";
+import { Input } from "../../../components/ui/input";
+import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
+import { StatusText } from "../../../components/ui/status-text";
 import { USER_DONE_MESSAGES } from "../../../lib/messages";
+import { LogOut } from "../../../lib/portal";
+import { SelectField } from "../../../lib/select-field";
+import { api, requireSession } from "../../../lib/session-server";
+import { StaffFrame } from "../../../lib/staff-frame";
 import { USER_ACTION_MESSAGES } from "../../../lib/user-actions";
-import { Button, Field, LogOut, Notice, tap } from "../../../lib/ui";
 
 export const dynamic = "force-dynamic";
 
 type Staff = { id: string; name: string; work_email: string; status: string; roles: { membership_id: string; role: string; valid_to: string | null }[]; mfa_enrolled: boolean; deleted_at: string | null };
 type Grant = { id: string; target_email: string; target_name: string | null; role_code: string; second_approval_required: boolean; requested_by: string; status: string };
-type Who = { kind: string; aal: string };
+type Who = { kind: string; aal: string; roles?: string[] };
 
 const STAFF_ROLES = Object.keys(navByRole).filter((c) => c !== "APL" && c !== "GRD");
 
-function One({ action, label, fields }: { action: string; label: string; fields: Record<string, string> }) {
+function One({ action, label, text, fields }: { action: string; label: string; text: string; fields: Record<string, string> }) {
   return (
-    <form method="post" action="/staff/users/action" style={{ display: "inline" }}>
+    <form method="post" action="/staff/users/action" className="inline">
       <input type="hidden" name="action" value={action} />
-      {Object.entries(fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      <button type="submit" style={tap}>{label}</button>
+      {Object.entries(fields).map(([k, v]) => (
+        <input key={k} type="hidden" name={k} value={v} />
+      ))}
+      <Button variant="quiet" type="submit" aria-label={label}>
+        {text}
+      </Button>
     </form>
   );
 }
@@ -27,6 +37,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   const q = await searchParams;
   const session = await requireSession("staff");
   const who = await api<Who>(session, "whoami");
+  const roles = who.roles ?? [];
   const full = who.aal === "aal2";
   let loaded;
   try {
@@ -36,47 +47,99 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
       api<Grant[]>(session, "list_membership_grants"),
     ]);
   } catch (e) {
-    if (e instanceof ApiError && e.code === "42501") return <main><h1>Users and Roles</h1><Notice>Your roles do not include this page.</Notice><p><a href="/staff">Back</a></p></main>;
+    if (e instanceof ApiError && e.code === "42501") {
+      return (
+        <StaffFrame session={session} roles={roles} current="/staff/users" title="Users and Roles">
+          <PageHeader title="Users and Roles" hideTitleOnPhone />
+          <MarginRow columnClassName="pt-2">
+            <p role="status" className="text-lead">
+              <StatusText tone="warn">Your roles do not include this page.</StatusText>
+            </p>
+          </MarginRow>
+        </StaffFrame>
+      );
+    }
     throw e;
   }
   const [staff, summary, grants] = loaded;
   const open = grants.filter((g) => g.status === "pending" || g.status === "approved");
-  const message = (q.error && USER_ACTION_MESSAGES[q.error]) || (q.done && USER_DONE_MESSAGES[q.done]) || (q.error ? USER_ACTION_MESSAGES.failed : null);
+  const done = q.done ? USER_DONE_MESSAGES[q.done] : null;
+  const error = q.error ? (USER_ACTION_MESSAGES[q.error] ?? USER_ACTION_MESSAGES.failed) : null;
   return (
-    <main>
-      <h1>Users and Roles</h1>
-      {message ? <Notice>{message}</Notice> : null}
-      {!full ? <Notice>Your authenticator step is not finished. Email addresses are partly hidden and changes are off. <a href="/staff/mfa">Finish it</a>.</Notice> : null}
-      <p>{summary.active} active staff, {summary.without_mfa} without an authenticator.</p>
+    <StaffFrame session={session} roles={roles} current="/staff/users" title="Users and Roles" wide>
+      <PageHeader title="Users and Roles" sub={`${summary.active} active staff, ${summary.without_mfa} without an authenticator.`} hideTitleOnPhone />
+      {error || done || !full ? (
+        <MarginRow columnClassName="pt-1">
+          {error || done ? (
+            <p role="status" className="text-lead">
+              <StatusText tone={error ? "hot" : "ok"}>{error ?? done}</StatusText>
+            </p>
+          ) : null}
+          {!full ? (
+            <p role="status" className="text-lead">
+              <StatusText tone="warn">Your authenticator step is not finished. Email addresses are partly hidden and changes are off.</StatusText>
+            </p>
+          ) : null}
+          {!full ? (
+            <p>
+              <Button variant="quiet" asChild>
+                <a href="/staff/mfa">Finish the authenticator step</a>
+              </Button>
+            </p>
+          ) : null}
+        </MarginRow>
+      ) : null}
 
-      <h2>Staff</h2>
-      <table>
-        <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Status</th><th scope="col">Roles</th><th scope="col">Authenticator</th>{full ? <th scope="col">Actions</th> : null}</tr></thead>
-        <tbody>
-          {staff.map((s) => (
-            <tr key={s.id}>
-              <td>{s.name}</td>
-              <td>{s.work_email}</td>
-              <td>{s.deleted_at ? "removed" : s.status}</td>
-              <td>
-                {s.roles.length === 0 ? "none" : s.roles.map((r) => (
-                  <span key={r.membership_id}>{r.role} {full ? <One action="revoke" label={`End ${r.role} for ${s.name}`} fields={{ membership_id: r.membership_id }} /> : null} </span>
-                ))}
-              </td>
-              <td>{s.mfa_enrolled ? "yes" : "no"}</td>
-              {full ? <td>{s.id !== session.sub && !s.deleted_at ? <One action="offboard" label={`Close access for ${s.name}`} fields={{ staff_user_id: s.id }} /> : null}</td> : null}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <MarginHeading count={staff.length}>Staff</MarginHeading>
+      <ul>
+        {staff.map((s) => (
+          <li key={s.id}>
+            <MarginRow margin={<MarginNote strong={s.mfa_enrolled ? "Authenticator on" : "No authenticator"} />} marginClassName="pt-[9px]" columnClassName="border-t border-rule py-2">
+              <p className="text-lead font-semibold">{s.name}</p>
+              <p className="text-small text-mut">
+                {s.work_email}
+                {s.deleted_at ? ", removed" : s.status === "active" ? "" : `, ${s.status}`}
+              </p>
+              <p className="text-small">
+                {s.roles.length === 0
+                  ? "No role"
+                  : s.roles.map((r) => (
+                      <span key={r.membership_id} className="mr-2 inline-block">
+                        <b className="font-semibold">{r.role}</b>
+                        {full ? <One action="revoke" label={`End ${r.role} for ${s.name}`} text="End" fields={{ membership_id: r.membership_id }} /> : null}
+                      </span>
+                    ))}
+              </p>
+              {full && s.id !== session.sub && !s.deleted_at ? <One action="offboard" label={`Close access for ${s.name}`} text="Close access" fields={{ staff_user_id: s.id }} /> : null}
+            </MarginRow>
+          </li>
+        ))}
+      </ul>
 
-      <h2>Open requests</h2>
-      {open.length === 0 ? <p>None.</p> : (
+      <MarginHeading count={open.length}>Open requests</MarginHeading>
+      {open.length === 0 ? (
+        <MarginRow columnClassName="py-2">
+          <p className="text-lead text-mut">None.</p>
+        </MarginRow>
+      ) : (
         <ul>
           {open.map((g) => (
             <li key={g.id}>
-              {g.target_name ?? g.target_email} ({g.target_email}), {g.role_code}, {g.status}{g.second_approval_required ? ", needs a second approver" : ""}
-              {full && g.status === "pending" && g.requested_by !== session.sub ? <> <One action="approve" label="Approve" fields={{ grant_id: g.id }} /> <One action="reject" label="Reject" fields={{ grant_id: g.id }} /></> : null}
+              <MarginRow margin={<MarginNote strong={g.status} />} marginClassName="pt-[9px]" columnClassName="border-t border-rule py-2">
+                <p className="text-lead font-semibold">
+                  {g.target_name ?? g.target_email}: {g.role_code}
+                </p>
+                <p className="text-small text-mut">
+                  {g.target_email}
+                  {g.second_approval_required ? ", needs a second approver" : ""}
+                </p>
+                {full && g.status === "pending" && g.requested_by !== session.sub ? (
+                  <>
+                    <One action="approve" label={`Approve ${g.role_code} for ${g.target_name ?? g.target_email}`} text="Approve" fields={{ grant_id: g.id }} />{" "}
+                    <One action="reject" label={`Reject ${g.role_code} for ${g.target_name ?? g.target_email}`} text="Reject" fields={{ grant_id: g.id }} />
+                  </>
+                ) : null}
+              </MarginRow>
             </li>
           ))}
         </ul>
@@ -84,25 +147,54 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
 
       {full ? (
         <>
-          <h2>Invite someone</h2>
-          <form method="post" action="/staff/users/action">
-            <input type="hidden" name="action" value="invite" />
-            <Field id="email" label="College email address" type="email" required />
-            <Field id="name" label="Name" required />
-            <p><label htmlFor="role">Role</label><br /><select id="role" name="role" style={tap}>{STAFF_ROLES.map((c) => <option key={c} value={c}>{c}</option>)}</select></p>
-            <Button>Invite</Button>
-          </form>
-          <h2>Add a role to someone</h2>
-          <form method="post" action="/staff/users/action">
-            <input type="hidden" name="action" value="grant" />
-            <p><label htmlFor="staff_user_id">Person</label><br /><select id="staff_user_id" name="staff_user_id" style={tap}>{staff.filter((s) => !s.deleted_at && s.id !== session.sub).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></p>
-            <p><label htmlFor="grant_role">Role</label><br /><select id="grant_role" name="role" style={tap}>{STAFF_ROLES.map((c) => <option key={c} value={c}>{c}</option>)}</select></p>
-            <Button>Request</Button>
-          </form>
+          <MarginHeading>Invite someone</MarginHeading>
+          <MarginRow columnClassName="pb-3">
+            <form method="post" action="/staff/users/action" className="flex max-w-[420px] flex-col gap-3.5">
+              <input type="hidden" name="action" value="invite" />
+              <Input type="email" name="email" label="College email address" autoComplete="off" required />
+              <Input name="name" label="Name" autoComplete="off" required />
+              <SelectField name="role" label="Role">
+                {STAFF_ROLES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </SelectField>
+              <Button variant="primary" type="submit">
+                Invite
+              </Button>
+            </form>
+          </MarginRow>
+          <MarginHeading>Add a role to someone</MarginHeading>
+          <MarginRow columnClassName="pb-3">
+            <form method="post" action="/staff/users/action" className="flex max-w-[420px] flex-col gap-3.5">
+              <input type="hidden" name="action" value="grant" />
+              <SelectField name="staff_user_id" label="Person">
+                {staff
+                  .filter((s) => !s.deleted_at && s.id !== session.sub)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+              </SelectField>
+              <SelectField name="role" label="Role to add">
+                {STAFF_ROLES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </SelectField>
+              <Button variant="primary" type="submit">
+                Request
+              </Button>
+            </form>
+          </MarginRow>
         </>
       ) : null}
-      <p><a href="/staff">Back</a></p>
-      <LogOut />
-    </main>
+      <MarginRow columnClassName="pt-3">
+        <LogOut />
+      </MarginRow>
+    </StaffFrame>
   );
 }

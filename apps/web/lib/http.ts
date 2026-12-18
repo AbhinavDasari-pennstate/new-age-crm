@@ -19,3 +19,11 @@ export function replaceCookie(header: string | null, name: string, value: string
 
 // Only a path on this site may come back from a query string.
 export const safePath = (p: string | null | undefined, fallback: string): string => (p && /^\/[A-Za-z0-9/_-]*$/.test(p) ? p : fallback);
+
+// A path with a query string, leaving out what is empty. The language is only written when it is not English.
+export function withQuery(path: string, q: Record<string, string | number | undefined>): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== "" && !(k === "lang" && v === "en")) p.set(k, String(v));
+  const s = p.toString();
+  return s ? `${path}?${s}` : path;
+}

@@ -20,7 +20,7 @@ describe("POST /api/v1/auth/otp/verify", () => {
   it("signs the person in with a signed, http-only, same-site cookie after a right code", async () => {
     const f = fakeFetch({ svc_otp_verify_status: { json: { locked: false } }, "/auth/v1/verify": { json: session }, svc_otp_record_verify: { json: { locked: false } } });
     vi.stubGlobal("fetch", f.fetch);
-    const res = await POST(post({ code: "123 456" }, { cookie: cookie() }));
+    const res = await POST(post({ code: "123 456", lang: "hi" }, { cookie: cookie() }));
     expect(res.headers.get("location")).toBe("https://app.test/account");
     const set = res.headers.getSetCookie().find((c) => c.startsWith("na_session=")) ?? "";
     expect(set).toMatch(/HttpOnly/i);
@@ -28,7 +28,7 @@ describe("POST /api/v1/auth/otp/verify", () => {
     expect(set).toMatch(/Secure/i);
     expect(JSON.parse(f.calls[1]?.body ?? "{}")).toEqual({ type: "sms", phone: "+919876543210", token: "123456" });
     const sealed = /na_session=([^;]+)/.exec(set)?.[1] ?? "";
-    expect(JSON.parse(Buffer.from(sealed.split(".")[0] ?? "", "base64url").toString())).toMatchObject({ kind: "applicant", sub: "u1", refreshToken: "r1" });
+    expect(JSON.parse(Buffer.from(sealed.split(".")[0] ?? "", "base64url").toString())).toMatchObject({ kind: "applicant", sub: "u1", refreshToken: "r1", lang: "hi" });
   });
 
   it("answers a wrong code with the same sentence and counts it, no cookie", async () => {
@@ -43,8 +43,8 @@ describe("POST /api/v1/auth/otp/verify", () => {
   it("does not even try the code once the number is locked", async () => {
     const f = fakeFetch({ svc_otp_verify_status: { json: { locked: true, retry_after_seconds: 1500 } } });
     vi.stubGlobal("fetch", f.fetch);
-    const res = await POST(post({ code: "123456" }, { cookie: cookie() }));
-    expect(res.headers.get("location")).toBe("https://app.test/sign-in/verify?error=locked&wait=1500");
+    const res = await POST(post({ code: "123456", lang: "hi" }, { cookie: cookie() }));
+    expect(res.headers.get("location")).toBe("https://app.test/sign-in/verify?error=locked&wait=1500&lang=hi");
     expect(f.calls.length).toBe(1);
   });
 

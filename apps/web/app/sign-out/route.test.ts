@@ -5,7 +5,7 @@ import { ENV, fakeFetch } from "../../lib/test-support";
 import { POST } from "./route";
 
 const now = () => Math.floor(Date.now() / 1000);
-const cookie = (kind: "staff" | "applicant", lastActive: number) => `na_session=${sealSession({ kind, sub: "u1", accessToken: "AT", refreshToken: "RT", accessExp: now() + 3000, issuedAt: now() - 60, lastActive }, ENV.SESSION_SECRET ?? "")}`;
+const cookie = (kind: "staff" | "applicant", lastActive: number, lang?: "hi") => `na_session=${sealSession({ kind, sub: "u1", accessToken: "AT", refreshToken: "RT", accessExp: now() + 3000, issuedAt: now() - 60, lastActive, ...(lang ? { lang } : {}) }, ENV.SESSION_SECRET ?? "")}`;
 const post = (headers: Record<string, string>) => new NextRequest("https://app.test/sign-out", { method: "POST", headers: { origin: "https://app.test", ...headers } });
 
 beforeEach(() => { for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v); });
@@ -21,6 +21,7 @@ describe("POST /sign-out", () => {
     expect(res.headers.get("clear-site-data")).toBe('"cache", "storage"');
     expect(f.calls[0]?.headers.authorization).toBe("Bearer AT");
     expect((await POST(post({ cookie: cookie("applicant", now() - 5) }))).headers.get("location")).toBe("https://app.test/sign-in?error=signed_out");
+    expect((await POST(post({ cookie: cookie("applicant", now() - 5, "hi") }))).headers.get("location")).toBe("https://app.test/sign-in?error=signed_out&lang=hi");
   });
   it("still signs out a session that had run out, and one that was never there", async () => {
     const f = fakeFetch({ "/auth/v1/logout": { status: 401, json: {} } });

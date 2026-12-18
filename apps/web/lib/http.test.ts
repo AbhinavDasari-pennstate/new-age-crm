@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { replaceCookie, safePath, sameOrigin } from "./http";
+import { replaceCookie, safePath, sameOrigin, withQuery } from "./http";
 
 const h = (o: Record<string, string>) => new Headers(o);
 
@@ -29,5 +29,13 @@ describe("safePath", () => {
   it("keeps a path on this site and drops anything else", () => {
     expect(safePath("/staff/users", "/")).toBe("/staff/users");
     for (const bad of ["//evil.test", "https://evil.test", "/\\evil", "javascript:1", "", null, undefined]) expect(safePath(bad, "/x")).toBe("/x");
+  });
+});
+
+describe("withQuery", () => {
+  it("writes what is set, leaves out what is empty, and writes the language only when it is not English", () => {
+    expect(withQuery("/sign-in", { error: "locked", wait: 30, lang: "hi", by: "email" })).toBe("/sign-in?error=locked&wait=30&lang=hi&by=email");
+    expect(withQuery("/sign-in", { error: undefined, wait: undefined, lang: "en", by: "" })).toBe("/sign-in");
+    expect(withQuery("/x", { error: "a b&c" })).toBe("/x?error=a+b%26c");
   });
 });
