@@ -1,0 +1,48 @@
+import { decodeClaims, GoTrue, openSession, rpc, sealSession, sessionPolicy, type Session, type SessionData, type SessionKind } from "@newage/core/auth";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import type { NextResponse } from "next/server";
+import { baseConfig, type BaseConfig } from "./config";
+
+export const SESSION_COOKIE = "na_session";
+export const PKCE_COOKIE = "na_pkce";
+export const OTP_COOKIE = "na_otp";
+
+export const nowSeconds = (): number => Math.floor(Date.now() / 1000);
+
+export const gotrue = (cfg: BaseConfig = baseConfig()): GoTrue => new GoTrue({ baseUrl: cfg.supabaseUrl, anonKey: cfg.anonKey });
+
+export function newSessionData(kind: SessionKind, s: Session, now: number, keep?: { issuedAt: number }): SessionData {
+  const claims = decodeClaims(s.accessToken);
+  return { kind, sub: s.userId, accessToken: s.accessToken, refreshToken: s.refreshToken, accessExp: claims.exp ?? now + s.expiresIn, issuedAt: keep?.issuedAt ?? now, lastActive: now };
+}
+
+const cookieBase = (cfg: BaseConfig) => ({ httpOnly: true, secure: cfg.secureCookies, sameSite: "lax" as const, path: "/" });
+
+export function setSession(res: NextResponse, data: SessionData, cfg: BaseConfig = baseConfig()): void {
+  res.cookies.set(SESSION_COOKIE, sealSession(data, cfg.sessionSecret), { ...cookieBase(cfg), maxAge: sessionPolicy[data.kind].absoluteSeconds });
+}
+
+export function clearSession(res: NextResponse, cfg: BaseConfig = baseConfig()): void {
+  res.cookies.set(SESSION_COOKIE, "", { ...cookieBase(cfg), maxAge: 0 });
+}
+
+export function setShortCookie(res: NextResponse, name: string, value: string, seconds: number, path: string, cfg: BaseConfig = baseConfig()): void {
+  res.cookies.set(name, value, { ...cookieBase(cfg), path, maxAge: seconds });
+}
+
+// The signed-in session for a page or handler, or a redirect to the right sign-in. proxy.ts has already checked
+// the clocks and refreshed the tokens; this reads what it left.
+export async function requireSession(kind: SessionKind): Promise<SessionData> {
+  const cfg = baseConfig();
+  const jar = await cookies();
+  const raw = jar.get(SESSION_COOKIE)?.value;
+  const r = raw ? openSession(raw, cfg.sessionSecret, nowSeconds()) : null;
+  if (!r?.ok || r.session.kind !== kind) redirect(kind === "staff" ? "/staff/sign-in" : "/sign-in");
+  return r.session;
+}
+
+export const aalOf = (s: SessionData): string => decodeClaims(s.accessToken).aal ?? "aal1";
+
+export const api = <T = unknown>(s: SessionData, name: string, args: Record<string, unknown> = {}, cfg: BaseConfig = baseConfig()): Promise<T> =>
+  rpc<T>({ baseUrl: cfg.supabaseUrl, apiKey: cfg.anonKey, token: s.accessToken }, name, args);

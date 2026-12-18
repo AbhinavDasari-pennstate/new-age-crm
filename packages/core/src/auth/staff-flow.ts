@@ -17,4 +17,5 @@ const MESSAGES: Record<string, string> = {
   access_closed: "This account no longer has access. Ask your administrator.",
   not_signed_in: "Sign in first.",
 };
+export const staffClaimCodes: readonly string[] = Object.keys(MESSAGES);
 export const staffClaimMessage = (code: string): string => MESSAGES[code] ?? "Sign-in did not complete. Try again, or ask your administrator.";
