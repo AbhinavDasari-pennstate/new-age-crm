@@ -41,14 +41,14 @@ create table app.membership_grants (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   created_by uuid,
-  check (target_staff_user_id is not null or target_email is not null),
-  check (target_email is null or target_email = lower(btrim(target_email))),
+  constraint membership_grants_has_target check (target_staff_user_id is not null or target_email is not null),
+  constraint membership_grants_email_clean check (target_email is null or target_email = lower(btrim(target_email))),
   -- no one asks for a role for themselves
-  check (target_staff_user_id is distinct from requested_by),
+  constraint membership_grants_not_self check (target_staff_user_id is distinct from requested_by),
   -- the approver is a third person: not the requester and not the person who receives the role
-  check (not second_approval_required or approved_by is null or (approved_by <> requested_by and approved_by is distinct from target_staff_user_id)),
+  constraint membership_grants_third_approver check (not second_approval_required or approved_by is null or (approved_by <> requested_by and approved_by is distinct from target_staff_user_id)),
   -- a grant that needs a second approver is not approved or applied without one
-  check (not second_approval_required or status not in ('approved', 'applied') or approved_by is not null)
+  constraint membership_grants_approver_present check (not second_approval_required or status not in ('approved', 'applied') or approved_by is not null)
 );
 
 create index membership_grants_tenant_idx on app.membership_grants (tenant_id);
@@ -181,10 +181,11 @@ alter policy memberships_insert on app.memberships
     and staff_user_id <> app.uid()
     and app.second_approval_ok(id, role_id, staff_user_id)
   );
+-- Ending a membership never needs an approver, so a director who leaves can be revoked by one administrator.
 alter policy memberships_update on app.memberships
   using (tenant_id = app.tenant_id() and app.mfa_ok() and app.can_wide('user.manage') and staff_user_id <> app.uid())
   with check (
     tenant_id = app.tenant_id() and app.mfa_ok() and app.can_wide('user.manage')
     and staff_user_id <> app.uid()
-    and app.second_approval_ok(id, role_id, staff_user_id)
+    and (revoked_at is not null or app.second_approval_ok(id, role_id, staff_user_id))
   );

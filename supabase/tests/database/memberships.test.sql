@@ -5,7 +5,7 @@
 --      second approver who is neither the requester nor the person who receives it.
 --   C. The grant record only moves forward and keeps what was asked for.
 begin;
-select plan(51);
+select plan(54);
 
 -- Run one statement as one caller (role, user, aal). A select returns its row count, a write the rows it
 -- touched, a refused statement 'error:<sqlstate>'. Nothing it does is kept.
@@ -159,6 +159,13 @@ update app.membership_grants set status = 'applied', applied_membership_id = '88
 select is(pg_temp.run('app_owner', '44444444-4444-4444-8444-000000000001', 'aal2', $$insert into app.memberships (tenant_id, staff_user_id, role_id) values ('11111111-1111-4111-8111-000000000001', '44444444-4444-4444-8444-000000000004', (select id from app.roles where code = 'DIR'))$$), 'error:42501', 'an applied grant is spent: a second director membership for the same person needs a new approval');
 select is(pg_temp.run('app_owner', '44444444-4444-4444-8444-000000000002', 'aal2', $$update app.memberships set revoked_at = now() where id = '88888888-8888-4888-8888-000000000021'$$), '1', 'the membership the grant produced can still be revoked by an administrator');
 select is(pg_temp.run('app_owner', '44444444-4444-4444-8444-000000000001', 'aal2', $$update app.memberships set valid_to = now() + interval '30 days' where id = '88888888-8888-4888-8888-000000000021'$$), '1', 'and edited, because the update names the same applied grant');
+
+-- The bootstrap director (no grant behind the membership) can be revoked by an administrator, not restored or edited.
+select is(pg_temp.run('app_owner', '44444444-4444-4444-8444-000000000001', 'aal2', $$update app.memberships set revoked_at = now() where id = '88888888-8888-4888-8888-000000000003'$$), '1', 'a director who leaves is revoked by one administrator, no approver needed');
+update app.memberships set revoked_at = now() where id = '88888888-8888-4888-8888-000000000003';
+select is(pg_temp.run('app_owner', '44444444-4444-4444-8444-000000000001', 'aal2', $$update app.memberships set revoked_at = null where id = '88888888-8888-4888-8888-000000000003'$$), 'error:42501', 'but a revoked director membership cannot be brought back without an approver');
+update app.memberships set revoked_at = null where id = '88888888-8888-4888-8888-000000000003';
+select is(pg_temp.run('app_owner', '44444444-4444-4444-8444-000000000001', 'aal2', $$update app.memberships set valid_to = now() + interval '1 year' where id = '88888888-8888-4888-8888-000000000003'$$), 'error:42501', 'nor can a live director membership be extended without an approver');
 
 -- The grant record itself.
 select is(pg_temp.run('app_owner', '44444444-4444-4444-8444-000000000001', 'aal2', $$insert into app.membership_grants (tenant_id, target_email, role_id, requested_by, status) values ('11111111-1111-4111-8111-000000000001', 'new@college.invalid', (select id from app.roles where code = 'CNS'), '44444444-4444-4444-8444-000000000001', 'approved')$$), '1', 'an administrator records a request in their own name');

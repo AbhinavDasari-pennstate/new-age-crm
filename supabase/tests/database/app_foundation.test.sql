@@ -2,7 +2,7 @@
 -- app with forced RLS under a role that cannot bypass it; no client role can touch app directly; the
 -- only exposed schema, api, holds functions and nothing else.
 begin;
-select plan(15);
+select plan(17);
 
 select is((select rolcanlogin or rolsuper or rolbypassrls from pg_roles where rolname = 'app_owner'), false, 'app_owner cannot log in, is no superuser and cannot bypass RLS');
 
@@ -73,8 +73,21 @@ select is_empty(
 );
 select is_empty(
   $$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname = 'api' and not has_function_privilege('authenticated', p.oid, 'execute') $$,
-  'authenticated can execute every api function'
+     where n.nspname = 'api' and p.proname not like 'svc\_%' and not has_function_privilege('authenticated', p.oid, 'execute') $$,
+  'authenticated can execute every api function except the svc_ ones'
+);
+-- The svc_ functions (OTP limits, R1-M5) are for the web server and the Send SMS hook, which hold the service
+-- key. No browser token reaches them.
+select is_empty(
+  $$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'api' and p.proname like 'svc\_%'
+       and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute')) $$,
+  'no browser role can execute an svc_ function'
+);
+select is_empty(
+  $$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'api' and p.proname like 'svc\_%' and not has_function_privilege('service_role', p.oid, 'execute') $$,
+  'service_role can execute every svc_ function'
 );
 select ok((select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'api') >= 2, 'schema api has its functions');
 
