@@ -80,7 +80,7 @@ export const cases: Case[] = [
     name: "fake secret",
     fixture: "ci/fixtures/bad/fake-secret",
     expect: /RuleID:\s+(aws-access-token|generic-api-key)/,
-    run: () => sh("gitleaks", ["dir", "ci/fixtures/bad/fake-secret", "--config", "ci/gitleaks-selftest.toml", "--redact", "--no-banner"]),
+    run: () => sh("gitleaks", ["dir", "ci/fixtures/bad/fake-secret", "--config", "ci/gitleaks-selftest.toml", "--redact", "--no-banner", "--verbose"]),
   },
   {
     job: "audit",
