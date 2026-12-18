@@ -63,7 +63,7 @@ const json = (res: ServerResponse, status: number, data: unknown): void => {
 const fail = (res: ServerResponse, status: number, code: string, message: string): void => json(res, status, { code, message });
 
 async function sendHook(phone: string, code: string): Promise<boolean> {
-  const raw = JSON.stringify({ user: { phone: phone.replace("+", "") }, sms: { otp: code } });
+  const raw = JSON.stringify({ user: { phone: phone.replace("+", "") }, sms: { otp: code, phone: phone.replace("+", "") } });
   const ts = Math.floor(Date.now() / 1000);
   const r = await fetch(`${APP}/api/v1/hooks/send-sms`, { method: "POST", body: raw, headers: { "webhook-id": `msg_${ts}`, "webhook-timestamp": String(ts), "webhook-signature": signWebhook(HOOK_SECRET, `msg_${ts}`, ts, raw) } });
   return r.ok;

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENV, fakeFetch } from "../../../../../lib/test-support";
 import { POST } from "./route";
 
-const body = JSON.stringify({ user: { phone: "919876543210" }, sms: { otp: "123456" } });
+const body = JSON.stringify({ user: { phone: "919876543210" }, sms: { otp: "123456", phone: "919876543210" } });
 const signed = (raw = body, ts = Math.floor(Date.now() / 1000)) =>
   new Request("https://app.test/api/v1/hooks/send-sms", { method: "POST", body: raw, headers: { "webhook-id": "msg_1", "webhook-timestamp": String(ts), "webhook-signature": signWebhook(ENV.SEND_SMS_HOOK_SECRET ?? "", "msg_1", ts, raw) } });
 
