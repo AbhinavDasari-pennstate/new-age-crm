@@ -1,0 +1,72 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { generateMatrix } from "./matrix";
+import { loadModel, type Op } from "./model";
+import { TEMPLATES, expectation, principals } from "./oracle";
+
+const model = loadModel(readFileSync(new URL("../../../../rbac.yaml", import.meta.url), "utf8"));
+const table = (name: string) => {
+  const t = model.tables.find((x) => x.name === name);
+  if (!t) throw new Error(`no table ${name}`);
+  return t;
+};
+const run = (label: string, tableName: string, op: Op) => {
+  const p = principals().find((x) => x.label === label);
+  if (!p) throw new Error(`no principal ${label}`);
+  return expectation(model, p, table(tableName), op).expected;
+};
+
+// These expectations are written by hand from the blueprint's access table (4.3), not computed from
+// rbac.yaml, so a wrong cell in the YAML or a bug in the oracle fails here before it reaches the database.
+describe("the oracle reads the blueprint correctly", () => {
+  it("scopes each role's lead list: own, team, everything, queue, aggregate only", () => {
+    expect(run("CNS_A aal2", "leads", "select")).toBe("L1,L4");
+    expect(run("CNS_B aal2", "leads", "select")).toBe("L3");
+    expect(run("TL_A aal2", "leads", "select")).toBe("L1,L2,L4,L6");
+    expect(run("TL_B aal2", "leads", "select")).toBe("L3,L5");
+    expect(run("TC aal2", "leads", "select")).toBe("L1,L5,L6"); // stage new, programme P1
+    expect(run("LDR aal2", "leads", "select")).toBe(""); // the leader sees aggregates, not rows
+    for (const who of ["DIR aal2", "ADM aal2", "DPO aal2"]) expect(run(who, "leads", "select")).toBe("L1,L2,L3,L4,L5,L6");
+  });
+
+  it("never lets anyone see the lead of the other tenant", () => {
+    for (const p of principals()) for (const t of ["leads", "lead_contact", "lead_sensitive"]) expect(run(p.label, t, "select").split(",")).not.toContain("LX");
+  });
+
+  it("gives applicants and guardians only the leads they may view", () => {
+    expect(run("APL", "leads", "select")).toBe("L1");
+    expect(run("GRD", "leads", "select")).toBe("L4");
+    expect(run("PAR_ADULT", "leads", "select")).toBe(""); // linked to an adult, but can_view is false
+    for (const who of ["NOBODY", "ANON", "STAFF_X aal2"]) expect(run(who, "leads", "select")).toBe("");
+  });
+
+  it("asks staff for aal2 on contact details and on every lead change, not on the masked list", () => {
+    expect(run("DIR aal1", "leads", "select")).toBe("L1,L2,L3,L4,L5,L6");
+    expect(run("DIR aal1", "lead_contact", "select")).toBe("");
+    expect(run("DIR aal2", "lead_contact", "select")).toBe("L1,L2,L3,L4,L5");
+    expect(run("DIR aal1", "leads", "insert")).toBe("denied");
+    expect(run("DIR aal2", "leads", "insert")).toBe("allowed");
+    expect(run("DIR aal1", "leads", "update")).toBe("rows:0");
+  });
+
+  it("keeps sensitive details to the director and the person they describe", () => {
+    expect(run("DIR aal2", "lead_sensitive", "select")).toBe("L1,L2,L3,L4,L5");
+    expect(run("CNS_A aal2", "lead_sensitive", "select")).toBe("");
+    expect(run("APL", "lead_sensitive", "select")).toBe("L1");
+  });
+});
+
+describe("the matrix covers the whole model", () => {
+  it("has a statement template for every table in rbac.yaml", () => {
+    for (const t of model.tables) expect(TEMPLATES[t.name], t.name).toBeDefined();
+  });
+
+  it("asserts every principal on every table and operation, and says how many", () => {
+    const m = generateMatrix(model);
+    expect(m.assertions).toBeGreaterThan(1000);
+    expect(m.sql).toContain(`select plan(${m.assertions});`);
+    expect(m.sql).toContain("rls_matrix_r1:");
+    const asserts = m.sql.split("\n").filter((l) => l.startsWith("select is(pg_temp.matrix_run("));
+    expect(asserts.length).toBe(m.assertions - 3);
+  });
+});

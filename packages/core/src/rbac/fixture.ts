@@ -1,0 +1,191 @@
+// The deterministic data the generated matrix runs against, and the principals it runs as.
+// The SQL here is the same for the pgTAP matrix and the PostgREST probe, so both check the
+// policies against one world: two colleges (tenants), two teams, seven leads and the people around them.
+
+export type TenantKey = "T1" | "T2";
+export type Raw = { raw: string };
+export type Val = string | number | boolean | null | Raw;
+export type Row = { label: string; id: string; tenant: TenantKey | null; cols: Record<string, Val> };
+
+// A v4-shaped uuid built from one hex digit and a counter, so ids are readable in a failing diff.
+export const uuid = (p: string, n: number): string => `${p.repeat(8)}-${p.repeat(4)}-4${p.repeat(3)}-8${p.repeat(3)}-${String(n).padStart(12, "0")}`;
+export const raw = (sql: string): Raw => ({ raw: sql });
+const arr = (ids: string[]): Raw => raw(ids.length === 0 ? "'{}'::uuid[]" : `array[${ids.map((i) => `'${i}'`).join(", ")}]::uuid[]`);
+const textArr = (xs: string[]): Raw => raw(xs.length === 0 ? "'{}'::text[]" : `array[${xs.map((x) => `'${x}'`).join(", ")}]::text[]`);
+
+export const TENANT: Record<TenantKey, string> = { T1: uuid("1", 1), T2: uuid("1", 2) };
+
+export const ID = {
+  teamA: uuid("2", 1), teamB: uuid("2", 2), teamX: uuid("2", 3), teamDisposable: uuid("2", 4),
+  p1: uuid("3", 1), p2: uuid("3", 2), pX: uuid("3", 3), pDisposable: uuid("3", 4),
+  campus1: uuid("c", 1), campusX: uuid("c", 2), campusDisposable: uuid("c", 3),
+  dept1: uuid("d", 1), deptX: uuid("d", 2), deptDisposable: uuid("d", 3),
+  intake1: uuid("e", 1), intakeX: uuid("e", 2), intakeDisposable: uuid("e", 3),
+  staff: {
+    DIR: uuid("4", 1), LDR: uuid("4", 2), ADM: uuid("4", 3), DPO: uuid("4", 4), TL_A: uuid("4", 5), TL_B: uuid("4", 6),
+    CNS_A: uuid("4", 7), CNS_B: uuid("4", 8), TC: uuid("4", 9), STAFF_X: uuid("4", 10), SPARE_STAFF: uuid("4", 11), STAFF_DISPOSABLE: uuid("4", 12), STAFF_BARE: uuid("4", 13),
+  },
+  holder: { APL: uuid("5", 1), GRD: uuid("5", 2), PAR_ADULT: uuid("5", 3), HOLDER_X: uuid("5", 4), SPARE_HOLDER: uuid("5", 5), NOBODY: uuid("6", 1) },
+  lead: { L1: uuid("7", 1), L2: uuid("7", 2), L3: uuid("7", 3), L4: uuid("7", 4), L5: uuid("7", 5), L6: uuid("7", 6), LX: uuid("7", 7) },
+};
+
+export type StaffKey = "DIR" | "LDR" | "ADM" | "DPO" | "TL_A" | "TL_B" | "CNS_A" | "CNS_B" | "TC" | "STAFF_X" | "STAFF_DISPOSABLE" | "STAFF_BARE";
+export type Membership = { label: string; id: string; staff: StaffKey; role: string; tenant: TenantKey; teamId: string | null; programmeIds: string[]; queueStages: string[] };
+
+export const MEMBERSHIPS: Membership[] = [
+  { label: "m:DIR", id: uuid("8", 1), staff: "DIR", role: "DIR", tenant: "T1", teamId: null, programmeIds: [], queueStages: [] },
+  { label: "m:LDR", id: uuid("8", 2), staff: "LDR", role: "LDR", tenant: "T1", teamId: null, programmeIds: [], queueStages: [] },
+  { label: "m:ADM", id: uuid("8", 3), staff: "ADM", role: "ADM", tenant: "T1", teamId: null, programmeIds: [], queueStages: [] },
+  { label: "m:DPO", id: uuid("8", 4), staff: "DPO", role: "DPO", tenant: "T1", teamId: null, programmeIds: [], queueStages: [] },
+  { label: "m:TL_A", id: uuid("8", 5), staff: "TL_A", role: "TL", tenant: "T1", teamId: ID.teamA, programmeIds: [], queueStages: [] },
+  { label: "m:TL_B", id: uuid("8", 6), staff: "TL_B", role: "TL", tenant: "T1", teamId: ID.teamB, programmeIds: [], queueStages: [] },
+  { label: "m:CNS_A", id: uuid("8", 7), staff: "CNS_A", role: "CNS", tenant: "T1", teamId: ID.teamA, programmeIds: [], queueStages: [] },
+  { label: "m:CNS_B", id: uuid("8", 8), staff: "CNS_B", role: "CNS", tenant: "T1", teamId: ID.teamB, programmeIds: [], queueStages: [] },
+  { label: "m:TC", id: uuid("8", 9), staff: "TC", role: "TC", tenant: "T1", teamId: ID.teamA, programmeIds: [ID.p1], queueStages: ["new"] },
+  { label: "m:STAFF_X", id: uuid("8", 10), staff: "STAFF_X", role: "DIR", tenant: "T2", teamId: null, programmeIds: [], queueStages: [] },
+  { label: "m:STAFF_DISPOSABLE", id: uuid("8", 11), staff: "STAFF_DISPOSABLE", role: "CNS", tenant: "T1", teamId: ID.teamA, programmeIds: [], queueStages: [] },
+];
+
+const STAFF_NAMES: Record<StaffKey, string> = {
+  DIR: "Dir Test", LDR: "Ldr Test", ADM: "Adm Test", DPO: "Dpo Test", TL_A: "Tl A Test", TL_B: "Tl B Test",
+  CNS_A: "Cns A Test", CNS_B: "Cns B Test", TC: "Tc Test", STAFF_X: "Staff X Test", STAFF_DISPOSABLE: "Disposable Staff", STAFF_BARE: "Staff Without Role",
+};
+const STAFF_TENANT = (k: StaffKey): TenantKey => (k === "STAFF_X" ? "T2" : "T1");
+
+export type Link = { label: string; id: string; holder: HolderKey; lead: keyof typeof ID.lead; relation: string; owner: boolean; canView: boolean; canPay: boolean; tenant: TenantKey };
+export type HolderKey = "APL" | "GRD" | "PAR_ADULT" | "HOLDER_X";
+export const HOLDERS: { key: HolderKey; kind: "self" | "parent"; tenant: TenantKey }[] = [
+  { key: "APL", kind: "self", tenant: "T1" },
+  { key: "GRD", kind: "parent", tenant: "T1" },
+  { key: "PAR_ADULT", kind: "parent", tenant: "T1" },
+  { key: "HOLDER_X", kind: "self", tenant: "T2" },
+];
+export const LINKS: Link[] = [
+  { label: "link:APL:L1", id: uuid("9", 1), holder: "APL", lead: "L1", relation: "self", owner: true, canView: true, canPay: true, tenant: "T1" },
+  { label: "link:GRD:L4", id: uuid("9", 2), holder: "GRD", lead: "L4", relation: "parent", owner: true, canView: true, canPay: true, tenant: "T1" },
+  { label: "link:PAR_ADULT:L1", id: uuid("9", 3), holder: "PAR_ADULT", lead: "L1", relation: "parent", owner: false, canView: false, canPay: true, tenant: "T1" },
+  { label: "link:HOLDER_X:LX", id: uuid("9", 4), holder: "HOLDER_X", lead: "LX", relation: "self", owner: true, canView: true, canPay: true, tenant: "T2" },
+];
+
+export type LeadKey = keyof typeof ID.lead;
+export type LeadFx = { key: LeadKey; tenant: TenantKey; owner: StaffKey | null; teamId: string | null; stage: string; programmeIds: string[]; dob: string | null; hasContact: boolean };
+export const LEADS: LeadFx[] = [
+  { key: "L1", tenant: "T1", owner: "CNS_A", teamId: ID.teamA, stage: "new", programmeIds: [ID.p1], dob: "2000-01-01", hasContact: true },
+  { key: "L2", tenant: "T1", owner: "TL_A", teamId: ID.teamA, stage: "contacted", programmeIds: [ID.p1], dob: "2001-02-02", hasContact: true },
+  { key: "L3", tenant: "T1", owner: "CNS_B", teamId: ID.teamB, stage: "new", programmeIds: [ID.p2], dob: "2002-03-03", hasContact: true },
+  { key: "L4", tenant: "T1", owner: "CNS_A", teamId: ID.teamA, stage: "new", programmeIds: [ID.p2], dob: "2012-05-05", hasContact: true },
+  { key: "L5", tenant: "T1", owner: "TL_B", teamId: ID.teamB, stage: "new", programmeIds: [ID.p1], dob: "2003-04-04", hasContact: true },
+  { key: "L6", tenant: "T1", owner: null, teamId: ID.teamA, stage: "new", programmeIds: [ID.p1, ID.p2], dob: "2004-06-06", hasContact: false },
+  { key: "LX", tenant: "T2", owner: "STAFF_X", teamId: ID.teamX, stage: "new", programmeIds: [ID.pX], dob: "2000-07-07", hasContact: true },
+];
+
+// Every row of the fixture, by table. Parents come before children.
+export function fixtureRows(): Record<string, Row[]> {
+  const t = (k: TenantKey) => TENANT[k];
+  const rows: Record<string, Row[]> = {};
+  rows.tenants = [
+    { label: "T1", id: TENANT.T1, tenant: "T1", cols: { id: TENANT.T1, name: "College One" } },
+    { label: "T2", id: TENANT.T2, tenant: "T2", cols: { id: TENANT.T2, name: "College Two" } },
+  ];
+  const simple = (table: string, entries: [string, string, TenantKey, Record<string, Val>][]) => {
+    rows[table] = entries.map(([label, id, tenant, extra]) => ({ label, id, tenant, cols: { id, tenant_id: t(tenant), ...extra } }));
+  };
+  simple("campuses", [["C1", ID.campus1, "T1", { name: "Main Campus" }], ["CX", ID.campusX, "T2", { name: "Other Campus" }], ["C_DISPOSABLE", ID.campusDisposable, "T1", { name: "Disposable Campus" }]]);
+  simple("departments", [["D1", ID.dept1, "T1", { name: "Computing", campus_id: ID.campus1 }], ["DX", ID.deptX, "T2", { name: "Other Dept", campus_id: ID.campusX }], ["D_DISPOSABLE", ID.deptDisposable, "T1", { name: "Disposable Dept" }]]);
+  simple("programmes", [
+    ["P1", ID.p1, "T1", { name: "BSc Computing", level: "UG", department_id: ID.dept1 }],
+    ["P2", ID.p2, "T1", { name: "MSc Data", level: "PG", department_id: ID.dept1 }],
+    ["PX", ID.pX, "T2", { name: "Other Programme", level: "UG", department_id: ID.deptX }],
+    ["P_DISPOSABLE", ID.pDisposable, "T1", { name: "Disposable Programme", level: "UG" }],
+  ]);
+  simple("intakes", [["I1", ID.intake1, "T1", { academic_year: "2027-28" }], ["IX", ID.intakeX, "T2", { academic_year: "2027-28" }], ["I_DISPOSABLE", ID.intakeDisposable, "T1", { academic_year: "2099-00" }]]);
+  simple("teams", [
+    ["TeamA", ID.teamA, "T1", { name: "Team A", programme_ids: arr([ID.p1]) }],
+    ["TeamB", ID.teamB, "T1", { name: "Team B", programme_ids: arr([ID.p2]) }],
+    ["TeamX", ID.teamX, "T2", { name: "Team X", programme_ids: arr([ID.pX]) }],
+    ["TeamDisposable", ID.teamDisposable, "T1", { name: "Disposable Team" }],
+  ]);
+  rows.staff_users = (Object.keys(STAFF_NAMES) as StaffKey[]).map((k) => ({
+    label: k, id: ID.staff[k], tenant: STAFF_TENANT(k),
+    cols: { id: ID.staff[k], tenant_id: t(STAFF_TENANT(k)), name: STAFF_NAMES[k], work_email: `${k.toLowerCase()}@college.invalid`, status: "active" },
+  }));
+  rows.memberships = MEMBERSHIPS.map((m) => ({
+    label: m.label, id: m.id, tenant: m.tenant,
+    cols: {
+      id: m.id, tenant_id: t(m.tenant), staff_user_id: ID.staff[m.staff], role_id: raw(`(select id from app.roles where code = '${m.role}')`),
+      team_id: m.teamId, programme_ids: arr(m.programmeIds), queue_stages: textArr(m.queueStages),
+    },
+  }));
+  rows.account_holders = HOLDERS.map((h) => ({
+    label: h.key, id: ID.holder[h.key], tenant: h.tenant, cols: { id: ID.holder[h.key], tenant_id: t(h.tenant), name: `${h.key} Test`, kind: h.kind },
+  }));
+  rows.leads = LEADS.map((l, i) => ({
+    label: l.key, id: ID.lead[l.key], tenant: l.tenant,
+    cols: {
+      id: ID.lead[l.key], tenant_id: t(l.tenant), enquiry_ref: `NA-27-00000${i + 1}`, first_name: `First${l.key}`, last_name: `Last${l.key}`,
+      phone_masked: `98xxxxxx0${i + 1}`, email_masked: `f***@g***.com`, stage: l.stage, owner_id: l.owner ? ID.staff[l.owner] : null,
+      team_id: l.teamId, interested_programme_ids: arr(l.programmeIds), dob_declared: l.dob,
+    },
+  }));
+  rows.lead_contact = LEADS.filter((l) => l.hasContact).map((l) => ({
+    label: l.key, id: ID.lead[l.key], tenant: l.tenant,
+    cols: { lead_id: ID.lead[l.key], tenant_id: t(l.tenant), phone_enc: raw("decode('0102', 'hex')"), email_enc: raw("decode('0304', 'hex')") },
+  }));
+  rows.lead_sensitive = LEADS.filter((l) => l.hasContact).map((l) => ({
+    label: l.key, id: ID.lead[l.key], tenant: l.tenant,
+    cols: { lead_id: ID.lead[l.key], tenant_id: t(l.tenant), category_declared: "general", pwd_flag: false, family_income_band: "band-2" },
+  }));
+  rows.account_profile_links = LINKS.map((k) => ({
+    label: k.label, id: k.id, tenant: k.tenant,
+    cols: {
+      id: k.id, tenant_id: t(k.tenant), account_holder_id: ID.holder[k.holder], lead_id: ID.lead[k.lead], relation: k.relation,
+      owner: k.owner, can_view: k.canView, can_pay: k.canPay, consent_giver: k.owner,
+    },
+  }));
+  return rows;
+}
+
+export const INSERT_ORDER = ["tenants", "campuses", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links"];
+
+const lit = (v: Val): string => {
+  if (v === null) return "null";
+  if (typeof v === "object") return v.raw;
+  if (typeof v === "number") return String(v);
+  if (typeof v === "boolean") return v ? "true" : "false";
+  return `'${v.replace(/'/g, "''")}'`;
+};
+
+// Names for every fixture id, so a failing assertion prints L1,L4 instead of two uuids.
+export function namedIds(): [string, string][] {
+  const out: [string, string][] = [];
+  for (const rs of Object.values(fixtureRows())) for (const r of rs) out.push([r.id, r.label]);
+  // lead_contact and lead_sensitive reuse the lead id, which already carries the label.
+  const seen = new Set<string>();
+  return out.filter(([id]) => (seen.has(id) ? false : (seen.add(id), true)));
+}
+
+// The SQL that builds the fixture. It runs as the migration role (which bypasses RLS) and is
+// safe to run twice against an empty database only once; the matrix wraps it in a transaction.
+export function fixtureSql(): string {
+  const lines: string[] = [];
+  const authUsers: [string, string][] = [
+    ...(Object.entries(ID.staff) as [string, string][]).map(([k, id]): [string, string] => [id, k.toLowerCase()]),
+    ...(Object.entries(ID.holder) as [string, string][]).map(([k, id]): [string, string] => [id, k.toLowerCase()]),
+  ];
+  lines.push("insert into auth.users (id, email) values");
+  lines.push(authUsers.map(([id, name]) => `  ('${id}', '${name}@matrix.invalid')`).join(",\n") + ";");
+  lines.push("");
+  const rows = fixtureRows();
+  for (const table of INSERT_ORDER) {
+    const rs = rows[table] as Row[];
+    const columns = [...new Set(rs.flatMap((r) => Object.keys(r.cols)))];
+    lines.push(`insert into app.${table} (${columns.join(", ")}) values`);
+    // A column a row does not name takes the column default, so rows of one table can differ.
+    lines.push(rs.map((r) => `  (${columns.map((c) => (c in r.cols ? lit(r.cols[c] as Val) : "default")).join(", ")})`).join(",\n") + ";");
+    lines.push("");
+    if (table === "tenants") {
+      lines.push(`insert into app.settings (singleton, tenant_id) values (true, '${TENANT.T1}') on conflict (singleton) do update set tenant_id = excluded.tenant_id;`, "");
+    }
+  }
+  return lines.join("\n");
+}
