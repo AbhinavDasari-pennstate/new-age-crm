@@ -69,7 +69,21 @@ export function openSession(cookie: string, secret: string, nowSeconds: number):
 // Activity moves the idle clock only. The absolute clock never slides.
 export const touchSession = (s: SessionData, nowSeconds: number): SessionData => ({ ...s, lastActive: nowSeconds });
 
-export type TokenClaims = { aal?: string; exp?: number; sub?: string; email?: string; amr?: { method?: string }[] };
+export type TokenClaims = {
+  aal?: string;
+  exp?: number;
+  sub?: string;
+  email?: string;
+  amr?: { method?: string }[];
+  // Supabase Auth names how the person signed in: "google" or "azure" for college SSO, "email" or "phone" for a one-time code.
+  app_metadata?: { provider?: string; providers?: string[] };
+};
+
+/** The SSO providers a staff session may come from. The applicant one-time code is not one of them (R1-M4 follow-up 15). */
+export const STAFF_SSO_PROVIDERS = ["google", "azure"] as const;
+
+/** True when this token came from college SSO. A staff-only page checks this and the session kind, not just a valid session. */
+export const isStaffSso = (c: TokenClaims): boolean => (STAFF_SSO_PROVIDERS as readonly string[]).includes(c.app_metadata?.provider ?? "");
 
 // Reads a token's claims WITHOUT checking its signature. Only for choosing what to show: every decision about
 // data is made by the database from the token it verifies itself.
