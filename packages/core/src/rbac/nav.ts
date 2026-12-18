@@ -13,6 +13,9 @@ export function generateNav(model: Model): string {
     out.push(`  ${n.id}: { id: ${q(n.id)}, label: ${q(n.label)}, permission: ${n.permission === null ? "null" : q(n.permission)} },`);
   }
   out.push("};", "");
+  out.push("export const roleNames: Record<string, string> = {");
+  for (const r of model.roles) out.push(`  ${r.code}: ${q(r.name)},`);
+  out.push("};", "");
   out.push("export const navByRole: Record<string, RoleNav> = {");
   for (const [role, nav] of Object.entries(model.nav)) {
     out.push(`  ${role}: {`);

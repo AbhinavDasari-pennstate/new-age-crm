@@ -71,6 +71,10 @@ describe("generateNav", () => {
     expect(ts).toContain('{ id: "leads", label: "Leads", permission: "lead.read" }');
     expect(ts).toContain('{ id: "help", label: "Help", permission: null }');
   });
+  it("names every role as rbac.yaml does, so a screen shows the name and keeps the code as the value", () => {
+    expect(ts).toContain("export const roleNames: Record<string, string> = {");
+    for (const r of model.roles) expect(ts).toContain(`  ${r.code}: ${JSON.stringify(r.name)},`);
+  });
   it("has no em or en dash", () => {
     expect(ts).not.toMatch(/[\u2013\u2014]/);
   });

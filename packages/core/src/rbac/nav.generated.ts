@@ -24,6 +24,18 @@ export const navItems: Record<string, NavItem> = {
   help: { id: "help", label: "Help", permission: null },
 };
 
+export const roleNames: Record<string, string> = {
+  DIR: "Director of Admissions",
+  LDR: "Leadership viewer",
+  ADM: "CRM Administrator",
+  DPO: "Data Protection and Grievance Officer",
+  TL: "Counselling Team Lead",
+  CNS: "Admissions Counsellor",
+  TC: "Tele-caller",
+  APL: "Applicant",
+  GRD: "Parent or Guardian",
+};
+
 export const navByRole: Record<string, RoleNav> = {
   DIR: {
     home: "overview",
