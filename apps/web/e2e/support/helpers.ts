@@ -17,12 +17,19 @@ export async function expectAccessible(page: Page): Promise<void> {
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, "page scrolls sideways").toBeLessThanOrEqual(0);
-  const small = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>("button, input:not([type=hidden]), select, a[href]")]
-      .filter((el) => el.getBoundingClientRect().height < 44 && !el.closest("p, li, td"))
-      .map((el) => `${el.tagName} ${el.textContent?.trim().slice(0, 20) ?? ""} ${Math.round(el.getBoundingClientRect().height)}px`),
-  );
-  expect(small, "controls under 44 px").toEqual([]);
+  const small = await page.evaluate(() => {
+    const found: string[] = [];
+    for (const el of document.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea")) {
+      const own = el.getBoundingClientRect();
+      // Skip what is not rendered, and the skip link, which is a 1px clip until focused.
+      if (own.width <= 1 || own.height <= 1) continue;
+      // A text field's target is its visible box, which may be a wrapper around the input.
+      const box = el.tagName === "INPUT" ? (el.closest("label, div") ?? el).getBoundingClientRect() : own;
+      if (box.width < 44 || box.height < 44) found.push(`${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute("aria-label") || el.getAttribute("name") || "").trim().slice(0, 30)}" ${Math.round(box.width)}x${Math.round(box.height)}`);
+    }
+    return found;
+  });
+  expect(small, "tap targets under 44px").toEqual([]);
 }
 
 export async function signInAsStaff(page: Page, account = "admin@college.test", provider = "Google"): Promise<void> {

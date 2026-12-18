@@ -9,8 +9,8 @@ import { backendState, resetBackend } from "./support/helpers";
 const now = () => Math.floor(Date.now() / 1000);
 const token = (aal = "aal2") => `e2e.${Buffer.from(JSON.stringify({ sub: "00000000-0000-4000-8000-0000000000a1", aal, exp: now() + 3600 })).toString("base64url")}.sig`;
 
-async function setSession(context: BrowserContext, kind: "staff" | "applicant", ago: { issued: number; active: number }): Promise<void> {
-  const data: SessionData = { kind, sub: "00000000-0000-4000-8000-0000000000a1", accessToken: token(), refreshToken: "rt-1", accessExp: now() + 3600, issuedAt: now() - ago.issued, lastActive: now() - ago.active };
+async function setSession(context: BrowserContext, kind: "staff" | "applicant", ago: { issued: number; active: number }, lang?: "hi"): Promise<void> {
+  const data: SessionData = { kind, sub: "00000000-0000-4000-8000-0000000000a1", accessToken: token(), refreshToken: "rt-1", accessExp: now() + 3600, issuedAt: now() - ago.issued, lastActive: now() - ago.active, ...(lang ? { lang } : {}) };
   await context.addCookies([{ name: "na_session", value: sealSession(data, SESSION_SECRET), url: APP, httpOnly: true, sameSite: "Lax" }]);
 }
 const sessionCookie = async (context: BrowserContext) => (await context.cookies()).find((c) => c.name === "na_session");
@@ -44,6 +44,13 @@ test("an applicant session idle for 30 minutes and one past 7 days are both sign
   await page.goto("/account");
   await expect(page).toHaveURL(/\/sign-in\?expired=absolute$/);
   expect(await sessionCookie(context)).toBeUndefined();
+});
+
+test("an expired applicant session answers in the language the person chose", async ({ page, context }) => {
+  await setSession(context, "applicant", { issued: 3600, active: sessionPolicy.applicant.idleSeconds + 60 }, "hi");
+  await page.goto("/account");
+  await expect(page).toHaveURL(/\/sign-in\?expired=idle&lang=hi$/);
+  await expect(page.getByRole("status")).toContainText("कोई गतिविधि न होने");
 });
 
 test("a session just inside the idle limit stays signed in, and the visit moves the idle clock only", async ({ page, context }) => {

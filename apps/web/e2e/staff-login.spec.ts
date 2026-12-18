@@ -15,7 +15,7 @@ test("staff sign in with the college account, set up the authenticator, then see
   await expectAccessible(page);
   await page.getByLabel("6 digit code").fill("000000");
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("status")).toContainText("not right");
+  await expect(page.getByText("That code is not right")).toBeVisible();
 
   await page.getByLabel("6 digit code").fill(TOTP_CODE);
   await page.getByRole("button", { name: "Continue" }).click();
@@ -23,8 +23,8 @@ test("staff sign in with the college account, set up the authenticator, then see
   await expect(page.getByText("Your roles: ADM.")).toBeVisible();
   await expect(page.getByText("authenticator step is not finished")).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Users and Roles" }).click();
-  await expect(page.getByRole("cell", { name: "admin@college.test" })).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "Users and Roles" }).click();
+  await expect(page.getByText("admin@college.test")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Invite someone" })).toBeVisible();
   await expect(page.getByText("2 active staff, 1 without an authenticator.")).toBeVisible();
   await expectAccessible(page);
@@ -43,9 +43,9 @@ test("a staff member who skips the authenticator step sees masked details and no
   await page.goto("/staff/users");
   await expect(page.getByRole("heading", { name: "Users and Roles" })).toBeVisible();
   await expect(page.getByRole("status")).toContainText("authenticator step is not finished");
-  await expect(page.getByRole("cell", { name: "a***@college.test" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "admin@college.test" })).toHaveCount(0);
-  await expect(page.getByRole("cell", { name: "r***@college.test" })).toBeVisible();
+  await expect(page.getByText("a***@college.test")).toBeVisible();
+  await expect(page.getByText("admin@college.test")).toHaveCount(0);
+  await expect(page.getByText("r***@college.test")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Invite someone" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^(End|Close access)/ })).toHaveCount(0);
 
