@@ -1,0 +1,63 @@
+# Run once per AWS account and environment by an administrator signed in through SSO (never with an IAM user),
+# AFTER infra/bootstrap/github-deploy-role.yaml, which creates the GitHub OIDC provider this role trusts through.
+# It lets the live-checks workflow (.github/workflows/live-checks.yml), for one GitHub environment of this
+# repository and nothing else, READ the account's IAM users, CloudTrail and log group settings. It cannot change anything.
+# The live-checks workflow never assumes a deploy role: a deploy role can write, and an audit should not be able to.
+#   aws cloudformation deploy --stack-name newage-github-audit-production --template-file infra/bootstrap/github-audit-role.yaml \
+#     --capabilities CAPABILITY_NAMED_IAM --region ap-south-1 --parameter-overrides GitHubRepository=<owner>/<repo> GitHubEnvironment=production
+# Then set the AWS_AUDIT_ROLE_ARN variable of that GitHub environment (Settings, Environments, <environment>, Variables)
+# to the AuditRoleArn output. Do it in each environment you audit, with that environment's own role.
+# Not yet deployed: there is no AWS account.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: New Age GitHub Actions audit role (OIDC, one environment, read-only)
+
+Parameters:
+  GitHubRepository:
+    Type: String
+    AllowedPattern: "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    Description: owner/name of the repository
+  GitHubEnvironment:
+    Type: String
+    AllowedValues: [staging, production]
+    Description: The GitHub environment the live-checks workflow runs in (the workflow offers these two)
+
+Resources:
+  AuditRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub newage-github-audit-${GitHubEnvironment}
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepository}:environment:${GitHubEnvironment}
+      Policies:
+        - PolicyName: audit
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # One action per `aws` call in infra/src/live/account-checks.ts, and no more: infra/test/bootstrap.test.ts
+              # fails if the two drift. The edge cache check calls no AWS API (it fetches the CloudFront URL).
+              # These calls answer about the whole account, so they cannot be pinned to one resource: the trail bucket
+              # name is generated at deploy time, and DescribeTrails and ListUsers take no resource.
+              - Sid: ReadAccountAudit
+                Effect: Allow
+                Action:
+                  - iam:ListUsers
+                  - iam:GetAccountSummary
+                  - cloudtrail:DescribeTrails
+                  - cloudtrail:GetTrailStatus
+                  - s3:GetLifecycleConfiguration
+                  - logs:DescribeLogGroups
+                Resource: "*"
+
+Outputs:
+  AuditRoleArn:
+    Value: !GetAtt AuditRole.Arn
