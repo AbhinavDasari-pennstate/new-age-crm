@@ -42,10 +42,11 @@ describe("live-checks workflow", () => {
     }
   });
   it("leaves out every other live file, each of which needs an input or a role this workflow never has", () => {
-    // supabase-org: a Supabase token. break-glass-drill: a drill ticket and two log groups. bedrock-smoke: the staging
-    // worker's Bedrock permission, which a read-only audit role must not hold. A new live file lands here on purpose.
+    // audit-ship: write access to the audit bucket, to put and try to delete a locked object. supabase-org: a Supabase token.
+    // break-glass-drill: a drill ticket and two log groups. bedrock-smoke: the staging worker's Bedrock permission, which a
+    // read-only audit role must not hold. A new live file lands here on purpose.
     const byHand = readdirSync(liveDir).filter((f) => f.endsWith(".int.test.ts") && !run.includes(f)).sort();
-    expect(byHand).toEqual(["bedrock-smoke.int.test.ts", "break-glass-drill.int.test.ts", "supabase-org.int.test.ts"]);
+    expect(byHand).toEqual(["audit-ship.int.test.ts", "bedrock-smoke.int.test.ts", "break-glass-drill.int.test.ts", "supabase-org.int.test.ts"]);
   });
   it("stops with a plain message when a variable it needs is empty", () => {
     const check = steps.find((s) => typeof s.run === "string" && s.run.includes("AWS_AUDIT_ROLE_ARN") && s.run.includes("exit 1"));

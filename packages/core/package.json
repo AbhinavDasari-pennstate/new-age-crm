@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./seed": "./src/seed.ts",
-    "./rbac": "./src/rbac/index.ts"
+    "./rbac": "./src/rbac/index.ts",
+    "./audit": "./src/audit/index.ts",
+    "./crypto": "./src/crypto/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
