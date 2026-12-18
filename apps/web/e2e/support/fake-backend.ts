@@ -237,6 +237,11 @@ const server = createServer(async (req, res) => {
     if (path === "/__health") return json(res, 200, { ok: true });
     if (path === "/__test/advance") { skewMs += Number(url.searchParams.get("ms") ?? 0); return json(res, 200, { ok: true }); }
     if (path === "/__test/reset") { st = fresh(); return json(res, 200, { ok: true }); }
+    if (path === "/__test/new-notice") {
+      // The college publishes the next version of the notice (the same words, a new id), as the database does.
+      for (const n of [...st.notices]) st.notices.push({ ...n, id: n.id.replace(/.$/, "9"), version: n.version + 1 });
+      return json(res, 200, { ok: true });
+    }
     if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes });
     if (path === "/__test/seed-factor") {
       // A staff member who already set up an authenticator, so the next sign-in asks for the code only.

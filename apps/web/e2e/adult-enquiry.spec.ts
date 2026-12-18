@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { confirmWithCode, passAgeGate, recordRequests, sendDetails } from "./support/enquiry";
-import { backendState, expectAccessible, resetBackend } from "./support/helpers";
+import { backendState, expectAccessible, publishNewNotice, resetBackend } from "./support/helpers";
 
 test.beforeEach(resetBackend);
 test.beforeEach(async ({ page }, testInfo) => {
@@ -119,6 +119,22 @@ test("a form refused after the date keeps what was typed and does not ask for th
   await expect(page.getByLabel("Your state")).toHaveValue("Kerala");
   await expect(page.getByLabel("Contact me about my enquiry")).toBeChecked();
   expect(page.url()).not.toMatch(/Asha|12345|2000/);
+});
+
+test("when the notice changes before the code is confirmed, the form comes back with the details kept but no box ticked", async ({ page }) => {
+  await page.goto("/enquire");
+  await passAgeGate(page);
+  await sendDetails(page, { contact: "98765 43210", ticks: ["Contact me about my enquiry", "Send me updates by email"] });
+  await expect(page).toHaveURL(/\/enquire\/verify$/);
+  await publishNewNotice();
+  await confirmWithCode(page);
+
+  await expect(page).toHaveURL(/\/enquire\?error=notice_changed/);
+  expect((await backendState()).enquiries).toHaveLength(0);
+  // What was typed is kept, but a tick given under the old words is not carried over to the new ones.
+  await expect(page.getByLabel("First name")).toHaveValue("Asha");
+  await expect(page.getByLabel("Contact me about my enquiry")).not.toBeChecked();
+  await expect(page.getByLabel("Send me updates by email")).not.toBeChecked();
 });
 
 async function tabTo(page: Page, name: RegExp): Promise<void> {

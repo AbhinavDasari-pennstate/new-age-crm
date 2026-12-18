@@ -9,6 +9,10 @@ export const resetBackend = async (): Promise<void> => {
 export const advanceClock = async (ms: number): Promise<void> => {
   await fetch(`${FAKE}/__test/advance?ms=${ms}`);
 };
+// The college publishes a new version of the privacy notice while a person is part way through the enquiry.
+export const publishNewNotice = async (): Promise<void> => {
+  await fetch(`${FAKE}/__test/new-notice`);
+};
 export type BackendState = {
   outbox: { to: string; code: string }[]; sms: { to: string; senderId: string; templateId: string; text: string }[]; logouts: string[]; invites: unknown[]; factors: unknown[];
   enquiries: { userId: string; leadId: string; ref: string; firstName: string; dob: string; source: string; noticeId: string; bidx: string; programmeIds: string[] }[];

@@ -163,7 +163,7 @@ export default async function Enquire({ searchParams }: { searchParams: Search }
         <legend className="sr-only">{notice.body.title}</legend>
         {notice.body.purposes.map((p) => (
           <label key={p.purpose} className="flex min-h-11 items-start gap-3 py-2">
-            <input type="checkbox" name="purpose" value={p.purpose} required={p.required} defaultChecked={draft?.purposes.includes(p.purpose) ?? false} className="mt-0.5 size-6 flex-none accent-[var(--na-pri)]" />
+            <input type="checkbox" name="purpose" value={p.purpose} required={p.required} defaultChecked={draft?.noticeId === notice.id && draft.purposes.includes(p.purpose)} className="mt-0.5 size-6 flex-none accent-[var(--na-pri)]" />
             <span className="text-lead">
               <b className="font-semibold">{p.label}</b>
               {p.required ? <StatusText tone="muted"> ({c.needed})</StatusText> : null}
