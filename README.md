@@ -55,6 +55,7 @@ If the bundled Chromium is not installed, run Playwright with `PW_CHANNEL=chrome
 | `migration-lint` | `ci/src/lint-migrations.ts` | `view-without-security-invoker`, `matview-in-api`, `grant-on-leads`, `drop-column-without-two-step` |
 | `rbac-drift` | `pnpm rbac:check`: generated seed, matrix and nav equal what `rbac.yaml` generates | `rbac-drift` (a permission added to a copy of `rbac.yaml`, nothing regenerated) |
 | `postgrest-probe` | Every principal calls the local PostgREST with its own JWT; the run must match the matrix and run at least one test | `postgrest-probe` (a recorded run where a counsellor sees the other team's lead) |
+| `dump-scan` | The product's own encryption loads invented leads into a real database, the whole database is dumped, and `ci/scan-dump.sh` fails if any seeded phone or email is in the dump as text or as hex (and if it looked for none, or the dump has no `lead_contact` rows) | `plaintext-dump` |
 | `bundle-budget` | `ci/src/bundle-budget.ts` | `bundle-over-budget` |
 | `e2e` | Playwright smoke and axe | `axe-violation` |
 | `infra` | `pnpm infra:synth` plans two invented colleges with no AWS credentials, then `ci/src/lint-infra.ts` checks the templates | `infra-iam-user`, `infra-public-bucket`, `infra-short-retention`, `infra-wildcard-admin` |
@@ -98,6 +99,49 @@ The seed migration is rewritten in place until a deploy has applied it. After th
 **Reading a failed matrix assertion:** the name is `<principal>: <operation> <table>`, for example `CNS_A aal2: select leads`. `have` is what the database did, `want` is what `rbac.yaml` says. Principals and the test world are in `packages/core/src/rbac/fixture.ts` and `oracle.ts`.
 
 **Demo, once `supabase start` is running:** sign in as a counsellor (`rpc/list_leads` returns only their own leads) and as the team leader (returns the whole team); the counsellor never sees the other team's lead. `apps/worker/test/postgrest-probe.int.test.ts` does exactly this for every role.
+
+## Audit log, field encryption and reveal
+
+**What is recorded.** `app.audit_log` holds one row for every write to the 17 R1 tables (row triggers), and for every reveal, refused access, privileged read and shipment. A row names the actor, the table, the row id and the column names that changed, never the values. Its `ip` is the `X-Forwarded-For` chain as received, cut at 200 characters: proxies append to the right, so only the entries our own platform added (the right-most) can be believed, and anything to their left was written by the caller. The layer that reports a 401 or 403 passes on only the one entry its own proxy added (`trustedHops`, default 1). It is insert-only for every role, the migration role included (the triggers also fire under `session_replication_role = replica`), and each row carries the SHA-256 of its content and of the row before it, assigned under one lock so concurrent writers still form one chain.
+
+| `action` | Written when |
+|---|---|
+| `insert`, `update`, `delete` | any write to an R1 table, by a person, the anonymous role or a job (`system:<job>`) |
+| `reveal` | `api.reveal` returned ciphertext; the reason is on the row |
+| `access_denied` | a refused reveal (`not_permitted`, `mfa_required`, `no_access`, `reason_required`, `rate_limited`), a refused single-record read or export, or a 401 or 403 the layer in front of PostgREST answered (`api.log_access_denied`) |
+| `privileged_read` | a P3 single-record read (`api.get_lead_sensitive`), an export (`api.export_leads_masked`), or a service or break-glass read (`api.record_privileged_read`, service key only) |
+| `alert` | `reveal_limit` (a user hit 30 reveals in 24 hours), `access_denied_flood` (more than 20 a minute anonymous, 60 a person), `chain_broken` (the shipper found the chain does not verify) |
+| `audit_shipped` | one object reached the bucket (`api.audit_ship_commit`) |
+
+Alerts are rows in the log; nothing notifies anyone yet. Read the log with `api.list_audit` (needs `audit.view` and `aal2`). Check the chain with `select * from app.verify_audit_chain();` (it takes an anchor, the id and hash of a row shipped earlier, and then also catches a deleted tail), or in TypeScript with `verifyChain` from `@newage/core/audit`, which reproduces the database's hashes exactly (`packages/core/src/audit/fixtures/sql-batch.json` is a real batch from the database).
+
+**Contact data at rest.** Phone, email and alternate phone are encrypted in the app before they reach the database (`@newage/core/crypto`): AES-256-GCM with a fresh data key per batch, the data key wrapped by the college's KMS key (`alias/newage-<college>-<env>`, encryption context `college` and `purpose`), and the field name, lead id and college bound in as associated data, so a ciphertext copied to another lead or field does not open. The database stores `lead_contact.*_enc` (bytea) and, on `leads`, a blind index (`phone_bidx`, `email_bidx`: HMAC-SHA256 of the normalised value under a per-college key, so `+91 98100 12345`, `098100 12345` and `9810012345` index the same) and a masked copy (`98xxxxxx45`). `protectContact` produces all of it; `createKeyProvider` refuses the local test provider in staging and production.
+
+**Reveal.** `api.reveal(field, lead_id, reason)` returns ciphertext only, never plaintext. It refuses without `pii.reveal_with_reason`, without a second factor, without access to that lead, or with a reason under 8 characters; the 31st reveal in 24 hours is refused with an alert. Every outcome writes a row. The app decrypts with `revealContact`, so the plaintext exists only in the web or worker process that asked.
+
+**Daily shipping.** `shipAudit` (`@newage/core/audit`) takes the newest object in the Object Lock bucket as the tip, asks `api.audit_ship_batch` for rows after it (the database verifies the whole chain against that tip first, so deleting `audit_shipped` rows cannot hide a rewrite), verifies the batch again in TypeScript, uploads one JSONL object with a 365 day retention lock, and records it with `api.audit_ship_commit`. A broken chain ships nothing and writes a `chain_broken` alert. Each shipment writes its own `audit_shipped` row, so the next object starts with the previous shipment's row. `postgrestAuditSource` is the database side (service key), `s3ObjectLockStore` the bucket side. Nothing schedules the job yet.
+
+**Provisioning (needs AWS).** Per college and environment, `infra` creates the KMS key and the audit bucket (governance mode in staging, compliance in production). Create the blind index key once and keep the wrapped value as the secret `BLIND_INDEX_KEY_WRAPPED`:
+
+```
+aws kms generate-data-key --key-id alias/newage-<college>-<env> --key-spec AES_256 --encryption-context college=<college>,purpose=blind-index
+```
+
+Keep `CiphertextBlob` (base64) as the secret and discard `Plaintext`. Rotating this key means reindexing every lead.
+
+**Demo (local database):** sign in as the director at `aal2`, call `api.reveal('phone', <lead>, 'parent asked for a callback')`, decrypt the returned bytea with `revealContact`, read the `reveal` row through `api.list_audit`, then on a copy of the database disable the triggers, edit that row and run `select * from app.verify_audit_chain();`: it returns `ok = false` and the edited row's id.
+
+| Check | Proves |
+|---|---|
+| `supabase/tests/database/audit_chain.test.sql` | every write adds a row; no role can edit or delete one; editing a row fails verification |
+| `reveal.test.sql`, `access_denied.test.sql`, `audit_ship.test.sql` | the reveal rules and the 30 a day limit with its alert; each refusal, P3 read and export writes its one row; the shipper's batch and commit, and a tampered chain |
+| `packages/core/src/crypto/*.test.ts` | round trip, two encryptions differ, blind index equal across phone forms, binding to field and lead |
+| `packages/core/src/audit/*.test.ts` | the hash and chain in TypeScript equal the database's; shipping against an in-memory Object Lock store (no overwrite, no delete while retained) |
+| `ci/scan-dump.sh` (job `dump-scan`) | no seeded phone or email in a dump of the whole database |
+| `apps/worker/test/api-403.int.test.ts` | through PostgREST in the `postgrest-probe` job: a 403, a 401, a refused reveal each write one `access_denied` row; a P3 read and an export one `privileged_read` row |
+| `infra/test/live/audit-ship.int.test.ts` | by hand, needs AWS: the real bucket holds a locked object that cannot be deleted or overwritten |
+
+**Needs a live AWS account and is not exercised by any test here:** the KMS adapter (`awsKmsApi`) and the S3 adapter (`s3ObjectLockStore`), both written against injected SDK clients (`@aws-sdk/client-kms` and `@aws-sdk/client-s3` are not dependencies yet; adding them needs approval), the live Object Lock test, and the daily job's schedule.
 
 ## Sign-in (R1-M5)
 

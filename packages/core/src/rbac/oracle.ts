@@ -149,8 +149,9 @@ function visibleLeadIds(model: Model, p: Principal): Set<string> {
 // ---- the statements the matrix runs ---------------------------------------------------------
 
 export type Template = {
-  // select: ids come back as labels; count: only the number of rows (seeded definition tables)
-  selectMode: "ids" | "count";
+  // select: ids come back as labels; count: only the number of rows (seeded definition tables);
+  // any: only whether at least one row is visible (a log that grows with every write)
+  selectMode: "ids" | "count" | "any";
   selectSql: string;
   insertSql: string;
   insertRow: { tenant: TenantKey; cols: Record<string, Val> };
@@ -278,6 +279,12 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.lead_contact set updated_at = now()",
     deleteSql: `delete from app.lead_contact where lead_id = '${ID.lead.L1}'`, deleteRowId: ID.lead.L1,
   },
+  audit_log: {
+    selectMode: "any", selectSql: "select gen_random_uuid() from app.audit_log",
+    insertSql: `insert into app.audit_log (tenant_id, actor_kind, actor_id, action, prev_hash, hash) values ('${tid("T1")}', 'user', '${ID.staff.DIR}', 'insert', decode('00', 'hex'), decode('00', 'hex'))`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.audit_log set reason = 'x'",
+    deleteSql: "delete from app.audit_log where id = 1", deleteRowId: "",
+  },
   lead_sensitive: {
     selectMode: "ids", selectSql: "select lead_id from app.lead_sensitive",
     insertSql: `insert into app.lead_sensitive (lead_id, tenant_id, category_declared) values ('${ID.lead.L6}', '${tid("T1")}', 'general')`,
@@ -289,7 +296,7 @@ export const TEMPLATES: Record<string, Template> = {
 
 // ---- expectations ---------------------------------------------------------------------------
 
-export type Expectation = { mode: "ids" | "count" | "insert" | "rows"; sql: string; expected: string };
+export type Expectation = { mode: "ids" | "count" | "any" | "insert" | "rows"; sql: string; expected: string };
 
 function passingRows(model: Model, p: Principal, table: TableSpec, rule: Rule): Row[] {
   const rows = (fixtureRows()[table.name] ?? []) as Row[];
@@ -308,6 +315,11 @@ export function expectation(model: Model, p: Principal, table: TableSpec, op: Op
         const total = table.name === "roles" ? model.roles.length : table.name === "permissions" ? model.permissions.length : model.permissions.reduce((n, x) => n + Object.keys(x.grants).length, 0);
         const open = rulePasses(model, p, table, rule, { tenant: null, cols: {} }, () => leadIds);
         return { mode: "count", sql: tpl.selectSql, expected: String(open ? total : 0) };
+      }
+      if (tpl.selectMode === "any") {
+        // The log is written by every other test row, so its rows are not fixture rows: ask only whether the rule lets a caller of this tenant through.
+        const open = rulePasses(model, p, table, rule, { tenant: T1, cols: {} }, () => leadIds);
+        return { mode: "any", sql: tpl.selectSql, expected: open ? "some" : "none" };
       }
       const labels = passingRows(model, p, table, rule).map((r) => r.label);
       return { mode: "ids", sql: tpl.selectSql, expected: labels.sort(byCode).join(",") };

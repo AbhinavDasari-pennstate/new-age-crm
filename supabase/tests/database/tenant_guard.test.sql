@@ -2,7 +2,7 @@
 -- role, even when everything else about it matches the caller: same owner, same team, same programme,
 -- linked to the caller's own account. The tenant comes from the settings row, never from the token.
 begin;
-select plan(15);
+select plan(16);
 
 -- Rows of every table that carries a tenant_id, as seen by one caller, that are not in the home tenant.
 -- Returns 'none' or a list such as 'leads:1,lead_contact:1'.
@@ -141,9 +141,13 @@ select ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.reln
 select is(
   (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r'
-   and c.relname not in ('campuses', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'settings')),
+   and c.relname not in ('campuses', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'settings', 'audit_log')),
   null, 'every tenant table is covered by the fixture above'
 );
+
+-- The audit log carries a tenant_id too. The fixture's writes to the other college's rows wrote audit rows for it,
+-- so the leak check below has something to find if the policy were wrong.
+select ok((select count(*) from app.audit_log where tenant_id = '11111111-1111-4111-8111-000000000002') > 10, 'the audit log holds rows of the other tenant for the checks below to miss');
 
 -- Every role, one assertion each: nothing of the other tenant is visible anywhere.
 select is(pg_temp.leaks('44444444-4444-4444-8444-000000000001'), 'none', 'DIR sees no row of another tenant');

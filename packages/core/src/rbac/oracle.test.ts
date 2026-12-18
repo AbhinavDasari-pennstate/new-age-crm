@@ -87,6 +87,21 @@ describe("grants cannot be given to oneself, and the grant list is for administr
   });
 });
 
+describe("the audit log (blueprint 4.3 audit.view, 4.5 item 10)", () => {
+  it("is readable by the director, the administrator and the DPO at aal2, and by no one else", () => {
+    for (const who of ["DIR aal2", "ADM aal2", "DPO aal2"]) expect(run(who, "audit_log", "select")).toBe("some");
+    for (const who of ["DIR aal1", "ADM aal1", "DPO aal1", "LDR aal2", "TL_A aal2", "CNS_A aal2", "TC aal2", "APL", "GRD", "ANON", "STAFF_X aal2"]) expect(run(who, "audit_log", "select")).toBe("none");
+  });
+
+  it("is insert-only for the database and for no role: nobody writes, changes or deletes a row", () => {
+    for (const p of principals()) {
+      expect(run(p.label, "audit_log", "insert"), `${p.label} insert`).toBe("denied");
+      expect(run(p.label, "audit_log", "update"), `${p.label} update`).toBe("rows:0");
+      expect(run(p.label, "audit_log", "delete"), `${p.label} delete`).toBe("rows:0");
+    }
+  });
+});
+
 describe("the matrix covers the whole model", () => {
   it("has a statement template for every table in rbac.yaml", () => {
     for (const t of model.tables) expect(TEMPLATES[t.name], t.name).toBeDefined();

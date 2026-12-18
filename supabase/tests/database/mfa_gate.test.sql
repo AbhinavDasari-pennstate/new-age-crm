@@ -77,10 +77,12 @@ select is_empty(
   $$ select 1 from pg_proc p where p.oid = 'api.list_leads(integer,integer)'::regprocedure and pg_get_function_result(p.oid) ~* '(_enc|dob|income|category|pwd)' $$,
   'api.list_leads returns no contact or sensitive column'
 );
+-- R1-M4 added api.get_lead_sensitive, which reads the P3 record under the caller's policy and writes a privileged_read
+-- row (access_denied.test.sql checks that it does). Any other function reading either table fails here.
 select is_empty(
   $$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname = 'api' and p.prosrc ~* '(lead_contact|lead_sensitive)' $$,
-  'no api function reads lead_contact or lead_sensitive in R1'
+     where n.nspname = 'api' and (p.prosrc ~* 'lead_contact' or (p.prosrc ~* 'lead_sensitive' and p.proname <> 'get_lead_sensitive')) $$,
+  'no api function reads lead_contact, and only get_lead_sensitive reads lead_sensitive'
 );
 select is(pg_temp.run('authenticated', '44444444-4444-4444-8444-000000000001', 'aal1', 'select id from app.leads'), 'error:42501', 'the authenticated role cannot read an app table directly');
 

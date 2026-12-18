@@ -469,6 +469,14 @@ tables:
     insert: perm:lead.edit + mfa
     update: perm:lead.edit + mfa
     delete: none
+  # Append-only. Rows arrive only through the security definer writers (app.audit_event and the write triggers),
+  # never through a policy, so insert, update and delete are none for every role, ADM included.
+  audit_log:
+    class: P2
+    select: perm_wide:audit.view + mfa
+    insert: none
+    update: none
+    delete: none
 
 # Nav items. `permission` is the permission a role must hold to see the item; the generator
 # fails when a role lists an item whose permission it does not hold. R2 and later pages join with

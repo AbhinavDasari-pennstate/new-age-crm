@@ -68,13 +68,15 @@ select is_empty(
 );
 select is_empty(
   $$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname = 'api' and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('public', p.oid, 'execute')) $$,
-  'anon cannot execute any api function'
+     where n.nspname = 'api' and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('public', p.oid, 'execute'))
+       and p.proname <> 'log_access_denied' $$,
+  'anon cannot execute any api function but log_access_denied (a 401 has no session to report from)'
 );
 select is_empty(
   $$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname = 'api' and p.proname not like 'svc\_%' and not has_function_privilege('authenticated', p.oid, 'execute') $$,
-  'authenticated can execute every api function except the svc_ ones'
+     where n.nspname = 'api' and p.proname not like 'svc\_%' and not has_function_privilege('authenticated', p.oid, 'execute')
+       and p.proname not in ('record_privileged_read', 'audit_ship_batch', 'audit_ship_commit') $$,
+  'authenticated can execute every api function except the svc_ ones and the three audit functions that need the service key'
 );
 -- The svc_ functions (OTP limits, R1-M5) are for the web server and the Send SMS hook, which hold the service
 -- key. No browser token reaches them.
