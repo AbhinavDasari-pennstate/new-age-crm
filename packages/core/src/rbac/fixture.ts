@@ -28,7 +28,20 @@ export const ID = {
   holder: { APL: uuid("5", 1), GRD: uuid("5", 2), PAR_ADULT: uuid("5", 3), HOLDER_X: uuid("5", 4), SPARE_HOLDER: uuid("5", 5), NOBODY: uuid("6", 1) },
   lead: { L1: uuid("7", 1), L2: uuid("7", 2), L3: uuid("7", 3), L4: uuid("7", 4), L5: uuid("7", 5), L6: uuid("7", 6), LX: uuid("7", 7) },
   grant: { appliedDir: uuid("a", 1), inviteCns: uuid("a", 2), otherCollege: uuid("a", 3) },
+  notice: { n1: uuid("b", 1), nX: uuid("b", 2) },
+  consent: { c1: uuid("f", 1), c2: uuid("f", 2), c3: uuid("f", 3), cX: uuid("f", 4) },
 };
+
+// A valid notice body (the database refuses one without its fields and purposes), as a SQL literal.
+export const NOTICE_BODY = JSON.stringify({
+  title: "Notice", intro: "Why we ask", withdrawal: "Withdraw any time",
+  fields: [{ key: "name", label: "Name" }],
+  purposes: [
+    { purpose: "counselling_contact", label: "Counselling", detail: "We contact you about your enquiry", required: true },
+    { purpose: "marketing_email", label: "Email", detail: "News by email", required: false },
+  ],
+});
+export const NOTICE_BODY_SQL = `'${NOTICE_BODY.replace(/'/g, "''")}'::jsonb`;
 
 export type StaffKey = "DIR" | "LDR" | "ADM" | "DPO" | "TL_A" | "TL_B" | "CNS_A" | "CNS_B" | "TC" | "STAFF_X" | "STAFF_DISPOSABLE" | "STAFF_BARE";
 export type Membership = { label: string; id: string; staff: StaffKey; role: string; tenant: TenantKey; teamId: string | null; programmeIds: string[]; queueStages: string[] };
@@ -170,10 +183,27 @@ export function fixtureRows(): Record<string, Row[]> {
       owner: k.owner, can_view: k.canView, can_pay: k.canPay, consent_giver: k.owner,
     },
   }));
+  rows.consent_notices = [
+    { label: "N1", id: ID.notice.n1, tenant: "T1", cols: { id: ID.notice.n1, tenant_id: t("T1"), version: 1, language: "en", body: raw(NOTICE_BODY_SQL) } },
+    { label: "NX", id: ID.notice.nX, tenant: "T2", cols: { id: ID.notice.nX, tenant_id: t("T2"), version: 1, language: "en", body: raw(NOTICE_BODY_SQL) } },
+  ];
+  // One given consent on the owner's profile of L1, L2 and L4 (the parent's), and one in the other college.
+  const consent = (label: string, id: string, tenant: TenantKey, lead: LeadKey, notice: string, relation: string): Row => ({
+    label, id, tenant,
+    cols: {
+      id, tenant_id: t(tenant), lead_id: ID.lead[lead], purpose: "counselling_contact", given_at: raw("now()"), notice_id: notice, channel: "web_enquiry", given_by_relation: relation,
+    },
+  });
+  rows.consents = [
+    consent("c1", ID.consent.c1, "T1", "L1", ID.notice.n1, "self"),
+    consent("c2", ID.consent.c2, "T1", "L2", ID.notice.n1, "self"),
+    consent("c3", ID.consent.c3, "T1", "L4", ID.notice.n1, "parent"),
+    consent("cX", ID.consent.cX, "T2", "LX", ID.notice.nX, "self"),
+  ];
   return rows;
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links"];
+export const INSERT_ORDER = ["tenants", "campuses", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";
