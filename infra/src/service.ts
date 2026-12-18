@@ -88,7 +88,7 @@ export class CollegeService extends Construct {
     const webTask = new ecs.FargateTaskDefinition(this, "WebTask", { cpu: sizing.cpu, memoryLimitMiB: sizing.memory, executionRole: roles.execution, taskRole: roles.web });
     webTask.addContainer("web", {
       image,
-      command: ["node", "apps/web/server.js"],
+      command: ["node", "/app/web/apps/web/server.js"],
       portMappings: [{ containerPort: WEB_PORT }],
       environment: { ...environmentVars, PORT: String(WEB_PORT), HOSTNAME: "0.0.0.0" },
       secrets,

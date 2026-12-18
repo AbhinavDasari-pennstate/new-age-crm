@@ -1,0 +1,7 @@
+{
+  "app": "tsx src/bin.ts",
+  "output": "cdk.out",
+  "versionReporting": false,
+  "analyticsReporting": false,
+  "notices": false
+}

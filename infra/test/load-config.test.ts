@@ -36,9 +36,15 @@ describe("loadInfraConfig", () => {
     expect(cfg.deployments[0]).toMatchObject({ imageTag: "sha-abc1234", originVerifySecret: "x".repeat(40) });
   });
 
+  it("takes origin secrets from one JSON map as well", () => {
+    const dir = root({ "colleges/fake-one.json": college });
+    const cfg = loadInfraConfig({ IMAGE_TAG: "t", ORIGIN_VERIFY_SECRETS: JSON.stringify({ "fake-one": "y".repeat(40) }) }, dir);
+    expect(cfg.deployments[0]?.originVerifySecret).toBe("y".repeat(40));
+  });
+
   it("fails when a college's origin secret or the image tag is missing", () => {
     const dir = root({ "colleges/fake-one.json": college });
-    expect(() => loadInfraConfig({ IMAGE_TAG: "t" }, dir)).toThrow(/ORIGIN_VERIFY_SECRET_FAKE_ONE is not set/);
+    expect(() => loadInfraConfig({ IMAGE_TAG: "t" }, dir)).toThrow(/no origin secret/);
     expect(() => loadInfraConfig({ ORIGIN_VERIFY_SECRET_FAKE_ONE: "x".repeat(40) }, dir)).toThrow(/IMAGE_TAG/);
   });
 
