@@ -75,6 +75,14 @@ describe("POST /api/v1/enquiry/start", () => {
     expect(kept(res).raw).toBe("");
   });
 
+  it("never keeps a date that is not an adult's, even when something else on the form is wrong too", async () => {
+    const f = fakeFetch({});
+    vi.stubGlobal("fetch", f.fetch);
+    const res = await POST(post(form({ dob: "2012-01-01", first_name: "", identifier: "" })));
+    expect(res.headers.get("location")).toBe("https://app.test/enquire?error=not_adult");
+    expect(kept(res).raw).toBe("");
+  });
+
   it("sends a blank date back the same way", async () => {
     const f = fakeFetch({});
     vi.stubGlobal("fetch", f.fetch);

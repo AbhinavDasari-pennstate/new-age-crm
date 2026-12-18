@@ -36,6 +36,8 @@ describe("validateDraft", () => {
     ["a minor", { dob: "2010-01-01" }, "not_adult"],
     ["turning 18 tomorrow", { dob: "2008-12-20" }, "not_adult"],
     ["a future date", { dob: "2030-01-01" }, "not_adult"],
+    ["a minor, even when the name is blank too", { dob: "2010-01-01", firstName: "" }, "not_adult"],
+    ["a minor, even when the contact and the purposes are wrong too", { dob: "2010-01-01", contact: "", purposes: [] }, "not_adult"],
     ["an unknown purpose", { purposes: ["counselling_contact", "selling_data"] as never }, "bad_purposes"],
     ["a repeated purpose", { purposes: ["counselling_contact", "counselling_contact"] as never }, "bad_purposes"],
     ["marketing without counselling", { purposes: ["marketing_email"] as never }, "counselling_required"],

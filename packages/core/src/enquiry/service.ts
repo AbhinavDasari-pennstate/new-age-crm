@@ -31,10 +31,11 @@ const clean = (s: unknown, max: number): string => (typeof s === "string" ? s.re
 
 /** The form's text fields as typed, to a draft or the first problem. The contact is checked again by the OTP service. */
 export function validateDraft(d: EnquiryDraft, today: IsoDate = isoToday()): DraftProblem | null {
+  // The date first: a draft that is not an adult's is refused here, whatever else is wrong, so it is never kept.
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.dob) || !isAdultOn(d.dob, today)) return "not_adult";
   if (clean(d.firstName, 100) === "" || clean(d.firstName, 100) !== d.firstName || clean(d.lastName, 100) !== d.lastName) return "invalid_name";
   if (clean(d.state, 100) === "" || clean(d.state, 100) !== d.state) return "invalid_state";
   if (d.contact.trim() === "" || d.contact.length > 254) return "invalid_contact";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.dob) || !isAdultOn(d.dob, today)) return "not_adult";
   if (!Array.isArray(d.purposes) || d.purposes.some((p) => !(PURPOSES as readonly string[]).includes(p)) || new Set(d.purposes).size !== d.purposes.length) return "bad_purposes";
   if (!d.purposes.includes("counselling_contact")) return "counselling_required";
   return null;
