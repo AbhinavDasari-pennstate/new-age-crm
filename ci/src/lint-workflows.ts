@@ -17,6 +17,10 @@ function steps(job: Json): Json[] {
   return asArray(job.steps) as Json[];
 }
 
+const assumesAwsRole = (job: Json): boolean =>
+  steps(job).some((s) => (typeof s.uses === "string" && s.uses.startsWith("aws-actions/configure-aws-credentials@")) || s.with?.["role-to-assume"] !== undefined);
+const environmentOf = (job: Json): string => String((typeof job.environment === "string" ? job.environment : job.environment?.name) ?? "");
+
 export function lintWorkflow(file: string, text: string): Finding[] {
   const out: Finding[] = [];
   const add = (rule: string, message: string) => out.push({ file, rule, message });
@@ -29,6 +33,13 @@ export function lintWorkflow(file: string, text: string): Finding[] {
 
   for (const [name, job] of Object.entries(jobs)) {
     if (job["continue-on-error"] === true) add("continue-on-error", `job ${name} can fail without failing the run`);
+    // Each deploy and audit role trusts one GitHub environment (token subject repo:<owner>/<repo>:environment:<name>).
+    // A job with no environment presents a branch subject, which no such role accepts. The production deploy job is
+    // held to the stricter `production-environment` rule below, so it is not reported twice.
+    const productionDeploy = file.endsWith("deploy-production.yml") && name === "deploy";
+    if (assumesAwsRole(job) && environmentOf(job) === "" && !productionDeploy) {
+      add("oidc-needs-environment", `job ${name} assumes an AWS role but names no \`environment:\`; the role trusts one environment only, so the assume would be refused`);
+    }
     for (const s of steps(job)) {
       if (s["continue-on-error"] === true) add("continue-on-error", `a step in job ${name} can fail without failing the run`);
       if (typeof s.uses === "string" && !s.uses.startsWith("./") && !PINNED.test(s.uses.split(" ")[0] as string)) {

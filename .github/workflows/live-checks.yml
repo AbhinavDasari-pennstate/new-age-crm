@@ -1,8 +1,18 @@
 name: Live AWS checks
 
-# The checks that cannot run without an AWS account: edge caching, zero IAM users, 365 day retention,
-# the Bedrock India smoke, and the break-glass log. Run by hand against staging, and against production
-# read-only. REQUIRE_LIVE_AWS=1 makes a missing credential a failure instead of a skip, so this workflow can never go green by skipping.
+# The two live checks this workflow can give everything they need: edge caching (infra/test/live/edge-cache.int.test.ts)
+# and the account checks, zero IAM users and 365 day retention (infra/test/live/account-checks.int.test.ts).
+# Run by hand against staging, or against production, read-only.
+#
+# The job names its environment, because the audit role trusts one GitHub environment only. It assumes the
+# read-only audit role (infra/bootstrap/github-audit-role.yaml), never a deploy role. AWS_AUDIT_ROLE_ARN and
+# EDGE_BASE_URL are variables of each GitHub environment, so staging and production each hold their own.
+# A production run is held for the production environment's approval and runs from main only, like a deploy.
+#
+# REQUIRE_LIVE_AWS=1 makes a missing credential a failure instead of a skip, so this workflow can never go
+# green by skipping. The step below fails with a plain message when a variable is missing, rather than a
+# cryptic test failure. The other three live checks need inputs this workflow does not have (a Supabase token,
+# a drill ticket, a Bedrock-capable worker role) and are run by hand: see infra/runbooks/production-deploy.md.
 on:
   workflow_dispatch:
     inputs:
@@ -19,19 +29,29 @@ jobs:
   live:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    environment: ${{ inputs.environment }}
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Refuse to run without the variables these checks need
+        env:
+          AUDIT_ROLE: ${{ vars.AWS_AUDIT_ROLE_ARN }}
+          EDGE_URL: ${{ vars.EDGE_BASE_URL }}
+          TARGET: ${{ inputs.environment }}
+        run: |
+          missing=""
+          [ -n "$AUDIT_ROLE" ] || missing="$missing AWS_AUDIT_ROLE_ARN"
+          [ -n "$EDGE_URL" ] || missing="$missing EDGE_BASE_URL"
+          if [ -n "$missing" ]; then echo "::error::The $TARGET environment has no value for:$missing. Set them under Settings, Environments, $TARGET, Variables."; exit 1; fi
       - uses: ./.github/actions/setup
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
-          role-to-assume: ${{ inputs.environment == 'production' && vars.AWS_DEPLOY_ROLE_ARN || vars.AWS_STAGING_ROLE_ARN }}
+          role-to-assume: ${{ vars.AWS_AUDIT_ROLE_ARN }}
           aws-region: ap-south-1
-      - run: pnpm exec vitest run infra/test/live
+      - run: pnpm exec vitest run infra/test/live/edge-cache.int.test.ts infra/test/live/account-checks.int.test.ts
         env:
           LIVE_AWS: "1"
           REQUIRE_LIVE_AWS: "1"
-          LIVE_ENVIRONMENT: ${{ inputs.environment }}
           EDGE_BASE_URL: ${{ vars.EDGE_BASE_URL }}

@@ -34,6 +34,10 @@ describe("every workflow", () => {
     expect(lintWorkflow("live-checks.yml", job("    environment: staging\n"))).toEqual([]);
     expect(lintWorkflow("live-checks.yml", job("    environment:\n      name: staging\n"))).toEqual([]);
   });
+  it("refuses the live checks workflow when its AWS job names no environment", () => expect(bad("workflow-oidc-no-environment", "live-checks.yml")).toEqual(["oidc-needs-environment"]));
+  it("does not report the production deploy job twice: production-environment already holds it", () => {
+    expect(bad("workflow-no-environment", "deploy-production.yml")).not.toContain("oidc-needs-environment");
+  });
   it("keeps the preview reset to preview secrets", () => {
     const text = "on: workflow_dispatch\njobs:\n  r:\n    runs-on: x\n    steps:\n      - run: echo ${{ secrets.PRODUCTION_DATABASE_URL }}\n";
     expect(lintWorkflow("preview-reset.yml", text).map((f) => f.rule)).toEqual(["preview-reset-scope"]);

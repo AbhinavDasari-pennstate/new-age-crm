@@ -208,6 +208,13 @@ export const cases: Case[] = [
   },
   {
     job: "workflow-lint",
+    name: "job that assumes an AWS role but names no environment",
+    fixture: "ci/fixtures/bad/workflow-oidc-no-environment",
+    expect: /\[oidc-needs-environment\]/,
+    run: () => workflowLint("workflow-oidc-no-environment"),
+  },
+  {
+    job: "workflow-lint",
     name: "unpinned action and continue-on-error",
     fixture: "ci/fixtures/bad/workflow-unpinned",
     expect: /\[unpinned-action\]/,
