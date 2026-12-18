@@ -2,7 +2,7 @@
 -- sub-reason, assign, edit. Each is an api function; each runs under the caller's policies, and each leaves a line on the timeline
 -- and a row in audit_log. A refusal is returned with a code and written to audit_log; a minor writes nothing at all.
 begin;
-select plan(98);
+select plan(100);
 
 -- Call a statement that returns one value as an authenticated user. Nothing is undone: a later check may read what an earlier one wrote.
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
@@ -179,6 +179,8 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (
 select is((select stage || ':' || coalesce(sub_reason, '-') from app.leads where id = '77777777-7777-4777-8777-000000000001'), 'qualified:-', 'and clears it');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.change_stage(array['77777777-7777-4777-8777-000000000003']::uuid[], 'contacted', 'interested'))->>'code'$$), 'no_access', 'a counsellor cannot move another team''s lead');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.change_stage(array['77777777-7777-4777-8777-000000000001', '77777777-7777-4777-8777-000000000002']::uuid[], 'contacted', 'interested'))->>'code'$$), 'bulk_not_permitted', 'and cannot change several at once');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal1', $$select (api.change_stage(array['77777777-7777-4777-8777-000000000001']::uuid[], 'contacted', 'interested'))->>'code'$$), 'mfa_required', 'a stage change needs a second factor');
+select is((select count(*) from app.audit_log where action = 'access_denied' and detail ->> 'kind' = 'stage_change' and detail ->> 'code' = 'mfa_required'), 1::bigint, 'and the refusal is in the audit log');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.change_stage(array['77777777-7777-4777-8777-000000000001', '77777777-7777-4777-8777-000000000002', '77777777-7777-4777-8777-000000000003']::uuid[], 'contacted', 'call_back'))::text$$), '{"changed": 2, "skipped": 1}', 'a team leader changes the team''s leads in bulk and skips the lead of the other team');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.change_stage('{}'::uuid[], 'contacted', 'call_back'))->>'code'$$), 'bad_selection', 'an empty selection is refused');
 update app.stages set active = false where code = 'qualified';

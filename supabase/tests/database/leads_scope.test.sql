@@ -3,7 +3,7 @@
 -- a counsellor gets their own leads, a team leader the team's, the director every lead, a leadership viewer none, and the
 -- administrator every lead with masked contact data only.
 begin;
-select plan(72);
+select plan(78);
 
 -- Call a statement that returns one value as an authenticated user. Nothing is undone: a later check may read what an earlier one wrote.
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
@@ -126,6 +126,12 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select api.get_lead('77777777-7777-4777-8777-000000000003') is null$$), 'true', 'a lead out of scope reads as nothing: the same answer as a lead that does not exist');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select api.get_lead('77777777-7777-4777-8777-0000000000ff') is null$$), 'true', 'a lead that does not exist reads as nothing');
 select is(pg_temp.val('55555555-5555-4555-8555-000000000001', null, $$select api.get_lead('77777777-7777-4777-8777-000000000001') is null$$), 'true', 'an applicant cannot open the staff record of their own lead');
+select is(pg_temp.val('55555555-5555-4555-8555-000000000001', null, $$select (api.lead_counts('{}'::jsonb) is null)::text$$), 'true', 'nor count staff leads');
+select is(pg_temp.val('55555555-5555-4555-8555-000000000001', null, $$select count(*) from api.lead_timeline('77777777-7777-4777-8777-000000000001')$$), '0', 'nor read its timeline');
+select is(pg_temp.val('55555555-5555-4555-8555-000000000001', null, $$select count(*) from api.lead_follow_ups('77777777-7777-4777-8777-000000000001')$$), '0', 'nor its follow-ups');
+select is(pg_temp.val('55555555-5555-4555-8555-000000000001', null, $$select count(*) from api.list_follow_ups('open')$$), '0', 'nor the Follow-ups page');
+select is(pg_temp.val('55555555-5555-4555-8555-000000000001', null, $$select (api.follow_up_summary() is null)::text$$), 'true', 'nor its figures');
+select is(pg_temp.val('55555555-5555-4555-8555-000000000001', null, $$select count(*) from api.list_assignees()$$), '0', 'nor the list of people to assign to');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal1', $$select (api.get_lead('77777777-7777-4777-8777-000000000001'))->>'can_edit'$$), 'false', 'without a second factor nothing on the record is editable');
 
 -- ---- filters -------------------------------------------------------------------------------------------------------------
