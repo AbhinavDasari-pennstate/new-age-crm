@@ -2,7 +2,7 @@
 -- per rule priority, team and programme, and carries on where it stopped; a lead no rule takes waits; an owner is never set by
 -- writing the table except by someone who holds lead.assign. Stages: seeded once, edited by id, the code never changes.
 begin;
-select plan(80);
+select plan(84);
 
 -- Call a statement that returns one value as an authenticated user. Nothing is undone: a later check may read what an earlier one wrote.
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
@@ -251,6 +251,15 @@ select is((select count(*) from app.audit_log where table_name = 'assignment_rul
 select is((select count(*) from app.audit_log where table_name = 'assignment_rules' and action = 'delete'), 1::bigint, 'and the delete');
 select is((select count(*) from app.audit_log where table_name = 'assignment_rules' and action = 'update' and 'next_index' = any (fields) and actor_kind = 'system'), 7::bigint, 'and each turn of the job''s rotation, in the name of the system');
 select is((select count(*) from app.audit_log where table_name = 'assignment_rules' and action = 'update' and 'next_index' = any (fields) and actor_kind = 'user'), 1::bigint, 'and the one the director''s walk-in made, in theirs');
+
+-- A run can be limited to the leads it is told about; nobody else's lead is touched.
+insert into app.leads (id, tenant_id, enquiry_ref, first_name, phone_masked, owner_id, team_id, stage, interested_programme_ids, dob_declared, created_at) values
+  ('99999999-9999-4999-8999-000000000091', '11111111-1111-4111-8111-000000000001', 'NA-27-AS0091', 'Nineteen', '98xxxxxx91', null, null, 'new', array['33333333-3333-4333-8333-000000000001']::uuid[], '2001-01-01', now()),
+  ('99999999-9999-4999-8999-000000000092', '11111111-1111-4111-8111-000000000001', 'NA-27-AS0092', 'Twenty', '98xxxxxx92', null, null, 'new', array['33333333-3333-4333-8333-000000000001']::uuid[], '2001-01-01', now());
+select is(pg_temp.svc($$select api.svc_run_assignment(5000, array['99999999-9999-4999-8999-000000000091']::uuid[])::text$$), '1', 'a run limited to one lead assigns that one');
+select is((select count(*) from app.leads where enquiry_ref = 'NA-27-AS0092' and owner_id is null), 1::bigint, 'and leaves the other waiting');
+select is(pg_temp.svc($$select api.svc_run_assignment()::text$$), '2', 'the next full run takes it, and lead 18, which waited in team A with no programme and now meets the catch-all');
+select is((select count(*) from app.leads where enquiry_ref = 'NA-27-AS0092' and owner_id is not null), 1::bigint, 'so the lead the limited run left is no longer waiting');
 
 select * from finish();
 rollback;

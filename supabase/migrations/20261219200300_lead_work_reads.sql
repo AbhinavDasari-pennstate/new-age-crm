@@ -141,6 +141,8 @@ $$;
 
 -- The four counts over the page header: what the filter matches, and of those the ones untouched for 24 hours, with an
 -- overdue follow-up, and with no owner. "Hot" arrives with lead scoring in R5 (blueprint 7.1: no score before then).
+-- The closed stages are read once and the leads with an overdue follow-up once, each as one set, not once per lead: at 50,000
+-- leads the per-lead sub-selects cost more than the scan (supabase/tests/database/lead_grants.test.sql keeps the answers).
 create function api.lead_counts(p_filters jsonb default '{}'::jsonb)
 returns jsonb
 language plpgsql
@@ -158,8 +160,8 @@ begin
     select jsonb_build_object(
       'in_view', count(*),
       'untouched', count(*) filter (where coalesce(l.last_activity_at, l.created_at) < now() - interval '24 hours'
-                      and not exists (select 1 from app.stages sc where sc.tenant_id = l.tenant_id and sc.code = l.stage and sc.kind = 'closed')),
-      'overdue', count(*) filter (where exists (select 1 from app.tasks tq where tq.lead_id = l.id and tq.status = 'open' and tq.due_at < now())),
+                      and not (l.stage = any (array(select sc.code from app.stages sc where sc.tenant_id = app.tenant_id() and sc.kind = 'closed')))),
+      'overdue', count(*) filter (where l.id in (select tq.lead_id from app.tasks tq where tq.status = 'open' and tq.due_at < now())),
       'unassigned', count(*) filter (where l.owner_id is null)
     )
     from app.leads l

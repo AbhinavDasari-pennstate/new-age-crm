@@ -261,14 +261,15 @@ begin
 end
 $$;
 
--- The job's entry point: the service key only. Returns how many leads it assigned.
-create function api.svc_run_assignment(p_limit integer default 5000)
+-- The job's entry point: the service key only. Returns how many leads it assigned. With a list of ids it looks at those leads only
+-- (a worker that has just loaded a batch, and the integration test, which must not touch anyone else's rows).
+create function api.svc_run_assignment(p_limit integer default 5000, p_lead_ids uuid[] default null)
 returns integer
 language sql
 security definer
 set search_path = ''
 as $$
-  select app.assign_unassigned(null, least(greatest(coalesce(p_limit, 5000), 1), 20000))
+  select app.assign_unassigned(p_lead_ids, least(greatest(coalesce(p_limit, 5000), 1), 20000))
 $$;
 
 -- ---- leads ----------------------------------------------------------------------------------------------------------------
@@ -965,7 +966,7 @@ begin
     'api.list_duplicate_pairs(integer)', 'api.duplicate_summary()', 'api.merge_leads(uuid, uuid, jsonb)', 'api.dismiss_duplicate(uuid, uuid)',
     'api.save_view(text, jsonb, boolean)', 'api.delete_saved_view(uuid)', 'api.seed_default_stages()',
     'api.save_stage(uuid, text, text, text, integer, text, jsonb, boolean)', 'api.list_assignment_rules()',
-    'api.save_assignment_rule(uuid, text, uuid, uuid[], integer, boolean)', 'api.delete_assignment_rule(uuid)', 'api.svc_run_assignment(integer)'
+    'api.save_assignment_rule(uuid, text, uuid, uuid[], integer, boolean)', 'api.delete_assignment_rule(uuid)', 'api.svc_run_assignment(integer, uuid[])'
   ]
   loop
     execute format('alter function %s owner to app_owner', f);
