@@ -15,7 +15,10 @@
     "lint:migrations": "tsx ci/src/lint-migrations.ts supabase/migrations",
     "e2e": "pnpm --filter @newage/web exec playwright test",
     "budget:bundle": "tsx ci/src/bundle-budget.ts apps/web/.next /",
-    "selftest": "tsx ci/src/selftest.ts"
+    "selftest": "tsx ci/src/selftest.ts",
+    "rbac:generate": "tsx ci/src/rbac-generate.ts write",
+    "rbac:check": "tsx ci/src/rbac-generate.ts check",
+    "test:int": "vitest run --config vitest.int.config.ts --reporter=default --reporter=json --outputFile.json=reports/vitest-int.json && tsx ci/src/assert-nonzero-tests.ts vitest reports/vitest-int.json"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
