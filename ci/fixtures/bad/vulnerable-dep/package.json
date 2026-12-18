@@ -1,0 +1,9 @@
+{
+  "name": "vulnerable-dep-fixture",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Bad on purpose: pins a lodash release with known high severity advisories.",
+  "dependencies": {
+    "lodash": "4.17.15"
+  }
+}

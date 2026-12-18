@@ -1,0 +1,5 @@
+# Default gitleaks rules with no allowlist, so the fake secret fixture is reported.
+title = "ci-selftest gitleaks config"
+
+[extend]
+useDefault = true
