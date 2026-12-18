@@ -5,7 +5,7 @@
 --      second approver who is neither the requester nor the person who receives it.
 --   C. The grant record only moves forward and keeps what was asked for.
 begin;
-select plan(54);
+select plan(56);
 
 -- Run one statement as one caller (role, user, aal). A select returns its row count, a write the rows it
 -- touched, a refused statement 'error:<sqlstate>'. Nothing it does is kept.
@@ -198,6 +198,10 @@ select is(pg_temp.run('app_owner', '44444444-4444-4444-8444-000000000002', 'aal2
 select is(pg_temp.run('app_owner', '44444444-4444-4444-8444-000000000002', 'aal1', 'select id from app.membership_grants'), '0', 'the same administrator without the second factor reads none');
 select is((select second_approval from app.roles where code = 'DIR'), true, 'the director role is flagged as needing a second approver');
 select is((select count(*)::int from app.roles where second_approval), 1, 'and it is the only one');
+
+-- Role changes are audit events: every write to a grant leaves an audit row (the triggers of 20261218300600).
+select is((select count(*) from app.audit_log where table_name = 'membership_grants' and action = 'insert' and row_id = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000002'), 1::bigint, 'creating a grant writes an audit row');
+select ok((select 'status' = any (fields) from app.audit_log where table_name = 'membership_grants' and action = 'update' and row_id = 'aaaaaaaa-aaaa-4aaa-8aaa-000000000002' order by id desc limit 1), 'cancelling a grant writes an audit row that names the changed column');
 
 select * from finish();
 rollback;
