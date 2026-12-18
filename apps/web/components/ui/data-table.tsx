@@ -59,12 +59,12 @@ export function DataTable({
 }) {
   const columnCount = groups.reduce((n, g) => n + g.columns.length, 0);
   const sticky = "sticky z-10";
-  const marginTd = cn(sticky, "left-0 w-[var(--mw)] min-w-[var(--mw)] bg-mar px-1 pr-[9px] text-right text-note text-mar-ink md:px-2.5 md:pr-3.5");
+  const marginTd = cn(sticky, "left-0 w-[var(--mw)] min-w-[var(--mw)] bg-mar pl-1 text-right text-note text-mar-ink md:pl-2.5");
   const labelTd = cn(
     sticky,
     "left-[var(--mw)] w-[132px] min-w-[132px] bg-bg pr-2 pl-[var(--col-pl)] text-left md:w-[206px] md:min-w-[206px]",
     // The row rule starts at the reading column, not at the margin edge.
-    "before:absolute before:top-0 before:right-0 before:left-[var(--col-pl)] before:border-t before:border-rule",
+    "before:absolute before:top-0 before:right-0 before:left-[var(--col-pl)]",
   );
 
   return (
@@ -82,9 +82,9 @@ export function DataTable({
         <thead className="text-note text-mut">
           <tr>
             <th scope="col" className={cn(marginTd, "align-bottom")} rowSpan={2}>
-              <span className="block pb-1.5 font-semibold">{marginHeading}</span>
+              <span className="block pr-[9px] pb-1.5 font-semibold md:pr-3.5">{marginHeading}</span>
             </th>
-            <th scope="col" rowSpan={2} className={cn(labelTd, "pb-1.5 align-bottom font-normal before:hidden")}>
+            <th scope="col" rowSpan={2} className={cn(labelTd, "pb-1.5 align-bottom font-normal")}>
               {labelHeading}
             </th>
             {groups.map((g, i) => (
@@ -107,9 +107,9 @@ export function DataTable({
           {rows.map((row) => (
             <tr key={row.id} className={cn("group", row.total && "font-semibold")}>
               <td className={cn(marginTd, "py-2 align-middle", row.total && "text-lead font-bold")}>
-                <span className={cn("block", Boolean(row.note || row.mark) && "border-r-[3px] border-mar-mut pr-2 md:pr-3")}>
+                <span className={cn("block pr-[9px] md:pr-3.5", Boolean(row.note || row.total) && "lg:border-r-[3px] lg:border-mar-mut lg:pr-[11px]")}>
                   {row.note ? <span className="hidden lg:block">{row.note}</span> : null}
-                  {row.mark ? <span className={cn(Boolean(row.note) && "lg:hidden")}>{row.mark}</span> : null}
+                  {row.mark ? <span className={cn(!row.total && "lg:hidden")}>{row.mark}</span> : null}
                 </span>
               </td>
               <th
@@ -117,7 +117,7 @@ export function DataTable({
                 className={cn(
                   labelTd,
                   "h-14 py-2 align-middle font-serif font-semibold group-hover:bg-tint",
-                  row.total && "before:border-t-2 before:border-ink",
+                  row.total ? "before:border-t-2 before:border-ink" : "before:border-t before:border-rule",
                 )}
               >
                 <span className="block leading-[1.35]">{row.label}</span>

@@ -84,9 +84,9 @@ export function StaffShell({
         {labels.skip}
       </a>
 
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-0.5 overflow-y-auto border-r border-nav-line bg-nav-bg px-3 py-[18px] text-nav-ink lg:flex">
+      <aside aria-label={labels.brand} className="sticky top-0 hidden h-dvh flex-col gap-0.5 overflow-y-auto border-r border-nav-line bg-nav-bg px-3 py-[18px] text-nav-ink lg:flex">
         <div className="flex items-center gap-[9px] px-2.5 pt-1.5 pb-8 font-serif text-brand font-semibold tracking-[-0.04em] text-nav-hi">
-          <Icon name="margin" className="size-6" />
+          <Icon name="margin" className="!size-6" />
           {labels.brand}
         </div>
         <nav aria-label={labels.mainNav} className="flex flex-col gap-0.5">

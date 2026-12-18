@@ -73,7 +73,7 @@ export default async function StaffMyDay({ params }: { params: Promise<{ variant
           </MarginList>
         </div>
 
-        <aside className="hidden pr-7 pl-1.5 lg:block">
+        <aside aria-label={d.briefTitle} className="hidden pr-7 pl-1.5 lg:block">
           <h2 className="pt-1.5 pb-3 font-serif text-[19px] leading-[1.3] font-semibold text-pri">{d.briefTitle}</h2>
           <Figures items={d.brief} />
           <h2 className="mt-[22px] pt-1.5 pb-3 font-serif text-[19px] leading-[1.3] font-semibold text-pri">{d.askTitle}</h2>
