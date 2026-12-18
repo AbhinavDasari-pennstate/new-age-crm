@@ -16,9 +16,11 @@ language sql
 immutable
 set search_path = ''
 as $$
-  select jsonb_typeof(p) = 'object'
+  select coalesce(
+    jsonb_typeof(p) = 'object'
     and jsonb_typeof(p -> 'en') = 'string' and btrim(p ->> 'en') <> ''
-    and jsonb_typeof(p -> 'hi') = 'string' and btrim(p ->> 'hi') <> ''
+    and jsonb_typeof(p -> 'hi') = 'string' and btrim(p ->> 'hi') <> '',
+    false)
 $$;
 
 -- fees:          [{"label": bilingual, "amount_inr": number >= 0, "per": "year" | "semester" | "once"}]
@@ -39,7 +41,7 @@ begin
   end if;
   for v in select * from jsonb_array_elements(p_fees) loop
     if not app.bilingual_ok(v -> 'label') or jsonb_typeof(v -> 'amount_inr') is distinct from 'number'
-       or (v ->> 'amount_inr')::numeric < 0 or not (v ->> 'per' = any (array['year', 'semester', 'once'])) then
+       or (v ->> 'amount_inr')::numeric < 0 or not coalesce((v ->> 'per') = any (array['year', 'semester', 'once']), false) then
       return false;
     end if;
   end loop;
