@@ -1,3 +1,4 @@
+/* global document, URL */
 /* The enquiry widget (roadmap R1-M6). A college adds one line to any page of its own site:
      <script src="https://admissions.example.edu/widget.js" data-programme="bsc-physics" data-lang="hi" async></script>
    and a link "Enquire" appears where the line is. It opens the enquiry page in a new tab. The widget makes no request, sets no

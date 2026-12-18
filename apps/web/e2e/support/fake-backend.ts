@@ -164,7 +164,7 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
     return json(res, 200, v.locked ? { locked: true, retry_after_seconds: v.retryAfterSeconds } : { locked: false });
   }
   if (name === "public_programmes") return json(res, 200, st.programmes.filter((p) => p.listed).map(publicProgramme));
-  if (name === "public_intakes") return json(res, 200, st.intakes.map(({ id: _id, ...i }) => i));
+  if (name === "public_intakes") return json(res, 200, st.intakes.map((i) => ({ academic_year: i.academic_year, opens_on: i.opens_on, closes_on: i.closes_on })));
   if (name === "public_notice") {
     const n = st.notices.filter((x) => x.language === args.p_lang).sort((a, b) => b.version - a.version)[0];
     return json(res, 200, n ?? null);
