@@ -14,6 +14,9 @@ export const canManageUsers = (roles: string[]): boolean => roles.some((r) => na
 // What a role is called on screen: the name rbac.yaml gives it. The code stays the value a form sends.
 export const roleName = (code: string): string => roleNames[code] ?? code;
 
+// Programmes and Intakes: the roles whose nav lists the Setup home.
+export const canSetup = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.items.some((i) => i.id === "setup_home"));
+
 // The language of a staff screen: the one the person picked (the session keeps it), else English.
 export const staffLang = (session: SessionData): Lang => session.lang ?? "en";
 
@@ -27,9 +30,9 @@ const SHELL_HI: StaffShellLabels = {
   ask: "New Age से पूछें",
 };
 
-const FRAME: Record<Lang, { shell: StaffShellLabels; home: string; staffHome: string; setup: string; users: string; noRole: string; language: string; signOut: string }> = {
-  en: { shell: staffShellLabels, home: "Home", staffHome: "Staff home", setup: "Setup", users: "Users and Roles", noRole: "No role yet", language: "Language", signOut: "Sign out on this device" },
-  hi: { shell: SHELL_HI, home: "होम", staffHome: "स्टाफ़ होम", setup: "सेटअप", users: "उपयोगकर्ता और भूमिकाएँ", noRole: "अभी कोई भूमिका नहीं", language: "भाषा", signOut: "इस डिवाइस पर साइन आउट करें" },
+const FRAME: Record<Lang, { shell: StaffShellLabels; home: string; staffHome: string; setup: string; users: string; programmes: string; noRole: string; language: string; signOut: string }> = {
+  en: { shell: staffShellLabels, home: "Home", staffHome: "Staff home", setup: "Setup", users: "Users and Roles", programmes: "Programmes and Intakes", noRole: "No role yet", language: "Language", signOut: "Sign out on this device" },
+  hi: { shell: SHELL_HI, home: "होम", staffHome: "स्टाफ़ होम", setup: "सेटअप", users: "उपयोगकर्ता और भूमिकाएँ", programmes: "कार्यक्रम और सत्र", noRole: "अभी कोई भूमिका नहीं", language: "भाषा", signOut: "इस डिवाइस पर साइन आउट करें" },
 };
 
 export const frameText = (lang: Lang) => FRAME[lang];
@@ -49,15 +52,19 @@ const toggle = (path: string, lang: Lang, label: string, className?: string) => 
 export const languageToggle = toggle;
 
 // The staff shell with the pages that exist today. More pages join the nav as their milestones land.
-export function StaffFrame({ session, roles, current, title, wide, children }: { session: SessionData; roles: string[]; current: "/staff" | "/staff/users"; title: string; wide?: boolean; children: ReactNode }) {
+export function StaffFrame({ session, roles, current, title, wide, children }: { session: SessionData; roles: string[]; current: "/staff" | "/staff/users" | "/staff/setup"; title: string; wide?: boolean; children: ReactNode }) {
   const lang = staffLang(session);
   const t = FRAME[lang];
   const email = decodeClaims(session.accessToken).email ?? "";
   const name = email.split("@")[0] || "Staff";
   const manage = canManageUsers(roles);
+  const setupItems = [
+    ...(canSetup(roles) ? [{ label: t.programmes, href: "/staff/setup", icon: "doc" as const }] : []),
+    ...(manage ? [{ label: t.users, href: "/staff/users", icon: "user" as const }] : []),
+  ];
   const groups: NavGroup[] = [
     { label: t.home, items: [{ label: t.staffHome, href: "/staff", icon: "home" }] },
-    ...(manage ? [{ label: t.setup, items: [{ label: t.users, href: "/staff/users", icon: "user" as const }] }] : []),
+    ...(setupItems.length > 0 ? [{ label: t.setup, items: setupItems }] : []),
   ];
   return (
     <StaffShell

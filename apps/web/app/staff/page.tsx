@@ -3,13 +3,13 @@ import { Button } from "../../components/ui/button";
 import { StatusText } from "../../components/ui/status-text";
 import type { Lang } from "../../lib/messages";
 import { aalOf, api, requireSession } from "../../lib/session-server";
-import { canManageUsers, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
+import { canManageUsers, canSetup, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
 
 export const dynamic = "force-dynamic";
 
 type Who = { kind: string; aal: string; roles?: string[] };
 
-const COPY: Record<Lang, { title: string; roles: (r: string) => string; none: string; noAccess: string; unfinished: string; finish: string; users: string }> = {
+const COPY: Record<Lang, { title: string; roles: (r: string) => string; none: string; noAccess: string; unfinished: string; finish: string; users: string; setup: string }> = {
   en: {
     title: "Staff",
     roles: (r) => `Your roles: ${r}.`,
@@ -18,6 +18,7 @@ const COPY: Record<Lang, { title: string; roles: (r: string) => string; none: st
     unfinished: "Your authenticator step is not finished, so some details are hidden.",
     finish: "Finish the authenticator step",
     users: "Users and Roles",
+    setup: "Programmes and Intakes",
   },
   hi: {
     title: "स्टाफ़",
@@ -27,6 +28,7 @@ const COPY: Record<Lang, { title: string; roles: (r: string) => string; none: st
     unfinished: "आपका ऑथेंटिकेटर सेट नहीं हुआ है, इसलिए कुछ जानकारी छिपी है।",
     finish: "ऑथेंटिकेटर सेट करें",
     users: "उपयोगकर्ता और भूमिकाएँ",
+    setup: "कार्यक्रम और सत्र",
   },
 };
 
@@ -62,6 +64,13 @@ export default async function StaffHome() {
           <p className="mt-3">
             <Button variant="primary" asChild>
               <a href="/staff/users">{c.users}</a>
+            </Button>
+          </p>
+        ) : null}
+        {canSetup(roles) ? (
+          <p className="mt-3">
+            <Button variant="secondary" asChild>
+              <a href="/staff/setup">{c.setup}</a>
             </Button>
           </p>
         ) : null}
