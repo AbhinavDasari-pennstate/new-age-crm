@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { feeLines, formatDate, formatInr, parseFeeLines, parseIntakes, parseProgrammes, parseRequirementLines, parseScholarshipLines, parseSubjectLines, requirementLines, scholarshipLines } from "./catalogue";
+
+const programme = {
+  id: "p1", slug: "bsc-computing", name: { en: "BSc Computing", hi: "बीएससी कंप्यूटिंग" }, level: "UG", duration_months: 36,
+  summary: { en: "Three years", hi: "तीन वर्ष" },
+  fees: [{ label: { en: "Tuition", hi: "ट्यूशन" }, amount_inr: 45000, per: "year" }],
+  scholarships: [{ name: { en: "Merit", hi: "मेरिट" }, detail: { en: "90 percent", hi: "90 प्रतिशत" } }],
+  requirements: [{ en: "Marksheet", hi: "अंकसूची" }],
+  eligibility: { qualification: { en: "Class 12", hi: "कक्षा 12" }, min_percent: 50, subjects: [{ name: { en: "Maths", hi: "गणित" }, min_percent: 55 }] },
+  entrance_basis: null, prospectus_file: "bsc.pdf",
+};
+
+describe("parseProgrammes", () => {
+  it("reads what the database returns", () => {
+    const [p] = parseProgrammes([programme]);
+    expect(p?.name.hi).toBe("बीएससी कंप्यूटिंग");
+    expect(p?.fees[0]?.amount_inr).toBe(45000);
+    expect(p?.eligibility?.subjects[0]?.min_percent).toBe(55);
+    expect(p?.prospectus_file).toBe("bsc.pdf");
+  });
+  it("treats an empty rule as no rule", () => {
+    expect(parseProgrammes([{ ...programme, eligibility: {} }])[0]?.eligibility).toBeNull();
+  });
+  it.each([
+    ["a name without Hindi", { ...programme, name: { en: "x" } }],
+    ["a fee with a made-up period", { ...programme, fees: [{ ...programme.fees[0], per: "decade" }] }],
+    ["a fee that is not a number", { ...programme, fees: [{ ...programme.fees[0], amount_inr: "lots" }] }],
+    ["a missing slug", { ...programme, slug: null }],
+  ])("refuses %s", (_what, bad) => {
+    expect(() => parseProgrammes([bad])).toThrow(/catalogue/);
+  });
+  it("refuses something that is not a list", () => {
+    expect(() => parseProgrammes({ nope: 1 })).toThrow(/list/);
+  });
+});
+
+describe("parseIntakes", () => {
+  it("reads dates and nulls", () => {
+    expect(parseIntakes([{ academic_year: "2027-28", opens_on: "2027-01-10", closes_on: null }])).toEqual([{ academic_year: "2027-28", opens_on: "2027-01-10", closes_on: null }]);
+  });
+});
+
+describe("formatting", () => {
+  it("groups rupees the Indian way", () => {
+    expect(formatInr(450000, "en")).toBe("\u20B94,50,000");
+  });
+  it("writes a date in either language", () => {
+    expect(formatDate("2027-01-10", "en")).toBe("10 January 2027");
+    expect(formatDate("2027-01-10", "hi")).toBe("10 जनवरी 2027");
+    expect(formatDate("soon", "en")).toBe("soon");
+  });
+});
+
+describe("Setup lines", () => {
+  it("parses fees and gives the same text back", () => {
+    const r = parseFeeLines("Tuition | ट्यूशन | 45,000 | year\nHostel | छात्रावास | 60000 | once\n\n");
+    expect(r).toEqual({ ok: true, value: [
+      { label: { en: "Tuition", hi: "ट्यूशन" }, amount_inr: 45000, per: "year" },
+      { label: { en: "Hostel", hi: "छात्रावास" }, amount_inr: 60000, per: "once" },
+    ] });
+    if (r.ok) expect(parseFeeLines(feeLines(r.value))).toEqual(r);
+  });
+  it.each(["Tuition | 45000 | year", "Tuition | ट्यूशन | many | year", "Tuition | ट्यूशन | 45000 | decade", "Tuition | | 45000 | year", "Tuition | ट्यूशन | -1 | year"])("refuses the fee line %j and names the line", (line) => {
+    const r = parseFeeLines(`Good | ठीक | 1 | once\n${line}`);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain("Fee line 2");
+  });
+  it("parses scholarships, requirements and subjects, and round-trips them", () => {
+    const s = parseScholarshipLines("Merit | मेरिट | 90 percent | 90 प्रतिशत");
+    const q = parseRequirementLines("Marksheet | अंकसूची");
+    const sub = parseSubjectLines("Maths | गणित | 55");
+    expect(s.ok && q.ok && sub.ok).toBe(true);
+    if (s.ok) expect(parseScholarshipLines(scholarshipLines(s.value))).toEqual(s);
+    if (q.ok) expect(parseRequirementLines(requirementLines(q.value))).toEqual(q);
+    expect(parseScholarshipLines("Merit | मेरिट").ok).toBe(false);
+    expect(parseRequirementLines("Only English").ok).toBe(false);
+    expect(parseSubjectLines("Maths | गणित | 120").ok).toBe(false);
+  });
+  it("treats empty text as an empty list", () => {
+    expect(parseFeeLines("  \n ")).toEqual({ ok: true, value: [] });
+  });
+});

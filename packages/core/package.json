@@ -11,7 +11,9 @@
     "./auth": "./src/auth/index.ts",
     "./auth-fakes": "./src/auth/fakes.ts",
     "./crypto": "./src/crypto/index.ts",
-    "./nav": "./src/rbac/nav.generated.ts"
+    "./nav": "./src/rbac/nav.generated.ts",
+    "./enquiry": "./src/enquiry/index.ts",
+    "./enquiry-fakes": "./src/enquiry/fakes.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
