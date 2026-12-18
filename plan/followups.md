@@ -29,4 +29,5 @@ None of these can be reached today (no write function in `api` yet). Each must b
 7. **Each leads write that changes contact data must go through `protectContact`.** No write function exists yet; the first (R1-M8) must call it, and must never write `phone_masked` or `email_masked` itself.
 8. **A forbidden stage transition** (R2): its refusal must call `app.audit_denied`, and `access_denied.test.sql` has the convention guard that fails if it does not.
 9. Minor: the blind index does not tell phone from email by prefix in any way R1 can observe (the normalised strings never overlap); the prefix is defence in depth.
+10. **The everyday full-contact path is not built** (R1-M8, lead detail). `api.reveal` serves only holders of `pii.reveal_with_reason` (DIR, ADM, DPO, TL). Counsellors on their own leads, the team leader on the team's and the telecaller (phone only, 4.4) hold `pii.contact.full` and need the number without a reason. That path must return ciphertext, not plaintext, and write a `privileged_read` row, so the app decrypts it with `revealContact` and every full-contact read is still in the log.
 
