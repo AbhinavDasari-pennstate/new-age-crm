@@ -1,0 +1,232 @@
+@import "tailwindcss";
+
+/*
+  New Age design tokens: The Margin.
+  A mulberry margin runs down the screen and carries times, dates, deadlines and change notes.
+  The reading column beside it stays quiet. Values come from the approved d4 frames.
+  Light is the default. Put data-theme="dark" on <html> (or any container) for dark.
+*/
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --na-bg: #fcfbf8; /* porcelain */
+  --na-paper: #ffffff;
+  --na-paper2: #f5e5e9; /* blush */
+  --na-line: #e7dfe1;
+  --na-line2: #c6b8bd;
+  --na-rule: #efe9ea;
+  --na-edge: #8e7c84;
+  --na-ink: #242329;
+  --na-mut: #5f5761;
+  --na-pri: #702846; /* mulberry */
+  --na-pri-ink: #ffffff;
+  --na-tint: #f5e5e9;
+  --na-tint-ink: #702846;
+  --na-ok: #246b58; /* eucalyptus */
+  --na-warn: #84490a;
+  --na-hot: #9e2b25;
+  --na-mar: #702846;
+  --na-mar-ink: #fcfbf8;
+  --na-mar-mut: #edcfda;
+  --na-nav-bg: #fcfbf8;
+  --na-nav-ink: #3a3740;
+  --na-nav-mut: #5f5761;
+  --na-nav-hi: #702846;
+  --na-nav-line: #e7dfe1;
+  --na-focus: #702846;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --na-bg: #17161a;
+  --na-paper: #2c2931;
+  --na-paper2: #352c39;
+  --na-line: #3b3640;
+  --na-line2: #6d6373;
+  --na-rule: #302c35;
+  --na-edge: #877d8d;
+  --na-ink: #f1edea;
+  --na-mut: #b6adb7;
+  --na-pri: #edb3ca;
+  --na-pri-ink: #3a1024;
+  --na-tint: #4a2236;
+  --na-tint-ink: #f7d9e4;
+  --na-ok: #7ccbb3;
+  --na-warn: #e9b872;
+  --na-hot: #f2a08f;
+  --na-mar: #5f2039;
+  --na-mar-ink: #fcf3f6;
+  --na-mar-mut: #e4becc;
+  --na-nav-bg: #1b1a1f;
+  --na-nav-ink: #d8d2d6;
+  --na-nav-mut: #a9a0aa;
+  --na-nav-hi: #f1edea;
+  --na-nav-line: #2c2931;
+  --na-focus: #edb3ca;
+}
+
+:root {
+  /* Margin widths. Phones get the narrow margin, desks the full one. */
+  --na-mw-phone: 74px;
+  --na-mw-desk: 132px;
+  --na-mw-wide: 180px; /* tables and reports, where the margin carries change notes */
+  --mw: var(--na-mw-phone);
+
+  /* Reading column padding beside the margin. */
+  --col-pl: 16px;
+  --col-pr: 16px;
+
+  /* Control heights. Every control is at least 44px; phone primaries and inputs are 48px. */
+  --na-tap: 44px;
+  --na-control: 48px;
+
+  --na-sidebar: 208px;
+  --na-ease: cubic-bezier(0.2, 0, 0, 1);
+  --na-fast: 120ms;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --mw: var(--na-mw-desk);
+    --col-pl: 24px;
+    --col-pr: 28px;
+  }
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--na-bg);
+  --color-paper: var(--na-paper);
+  --color-paper2: var(--na-paper2);
+  --color-line: var(--na-line);
+  --color-line2: var(--na-line2);
+  --color-rule: var(--na-rule);
+  --color-edge: var(--na-edge);
+  --color-ink: var(--na-ink);
+  --color-mut: var(--na-mut);
+  --color-pri: var(--na-pri);
+  --color-pri-ink: var(--na-pri-ink);
+  --color-tint: var(--na-tint);
+  --color-tint-ink: var(--na-tint-ink);
+  --color-ok: var(--na-ok);
+  --color-warn: var(--na-warn);
+  --color-hot: var(--na-hot);
+  --color-mar: var(--na-mar);
+  --color-mar-ink: var(--na-mar-ink);
+  --color-mar-mut: var(--na-mar-mut);
+  --color-nav-bg: var(--na-nav-bg);
+  --color-nav-ink: var(--na-nav-ink);
+  --color-nav-mut: var(--na-nav-mut);
+  --color-nav-hi: var(--na-nav-hi);
+  --color-nav-line: var(--na-nav-line);
+
+  --font-sans: var(--font-na-sans), "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-serif: var(--font-na-serif), "Noto Serif Devanagari", Georgia, serif;
+
+  /* Type scale. Serif carries names and headlines, sans carries controls and data. */
+  --text-*: initial;
+  --text-tiny: 12px;
+  --text-tiny--line-height: 1.3;
+  --text-note: 12.5px;
+  --text-note--line-height: 1.35;
+  --text-small: 13.5px;
+  --text-small--line-height: 1.45;
+  --text-body: 14px;
+  --text-body--line-height: 1.45;
+  --text-lead: 15px;
+  --text-lead--line-height: 1.45;
+  --text-control: 15.5px;
+  --text-control--line-height: 1.2;
+  --text-field: 16px;
+  --text-field--line-height: 1.5;
+  --text-name: 17px;
+  --text-name--line-height: 1.3;
+  --text-section: 18px;
+  --text-section--line-height: 1.3;
+  --text-figure: 22px;
+  --text-figure--line-height: 1.25;
+  --text-brand: 23px;
+  --text-brand--line-height: 1;
+  --text-title-sm: 27px;
+  --text-title-sm--line-height: 1.25;
+  --text-title: 36px;
+  --text-title--line-height: 1.25;
+
+  --radius-na: 4px;
+  --ease-na: var(--na-ease);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--na-bg);
+    color: var(--na-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--na-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--na-tint);
+    color: var(--na-ink);
+  }
+
+  ::placeholder {
+    color: var(--na-mut);
+    opacity: 1;
+  }
+}
+
+/* The margin band: one continuous mulberry column behind every row of a page. */
+@utility margin-band {
+  background: linear-gradient(90deg, var(--na-mar) 0, var(--na-mar) var(--mw), var(--na-bg) var(--mw));
+}
+
+/* An open row: the margin lifts a little and the reading column turns blush. */
+@utility margin-open {
+  background: linear-gradient(90deg, #ffffff16 var(--mw), var(--na-paper2) var(--mw));
+}
+
+/* A letter block that still needs the reader: a soft blush wash beside the margin. */
+@utility margin-wash {
+  background: linear-gradient(
+    90deg,
+    transparent var(--mw),
+    color-mix(in srgb, var(--na-paper2) 55%, transparent) var(--mw)
+  );
+}
+
+@utility margin-wide {
+  @media (min-width: 64rem) {
+    --mw: var(--na-mw-wide);
+  }
+}
+
+@utility hover-edge {
+  &:hover {
+    box-shadow: 0 0 0 2px var(--na-edge);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
