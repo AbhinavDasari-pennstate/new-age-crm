@@ -7,10 +7,12 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { hashIdentifier, signWebhook } from "@newage/core/auth";
 import { InMemoryOtpGate } from "@newage/core/auth-fakes";
 import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTILE_OK, appEnv } from "./env";
+import { freshLeads, leadRpc, type LeadsState } from "./fake-leads";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
 const ACCOUNTS: Record<string, Account> = {
   admin: { id: "00000000-0000-4000-8000-0000000000a1", email: "admin@college.test", staff: true, roles: ["ADM"] },
+  counsellor: { id: "00000000-0000-4000-8000-0000000000a3", email: "ravi@college.test", staff: true, roles: ["CNS"] },
   stranger: { id: "00000000-0000-4000-8000-0000000000b2", email: "stranger@college.test", staff: false, roles: [] },
 };
 const PEOPLE = [
@@ -32,8 +34,9 @@ type State = {
   sms: { to: string; senderId: string; templateId: string; text: string }[];
   logouts: string[];
   invites: unknown[];
+  leads: LeadsState;
 };
-const fresh = (): State => ({ gate: new InMemoryOtpGate(), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], logouts: [], invites: [] });
+const fresh = (): State => ({ gate: new InMemoryOtpGate(), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], logouts: [], invites: [], leads: freshLeads() });
 let st = fresh();
 
 function tokens(user: { id: string; email: string }, aal: "aal1" | "aal2", provider: string, refreshToken?: string) {
@@ -97,6 +100,8 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   if (name === "list_staff") return json(res, 200, PEOPLE.map((p) => ({ ...p, work_email: aal2 ? p.work_email : mask(p.work_email), mfa_enrolled: st.factors.some((f) => f.userId === p.id && f.status === "verified") })));
   if (name === "staff_mfa_summary") return json(res, 200, { active: PEOPLE.length, without_mfa: PEOPLE.filter((p) => !st.factors.some((f) => f.userId === p.id && f.status === "verified")).length });
   if (name === "list_membership_grants") return json(res, 200, []);
+  const led = leadRpc(st.leads, name, args, { id: c.sub ?? "", name: account?.email ?? "", roles: account?.roles ?? [], aal: c.aal ?? "aal1" });
+  if (led) return json(res, led.status, led.data);
   if (!aal2) return fail(res, 403, "42501", "second factor required");
   if (name === "invite_staff") {
     st.invites.push(args);
@@ -115,7 +120,8 @@ const server = createServer(async (req, res) => {
   try {
     if (path === "/__health") return json(res, 200, { ok: true });
     if (path === "/__test/reset") { st = fresh(); return json(res, 200, { ok: true }); }
-    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, logouts: st.logouts, invites: st.invites, factors: st.factors });
+    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, logouts: st.logouts, invites: st.invites, factors: st.factors, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks });
+    if (path === "/__test/clear-stages") { st.leads.stages = []; return json(res, 200, { ok: true }); }
     if (path === "/__test/seed-factor") {
       // A staff member who already set up an authenticator, so the next sign-in asks for the code only.
       st.factors.push({ id: "00000000-0000-4000-8000-0000000000f1", userId: ACCOUNTS.admin!.id, status: "verified" });

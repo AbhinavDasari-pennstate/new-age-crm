@@ -210,9 +210,11 @@ const C = {
   dupNone: ["No duplicates to check.", "जाँचने के लिए कोई डुप्लिकेट नहीं।"],
   dupSamePhone: ["Same phone", "वही फ़ोन"],
   dupSameEmail: ["Same email", "वही ईमेल"],
-  dupKeepA: ["Keep the first, merge the second into it", "पहली रखें, दूसरी उसमें मिलाएँ"],
-  dupKeepB: ["Keep the second, merge the first into it", "दूसरी रखें, पहली उसमें मिलाएँ"],
+  dupKeep: ["Keep this one", "इसे रखें"],
+  navStagesShort: ["Setup", "सेटअप"],
+  navUsersShort: ["Users", "लोग"],
   dupNot: ["Not duplicates", "डुप्लिकेट नहीं"],
+  dupSeeAll: ["Duplicates", "डुप्लिकेट"],
   dupMergeNote: ["The merged lead leaves every list and count. Its history moves to the one you keep.", "मिलाई गई लीड हर सूची और गिनती से हट जाती है। उसका इतिहास रखी गई लीड में चला जाता है।"],
   dupAdded: ["added", "जोड़ी गई"],
 
@@ -290,6 +292,7 @@ const C = {
   errBadTeam: ["That team was not found.", "वह टीम नहीं मिली।"],
   errNoFile: ["The file could not be made. Try again.", "फ़ाइल नहीं बन सकी। दोबारा कोशिश करें।"],
   errCrypto: ["Contact details are not available on this server yet.", "इस सर्वर पर संपर्क विवरण अभी उपलब्ध नहीं हैं।"],
+  errNoTeam: ["You are not on a team, so there is no team to share with.", "आप किसी टीम में नहीं हैं, इसलिए साझा करने के लिए टीम नहीं है।"],
   errFailed: ["That did not work. Try again in a moment.", "यह नहीं हो सका। थोड़ी देर बाद दोबारा कोशिश करें।"],
   errReasonShort: ["Give a reason of at least eight characters.", "कम से कम आठ अक्षरों का कारण दें।"],
   errRevealDenied: ["You cannot reveal this.", "आप इसे नहीं दिखा सकते।"],
@@ -314,7 +317,7 @@ const ERRORS: Record<string, CopyKey> = {
   contact_required: "errContactRequired", name_required: "errName", dob_required: "errDob", sub_reason_required: "errSubReason", unknown_stage: "errUnknownStage",
   bulk_not_permitted: "errBulk", bad_owner: "errBadOwner", bad_assignee: "errBadOwner", already_merged: "errAlreadyMerged", duplicate: "errTaken", check: "errCode",
   bad_sub_reason: "errSubReasonForm", bad_team: "errBadTeam", no_file: "errNoFile", crypto: "errCrypto", failed: "errFailed", reason_short: "errReasonShort", no_value: "errNoValue",
-  bad_selection: "errBadInput", already_has_stages: "errTaken",
+  bad_selection: "errBadInput", already_has_stages: "errTaken", bad_kind: "errBadInput", bad_due: "errBadInput", nothing_to_change: "errBadInput", no_team: "errNoTeam", not_found: "errNoAccess",
 };
 
 /** The sentence for a ?done= code, or null for one we do not know. */

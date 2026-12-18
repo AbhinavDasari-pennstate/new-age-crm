@@ -53,12 +53,12 @@ export const languageToggle = toggle;
 
 // Pages built so far: the generated nav lists every page by role, and these are the ones with a screen. An item shows when any
 // of the person's roles has it (rbac.yaml decides); the database still checks every request.
-const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: CopyKey }> = {
+const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: CopyKey; short?: CopyKey }> = {
   leads: { href: "/staff/leads", icon: "user", label: "navLeads" },
   follow_ups: { href: "/staff/follow-ups", icon: "flag", label: "navFollowUps" },
   duplicates: { href: "/staff/duplicates", icon: "doc", label: "navDuplicates" },
-  stages_rules: { href: "/staff/setup/stages", icon: "matrix", label: "navStages" },
-  users_roles: { href: "/staff/users", icon: "user", label: "navUsers" },
+  stages_rules: { href: "/staff/setup/stages", icon: "matrix", label: "navStages", short: "navStagesShort" },
+  users_roles: { href: "/staff/users", icon: "user", label: "navUsers", short: "navUsersShort" },
 };
 
 const hasItem = (roles: string[], id: string): boolean => roles.some((r) => navByRole[r]?.items.some((i) => i.id === id));
@@ -91,6 +91,15 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
     { label: c("groupLeads"), items: ["leads", "follow_ups", "duplicates"].flatMap(item) },
     { label: t.setup, items: ["stages_rules", "users_roles"].flatMap(item) },
   ].filter((g) => g.items.length > 0);
+  // The phone bar holds five places with one short word each. Home, Leads and Follow-ups come first, then Setup and Users; the
+  // Duplicates page is reached from the Leads page on a phone.
+  const phoneNav = ["home", "leads", "follow_ups", "stages_rules", "users_roles", "duplicates"]
+    .flatMap((id) => {
+      if (id === "home") return [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
+      const p = PAGES[id];
+      return p && hasItem(roles, id) ? [{ label: c(p.short ?? p.label), href: p.href, icon: p.icon }] : [];
+    })
+    .map((i) => ({ ...i, current: i.href === current }));
   return (
     <StaffShell
       lang={lang}
@@ -111,7 +120,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
           {toggle(current, lang, t.language)}
         </>
       }
-      bottomNav={groups.flatMap((g) => g.items).map((i) => ({ ...i, current: i.href === current }))}
+      bottomNav={phoneNav}
     >
       {children}
       <MarginRow columnClassName="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3">

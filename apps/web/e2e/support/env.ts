@@ -31,4 +31,10 @@ export const appEnv: Record<string, string> = {
   DLT_TEMPLATE_TEXT: "{#var#} is your New Age sign-in code.",
   SMS_GATEWAY_URL: `${FAKE}/sms/send`,
   SMS_GATEWAY_KEY: "e2e-gateway-key",
+  // Contact data is encrypted for the college. Test values only: a local key root (dev and test builds only) and the
+  // blind-index key wrapped under it for college "e2e-college".
+  APP_ENV: "test",
+  COLLEGE_SLUG: "e2e-college",
+  LOCAL_KEY_ROOT: "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=",
+  BLIND_INDEX_KEY_WRAPPED: "Z9m0qEsAsUw6wMFGIURkcYBtHjrMxiTXXwcPXjKY0epGPJtOdNp2Ixkz2cBzxTh92GdIXr5ImbN0NcXm",
 };

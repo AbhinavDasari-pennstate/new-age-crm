@@ -29,7 +29,7 @@ export default async function NewLead({ searchParams }: { searchParams: Promise<
 
   if (minor) {
     return (
-      <StaffFrame session={session} roles={roles} current="/staff/leads" title={c("newTitle")}>
+      <StaffFrame session={session} roles={roles} current="/staff/leads" title={c("minorTitle")}>
         <PageHeader title={c("minorTitle")} sub={c("minorBody")} hideTitleOnPhone />
         <MarginRow columnClassName="pt-4">
           <p className="mb-1 text-small font-semibold">{c("minorLink")}</p>

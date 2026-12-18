@@ -46,34 +46,27 @@ export default async function Duplicates({ searchParams }: { searchParams: Promi
               <MarginRow margin={<MarginNote strong={reason(p)} />} columnClassName="border-t border-line py-4">
                 <div className="grid gap-4 md:grid-cols-2">
                   {([
-                    ["a", p.a_id, p.a_name, p.a_ref, p.a_stage, p.a_created_at, p.a_owner_name],
-                    ["b", p.b_id, p.b_name, p.b_ref, p.b_stage, p.b_created_at, p.b_owner_name],
-                  ] as const).map(([k, id, name, ref, stage, created, owner]) => (
-                    <div key={k}>
-                      <a href={`/staff/leads/${id}`} className="font-serif text-name font-semibold hover:text-pri hover:underline">{name}</a>
+                    ["a", p.a_id, p.b_id, p.a_name, p.a_ref, p.a_stage, p.a_created_at, p.a_owner_name],
+                    ["b", p.b_id, p.a_id, p.b_name, p.b_ref, p.b_stage, p.b_created_at, p.b_owner_name],
+                  ] as const).map(([k, id, other, name, ref, stage, created, owner]) => (
+                    <div key={k} className="min-w-0">
+                      <a href={`/staff/leads/${id}`} className="inline-flex min-h-11 items-center font-serif text-name font-semibold hover:text-pri hover:underline">{name}</a>
                       <p className="text-mut">{ref}, {stageName(stages, stage, lang)}</p>
-                      <p className="text-mut">{c("dupAdded")} {fmtDate(created, lang)}{owner ? `, ${owner}` : `, ${c("unassignedWord")}`}</p>
+                      <p className="text-mut">{c("dupAdded")} {fmtDate(created, lang)}, {owner ?? c("unassignedWord")}</p>
+                      <form method="post" action="/staff/duplicates/action" className="mt-2">
+                        <input type="hidden" name="keep" value={id} />
+                        <input type="hidden" name="other" value={other} />
+                        <Button type="submit" name="intent" value="merge" variant="primary">{c("dupKeep")}</Button>
+                      </form>
                     </div>
                   ))}
                 </div>
-                <p className="mt-2 text-note text-mut">{c("dupMergeNote")}</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <form method="post" action="/staff/duplicates/action">
-                    <input type="hidden" name="keep" value={p.a_id} />
-                    <input type="hidden" name="other" value={p.b_id} />
-                    <Button type="submit" name="intent" value="merge" variant="primary">{c("dupKeepA")}</Button>
-                  </form>
-                  <form method="post" action="/staff/duplicates/action">
-                    <input type="hidden" name="keep" value={p.b_id} />
-                    <input type="hidden" name="other" value={p.a_id} />
-                    <Button type="submit" name="intent" value="merge">{c("dupKeepB")}</Button>
-                  </form>
-                  <form method="post" action="/staff/duplicates/action">
-                    <input type="hidden" name="keep" value={p.a_id} />
-                    <input type="hidden" name="other" value={p.b_id} />
-                    <Button type="submit" name="intent" value="dismiss" variant="quiet">{c("dupNot")}</Button>
-                  </form>
-                </div>
+                <p className="mt-3 text-note text-mut">{c("dupMergeNote")}</p>
+                <form method="post" action="/staff/duplicates/action" className="mt-1">
+                  <input type="hidden" name="keep" value={p.a_id} />
+                  <input type="hidden" name="other" value={p.b_id} />
+                  <Button type="submit" name="intent" value="dismiss" variant="quiet">{c("dupNot")}</Button>
+                </form>
               </MarginRow>
             </li>
           ))}

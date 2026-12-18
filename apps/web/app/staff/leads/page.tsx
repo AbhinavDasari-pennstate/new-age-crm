@@ -62,11 +62,18 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
         sub={`${total.toLocaleString(lang === "hi" ? "hi-IN" : "en-IN")} ${c("leadsCount")}`}
         hideTitleOnPhone
         actions={
-          canExport(roles) ? (
-            <form method="post" action="/staff/leads/export">
-              <Button type="submit">{c("exportMasked")}</Button>
-            </form>
-          ) : undefined
+          <>
+            {canBulk(roles) ? (
+              <Button variant="quiet" asChild>
+                <a href="/staff/duplicates">{c("dupSeeAll")}</a>
+              </Button>
+            ) : null}
+            {canExport(roles) ? (
+              <form method="post" action="/staff/leads/export">
+                <Button type="submit">{c("exportMasked")}</Button>
+              </form>
+            ) : null}
+          </>
         }
       />
       <Notice done={doneNotice(one("done"), lang)} error={errorNotice(one("error"), lang)} />
@@ -76,7 +83,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
           {quick.map((x) => {
             const on = (filters.quick ?? null) === x.key;
             return (
-              <a key={x.key ?? "all"} href={here({ page: undefined }, x.key ? { ...withoutQuick, quick: x.key } : withoutQuick)} aria-current={on ? "true" : undefined} className={on ? "min-h-11 py-2 font-semibold text-pri underline underline-offset-4" : "min-h-11 py-2 text-ink hover:underline"}>
+              <a key={x.key ?? "all"} href={here({ page: undefined }, x.key ? { ...withoutQuick, quick: x.key } : withoutQuick)} aria-current={on ? "true" : undefined} className={on ? "inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-pri underline underline-offset-4" : "inline-flex min-h-11 min-w-11 items-center justify-center text-ink hover:underline"}>
                 {x.label}
                 {x.n !== undefined ? <span className="ml-1 text-mut">{x.n}</span> : null}
               </a>
@@ -142,7 +149,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
             <h2 className="font-serif text-name font-semibold text-pri">{c("views")}</h2>
             {views.map((v) => (
               <span key={v.id} className="flex items-center gap-1">
-                <a href={`/staff/leads${filtersToQuery(v.filters as LeadFilters)}`} className="min-h-11 py-2 hover:underline">
+                <a href={`/staff/leads${filtersToQuery(v.filters as LeadFilters)}`} className="inline-flex min-h-11 min-w-11 items-center justify-center hover:underline">
                   {v.name}
                   {v.team_id ? <span className="ml-1 text-note text-mut">{c("viewTeam")}</span> : null}
                 </a>
@@ -226,11 +233,11 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
 
       {total > PAGE_SIZE ? (
         <MarginRow columnClassName="flex flex-wrap items-center gap-4 pt-3">
-          {page > 1 ? <a href={here({ page: String(page - 1) })} className="min-h-11 py-2 font-semibold text-pri hover:underline">{c("prev")}</a> : null}
+          {page > 1 ? <a href={here({ page: String(page - 1) })} className="inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-pri hover:underline">{c("prev")}</a> : null}
           <span className="text-mut">
             {c("showing")} {(page - 1) * PAGE_SIZE + 1}-{Math.min(page * PAGE_SIZE, total)} {c("of")} {total.toLocaleString(lang === "hi" ? "hi-IN" : "en-IN")}
           </span>
-          {page * PAGE_SIZE < total ? <a href={here({ page: String(page + 1) })} className="min-h-11 py-2 font-semibold text-pri hover:underline">{c("next")}</a> : null}
+          {page * PAGE_SIZE < total ? <a href={here({ page: String(page + 1) })} className="inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-pri hover:underline">{c("next")}</a> : null}
         </MarginRow>
       ) : null}
     </StaffFrame>
@@ -239,6 +246,8 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
 
 function LeadLine({ l, lang, bulk, stage, reason, now, unassigned, select }: { l: LeadRow; lang: "en" | "hi"; bulk: boolean; stage: string; reason: string | null; now: Date; unassigned: string; select: string }) {
   const quiet = now.getTime() - new Date(l.last_activity_at ?? l.created_at).getTime();
+  // With a tick box the phone, stage and owner line up under the name, in the second column; without one there is only one column.
+  const sub = bulk ? "col-start-2 md:col-start-auto" : "";
   return (
     <li>
       <MarginRow
@@ -251,22 +260,24 @@ function LeadLine({ l, lang, bulk, stage, reason, now, unassigned, select }: { l
         }
         columnClassName="border-t border-line py-3"
       >
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 md:grid-cols-[auto_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] md:items-center">
+        <div className={`grid items-start gap-x-3 ${bulk ? "grid-cols-[auto_minmax(0,1fr)]" : "grid-cols-[minmax(0,1fr)]"} gap-y-1 md:grid-cols-[auto_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] md:items-center`}>
           {bulk ? (
-            <input type="checkbox" name="ids" value={l.id} aria-label={`${select}: ${fullName(l)}`} className="mt-1 size-5 md:mt-0" />
+            <label className="-mt-1 flex size-11 items-center justify-center md:mt-0">
+              <input type="checkbox" name="ids" value={l.id} aria-label={`${select}: ${fullName(l)}`} className="size-5" />
+            </label>
           ) : (
             <span aria-hidden="true" className="hidden md:block" />
           )}
-          <a href={`/staff/leads/${l.id}`} className="min-w-0 font-serif text-name font-semibold hover:text-pri hover:underline">
-            {fullName(l)}
-            <span className="ml-2 font-sans text-note font-normal text-mut">{l.enquiry_ref}</span>
+          <a href={`/staff/leads/${l.id}`} className="flex min-h-11 min-w-0 flex-wrap items-center gap-x-2 font-serif text-name font-semibold hover:text-pri hover:underline">
+            <span>{fullName(l)}</span>
+            <span className="font-sans text-note font-normal text-mut">{l.enquiry_ref}</span>
           </a>
-          <span className="col-start-2 text-mut md:col-start-auto md:text-ink">{l.phone_masked ?? "-"}</span>
-          <span className="col-start-2 md:col-start-auto">
+          <span className={`${sub} text-mut md:text-ink`}>{l.phone_masked ?? "-"}</span>
+          <span className={sub}>
             {stage}
             {reason ? <span className="text-mut">, {reason}</span> : null}
           </span>
-          <span className={l.owner_name ? "col-start-2 text-mut md:col-start-auto md:text-ink" : "col-start-2 text-warn md:col-start-auto"}>{l.owner_name ?? unassigned}</span>
+          <span className={l.owner_name ? `${sub} text-mut md:text-ink` : `${sub} text-warn`}>{l.owner_name ?? unassigned}</span>
         </div>
       </MarginRow>
     </li>

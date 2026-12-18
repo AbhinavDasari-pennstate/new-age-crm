@@ -67,7 +67,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
         >
           <div className="grid gap-x-4 gap-y-1 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
             <div className="min-w-0">
-              <a href={`/staff/leads/${f.lead_id}`} className="font-serif text-name font-semibold hover:text-pri hover:underline">{f.lead_name}</a>
+              <a href={`/staff/leads/${f.lead_id}`} className="inline-flex min-h-11 items-center font-serif text-name font-semibold hover:text-pri hover:underline">{f.lead_name}</a>
               <span className="ml-2 text-note text-mut">{f.phone_masked ?? ""}</span>
               {note ? <p className="text-mut">{note}</p> : null}
             </div>
@@ -108,7 +108,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
       <MarginRow columnClassName="pt-1">
         <nav aria-label={c("fuPageTitle")} className="flex flex-wrap gap-x-5">
           {tabs.map((t) => (
-            <a key={t.v} href={`/staff/follow-ups?view=${t.v}`} aria-current={t.v === view ? "true" : undefined} className={t.v === view ? "min-h-11 py-2 font-semibold text-pri underline underline-offset-4" : "min-h-11 py-2 hover:underline"}>
+            <a key={t.v} href={`/staff/follow-ups?view=${t.v}`} aria-current={t.v === view ? "true" : undefined} className={t.v === view ? "inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-pri underline underline-offset-4" : "inline-flex min-h-11 min-w-11 items-center justify-center hover:underline"}>
               {t.label}
               {t.n !== undefined ? <span className="ml-1 text-mut">{t.n}</span> : null}
             </a>
@@ -119,10 +119,10 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
       {view === "week" ? (
         <>
           <MarginRow columnClassName="flex flex-wrap items-center gap-4 pb-1">
-            <a href={`/staff/follow-ups?view=week&on=${step(-7)}`} className="min-h-11 py-2 font-semibold text-pri hover:underline">{c("fuPrevWeek")}</a>
+            <a href={`/staff/follow-ups?view=week&on=${step(-7)}`} className="inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-pri hover:underline">{c("fuPrevWeek")}</a>
             <span className="text-mut">{fmtDay(week.days[0] as Date, lang)} - {fmtDay(week.days[6] as Date, lang)}</span>
-            <a href={`/staff/follow-ups?view=week&on=${step(7)}`} className="min-h-11 py-2 font-semibold text-pri hover:underline">{c("fuNextWeek")}</a>
-            <a href="/staff/follow-ups?view=week" className="min-h-11 py-2 text-mut hover:underline">{c("fuThisWeek")}</a>
+            <a href={`/staff/follow-ups?view=week&on=${step(7)}`} className="inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-pri hover:underline">{c("fuNextWeek")}</a>
+            <a href="/staff/follow-ups?view=week" className="inline-flex min-h-11 min-w-11 items-center justify-center text-mut hover:underline">{c("fuThisWeek")}</a>
           </MarginRow>
           {week.days.map((d) => {
             const dayRows = withNotes.filter(({ f }) => fmtDay(f.due_at, "en") === fmtDay(d, "en"));
