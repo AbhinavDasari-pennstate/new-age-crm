@@ -57,7 +57,7 @@ describe("POST /api/v1/enquiry/verify", () => {
     expect(res.headers.get("location")).toBe("https://app.test/enquire/taken");
     expect(cookieNamed(res, "na_session")).toBeUndefined();
     expect(cookieNamed(res, ENQUIRY_COOKIE)).toMatch(/Max-Age=0/i);
-    expect(f.calls.some((c) => c.url.endsWith("/auth/v1/logout"))).toBe(true);
+    expect(f.calls.some((c) => c.url.endsWith("/auth/v1/logout?scope=local"))).toBe(true);
     expect(await res.text()).not.toMatch(/Asha|Rao/);
   });
 
@@ -94,7 +94,7 @@ describe("POST /api/v1/enquiry/verify", () => {
     const res = await POST(post({ code: "123456" }, { cookie: cookie() }));
     expect(res.headers.get("location")).toBe("https://app.test/enquire/verify?error=unavailable");
     expect(cookieNamed(res, "na_session")).toBeUndefined();
-    expect(f.calls.some((c) => c.url.endsWith("/auth/v1/logout"))).toBe(true);
+    expect(f.calls.some((c) => c.url.endsWith("/auth/v1/logout?scope=local"))).toBe(true);
   });
 
   it("sends a person with no draft, an expired one or a changed one back to the form", async () => {

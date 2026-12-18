@@ -24,6 +24,6 @@ export async function enquiryService(cfg: EnquiryConfig): Promise<EnquiryService
     otp: otpService(cfg),
     writer: new PostgrestEnquiryWriter({ baseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey }),
     protector: await contactProtector(cfg),
-    endSession: (accessToken) => new GoTrue({ baseUrl: cfg.supabaseUrl, anonKey: cfg.anonKey }).logout(accessToken),
+    endSession: (accessToken) => new GoTrue({ baseUrl: cfg.supabaseUrl, anonKey: cfg.anonKey }).logout(accessToken, "local"),
   });
 }
