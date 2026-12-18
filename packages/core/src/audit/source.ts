@@ -5,6 +5,14 @@ import type { AuditSource, CommitArgs, ShipBatch } from "./ship";
 
 export type PostgrestSourceOptions = { baseUrl: string; serviceKey: string; fetch?: typeof fetch };
 
+const parseOrNull = (text: string): unknown => {
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
+};
+
 export function postgrestAuditSource(o: PostgrestSourceOptions): AuditSource {
   if (!o.baseUrl || !o.serviceKey) throw new Error("postgrestAuditSource needs a base URL and a service key");
   const base = o.baseUrl.replace(/\/+$/, "");
@@ -16,13 +24,7 @@ export function postgrestAuditSource(o: PostgrestSourceOptions): AuditSource {
       headers: { apikey: o.serviceKey, authorization: `Bearer ${o.serviceKey}`, "content-type": "application/json", "content-profile": "api" },
       body: JSON.stringify(body),
     });
-    const text = await res.text();
-    let json: unknown = null;
-    try {
-      json = text ? JSON.parse(text) : null;
-    } catch {
-      json = null;
-    }
+    const json = parseOrNull(await res.text());
     if (!res.ok) {
       const code = typeof json === "object" && json !== null && "code" in json ? String((json as { code: unknown }).code) : "no code";
       throw new Error(`${fn} answered ${res.status} (${code})`);

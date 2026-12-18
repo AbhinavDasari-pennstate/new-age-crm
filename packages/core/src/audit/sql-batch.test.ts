@@ -19,12 +19,12 @@ describe("a batch made by the database", () => {
 
   it("covers what the canonical text has to get right", () => {
     const text = JSON.stringify(batch.rows);
-    expect(text).toMatch(/[^\x00-\x7f]|\\u/); // non-ASCII or escaped
+    expect(text).toMatch(/[^ -~]|\\u/); // non-ASCII or escaped
     expect(batch.rows.some((r) => r.actorKind === "system")).toBe(true);
     expect(batch.rows.some((r) => r.actorLabel === "anonymous")).toBe(true);
     expect(batch.rows.some((r) => r.tenantId === null || r.rowId === null || r.reason === null)).toBe(true);
     expect(batch.rows.some((r) => r.fields.length > 1)).toBe(true);
-    expect(batch.rows.some((r) => r.userAgent !== null && /[^\x00-\x7f]/.test(r.userAgent))).toBe(true);
+    expect(batch.rows.some((r) => r.userAgent !== null && /[^ -~]/.test(r.userAgent))).toBe(true);
   });
 
   it("verifies in TypeScript: every hash the database computed is the hash TypeScript computes", () => {
