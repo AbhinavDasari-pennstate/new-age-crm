@@ -1,9 +1,7 @@
 import { Match, Template } from "aws-cdk-lib/assertions";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { buildInfra } from "../src/app";
 import { fakeApp, fakeConfig, FAKE_ACCOUNT } from "./fixtures";
-
-vi.setConfig({ testTimeout: 60_000 });
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 let t: Template;

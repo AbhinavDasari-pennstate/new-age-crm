@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import { Template } from "aws-cdk-lib/assertions";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fakeApp, fakeConfig } from "./fixtures";
 
 // infra-plan: a fake second college is planned with no AWS credentials and no manual steps,
 // and its resources are exactly the set documented in infra/README.md.
 
-// Planning builds a few hundred resources; the first synth in a worker is slow.
-vi.setConfig({ testTimeout: 60_000 });
+// Planning builds a few hundred resources and the first synth in a worker is slow; the 60 s test and
+// hook timeouts that allow for it are set in vitest.config.ts.
 
 const AWS_VARS = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_PROFILE", "AWS_WEB_IDENTITY_TOKEN_FILE", "AWS_ROLE_ARN", "AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "CDK_DEFAULT_ACCOUNT", "CDK_DEFAULT_REGION"];
 const saved: Record<string, string | undefined> = {};

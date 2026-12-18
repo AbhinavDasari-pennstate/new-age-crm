@@ -1,13 +1,11 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { validateCollege } from "../src/college-config";
 import { loadInfraConfig } from "../src/load-config";
 import { synthToDir } from "../src/synth";
 import { exampleCollege } from "../src/example-config";
-
-vi.setConfig({ testTimeout: 60_000 });
 
 const dirs: string[] = [];
 function root(files: Record<string, unknown>): string {
