@@ -7,7 +7,8 @@ export type ScopeCode = (typeof SCOPE_CODES)[number];
 export const OPS = ["select", "insert", "update", "delete"] as const;
 export type Op = (typeof OPS)[number];
 
-export type Role = { code: string; name: string; kind: "staff" | "account_holder"; holderKind: "self" | "parent" | null };
+// secondApproval: granting this role needs a second person to approve it (not the requester, not the grantee).
+export type Role = { code: string; name: string; kind: "staff" | "account_holder"; holderKind: "self" | "parent" | null; secondApproval: boolean };
 // limited: the blueprint attaches a qualifier (*, a degree sign, a section sign, #) that RLS cannot express.
 export type Grant = { scope: ScopeCode; qualifier: string | null; limited: boolean };
 export type Permission = { code: string; note: string | null; grants: Record<string, Grant> };
@@ -21,7 +22,8 @@ export type Term =
   | { type: "via"; table: string; column: string }
   | { type: "perm"; code: string }
   | { type: "perm_wide"; code: string };
-export type Rule = { terms: Term[]; mfa: boolean };
+// notSelf: columns of the row that must not hold the caller's own user id (nobody changes their own grants).
+export type Rule = { terms: Term[]; mfa: boolean; notSelf: string[] };
 export type TableSpec = { name: string; cls: "P0" | "P1" | "P2" | "P3"; scope: "lead" | "lead_child" | null; ops: Record<Op, Rule> };
 export type NavItem = { id: string; label: string; permission: string | null };
 export type RoleNav = { home: string; items: string[]; mobile: string[] };
@@ -61,14 +63,25 @@ function strings(v: YamlValue | undefined, what: string): string[] {
 }
 
 export function parseRule(text: string, label: string): Rule {
-  let body = text.trim();
+  // A rule is terms joined by `or`, then optional suffixes joined by `+`: `mfa` and `not_self:<column>`.
+  const [body, ...suffixes] = text.trim().split(/\s+\+\s+/) as [string, ...string[]];
   let mfa = false;
-  const m = /\s+\+\s*mfa$/.exec(body);
-  if (m) {
-    mfa = true;
-    body = body.slice(0, m.index).trim();
+  const notSelf: string[] = [];
+  for (const raw of suffixes) {
+    const suffix = raw.trim();
+    let x: RegExpExecArray | null;
+    if (suffix === "mfa") {
+      if (mfa) throw new Error(`rbac.yaml: ${label}: repeated rule suffix mfa`);
+      mfa = true;
+    } else if ((x = /^not_self:([a-z_]+)$/.exec(suffix))) {
+      const column = x[1] as string;
+      if (notSelf.includes(column)) throw new Error(`rbac.yaml: ${label}: repeated rule suffix ${suffix}`);
+      notSelf.push(column);
+    } else {
+      throw new Error(`rbac.yaml: ${label}: unknown rule suffix ${suffix}`);
+    }
   }
-  const terms = body.split(/\s+or\s+/).map((raw): Term => {
+  const terms = body.trim().split(/\s+or\s+/).map((raw): Term => {
     const t = raw.trim();
     if (t === "none" || t === "any" || t === "identity" || t === "staff") return { type: t };
     let x: RegExpExecArray | null;
@@ -79,7 +92,7 @@ export function parseRule(text: string, label: string): Rule {
     throw new Error(`rbac.yaml: ${label}: unknown rule term ${t}`);
   });
   if (terms.some((t) => t.type === "none") && terms.length > 1) throw new Error(`rbac.yaml: ${label}: none cannot be combined with another term`);
-  return { terms, mfa };
+  return { terms, mfa, notSelf };
 }
 
 export function loadModel(text: string): Model {
@@ -99,7 +112,13 @@ export function loadModel(text: string): Model {
       if (o.holder_kind !== "self" && o.holder_kind !== "parent") throw new Error(`rbac.yaml: role ${String(o.code)}: holder_kind must be self or parent`);
       holderKind = o.holder_kind;
     }
-    return { code: str(o.code, `roles[${i}].code`), name: str(o.name, `roles[${i}].name`), kind, holderKind };
+    let secondApproval = false;
+    if (o.second_approval !== undefined) {
+      if (typeof o.second_approval !== "boolean") throw new Error(`rbac.yaml: role ${String(o.code)}: second_approval must be true or false`);
+      if (kind !== "staff") throw new Error(`rbac.yaml: role ${String(o.code)}: second_approval is for staff roles only`);
+      secondApproval = o.second_approval;
+    }
+    return { code: str(o.code, `roles[${i}].code`), name: str(o.name, `roles[${i}].name`), kind, holderKind, secondApproval };
   });
   const roleByCode = new Map<string, Role>();
   for (const r of roles) {

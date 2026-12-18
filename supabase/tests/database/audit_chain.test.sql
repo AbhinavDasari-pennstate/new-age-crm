@@ -1,7 +1,7 @@
 -- The audit log (blueprint 2.3 audit_log, 4.5 item 10): every write on an R1 table adds a row, nobody can
 -- change or delete a row, and editing history makes app.verify_audit_chain() fail.
 begin;
-select plan(73);
+select plan(75);
 
 -- Run one statement as `p_role` with a JWT for p_sub at p_aal. A select returns its row count, a write the rows it
 -- touched, a refused statement its SQLSTATE. Nothing it does is kept.
@@ -145,7 +145,8 @@ select is(
 );
 select is((select tenant_id from app.audit_log where table_name = 'leads' and action = 'insert' and row_id = '77777777-7777-4777-8777-000000000001'), '11111111-1111-4111-8111-000000000001'::uuid, 'the row carries the tenant of the record');
 select is(
-  (select row_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' from app.audit_log where table_name = 'role_permissions' and action = 'insert'),
+  -- Every row: the sync migration of R1-M5 also inserts role_permissions rows, and they are audited too.
+  (select count(*) > 0 and bool_and(row_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') from app.audit_log where table_name = 'role_permissions' and action = 'insert'),
   true, 'a composite key becomes role_id:permission_id'
 );
 select is((select row_id from app.audit_log where table_name = 'settings' and action = 'insert' order by id limit 1), 'true', 'a singleton table is identified by its key');
@@ -287,7 +288,13 @@ select is(
   'editing the actor id of the signed-in user row fails verification at that row'
 );
 select is(pg_temp.verify_after('update app.audit_log set ip = ''198.51.100.1'' where id = 23'), 'false:23', 'editing the IP of row 23 fails verification at row 23');
-select is(pg_temp.verify_after('update app.audit_log set tenant_id = null where id = 25'), 'false:25', 'editing the tenant of row 25 fails verification at row 25');
+-- A row that has a tenant (the sync migration of R1-M5 writes role_permissions rows, which have none).
+create temp table tenant_row as select min(id) as id from app.audit_log where tenant_id is not null;
+select is(
+  pg_temp.verify_after(format('update app.audit_log set tenant_id = null where id = %s', (select id from tenant_row))),
+  'false:' || (select id from tenant_row),
+  'editing the tenant of a row that has one fails verification at that row'
+);
 select is(pg_temp.verify_after('update app.audit_log set hash = decode(repeat(''ab'', 32), ''hex'') where id = 27'), 'false:27', 'overwriting the hash of row 27 fails verification at row 27');
 select is(pg_temp.verify_after('update app.audit_log set prev_hash = decode(repeat(''ab'', 32), ''hex'') where id = 29'), 'false:29', 'overwriting the prev_hash of row 29 fails verification at row 29');
 select is(pg_temp.verify_after('delete from app.audit_log where id = 31'), 'false:32', 'deleting row 31 fails verification at row 32 (the next row no longer chains)');
@@ -326,15 +333,30 @@ select is((select ok from app.verify_audit_chain((select id from anchor), (selec
 -- ---- 5. The pieces stay in place ---------------------------------------------------------------------------------
 select is_empty(
   $$ select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-     where n.nspname = 'app' and c.relkind = 'r' and c.relname <> 'audit_log'
+     where n.nspname = 'app' and c.relkind = 'r' and c.relname not in ('audit_log', 'otp_requests', 'otp_lockouts')
        and not exists (select 1 from pg_trigger t where t.tgrelid = c.oid and t.tgname = 'audit_write' and not t.tgisinternal) $$,
-  'every table in schema app except audit_log has the audit_write trigger'
+  'every table in schema app except audit_log and the two OTP counters has the audit_write trigger'
 );
 select is_empty(
   $$ select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-     where n.nspname = 'app' and c.relkind = 'r' and c.relname <> 'audit_log'
+     where n.nspname = 'app' and c.relkind = 'r' and c.relname not in ('audit_log', 'otp_requests', 'otp_lockouts')
        and not exists (select 1 from pg_trigger t where t.tgrelid = c.oid and t.tgname = 'audit_truncate' and not t.tgisinternal) $$,
-  'every table in schema app except audit_log has the audit_truncate trigger'
+  'every table in schema app except audit_log and the two OTP counters has the audit_truncate trigger'
+);
+-- The one named exemption (20261218300600): the OTP abuse counters take an anonymous write per sign-in attempt, and every
+-- audit row takes the chain lock. They hold keyed hashes and counts only. Nothing else may be left out.
+select is(
+  (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'app' and c.relkind = 'r' and c.relname <> 'audit_log'
+      and not exists (select 1 from pg_trigger t where t.tgrelid = c.oid and t.tgname = 'audit_write' and not t.tgisinternal)),
+  'otp_lockouts,otp_requests',
+  'the only tables without the audit_write trigger are the audit log and the two OTP counters'
+);
+select is_empty(
+  $$ select table_name || '.' || column_name from information_schema.columns
+     where table_schema = 'app' and table_name in ('otp_requests', 'otp_lockouts')
+       and column_name not in ('id', 'channel', 'identifier_hash', 'ip_hash', 'requested_at', 'consumed_at', 'failed_count', 'window_started_at', 'locked_until', 'updated_at') $$,
+  'the exempt OTP tables hold only keyed hashes, counts and times: no tenant, name, number or address column'
 );
 select is_empty(
   $$ select t.tgname from pg_trigger t where t.tgrelid = 'app.audit_log'::regclass and not t.tgisinternal and t.tgenabled <> 'A' $$,
@@ -392,7 +414,7 @@ select is((select count(*) from pg_trigger where tgrelid = 'app.audit_log'::regc
 select is(
   (select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'app' and t.tgname in ('audit_write', 'audit_truncate') and not t.tgisinternal and t.tgenabled = 'A'),
-  34::bigint, 'and there is a write and a truncate trigger on all 17 tables, each enabled always'
+  36::bigint, 'and there is a write and a truncate trigger on all 18 audited tables, each enabled always'
 );
 
 select * from finish();

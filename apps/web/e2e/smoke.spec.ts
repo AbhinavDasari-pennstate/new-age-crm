@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-const url = process.env.SMOKE_URL ?? "http://127.0.0.1:3100/";
+const url = process.env.SMOKE_URL ?? "/";
 
 test.beforeEach(async ({ page }, testInfo) => {
   if (!testInfo.project.metadata.lowEndAndroid) return;

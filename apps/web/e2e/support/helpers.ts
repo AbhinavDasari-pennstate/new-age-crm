@@ -1,0 +1,48 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page } from "@playwright/test";
+import { FAKE } from "./env";
+
+export const resetBackend = async (): Promise<void> => {
+  await fetch(`${FAKE}/__test/reset`);
+};
+export const backendState = async (): Promise<{ outbox: { to: string; code: string }[]; sms: { to: string; senderId: string; templateId: string; text: string }[]; logouts: string[]; invites: unknown[]; factors: unknown[] }> =>
+  (await fetch(`${FAKE}/__test/state`)).json() as never;
+export const seedAuthenticator = async (): Promise<void> => {
+  await fetch(`${FAKE}/__test/seed-factor`);
+};
+
+// Basic accessibility: no axe violations, nothing wider than the screen, and every control at least 44 px tall.
+export async function expectAccessible(page: Page): Promise<void> {
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow, "page scrolls sideways").toBeLessThanOrEqual(0);
+  const small = await page.evaluate(() => {
+    const found: string[] = [];
+    for (const el of document.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea")) {
+      const own = el.getBoundingClientRect();
+      // Skip what is not rendered, and the skip link, which is a 1px clip until focused.
+      if (own.width <= 1 || own.height <= 1) continue;
+      // A text field's target is its visible box, which may be a wrapper around the input.
+      const box = el.tagName === "INPUT" ? (el.closest("label, div") ?? el).getBoundingClientRect() : own;
+      if (box.width < 44 || box.height < 44) found.push(`${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute("aria-label") || el.getAttribute("name") || "").trim().slice(0, 30)}" ${Math.round(box.width)}x${Math.round(box.height)}`);
+    }
+    return found;
+  });
+  expect(small, "tap targets under 44px").toEqual([]);
+  // Nothing may spill out of its box: a narrow margin column with a long word in it breaks mid-word and the rest lands on the page colour.
+  const clipped = await page.evaluate(() =>
+    [...document.querySelectorAll("body *")]
+      .filter((el) => !["INPUT", "SELECT", "TEXTAREA", "svg"].includes(el.tagName) && el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1 && (el.textContent ?? "").trim() !== "")
+      .map((el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}"`),
+  );
+  expect(clipped, "text spills out of its box").toEqual([]);
+  // Nothing may push the page wider than the screen: a long unbroken line is the usual cause.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "page scrolls sideways").toBeLessThanOrEqual(0);
+}
+
+export async function signInAsStaff(page: Page, account = "admin@college.test", provider = "Google"): Promise<void> {
+  await page.goto("/staff/sign-in");
+  await page.getByRole("link", { name: `Sign in with ${provider}` }).click();
+  await page.getByRole("link", { name: account }).click();
+}

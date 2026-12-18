@@ -135,6 +135,8 @@ function termPasses(model: Model, p: Principal, table: TableSpec, term: Term, ro
 function rulePasses(model: Model, p: Principal, table: TableSpec, rule: Rule, row: { tenant: TenantKey | null; cols: Record<string, Val> }, selectLeadIds: () => Set<string>): boolean {
   if (row.tenant !== null && row.tenant !== "T1") return false;
   if (rule.mfa && p.kind === "staff" && p.aal !== "aal2") return false;
+  // A not_self guard: the row's column must not be the caller's own id (nobody changes their own grants).
+  if (rule.notSelf.some((column) => p.sub !== null && row.cols[column] === p.sub)) return false;
   return rule.terms.some((t) => termPasses(model, p, table, t, row, selectLeadIds));
 }
 
@@ -227,9 +229,29 @@ export const TEMPLATES: Record<string, Template> = {
   },
   memberships: {
     selectMode: "ids", selectSql: "select id from app.memberships",
-    insertSql: `insert into app.memberships (tenant_id, staff_user_id, role_id) values ('${tid("T1")}', '${ID.staff.TL_A}', ${idOfRoleLookup("DIR")})`, insertRow: { tenant: T1, cols: {} },
+    // A counsellor role for someone else: the director role also needs a second approver, which the hand-written
+    // memberships.test.sql covers; this row is for the rule in rbac.yaml.
+    insertSql: `insert into app.memberships (tenant_id, staff_user_id, role_id) values ('${tid("T1")}', '${ID.staff.TL_A}', ${idOfRoleLookup("CNS")})`, insertRow: { tenant: T1, cols: { staff_user_id: ID.staff.TL_A } },
     updateSql: "update app.memberships set updated_at = now()",
     deleteSql: `delete from app.memberships where id = '${MEMBERSHIPS.find((m) => m.staff === "STAFF_DISPOSABLE")?.id}'`, deleteRowId: MEMBERSHIPS.find((m) => m.staff === "STAFF_DISPOSABLE")?.id ?? "",
+  },
+  membership_grants: {
+    selectMode: "ids", selectSql: "select id from app.membership_grants",
+    insertSql: `insert into app.membership_grants (tenant_id, target_email, role_id, requested_by, status) values ('${tid("T1")}', 'tmp@college.invalid', ${idOfRoleLookup("CNS")}, app.uid(), 'approved')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.membership_grants set updated_at = now()",
+    deleteSql: `delete from app.membership_grants where id = '${ID.grant.inviteCns}'`, deleteRowId: ID.grant.inviteCns,
+  },
+  otp_requests: {
+    selectMode: "ids", selectSql: "select id from app.otp_requests",
+    insertSql: `insert into app.otp_requests (channel, identifier_hash, ip_hash) values ('sms', 'tmp-identifier', 'tmp-ip')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.otp_requests set consumed_at = now()",
+    deleteSql: "delete from app.otp_requests where identifier_hash = 'tmp-identifier'", deleteRowId: "",
+  },
+  otp_lockouts: {
+    selectMode: "ids", selectSql: "select id from app.otp_lockouts",
+    insertSql: `insert into app.otp_lockouts (identifier_hash) values ('tmp-identifier')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.otp_lockouts set updated_at = now()",
+    deleteSql: "delete from app.otp_lockouts where identifier_hash = 'tmp-identifier'", deleteRowId: "",
   },
   account_holders: {
     selectMode: "ids", selectSql: "select id from app.account_holders",

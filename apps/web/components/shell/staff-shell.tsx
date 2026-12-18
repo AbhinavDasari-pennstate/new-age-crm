@@ -128,7 +128,7 @@ export function StaffShell({
       </aside>
 
       <MarginPage wide={wide} className="flex min-h-dvh min-w-0 flex-col">
-        <header className={cn(marginGrid, "h-16 flex-none items-center md:h-[60px]")}>
+        <header className={cn(marginGrid, "min-h-16 flex-none items-center py-2 md:min-h-[60px]")}>
           <div className={marginCell}>{stamp}</div>
           <div className={cn(columnCell, "flex items-center gap-2.5")}>
             <h1 className="font-serif text-title-sm font-semibold tracking-[-0.025em] md:hidden">

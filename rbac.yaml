@@ -28,10 +28,14 @@ scopes:
   Agg: aggregates only, never rows
 
 # R1 roles (roadmap R1-M3). The other roles of 4.1 join with the milestone that needs them.
+# second_approval: true means granting the role needs a second person: not the one who asks and not the
+# one who receives it. The memberships policy and the Users and Roles functions both read this flag.
+# This is the default of R1-M5, pending the owner's confirmation (plan/followups.md item 2).
 roles:
   - code: DIR
     name: Director of Admissions
     kind: staff
+    second_approval: true
   - code: LDR
     name: Leadership viewer
     kind: staff
@@ -332,7 +336,7 @@ permissions:
 # every (principal, table, operation) from this and the permissions above; the RLS policies in
 # supabase/migrations are written by hand and must agree.
 #
-# rule := term ( or term )* [ + mfa ]
+# rule := term ( or term )* [ + mfa ] [ + not_self:<column> ]
 #   none              nobody, through a direct table operation
 #   any               every caller of this tenant, signed in or not (P0 data)
 #   identity          any active staff user or account holder
@@ -342,6 +346,7 @@ permissions:
 #   perm:<code>       the caller holds the permission with a scope that covers this row
 #   perm_wide:<code>  the caller holds the permission with scope A or Y (no row needed)
 #   + mfa             a staff caller also needs aal2 (account holders have no MFA)
+#   + not_self:<col>  the row's column must not be the caller's own user id (nobody changes their own grants)
 # scope: how a row becomes the row_scope that app.can() reads
 #   lead        the row is a lead
 #   lead_child  the row belongs to the lead named by lead_id
@@ -410,9 +415,27 @@ tables:
   memberships:
     class: P1
     select: self:staff_user_id or perm_wide:user.manage
+    insert: perm_wide:user.manage + mfa + not_self:staff_user_id
+    update: perm_wide:user.manage + mfa + not_self:staff_user_id
+    delete: perm_wide:user.manage + mfa
+  membership_grants:
+    class: P2
+    select: perm_wide:user.manage + mfa
     insert: perm_wide:user.manage + mfa
     update: perm_wide:user.manage + mfa
-    delete: perm_wide:user.manage + mfa
+    delete: none
+  otp_requests:
+    class: P2
+    select: none
+    insert: none
+    update: none
+    delete: none
+  otp_lockouts:
+    class: P2
+    select: none
+    insert: none
+    update: none
+    delete: none
   account_holders:
     class: P2
     select: self:id or perm_wide:privacy.requests + mfa

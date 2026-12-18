@@ -20,6 +20,14 @@ describe("generateSeedSql", () => {
     for (const p of model.permissions) expect(sql).toContain(`('${p.code}'`);
   });
 
+  it("seeds second_approval for every role, true only for the director", () => {
+    expect(sql).toContain("insert into app.roles (code, name, kind, holder_kind, second_approval) values");
+    expect(sql).toContain("('DIR', 'Director of Admissions', 'staff', null, true)");
+    expect(sql).toContain("('ADM', 'CRM Administrator', 'staff', null, false)");
+    expect(sql).toContain("('APL', 'Applicant', 'account_holder', 'self', false)");
+    expect(sql).toContain("second_approval = excluded.second_approval");
+  });
+
   it("inserts exactly one role_permissions value row per grant", () => {
     const grants = model.permissions.reduce((n, p) => n + Object.keys(p.grants).length, 0);
     const block = sql.slice(sql.indexOf("insert into app.role_permissions"), sql.indexOf("as v(role_code"));
@@ -62,6 +70,10 @@ describe("generateNav", () => {
     expect(ts).toContain('home: "my_day"');
     expect(ts).toContain('{ id: "leads", label: "Leads", permission: "lead.read" }');
     expect(ts).toContain('{ id: "help", label: "Help", permission: null }');
+  });
+  it("names every role as rbac.yaml does, so a screen shows the name and keeps the code as the value", () => {
+    expect(ts).toContain("export const roleNames: Record<string, string> = {");
+    for (const r of model.roles) expect(ts).toContain(`  ${r.code}: ${JSON.stringify(r.name)},`);
   });
   it("has no em or en dash", () => {
     expect(ts).not.toMatch(/[\u2013\u2014]/);
