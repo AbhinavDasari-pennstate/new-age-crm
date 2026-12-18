@@ -8,7 +8,8 @@ export type DeniedEvent = {
   method: string;
   /** The caller's own Authorization header, passed on so the database records who it was. */
   authorization: string | null;
-  forwardedFor: string | null;
+  /** The address our own platform proxy recorded for the caller (see clientAddress). Null when there is none we can vouch for. */
+  clientIp: string | null;
   userAgent: string | null;
   requestId: string | null;
 };
@@ -34,7 +35,22 @@ export function routePattern(url: URL): string {
   return (p.startsWith("/") ? p : "/" + p).slice(0, 120);
 }
 
-export type WrapOptions = { onError?: (e: unknown) => void };
+export type WrapOptions = {
+  onError?: (e: unknown) => void;
+  /** How many proxies we run in front of this layer, each appending one entry to X-Forwarded-For. Default 1; 0 trusts no entry. */
+  trustedHops?: number;
+};
+
+/**
+ * Proxies append to the right of X-Forwarded-For, so everything to the left of the entries our own platform added is
+ * whatever the caller wrote. Only the entry `trustedHops` from the right is taken, and only if it looks like an address.
+ */
+export function clientAddress(xff: string | null, trustedHops = 1): string | null {
+  if (!xff || trustedHops < 1) return null;
+  const parts = xff.split(",").map((p) => p.trim());
+  const entry = parts[parts.length - trustedHops];
+  return entry !== undefined && /^[0-9A-Fa-f:.]{2,45}$/.test(entry) ? entry : null;
+}
 
 export function withAccessDeniedAudit(handler: (req: Request) => Promise<Response>, sink: DeniedSink, o: WrapOptions = {}): (req: Request) => Promise<Response> {
   return async (req) => {
@@ -46,7 +62,7 @@ export function withAccessDeniedAudit(handler: (req: Request) => Promise<Respons
           status: res.status,
           method: req.method.toUpperCase(),
           authorization: req.headers.get("authorization"),
-          forwardedFor: req.headers.get("x-forwarded-for"),
+          clientIp: clientAddress(req.headers.get("x-forwarded-for"), o.trustedHops),
           userAgent: req.headers.get("user-agent"),
           requestId: req.headers.get("x-request-id"),
         });
@@ -69,7 +85,7 @@ export function postgrestDeniedSink(o: { baseUrl: string; anonKey: string; fetch
       apikey: o.anonKey,
       authorization: e.status === 403 && e.authorization ? e.authorization : `Bearer ${o.anonKey}`,
     };
-    if (e.forwardedFor) headers["x-forwarded-for"] = e.forwardedFor;
+    if (e.clientIp) headers["x-forwarded-for"] = e.clientIp;
     if (e.userAgent) headers["user-agent"] = e.userAgent;
     if (e.requestId) headers["x-request-id"] = e.requestId;
     const r = await doFetch(`${o.baseUrl}/rpc/log_access_denied`, { method: "POST", headers, body: JSON.stringify({ p_route: e.route, p_status: e.status, p_method: e.method }) });

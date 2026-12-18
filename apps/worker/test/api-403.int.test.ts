@@ -25,7 +25,7 @@ function mint(sub: string, aal: "aal1" | "aal2"): string {
   return `${head}.${body}.${createHmac("sha256", jwtSecret).update(`${head}.${body}`).digest("base64url")}`;
 }
 
-type AuditRow = { id: number; actor_id: string | null; actor_label: string | null; action: string; table_name: string | null; row_id: string | null; detail: Record<string, unknown> };
+type AuditRow = { id: number; actor_id: string | null; actor_label: string | null; ip: string | null; action: string; table_name: string | null; row_id: string | null; detail: Record<string, unknown> };
 async function rpc(token: string, fn: string, body: unknown): Promise<{ status: number; json: unknown }> {
   const res = await fetch(`${rest}/rpc/${fn}`, { method: "POST", headers: { apikey: anonKey, Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const text = await res.text();
@@ -49,27 +49,32 @@ const forward = withAccessDeniedAudit(
   { onError: (e) => { throw e; } },
 );
 const viaLayer = (path: string, token: string | null, body: unknown = {}) =>
-  forward(new Request(`https://app.example.test/api/v1${path}`, { method: "POST", headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), "x-forwarded-for": "203.0.113.50", "x-request-id": "int-test" }, body: JSON.stringify(body) }));
+  forward(new Request(`https://app.example.test/api/v1${path}`, { method: "POST", headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), "x-forwarded-for": "10.9.9.9, 203.0.113.50", "x-request-id": "int-test" }, body: JSON.stringify(body) }));
 
 const CNS = ID.staff.CNS_A;
+// The route is stored as routePattern() makes it, which keeps the layer's prefix: /api/v1/rpc/..., not /rpc/....
+const LAYER = "/api/v1";
 const httpDenied = (route: string, actor: (r: AuditRow) => boolean) => (r: AuditRow) => r.detail.kind === "http" && r.detail.route === route && actor(r);
 
 describe("access events through PostgREST", () => {
   it("writes one access_denied row for a 403 the layer answers", async () => {
-    const before = count(await auditRows("access_denied"), httpDenied("/rpc/audit_ship_batch", (r) => r.actor_id === CNS));
+    const before = count(await auditRows("access_denied"), httpDenied(`${LAYER}/rpc/audit_ship_batch`, (r) => r.actor_id === CNS));
     const res = await viaLayer("/rpc/audit_ship_batch", mint(CNS, "aal2"));
     expect(res.status).toBe(403);
     const rows = await auditRows("access_denied");
-    expect(count(rows, httpDenied("/rpc/audit_ship_batch", (r) => r.actor_id === CNS))).toBe(before + 1);
-    const mine = rows.find(httpDenied("/rpc/audit_ship_batch", (r) => r.actor_id === CNS));
-    expect(mine?.detail).toMatchObject({ kind: "http", code: "403", route: "/rpc/audit_ship_batch", method: "POST" });
+    expect(count(rows, httpDenied(`${LAYER}/rpc/audit_ship_batch`, (r) => r.actor_id === CNS))).toBe(before + 1);
+    const mine = rows.find(httpDenied(`${LAYER}/rpc/audit_ship_batch`, (r) => r.actor_id === CNS));
+    expect(mine?.detail).toMatchObject({ kind: "http", code: "403", route: `${LAYER}/rpc/audit_ship_batch`, method: "POST" });
+    // The caller wrote "10.9.9.9" to the left of the entry our proxy added; only the proxy's entry is passed on.
+    expect(mine?.ip ?? "").not.toContain("10.9.9.9");
+    expect(mine?.ip ?? "").toContain("203.0.113.50");
   });
 
   it("writes one access_denied row for a 401 with no token, as the anonymous role", async () => {
-    const before = count(await auditRows("access_denied"), httpDenied("/rpc/list_audit", (r) => r.actor_label === "anonymous"));
+    const before = count(await auditRows("access_denied"), httpDenied(`${LAYER}/rpc/list_audit`, (r) => r.actor_label === "anonymous"));
     const res = await viaLayer("/rpc/list_audit", null);
     expect(res.status).toBe(401);
-    expect(count(await auditRows("access_denied"), httpDenied("/rpc/list_audit", (r) => r.actor_label === "anonymous"))).toBe(before + 1);
+    expect(count(await auditRows("access_denied"), httpDenied(`${LAYER}/rpc/list_audit`, (r) => r.actor_label === "anonymous"))).toBe(before + 1);
   });
 
   it("writes nothing for a request that is allowed", async () => {
