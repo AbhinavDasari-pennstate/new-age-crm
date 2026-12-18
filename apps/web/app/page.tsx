@@ -1,4 +1,4 @@
-import { formatDate } from "@newage/core/enquiry-client";
+import { formatDate, formatDateShort } from "@newage/core/enquiry-client";
 import { Button } from "../components/ui/button";
 import { MarginNote, MarginRow } from "../components/ui/margin";
 import { StatusText } from "../components/ui/status-text";
@@ -79,7 +79,7 @@ export default async function Home({ searchParams }: { searchParams: Search }) {
         data.intakes.map((i) => (
           <MarginRow
             key={i.academic_year}
-            margin={i.closes_on ? <MarginNote strong={formatDate(i.closes_on, lang)}>{c.closes}</MarginNote> : i.opens_on ? <MarginNote strong={formatDate(i.opens_on, lang)}>{c.opens}</MarginNote> : null}
+            margin={i.closes_on ? <MarginNote strong={formatDate(i.closes_on, lang)} short={formatDateShort(i.closes_on, lang)}>{c.closes}</MarginNote> : i.opens_on ? <MarginNote strong={formatDate(i.opens_on, lang)} short={formatDateShort(i.opens_on, lang)}>{c.opens}</MarginNote> : null}
             marginClassName="pt-3"
             columnClassName="pt-3"
           >

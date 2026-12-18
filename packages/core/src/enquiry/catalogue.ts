@@ -116,6 +116,15 @@ export function formatDate(iso: string, lang: Lang): string {
   return m && month ? `${Number(m[3])} ${month[lang]} ${m[1]}` : iso;
 }
 
+const SHORT_HI = ["जन", "फ़र", "मार्च", "अप्रै", "मई", "जून", "जुल", "अग", "सित", "अक्टू", "नव", "दिस"];
+/** 10 Jan, for the narrow margin on a phone, where "December" does not fit. */
+export function formatDateShort(iso: string, lang: Lang): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
+  if (!m || !month) return iso;
+  return `${Number(m[3])} ${lang === "en" ? month.en.slice(0, 3) : (SHORT_HI[Number(m[2]) - 1] ?? month.hi)}`;
+}
+
 // ---- Setup input -------------------------------------------------------------------------------------------------------
 // The Setup form takes one line per item, parts separated by a vertical bar. These turn the lines into the JSON the
 // database checks. An error names the line, so the person fixing it can find it.

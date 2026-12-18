@@ -1,5 +1,5 @@
 import { ApiError } from "@newage/core/auth";
-import { feeLines, formatDate, requirementLines, scholarshipLines, subjectLines, type Lang } from "@newage/core/enquiry-client";
+import { feeLines, formatDate, formatDateShort, requirementLines, scholarshipLines, subjectLines, type Lang } from "@newage/core/enquiry-client";
 import { cookies } from "next/headers";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -212,9 +212,8 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
   };
   const edit = (href: string, name: string) => (
     <Button variant="quiet" asChild>
-      <a href={href}>
+      <a href={href} aria-label={`${c.edit}: ${name}`}>
         {c.edit}
-        <span className="sr-only">: {name}</span>
       </a>
     </Button>
   );
@@ -277,7 +276,7 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
         <ul>
           {intakes.map((i) => (
             <li key={i.id}>
-              <MarginRow margin={i.closes_on ? <MarginNote strong={formatDate(i.closes_on, lang).replace(/ \d{4}$/, "")} /> : null} marginClassName="pt-[9px]" columnClassName="border-t border-rule py-2">
+              <MarginRow margin={i.closes_on ? <MarginNote strong={formatDate(i.closes_on, lang).replace(/ \d{4}$/, "")} short={formatDateShort(i.closes_on, lang)} /> : null} marginClassName="pt-[9px]" columnClassName="border-t border-rule py-2">
                 <p className="text-lead font-semibold">{i.academic_year}</p>
                 <p className="text-small text-mut">{[i.opens_on ? formatDate(i.opens_on, lang) : null, i.closes_on ? formatDate(i.closes_on, lang) : null].filter(Boolean).join(" to ")}</p>
                 {full && editing !== `intake-${i.id}` ? edit(`/staff/setup?edit=intake-${i.id}`, i.academic_year) : null}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feeLines, formatDate, formatInr, parseFeeLines, parseIntakes, parseProgrammes, parseRequirementLines, parseScholarshipLines, parseSubjectLines, requirementLines, scholarshipLines } from "./catalogue";
+import { feeLines, formatDate, formatDateShort, formatInr, parseFeeLines, parseIntakes, parseProgrammes, parseRequirementLines, parseScholarshipLines, parseSubjectLines, requirementLines, scholarshipLines } from "./catalogue";
 
 const programme = {
   id: "p1", slug: "bsc-computing", name: { en: "BSc Computing", hi: "बीएससी कंप्यूटिंग" }, level: "UG", duration_months: 36,
@@ -49,6 +49,12 @@ describe("formatting", () => {
     expect(formatDate("2027-01-10", "en")).toBe("10 January 2027");
     expect(formatDate("2027-01-10", "hi")).toBe("10 जनवरी 2027");
     expect(formatDate("soon", "en")).toBe("soon");
+  });
+  it("writes a short date for the narrow margin on a phone", () => {
+    expect(formatDateShort("2026-12-18", "en")).toBe("18 Dec");
+    expect(formatDateShort("2027-09-03", "en")).toBe("3 Sep");
+    expect(formatDateShort("2026-12-18", "hi")).toBe("18 दिस");
+    expect(formatDateShort("soon", "en")).toBe("soon");
   });
 });
 

@@ -24,6 +24,7 @@ export type AgeGateCopy = {
   copied: string;
   linkLabel: string;
   change: string;
+  noscript: string;
 };
 
 const randomId = (): string => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -40,6 +41,9 @@ export function AgeGate({ lang, copy, programme, initialDob, scriptSrc, children
   const [invalid, setInvalid] = useState(false);
   const [link, setLink] = useState("");
   const [copied, setCopied] = useState(false);
+  // On a slow phone the page shows before its script has run. Until it has, the date boxes and the button are off, so a typed digit or a tap is never silently lost.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
 
   // The bot check script is only fetched once the visitor is known to be an adult who is going to type details.
   useEffect(() => {
@@ -131,7 +135,7 @@ export function AgeGate({ lang, copy, programme, initialDob, scriptSrc, children
     <div>
       <h1 className="mt-1.5 font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]">{copy.title}</h1>
       <p className="mt-2 mb-3 text-lead text-mut">{copy.lede}</p>
-      <fieldset>
+      <fieldset disabled={!ready}>
         <legend className="sr-only">{copy.title}</legend>
         <div className="grid grid-cols-[1fr_1fr_1.6fr] gap-2">
           <Input label={copy.day} inputMode="numeric" autoComplete="bday-day" maxLength={2} value={day} onChange={(e) => setDay(e.target.value)} onKeyDown={onEnter} />
@@ -142,9 +146,12 @@ export function AgeGate({ lang, copy, programme, initialDob, scriptSrc, children
       <p role="alert" className="mt-2 text-small font-semibold text-hot">
         {invalid ? copy.invalid : null}
       </p>
-      <Button variant="primary" wide className="mt-3.5" onClick={next}>
+      <Button variant="primary" wide className="mt-3.5" onClick={next} disabled={!ready}>
         {copy.next}
       </Button>
+      <noscript>
+        <p className="mt-2 text-small font-semibold text-hot">{copy.noscript}</p>
+      </noscript>
     </div>
   );
 }

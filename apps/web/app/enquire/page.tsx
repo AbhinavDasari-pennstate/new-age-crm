@@ -55,6 +55,7 @@ const COPY: Record<Lang, Copy> = {
       copied: "Link copied.",
       linkLabel: "The link",
       change: "Change my date of birth",
+      noscript: "This step needs JavaScript. Turn it on in your browser, or ask the admissions office to help you.",
     },
   },
   hi: {
@@ -91,6 +92,7 @@ const COPY: Record<Lang, Copy> = {
       copied: "लिंक कॉपी हो गया।",
       linkLabel: "लिंक",
       change: "मेरी जन्मतिथि बदलें",
+      noscript: "इस चरण के लिए JavaScript चाहिए। अपने ब्राउज़र में उसे चालू करें, या प्रवेश कार्यालय से मदद माँगें।",
     },
   },
 };

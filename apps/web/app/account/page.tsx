@@ -1,6 +1,6 @@
-import { formatDate } from "@newage/core/enquiry-client";
+import { formatDate, formatDateShort } from "@newage/core/enquiry-client";
 import { Button } from "../../components/ui/button";
-import { MarginHeading, MarginRow } from "../../components/ui/margin";
+import { MarginHeading, MarginNote, MarginRow } from "../../components/ui/margin";
 import { StatusText } from "../../components/ui/status-text";
 import { parseMyEnquiry } from "../../lib/my-enquiry";
 import { parseLang, type Lang } from "../../lib/messages";
@@ -123,7 +123,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
             <p className="mb-2 text-body text-mut">{c.consentsLede}</p>
           </MarginRow>
           {mine.consents.map((k) => (
-            <MarginRow key={k.purpose} margin={<b className="block pt-1.5 font-semibold text-mar-ink">{formatDate(k.since.slice(0, 10), lang).replace(/ \d{4}$/, "")}</b>} marginClassName="pt-1.5">
+            <MarginRow key={k.purpose} margin={<MarginNote strong={formatDate(k.since.slice(0, 10), lang).replace(/ \d{4}$/, "")} short={formatDateShort(k.since.slice(0, 10), lang)} />} marginClassName="pt-1.5">
               <p className="py-1 text-lead">
                 <b className="font-semibold">{k.label[lang]}</b>
                 <br />
@@ -135,9 +135,8 @@ export default async function Account({ searchParams }: { searchParams: Search }
                   <input type="hidden" name="lead_id" value={mine.leadId} />
                   <input type="hidden" name="purpose" value={k.purpose} />
                   <input type="hidden" name="lang" value={lang} />
-                  <Button variant="secondary" type="submit">
+                  <Button variant="secondary" type="submit" aria-label={`${c.withdraw}: ${k.label[lang]}`}>
                     {c.withdraw}
-                    <span className="sr-only">: {k.label[lang]}</span>
                   </Button>
                 </form>
               ) : null}
