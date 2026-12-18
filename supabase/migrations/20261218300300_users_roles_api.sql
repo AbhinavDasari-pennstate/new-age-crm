@@ -344,7 +344,8 @@ $$;
 -- The claim, after the SSO sign-in. The caller holds a Supabase session but no staff record yet, so it
 -- writes as the migration role. It trusts nothing but the signed token and the invitations an
 -- administrator created, and refuses unless every one of these holds: the session came from Google or
--- Microsoft sign-in (not an emailed code), the provider verified the address, the address is at one of
+-- Microsoft sign-in (not an emailed code), the provider verified the address (read from auth.identities, not from
+-- the token's editable user_metadata), the address is at one of
 -- the college's domains, and an unexpired, approved invitation names it that the caller neither
 -- requested nor approved.
 create function app.claim_staff_access_impl()
@@ -368,7 +369,15 @@ begin
      or not exists (select 1 from jsonb_array_elements(case when jsonb_typeof(v_jwt -> 'amr') = 'array' then v_jwt -> 'amr' else '[]'::jsonb end) a where a ->> 'method' = 'oauth') then
     raise exception 'sso_required' using errcode = '42501';
   end if;
-  if coalesce(v_jwt -> 'user_metadata' ->> 'email_verified', 'false') <> 'true' then
+  -- The provider's own statement, kept by GoTrue in auth.identities for this user and this provider, for this same
+  -- address. The token's user_metadata.email_verified is not used: the user can edit user_metadata.
+  if not exists (
+    select 1 from auth.identities i
+    where i.user_id = v_uid
+      and i.provider = v_jwt -> 'app_metadata' ->> 'provider'
+      and lower(btrim(coalesce(i.identity_data ->> 'email', ''))) = v_email
+      and lower(coalesce(i.identity_data ->> 'email_verified', 'false')) = 'true'
+  ) then
     raise exception 'email_not_verified' using errcode = '42501';
   end if;
   if not app.staff_email_domain_ok(v_email) then

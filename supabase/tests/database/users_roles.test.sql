@@ -4,15 +4,21 @@
 --   C. Offboarding and revoking.
 --   D. Claiming access after SSO: only a verified college address with an approved invitation gets in.
 begin;
-select plan(88);
+select plan(92);
 
 -- Call an api function as an authenticated caller. Returns the first column as text, or
 -- 'error:<sqlstate>:<message>'. Effects stay in the transaction when the call succeeds.
 create function pg_temp.q(p_sub uuid, p_aal text, p_extra jsonb, p_stmt text) returns text
 language plpgsql as $fn$
-declare v text; st text; msg text;
+declare v text; st text; msg text; ident jsonb := p_extra -> '_identity';
 begin
-  perform set_config('request.jwt.claims', (jsonb_build_object('role', 'authenticated', 'sub', p_sub, 'aal', p_aal) || coalesce(p_extra, '{}'::jsonb))::text, true);
+  -- _identity is the test's way of saying what GoTrue stored in auth.identities for this user (the claim reads it there).
+  if ident is not null and p_sub is not null then
+    delete from auth.identities where user_id = p_sub and provider = ident ->> 'provider';
+    insert into auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at)
+    values (p_sub::text || (ident ->> 'provider'), p_sub, jsonb_build_object('email', ident ->> 'email', 'email_verified', (ident ->> 'verified')::boolean), ident ->> 'provider', now(), now());
+  end if;
+  perform set_config('request.jwt.claims', (jsonb_build_object('role', 'authenticated', 'sub', p_sub, 'aal', p_aal) || (coalesce(p_extra, '{}'::jsonb) - '_identity'))::text, true);
   begin
     set local role authenticated;
     execute p_stmt into v;
@@ -34,10 +40,13 @@ language sql as $fn$
   select regexp_replace(pg_temp.q(p_sub, p_aal, p_extra, p_stmt), '^(error:[0-9A-Z]{5}):.*$', '\1', 'n')
 $fn$;
 
+-- p_verified is what the provider told GoTrue, kept in auth.identities. The token's user_metadata always says
+-- email_verified = true: that field is editable by the user, so the claim must not read it.
 create function pg_temp.sso(p_email text, p_provider text default 'google', p_method text default 'oauth', p_verified boolean default true) returns jsonb
 language sql as $fn$
   select jsonb_build_object('email', p_email, 'amr', jsonb_build_array(jsonb_build_object('method', p_method, 'timestamp', 1)),
-    'app_metadata', jsonb_build_object('provider', p_provider), 'user_metadata', jsonb_build_object('email_verified', p_verified, 'full_name', 'From Provider'))
+    'app_metadata', jsonb_build_object('provider', p_provider), 'user_metadata', jsonb_build_object('email_verified', true, 'full_name', 'From Provider'),
+    '_identity', jsonb_build_object('provider', p_provider, 'email', p_email, 'verified', p_verified))
 $fn$;
 
 insert into auth.users (id, email) values
@@ -145,6 +154,12 @@ select is(pg_temp.q('44444444-4444-4444-8444-000000000007', 'aal1', pg_temp.sso(
 select is(pg_temp.q('44444444-4444-4444-8444-000000000005', 'aal1', pg_temp.sso('nobody@college.example'), $$select api.claim_staff_access()::text$$), 'error:42501:no_invitation', 'a college address nobody invited is refused');
 select is(pg_temp.q('44444444-4444-4444-8444-000000000006', 'aal1', pg_temp.sso('new2@college.example'), $$select api.claim_staff_access()::text$$), 'error:42501:no_invitation', 'an invitation for the director role that nobody has approved does not count');
 select is(pg_temp.q(null, 'aal1', pg_temp.sso('new1@college.example'), $$select api.claim_staff_access()::text$$), 'error:42501:not_signed_in', 'no token, no claim');
+-- The verified flag is read from what the provider told GoTrue (auth.identities), never from the token's user_metadata,
+-- which the user can edit. Each case below carries user_metadata.email_verified = true and is still refused.
+select is(pg_temp.q('44444444-4444-4444-8444-000000000005', 'aal1', pg_temp.sso('new1@college.example', 'google', 'oauth', false), $$select api.claim_staff_access()::text$$), 'error:42501:email_not_verified', 'a forged user_metadata flag does not verify an address the provider did not verify');
+select is(pg_temp.q('44444444-4444-4444-8444-000000000005', 'aal1', pg_temp.sso('new1@college.example') - '_identity', $$select api.claim_staff_access()::text$$), 'error:42501:email_not_verified', 'a token with no matching identity at all is not verified');
+select is(pg_temp.q('44444444-4444-4444-8444-000000000005', 'aal1', pg_temp.sso('new1@college.example', 'azure') || jsonb_build_object('app_metadata', jsonb_build_object('provider', 'google')), $$select api.claim_staff_access()::text$$), 'error:42501:email_not_verified', 'a verified identity of another provider does not verify the session provider');
+select is(pg_temp.q('44444444-4444-4444-8444-000000000005', 'aal1', pg_temp.sso('new1@college.example') || jsonb_build_object('email', 'new2@college.example'), $$select api.claim_staff_access()::text$$), 'error:42501:email_not_verified', 'a token email that is not the verified identity email is not verified');
 update app.settings set staff_email_domains = '{}';
 select is(pg_temp.q('44444444-4444-4444-8444-000000000005', 'aal1', pg_temp.sso('new1@college.example'), $$select api.claim_staff_access()::text$$), 'error:42501:domain_not_allowed', 'with no college domain set, nobody can claim');
 update app.settings set staff_email_domains = array['college.example'];
