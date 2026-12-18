@@ -5,3 +5,10 @@ node_modules/
 dist/
 .DS_Store
 *.bak-*
+.next/
+.turbo/
+reports/
+playwright-report/
+test-results/
+supabase/.temp/
+supabase/.branches/
