@@ -64,11 +64,12 @@ from (values
   ('44444444-4444-4444-8444-000000000003', 'DIR'), ('44444444-4444-4444-8444-000000000004', 'CNS')
 ) as v(sid, role);
 -- Admin One and the director have a verified authenticator; the counsellor started but did not finish.
-insert into auth.mfa_factors (user_id, factor_type, status) values
-  ('44444444-4444-4444-8444-000000000001', 'totp', 'verified'),
-  ('44444444-4444-4444-8444-000000000003', 'totp', 'verified'),
-  ('44444444-4444-4444-8444-000000000004', 'totp', 'unverified'),
-  ('44444444-4444-4444-8444-000000000002', 'phone', 'verified');
+-- The real auth.mfa_factors has no default for id, created_at and updated_at, so they are given here.
+insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at) values
+  (gen_random_uuid(), '44444444-4444-4444-8444-000000000001', 'totp', 'verified', now(), now()),
+  (gen_random_uuid(), '44444444-4444-4444-8444-000000000003', 'totp', 'verified', now(), now()),
+  (gen_random_uuid(), '44444444-4444-4444-8444-000000000004', 'totp', 'unverified', now(), now()),
+  (gen_random_uuid(), '44444444-4444-4444-8444-000000000002', 'phone', 'verified', now(), now());
 
 -- A. The page.
 select is(pg_temp.q('44444444-4444-4444-8444-000000000001', 'aal2', null, $$select count(*) from api.list_staff()$$), '4', 'an administrator at aal2 lists the staff');
