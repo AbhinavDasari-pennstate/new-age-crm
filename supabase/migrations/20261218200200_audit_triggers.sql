@@ -77,7 +77,7 @@ begin
   ) values (
     coalesce(p_tenant, app.tenant_id()), v_actor.o_kind, v_actor.o_id, v_actor.o_label, p_action, p_table, p_row_id,
     coalesce(p_fields, '{}'), p_reason, coalesce(p_detail, '{}'::jsonb),
-    left(btrim(split_part(coalesce(app.request_header('x-forwarded-for'), app.request_header('x-real-ip'), ''), ',', 1)), 64),
+    nullif(left(btrim(split_part(coalesce(app.request_header('x-forwarded-for'), app.request_header('x-real-ip'), ''), ',', 1)), 64), ''),
     app.request_header('user-agent'),
     coalesce(app.request_header('x-request-id'), app.request_header('x-amzn-trace-id')),
     app.audit_genesis(), app.audit_genesis()
