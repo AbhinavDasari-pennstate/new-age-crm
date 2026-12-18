@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "build": "turbo run build",
     "test": "vitest run --reporter=default --reporter=json --outputFile.json=reports/vitest.json && tsx ci/src/assert-nonzero-tests.ts vitest reports/vitest.json",
-    "assert:tap": "tsx ci/src/assert-nonzero-tests.ts tap"
+    "assert:tap": "tsx ci/src/assert-nonzero-tests.ts tap",
+    "lint:migrations": "tsx ci/src/lint-migrations.ts supabase/migrations"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
