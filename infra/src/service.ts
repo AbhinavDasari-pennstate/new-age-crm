@@ -150,7 +150,9 @@ export class CollegeService extends Construct {
       viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
       allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
       cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
-      originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER,
+      // Everything the viewer sent except Host: the origin's certificate covers only originDomain, so a forwarded
+      // viewer Host (the college domain, or dxxx.cloudfront.net) fails the TLS handshake and every request gets a 502.
+      originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
     };
     this.distribution = new cloudfront.Distribution(this, "Cdn", {
       comment: `${prefix} public front door`,

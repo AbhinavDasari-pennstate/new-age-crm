@@ -159,6 +159,19 @@ describe("service and edge", () => {
     expect(origin.OriginCustomHeaders).toEqual([{ HeaderName: "x-origin-verify", HeaderValue: expect.stringMatching(/^.{32,}$/) }]);
   });
 
+  it("never forwards the viewer's Host header to the origin, whose certificate covers only the origin domain", () => {
+    const ALL_VIEWER = "216adef6-5c7f-47e4-b989-5492eafa07d3";
+    const ALL_VIEWER_EXCEPT_HOST_HEADER = "b689b0a8-53d0-40ab-baf2-68738e2966ac";
+    for (const t of [prod, staging]) {
+      const dist = (Object.values(t.findResources("AWS::CloudFront::Distribution")) as Json[])[0]?.Properties.DistributionConfig as Json;
+      const behaviors = [dist.DefaultCacheBehavior, ...dist.CacheBehaviors] as Json[];
+      for (const b of behaviors) expect(b.OriginRequestPolicyId, b.PathPattern ?? "default").not.toBe(ALL_VIEWER);
+      const uncached = behaviors.filter((b) => b.PathPattern === undefined || b.PathPattern === "/api/*");
+      expect(uncached).toHaveLength(2);
+      for (const b of uncached) expect(b.OriginRequestPolicyId, b.PathPattern ?? "default").toBe(ALL_VIEWER_EXCEPT_HOST_HEADER);
+    }
+  });
+
   it("refuses a short origin secret", () => {
     const config = fakeConfig("production", ["one"]);
     (config.deployments[0] as Json).originVerifySecret = "too-short";
