@@ -158,6 +158,11 @@ create trigger audit_log_no_change before update or delete on app.audit_log
 create trigger audit_log_no_truncate before truncate on app.audit_log
   for each statement execute function app.audit_log_immutable();
 
+-- Always, not only for ordinary sessions: a session in replica mode (pg_restore, some admin tools) skips plain triggers.
+alter table app.audit_log enable always trigger audit_log_chain;
+alter table app.audit_log enable always trigger audit_log_no_change;
+alter table app.audit_log enable always trigger audit_log_no_truncate;
+
 -- ---- verification ------------------------------------------------------------------------------------------------
 
 -- Recompute the whole chain. first_bad_id is the first row that does not follow from the one before it (a

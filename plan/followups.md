@@ -17,3 +17,16 @@ None of these can be reached today (no write function in `api` yet). Each must b
 5. **Limited grants need their own definer function** (milestone adding the first limited view): policies call `app.can` without `allow_limited`, so a limited view cannot opt in through RLS.
 6. **Hosted Supabase exposure** (R1-M1 deploy): `api`-only exposure is set in `supabase/config.jsonc`, which governs the local stack only; set the same on each hosted project.
 7. Minor: `staff_users` (P2) readable by ADM at aal1; `leads` lacks `sub_reason`, DOB source document and `lead_score` (R5); `list_leads` checks permissions per row with no cache (watch on large colleges, R1-M16 performance).
+
+## From R1-M4 build
+
+1. **`app.mfa_ok()` returns NULL, not false, for staff whose token has no `aal` claim** (R1-M5, which owns the token and sign-in). A plpgsql caller that writes `if not app.mfa_ok()` lets that caller through. R1-M4's own code uses `app.mfa_ok() is not true` (found by `reveal.test.sql`). Make `mfa_ok` return false and add a pgTAP case.
+2. **A first-time reveal, export or read needs a caller who has a membership; a token with no membership is `not_permitted`.** Check this still holds when R1-M5 adds sign-in and invitations.
+3. **Wire the daily shipper** (R1-M1 deploy or the milestone adding scheduled jobs): a worker entry that builds `postgrestAuditSource` (service key) and `s3ObjectLockStore` (needs `@aws-sdk/client-s3`), runs `shipAudit` once a day in GOVERNANCE mode on staging and COMPLIANCE on production, and fails loudly on `AuditChainBroken`. Then run `infra/test/live/audit-ship.int.test.ts` on staging.
+4. **Alerts have no recipient.** `reveal_limit`, `access_denied_flood` and `chain_broken` are rows in `audit_log`. Route them to the DPO and the owner when notifications exist.
+5. **Put the layer that answers 401 and 403 in front of PostgREST** (R1-M5 or the web app milestone): wrap its handler with `withAccessDeniedAudit` and `postgrestDeniedSink`. Until then nothing calls `api.log_access_denied`.
+6. **Add `@aws-sdk/client-kms` and `@aws-sdk/client-s3`** (needs Abhinav's approval). `awsKmsApi` and `s3ObjectLockStore` take the SDK as an argument and have never run against AWS. Provision the per-college KMS key and `BLIND_INDEX_KEY_WRAPPED` first (README, "Provisioning").
+7. **Each leads write that changes contact data must go through `protectContact`.** No write function exists yet; the first (R1-M8) must call it, and must never write `phone_masked` or `email_masked` itself.
+8. **A forbidden stage transition** (R2): its refusal must call `app.audit_denied`, and `access_denied.test.sql` has the convention guard that fails if it does not.
+9. Minor: the blind index does not tell phone from email by prefix in any way R1 can observe (the normalised strings never overlap); the prefix is defence in depth.
+

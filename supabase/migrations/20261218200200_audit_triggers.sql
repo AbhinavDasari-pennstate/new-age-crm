@@ -165,6 +165,9 @@ begin
       t.name, (select string_agg(quote_literal(k), ', ') from unnest(t.pk) k)
     );
     execute format('create trigger audit_truncate after truncate on app.%I for each statement execute function app.audit_truncate()', t.name);
+    -- Always, so a session in replica mode cannot write a row that is not audited.
+    execute format('alter table app.%I enable always trigger audit_write', t.name);
+    execute format('alter table app.%I enable always trigger audit_truncate', t.name);
   end loop;
 end
 $$;

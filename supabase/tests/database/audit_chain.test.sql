@@ -1,7 +1,7 @@
 -- The audit log (blueprint 2.3 audit_log, 4.5 item 10): every write on an R1 table adds a row, nobody can
 -- change or delete a row, and editing history makes app.verify_audit_chain() fail.
 begin;
-select plan(67);
+select plan(69);
 
 -- Run one statement as `p_role` with a JWT for p_sub at p_aal. A select returns its row count, a write the rows it
 -- touched, a refused statement its SQLSTATE. Nothing it does is kept.
@@ -299,12 +299,12 @@ select is_empty(
   'every table in schema app except audit_log has the audit_truncate trigger'
 );
 select is_empty(
-  $$ select t.tgname from pg_trigger t where t.tgrelid = 'app.audit_log'::regclass and not t.tgisinternal and t.tgenabled <> 'O' $$,
-  'all triggers on audit_log are enabled'
+  $$ select t.tgname from pg_trigger t where t.tgrelid = 'app.audit_log'::regclass and not t.tgisinternal and t.tgenabled <> 'A' $$,
+  'all triggers on audit_log are enabled always, not only for ordinary sessions'
 );
 select is_empty(
-  $$ select t.tgrelid::regclass::text from pg_trigger t where t.tgname in ('audit_write', 'audit_truncate') and not t.tgisinternal and t.tgenabled <> 'O' $$,
-  'every audit_write and audit_truncate trigger is enabled'
+  $$ select t.tgrelid::regclass::text from pg_trigger t where t.tgname in ('audit_write', 'audit_truncate') and not t.tgisinternal and t.tgenabled <> 'A' $$,
+  'every audit_write and audit_truncate trigger is enabled always'
 );
 select is((select count(*) from pg_trigger t where t.tgrelid = 'app.audit_log'::regclass and not t.tgisinternal), 3::bigint, 'audit_log has exactly its chain trigger and its two append-only triggers');
 select is(
@@ -345,6 +345,16 @@ select is(
   ), 'hex'),
   'a4345edac1a587da827ed42885f1e15231c314b978c75193ec61565976b76396',
   'the hash of the golden row with nulls, an empty field list and a system actor'
+);
+
+-- ---- the triggers fire even under session_replication_role = replica -----------------------------------------------------------
+-- 'A' is ENABLE ALWAYS. A plain trigger is skipped when a session sets replica mode (what pg_restore and some admin tools do),
+-- which would let a write go unaudited and a row be edited without a trace.
+select is((select count(*) from pg_trigger where tgrelid = 'app.audit_log'::regclass and not tgisinternal), 3::bigint, 'the log has its three guard triggers');
+select is(
+  (select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'app' and t.tgname in ('audit_write', 'audit_truncate') and not t.tgisinternal and t.tgenabled = 'A'),
+  34::bigint, 'and there is a write and a truncate trigger on all 17 tables, each enabled always'
 );
 
 select * from finish();
