@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New Age CRM blueprint diagrams</title>
+<style>
+:root{--p:#1f1f1f;--s:#5e5e5e;--surf:#fff;--page:#f6f6f4;--b:rgba(0,0,0,.12);--bs:rgba(0,0,0,.28);--neu:rgba(0,0,0,.05);--acc-bg:#E6F1FB;--acc:#0C447C;--acc-b:#378ADD;
+--tl-f:#E1F5EE;--tl-s:#0F6E56;--tl-t:#085041;--tl-st:#0F6E56;--pu-f:#EEEDFE;--pu-s:#534AB7;--pu-t:#3C3489;--pu-st:#534AB7}
+@media (prefers-color-scheme:dark){:root{--p:#ededed;--s:#a8a8a8;--surf:#1f1f1f;--page:#141414;--b:rgba(255,255,255,.1);--bs:rgba(255,255,255,.28);--neu:rgba(255,255,255,.07);--acc-bg:#0C447C;--acc:#E6F1FB;--acc-b:#85B7EB;
+--tl-f:#085041;--tl-s:#5DCAA5;--tl-t:#E1F5EE;--tl-st:#9FE1CB;--pu-f:#3C3489;--pu-s:#AFA9EC;--pu-t:#EEEDFE;--pu-st:#CECBF6}}
+body{margin:0;background:var(--page);color:var(--p);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:2rem 1rem 4rem}
+h1{font-size:22px;font-weight:500;margin:0 0 .25rem}
+h2{font-size:18px;font-weight:500;margin:2.5rem 0 .25rem}
+p.note{color:var(--s);margin:0 0 1rem;font-size:15px}
+.card{background:var(--surf);border:.5px solid var(--b);border-radius:12px;padding:16px}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:inherit}
+.t{font-size:14px;fill:var(--p)}.ts{font-size:12px;fill:var(--s)}.th{font-size:14px;font-weight:500;fill:var(--p)}
+.box{fill:var(--surf);stroke:var(--bs)}
+.arr{stroke:var(--s);stroke-width:1.5;fill:none}
+.c-teal>rect{fill:var(--tl-f);stroke:var(--tl-s)}.c-teal>.th{fill:var(--tl-t)}.c-teal>.ts{fill:var(--tl-st)}
+.c-purple>rect{fill:var(--pu-f);stroke:var(--pu-s)}.c-purple>.th{fill:var(--pu-t)}.c-purple>.ts{fill:var(--pu-st)}
+.rb{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 1rem}
+.rb button{font:inherit;font-size:13px;padding:6px 10px;border-radius:8px;border:.5px solid var(--bs);background:transparent;color:var(--p);cursor:pointer}
+.rb button[aria-pressed=true]{background:var(--acc-bg);color:var(--acc);border-color:var(--acc-b)}
+.g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media (max-width:560px){.g{grid-template-columns:minmax(0,1fr)}}
+.c{border:.5px solid var(--b);border-radius:12px;padding:12px 14px}
+.c h3{font-size:14px;margin:0 0 6px;color:var(--s);font-weight:400}
+.c p,.c li{font-size:14px;margin:0;line-height:1.6}
+.c ul{margin:0;padding-left:18px}
+.bar{display:flex;gap:6px;flex-wrap:wrap}
+.bar span{font-size:13px;background:var(--neu);border-radius:8px;padding:4px 8px}
+</style>
+</head>
+<body>
+<main>
+<h1>New Age CRM blueprint diagrams</h1>
+<p class="note">Blueprint version 3.3 and roadmap version 2, 18 December 2026. Owner: Abhinav. Full detail in blueprint.md in this folder.</p>
+
+<h2>1. How it is built</h2>
+<p class="note">One app, one database per college that checks who can see what. Everything we store and process stays in India; the few named exceptions (WhatsApp, SMS and email providers) are listed in blueprint section 1.4.</p>
+<div class="card">
+<svg viewBox="0 0 680 480" role="img"><title>New Age CRM architecture</title><desc>Three installable apps call one Next.js app on AWS Mumbai, which uses Supabase Mumbai, AWS Mumbai storage and Claude on Bedrock India. Razorpay, WhatsApp, DLT SMS and DigiLocker sit outside.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect class="box" x="50" y="30" width="180" height="56" rx="8" stroke-width="0.5"/><text class="th" x="140" y="50" text-anchor="middle" dominant-baseline="central">Applicant and parent</text><text class="ts" x="140" y="70" text-anchor="middle" dominant-baseline="central">Installable app (PWA)</text>
+<rect class="box" x="250" y="30" width="180" height="56" rx="8" stroke-width="0.5"/><text class="th" x="340" y="50" text-anchor="middle" dominant-baseline="central">Staff</text><text class="ts" x="340" y="70" text-anchor="middle" dominant-baseline="central">Installable app (PWA)</text>
+<rect class="box" x="450" y="30" width="180" height="56" rx="8" stroke-width="0.5"/><text class="th" x="540" y="50" text-anchor="middle" dominant-baseline="central">Channel partner</text><text class="ts" x="540" y="70" text-anchor="middle" dominant-baseline="central">Referral portal</text>
+<rect x="40" y="110" width="600" height="246" rx="20" fill="none" stroke="var(--bs)" stroke-width="0.5" stroke-dasharray="5 4"/>
+<line x1="140" y1="86" x2="140" y2="143" class="arr" marker-end="url(#arrow)"/><line x1="340" y1="86" x2="340" y2="143" class="arr" marker-end="url(#arrow)"/><line x1="540" y1="86" x2="540" y2="143" class="arr" marker-end="url(#arrow)"/>
+<g class="c-purple"><rect x="110" y="145" width="460" height="56" rx="8" stroke-width="0.5"/><text class="th" x="340" y="165" text-anchor="middle" dominant-baseline="central">Next.js app and API on AWS Mumbai</text><text class="ts" x="340" y="185" text-anchor="middle" dominant-baseline="central">Role checks, webhooks, AI agent</text></g>
+<line x1="150" y1="201" x2="150" y2="248" class="arr" marker-end="url(#arrow)"/><line x1="340" y1="201" x2="340" y2="248" class="arr" marker-end="url(#arrow)"/><line x1="530" y1="201" x2="530" y2="248" class="arr" marker-end="url(#arrow)"/>
+<g class="c-teal"><rect x="60" y="250" width="180" height="56" rx="8" stroke-width="0.5"/><text class="th" x="150" y="270" text-anchor="middle" dominant-baseline="central">Supabase Mumbai</text><text class="ts" x="150" y="290" text-anchor="middle" dominant-baseline="central">One project per college</text></g>
+<g class="c-teal"><rect x="250" y="250" width="180" height="56" rx="8" stroke-width="0.5"/><text class="th" x="340" y="270" text-anchor="middle" dominant-baseline="central">AWS Mumbai</text><text class="ts" x="340" y="290" text-anchor="middle" dominant-baseline="central">Documents, jobs, logs</text></g>
+<g class="c-teal"><rect x="440" y="250" width="180" height="56" rx="8" stroke-width="0.5"/><text class="th" x="530" y="270" text-anchor="middle" dominant-baseline="central">Claude on Bedrock</text><text class="ts" x="530" y="290" text-anchor="middle" dominant-baseline="central">India-only routing</text></g>
+<text class="ts" x="60" y="336">Everything we store and process stays in India</text>
+<line x1="340" y1="394" x2="340" y2="358" class="arr" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<rect class="box" x="50" y="396" width="130" height="44" rx="8" stroke-width="0.5"/><text class="t" x="115" y="418" text-anchor="middle" dominant-baseline="central">Razorpay</text>
+<rect class="box" x="200" y="396" width="130" height="44" rx="8" stroke-width="0.5"/><text class="t" x="265" y="418" text-anchor="middle" dominant-baseline="central">WhatsApp</text>
+<rect class="box" x="350" y="396" width="130" height="44" rx="8" stroke-width="0.5"/><text class="t" x="415" y="418" text-anchor="middle" dominant-baseline="central">DLT SMS</text>
+<rect class="box" x="500" y="396" width="130" height="44" rx="8" stroke-width="0.5"/><text class="t" x="565" y="418" text-anchor="middle" dominant-baseline="central">DigiLocker</text>
+</svg>
+</div>
+
+<h2>2. Who sees what</h2>
+<p class="note">Pick a role. Each sees only what its job needs; the database enforces it, and seeing sensitive fields in full needs a logged reason.</p>
+<div class="card">
+<div class="rb" id="rb"></div>
+<div class="g">
+<div class="c"><h3>Home and data scope</h3><p id="home"></p><p id="scope" style="color:var(--s);font-size:13px"></p></div>
+<div class="c"><h3>Mobile bottom bar</h3><div class="bar" id="mob"></div></div>
+<div class="c"><h3>Menu</h3><ul id="nav"></ul></div>
+<div class="c"><h3>KPIs on the home page</h3><ul id="kpi"></ul></div>
+<div class="c"><h3>Sees in full</h3><p id="full"></p></div>
+<div class="c"><h3>Masked, or reveal with a logged reason</h3><p id="mask"></p></div>
+<div class="c" style="grid-column:1/-1"><h3>Never sees</h3><p id="hide"></p></div>
+</div>
+</div>
+
+<h2>3. Under 18 enquiries</h2>
+<p class="note">We hold no child's data until a verified parent has said yes.</p>
+<div class="card">
+<svg viewBox="0 0 680 540" role="img"><title>Under 18 enquiry flow</title><desc>Enquiry asks age. Adults verify by OTP and proceed. Under 18s store nothing; the child sends a link to a parent, who verifies through DigiLocker and gives consent, which creates the child's profile.</desc><defs><marker id="arrow2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect class="box" x="240" y="30" width="200" height="44" rx="8" stroke-width="0.5"/><text class="th" x="340" y="52" text-anchor="middle" dominant-baseline="central">Enquiry asks age</text>
+<path d="M340 74 L340 100 L180 100 L180 130" class="arr" marker-end="url(#arrow2)"/>
+<path d="M340 100 L500 100 L500 130" class="arr" marker-end="url(#arrow2)"/>
+<g class="c-teal"><rect x="60" y="132" width="240" height="56" rx="8" stroke-width="0.5"/><text class="th" x="180" y="152" text-anchor="middle" dominant-baseline="central">18 or over</text><text class="ts" x="180" y="172" text-anchor="middle" dominant-baseline="central">Own phone or email OTP</text></g>
+<line x1="180" y1="188" x2="180" y2="226" class="arr" marker-end="url(#arrow2)"/>
+<g class="c-teal"><rect x="60" y="228" width="240" height="56" rx="8" stroke-width="0.5"/><text class="th" x="180" y="248" text-anchor="middle" dominant-baseline="central">Counsellor follows up</text><text class="ts" x="180" y="268" text-anchor="middle" dominant-baseline="central">Scoring and nurture on</text></g>
+<g class="c-purple"><rect x="380" y="132" width="240" height="56" rx="8" stroke-width="0.5"/><text class="th" x="500" y="152" text-anchor="middle" dominant-baseline="central">Under 18</text><text class="ts" x="500" y="172" text-anchor="middle" dominant-baseline="central">Store nothing yet</text></g>
+<line x1="500" y1="188" x2="500" y2="226" class="arr" marker-end="url(#arrow2)"/>
+<g class="c-purple"><rect x="380" y="228" width="240" height="56" rx="8" stroke-width="0.5"/><text class="th" x="500" y="248" text-anchor="middle" dominant-baseline="central">Child sends parent a link</text><text class="ts" x="500" y="268" text-anchor="middle" dominant-baseline="central">From their own phone</text></g>
+<line x1="500" y1="284" x2="500" y2="322" class="arr" marker-end="url(#arrow2)"/>
+<g class="c-purple"><rect x="380" y="324" width="240" height="56" rx="8" stroke-width="0.5"/><text class="th" x="500" y="344" text-anchor="middle" dominant-baseline="central">Parent verifies identity</text><text class="ts" x="500" y="364" text-anchor="middle" dominant-baseline="central">Through DigiLocker</text></g>
+<line x1="500" y1="380" x2="500" y2="418" class="arr" marker-end="url(#arrow2)"/>
+<g class="c-purple"><rect x="380" y="420" width="240" height="56" rx="8" stroke-width="0.5"/><text class="th" x="500" y="440" text-anchor="middle" dominant-baseline="central">Parent gives consent</text><text class="ts" x="500" y="460" text-anchor="middle" dominant-baseline="central">Child's profile created</text></g>
+<text class="ts" x="40" y="510">Teal: adult path. Purple: under 18, where scoring and nurture stay off.</text>
+</svg>
+</div>
+
+<h2>4. What changed after the audit</h2>
+<p class="note">Before on the left, blueprint 3.1 on the right.</p>
+<div class="card">
+<svg viewBox="0 0 680 440" role="img"><title>Blueprint changes after the audit</title><desc>Five before and after rows: hosting moved to AWS Mumbai, one database per college, every adult has their own login, error and analytics tools self-hosted in Mumbai, and parent-led enquiry for under 18s.</desc><defs><marker id="arrow3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect class="box" x="40" y="40" width="250" height="56" rx="8" stroke-width="0.5"/><text class="th" x="165" y="60" text-anchor="middle" dominant-baseline="central">App on Vercel</text><text class="ts" x="165" y="80" text-anchor="middle" dominant-baseline="central">India region unconfirmed</text>
+<line x1="292" y1="68" x2="386" y2="68" class="arr" marker-end="url(#arrow3)"/>
+<g class="c-teal"><rect x="390" y="40" width="250" height="56" rx="8" stroke-width="0.5"/><text class="th" x="515" y="60" text-anchor="middle" dominant-baseline="central">All on AWS Mumbai</text><text class="ts" x="515" y="80" text-anchor="middle" dominant-baseline="central">Plus Supabase Mumbai</text></g>
+<rect class="box" x="40" y="116" width="250" height="56" rx="8" stroke-width="0.5"/><text class="th" x="165" y="136" text-anchor="middle" dominant-baseline="central">One shared database</text><text class="ts" x="165" y="156" text-anchor="middle" dominant-baseline="central">Colleges split by rules</text>
+<line x1="292" y1="144" x2="386" y2="144" class="arr" marker-end="url(#arrow3)"/>
+<g class="c-teal"><rect x="390" y="116" width="250" height="56" rx="8" stroke-width="0.5"/><text class="th" x="515" y="136" text-anchor="middle" dominant-baseline="central">One database per college</text><text class="ts" x="515" y="156" text-anchor="middle" dominant-baseline="central">No cross-college mixing</text></g>
+<rect class="box" x="40" y="192" width="250" height="56" rx="8" stroke-width="0.5"/><text class="th" x="165" y="212" text-anchor="middle" dominant-baseline="central">Family shares one login</text><text class="ts" x="165" y="232" text-anchor="middle" dominant-baseline="central">Siblings saw each other</text>
+<line x1="292" y1="220" x2="386" y2="220" class="arr" marker-end="url(#arrow3)"/>
+<g class="c-teal"><rect x="390" y="192" width="250" height="56" rx="8" stroke-width="0.5"/><text class="th" x="515" y="212" text-anchor="middle" dominant-baseline="central">Every adult has own login</text><text class="ts" x="515" y="232" text-anchor="middle" dominant-baseline="central">Parents hold minors' profiles</text></g>
+<rect class="box" x="40" y="268" width="250" height="56" rx="8" stroke-width="0.5"/><text class="th" x="165" y="288" text-anchor="middle" dominant-baseline="central">Cloud error tracking</text><text class="ts" x="165" y="308" text-anchor="middle" dominant-baseline="central">Data could leave India</text>
+<line x1="292" y1="296" x2="386" y2="296" class="arr" marker-end="url(#arrow3)"/>
+<g class="c-teal"><rect x="390" y="268" width="250" height="56" rx="8" stroke-width="0.5"/><text class="th" x="515" y="288" text-anchor="middle" dominant-baseline="central">Self-hosted in Mumbai</text><text class="ts" x="515" y="308" text-anchor="middle" dominant-baseline="central">Errors and analytics</text></g>
+<rect class="box" x="40" y="344" width="250" height="56" rx="8" stroke-width="0.5"/><text class="th" x="165" y="364" text-anchor="middle" dominant-baseline="central">Child data saved early</text><text class="ts" x="165" y="384" text-anchor="middle" dominant-baseline="central">Before parent consent</text>
+<line x1="292" y1="372" x2="386" y2="372" class="arr" marker-end="url(#arrow3)"/>
+<g class="c-teal"><rect x="390" y="344" width="250" height="56" rx="8" stroke-width="0.5"/><text class="th" x="515" y="364" text-anchor="middle" dominant-baseline="central">Parent-led enquiry</text><text class="ts" x="515" y="384" text-anchor="middle" dominant-baseline="central">Nothing stored before consent</text></g>
+</svg>
+</div>
+
+<h2>5. Release roadmap</h2>
+<p class="note">The full plan, shipped in three releases so the first college can use the recruitment CRM months earlier.</p>
+<div class="card">
+<svg viewBox="0 0 680 430" role="img"><title>Release roadmap</title><desc>R1 recruitment CRM, R2 admissions management, R3 AI and automation, each with five main features; security and DPDP rules ship in every release; R4 and R5 come later.</desc><defs><marker id="arrow4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<g class="c-purple"><rect x="40" y="30" width="180" height="56" rx="8" stroke-width="0.5"/><text class="th" x="130" y="50" text-anchor="middle" dominant-baseline="central">R1 Recruitment</text><text class="ts" x="130" y="70" text-anchor="middle" dominant-baseline="central">Enquiries answered fast</text></g>
+<rect class="box" x="40" y="106" width="180" height="40" rx="8" stroke-width="0.5"/><text class="t" x="130" y="126" text-anchor="middle" dominant-baseline="central">Anonymous browsing</text>
+<rect class="box" x="40" y="156" width="180" height="40" rx="8" stroke-width="0.5"/><text class="t" x="130" y="176" text-anchor="middle" dominant-baseline="central">Parent-led consent</text>
+<rect class="box" x="40" y="206" width="180" height="40" rx="8" stroke-width="0.5"/><text class="t" x="130" y="226" text-anchor="middle" dominant-baseline="central">WhatsApp inbox</text>
+<rect class="box" x="40" y="256" width="180" height="40" rx="8" stroke-width="0.5"/><text class="t" x="130" y="276" text-anchor="middle" dominant-baseline="central">My Day, next action</text>
+<rect class="box" x="40" y="306" width="180" height="40" rx="8" stroke-width="0.5"/><text class="t" x="130" y="326" text-anchor="middle" dominant-baseline="central">AI drafts replies</text>
+<g class="c-purple"><rect x="250" y="30" width="180" height="56" rx="8" stroke-width="0.5"/><text class="th" x="340" y="50" text-anchor="middle" dominant-baseline="central">R2 Admissions</text><text class="ts" x="340" y="70" text-anchor="middle" dominant-baseline="central">Application to admission</text></g>
+<rect class="box" x="250" y="106" width="180" height="40" rx="8" stroke-width="0.5"/><text class="t" x="340" y="126" text-anchor="middle" dominant-baseline="central">Applicant portal</text>
+<rect class="box" x="250" y="156" width="180" height="40" rx="8" stroke-width="0.5"/><text class="t" x="340" y="176" text-anchor="middle" dominant-baseline="central">Document scrutiny</text>
+<rect class="box" x="250" y="206" width="180" height="40" rx="8" stroke-width="0.5"/><text class="t" x="340" y="226" text-anchor="middle" dominant-baseline="central">Payments, refunds</text>
+<rect class="box" x="250" y="256" width="180" height="40" rx="8" stroke-width="0.5"/><text class="t" x="340" y="276" text-anchor="middle" dominant-baseline="central">Seat holds, merit</text>
+<rect class="box" x="250" y="306" width="180" height="40" rx="8" stroke-width="0.5"/><text class="t" x="340" y="326" text-anchor="middle" dominant-baseline="central">ERP handover</text>
+<g class="c-purple"><rect x="460" y="30" width="180" height="56" rx="8" stroke-width="0.5"/><text class="th" x="550" y="50" text-anchor="middle" dominant-baseline="central">R3 AI and automation</text><text class="ts" x="550" y="70" text-anchor="middle" dominant-baseline="central">Less manual work</text></g>
+<rect class="box" x="460" y="106" width="180" height="40" rx="8" stroke-width="0.5"/><text class="t" x="550" y="126" text-anchor="middle" dominant-baseline="central">AI proposals</text>
+<rect class="box" x="460" y="156" width="180" height="40" rx="8" stroke-width="0.5"/><text class="t" x="550" y="176" text-anchor="middle" dominant-baseline="central">Document extraction</text>
+<rect class="box" x="460" y="206" width="180" height="40" rx="8" stroke-width="0.5"/><text class="t" x="550" y="226" text-anchor="middle" dominant-baseline="central">Campaigns</text>
+<rect class="box" x="460" y="256" width="180" height="40" rx="8" stroke-width="0.5"/><text class="t" x="550" y="276" text-anchor="middle" dominant-baseline="central">Forecasting</text>
+<rect class="box" x="460" y="306" width="180" height="40" rx="8" stroke-width="0.5"/><text class="t" x="550" y="326" text-anchor="middle" dominant-baseline="central">Advanced analytics</text>
+<line x1="222" y1="58" x2="246" y2="58" class="arr" marker-end="url(#arrow4)"/><line x1="432" y1="58" x2="456" y2="58" class="arr" marker-end="url(#arrow4)"/>
+<text class="ts" x="40" y="380">Security, access tests and DPDP rules ship inside every release.</text>
+<text class="ts" x="40" y="402">Later: R4 faculty reviews, partners, fraud checks. R5 multi-college onboarding.</text>
+</svg>
+</div>
+
+<h2>6. R1 execution lanes</h2>
+<p class="note">R1 has 18 milestones of one to three agent nights each, run in three parallel lanes. Purple is the critical path. Hover a box for its name; full acceptance criteria are in roadmap.md. R2 has 13 milestones and R3 has 9.</p>
+<div class="card">
+<svg viewBox="0 0 680 350" role="img"><title>R1 execution lanes</title><desc>Three lanes of R1 milestones with the critical path highlighted, ending in the R1 gate milestone.</desc>
+<text class="th" x="40" y="52" dominant-baseline="central">Platform and</text><text class="th" x="40" y="70" dominant-baseline="central">compliance</text>
+<g class="c-purple"><title>R1-M0 Repo and CI skeleton</title><rect class="" x="170" y="40" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="203" y="61" text-anchor="middle" dominant-baseline="central">M0</text></g>
+<g class=""><title>R1-M1 Cloud environments and production access</title><rect class="box" x="246" y="40" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="279" y="61" text-anchor="middle" dominant-baseline="central">M1</text></g>
+<g class=""><title>R1-M2 Logs, errors and analytics in India</title><rect class="box" x="322" y="40" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="355" y="61" text-anchor="middle" dominant-baseline="central">M2</text></g>
+<g class=""><title>R1-M13 Breach, audit page, Aadhaar, onboarding compliance</title><rect class="box" x="398" y="40" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="431" y="61" text-anchor="middle" dominant-baseline="central">M13</text></g>
+<g class="c-purple"><title>R1-M16 PWA, languages, accessibility, performance</title><rect class="" x="474" y="40" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="507" y="61" text-anchor="middle" dominant-baseline="central">M16</text></g>
+<text class="th" x="40" y="116" dominant-baseline="central">Data and</text><text class="th" x="40" y="134" dominant-baseline="central">leads</text>
+<g class="c-purple"><title>R1-M3 RBAC, RLS and the pgTAP harness</title><rect class="" x="170" y="104" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="203" y="125" text-anchor="middle" dominant-baseline="central">M3</text></g>
+<g class="c-purple"><title>R1-M4 Audit log, field encryption and reveal</title><rect class="" x="246" y="104" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="279" y="125" text-anchor="middle" dominant-baseline="central">M4</text></g>
+<g class=""><title>R1-M8 Leads, assignment, duplicates, follow-ups</title><rect class="box" x="322" y="104" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="355" y="125" text-anchor="middle" dominant-baseline="central">M8</text></g>
+<g class=""><title>R1-M9 Imports, My Day and Next best action</title><rect class="box" x="398" y="104" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="431" y="125" text-anchor="middle" dominant-baseline="central">M9</text></g>
+<g class=""><title>R1-M12 Consent, rights and retention</title><rect class="box" x="474" y="104" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="507" y="125" text-anchor="middle" dominant-baseline="central">M12</text></g>
+<g class=""><title>R1-M15 Admissions Overview and pilot metrics</title><rect class="box" x="550" y="104" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="583" y="125" text-anchor="middle" dominant-baseline="central">M15</text></g>
+<text class="th" x="40" y="180" dominant-baseline="central">Channels,</text><text class="th" x="40" y="198" dominant-baseline="central">identity and AI</text>
+<g class="c-purple"><title>R1-M5 Staff and account-holder sign-in</title><rect class="" x="170" y="168" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="203" y="189" text-anchor="middle" dominant-baseline="central">M5</text></g>
+<g class="c-purple"><title>R1-M6 Public site, adult enquiry and consent ledger</title><rect class="" x="246" y="168" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="279" y="189" text-anchor="middle" dominant-baseline="central">M6</text></g>
+<g class=""><title>R1-M7 Parent-led start and turning 18</title><rect class="box" x="322" y="168" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="355" y="189" text-anchor="middle" dominant-baseline="central">M7</text></g>
+<g class="c-purple"><title>R1-M10 Messaging channels</title><rect class="" x="398" y="168" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="431" y="189" text-anchor="middle" dominant-baseline="central">M10</text></g>
+<g class="c-purple"><title>R1-M11 Inbox</title><rect class="" x="474" y="168" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="507" y="189" text-anchor="middle" dominant-baseline="central">M11</text></g>
+<g class="c-purple"><title>R1-M14 Ask New Age, read and draft</title><rect class="" x="550" y="168" width="66" height="42" rx="8" stroke-width="0.5"/><text class="th" x="583" y="189" text-anchor="middle" dominant-baseline="central">M14</text></g>
+<g class="c-purple"><title>R1-M17 R1 gate: security review, compliance close and pilot</title><rect x="170" y="240" width="446" height="44" rx="8" stroke-width="0.5"/><text class="th" x="393" y="262" text-anchor="middle" dominant-baseline="central">M17 R1 gate: security review, compliance, pilot</text></g>
+<text class="ts" x="40" y="318">Purple: critical path M0, M3, M4, M5, M6, M10, M11, M14, M16, M17.</text>
+</svg>
+</div>
+
+<h2>7. Timeline: two clocks</h2>
+<p class="note">Coding is fast with agents building overnight; going live waits on outside gates (pilot college, lawyer answers, DigiLocker, SMS registration, Razorpay checks, a real admissions cycle). Start those now.</p>
+<div class="card">
+<svg viewBox="0 0 680 360" role="img"><title>Timeline</title><desc>Code-complete ranges: R1 week 4 to 6, R2 week 6 to 10, R3 week 8 to 12. R1 go-live earliest week 5 to 7 or when outside gates close. R2 and R3 go live at the pilot college's next application window.</desc>
+<text class="th" x="40" y="54" dominant-baseline="central">R1 code-complete</text>
+<g class="c-purple"><rect x="170" y="40" width="144" height="28" rx="4" stroke-width="0.5"/></g>
+<rect class="box" x="314" y="40" width="72" height="28" rx="4" stroke-width="0.5" stroke-dasharray="4 3"/>
+<text class="th" x="40" y="104" dominant-baseline="central">R1 go-live</text>
+<g class="c-teal"><rect x="350" y="90" width="72" height="28" rx="4" stroke-width="0.5"/></g>
+<line x1="426" y1="104" x2="602" y2="104" stroke="var(--s)" stroke-width="1" stroke-dasharray="4 4"/>
+<text class="th" x="40" y="154" dominant-baseline="central">R2 code-complete</text>
+<g class="c-purple"><rect x="170" y="140" width="216" height="28" rx="4" stroke-width="0.5"/></g>
+<rect class="box" x="386" y="140" width="144" height="28" rx="4" stroke-width="0.5" stroke-dasharray="4 3"/>
+<text class="th" x="40" y="204" dominant-baseline="central">R3 code-complete</text>
+<g class="c-purple"><rect x="170" y="190" width="288" height="28" rx="4" stroke-width="0.5"/></g>
+<rect class="box" x="458" y="190" width="144" height="28" rx="4" stroke-width="0.5" stroke-dasharray="4 3"/>
+<line x1="170" y1="240" x2="602" y2="240" stroke="var(--bs)" stroke-width="0.5"/>
+<text class="ts" x="170" y="258" text-anchor="middle">0</text>
+<text class="ts" x="242" y="258" text-anchor="middle">2</text>
+<text class="ts" x="314" y="258" text-anchor="middle">4</text>
+<text class="ts" x="386" y="258" text-anchor="middle">6</text>
+<text class="ts" x="458" y="258" text-anchor="middle">8</text>
+<text class="ts" x="530" y="258" text-anchor="middle">10</text>
+<text class="ts" x="602" y="258" text-anchor="middle">12</text>
+<text class="ts" x="386" y="280" text-anchor="middle">Weeks from the first build night</text>
+<text class="ts" x="40" y="312">Solid: building. Dashed box: likely finish range. Dashed line: R1 waits if outside gates close later.</text>
+<text class="ts" x="40" y="334">R2 and R3 go live at the pilot college's next application window.</text>
+</svg>
+</div>
+</main>
+<script>
+const R={
+'Director':{h:'Admissions Overview',s:'All leads and applications in the college',n:['My Day','Overview','Targets','Leads','Follow-ups','Applications','Merit and Offers','Seat Matrix','Payments','Inbox','Approvals','Reports','Audit Log'],m:['Overview','Approvals','Leads','Seats','Ask'],k:['Leads and verification rate','Lead to application rate','Paid applications','Offer acceptance rate','Seats filled'],f:'Contact details, marks, documents, payments, notes, category',x:'Family income, religion, passport and APAAR ID (reveal with reason)',z:'Nothing'},
+'Counsellor':{h:'My Day',s:'Own leads only (also does tele-calling)',n:['My Day','Leads','Follow-ups','Applications','Inbox'],m:['My Day','Leads','Inbox','Follow-ups','Ask'],k:['Overdue follow-ups','Due today','First response time','Applications in progress'],f:'Phone, email, address, marks, documents, payments, notes, self-declared category',x:'Date of birth (year only), passport and APAAR ID (reveal)',z:'Family income, religion'},
+'Team lead':{h:'My Day (team)',s:'Leads of own team',n:['My Day','Overview (team)','Targets','Leads','Follow-ups','Applications','Inbox','Approvals','Reports'],m:['My Day','Leads','Inbox','Approvals','Ask'],k:['Overdue per counsellor','First response median','Due today','Team funnel'],f:'Phone, email, address, marks, documents, payments, notes',x:'Date of birth (year only)',z:'Category, family income, religion, IDs'},
+'Scrutiny officer':{h:'Document Scrutiny',s:'Applications waiting for document checks',n:['Document Scrutiny','Applications','Leads (lookup)'],m:['Scrutiny','Applications','Ask'],k:['In queue','Oldest in queue (hours)','Verified today','Deficiencies raised','Median scrutiny time'],f:'Contact, date of birth, category, PwD, income, IDs, marks, documents',x:'Nothing',z:'Payments, review scores'},
+'Merit and offers':{h:'Merit and Offers',s:'Applications at merit and offer stage',n:['Merit and Offers','Seat Matrix','Applications','Document Scrutiny','Payments','Reports'],m:['Offers','Seat Matrix','Applications','Ask'],k:['Seats left by category','Offers outstanding','Acceptance rate this round','Expiring in 48 hours','Admitted'],f:'Contact, date of birth, category, income, marks, documents, payments',x:'Passport and APAAR ID (reveal)',z:'Nothing else'},
+'Accounts':{h:'Payments',s:'Applications with fees',n:['Payments and Refunds','Approvals','Reports'],m:['Payments','Refunds','Approvals'],k:['Collected (INR)','Payment success rate','Pending reconciliation','Refunds requested'],f:'Name, email, address, payments, guardian contact, income for need cases',x:'Phone (masked)',z:'Marks, category, documents except receipts'},
+'CRM admin':{h:'Setup home',s:'Configures everything, sees masked data',n:['Setup','Leads (masked)','Imports','Reports','Audit Log'],m:['Setup','Integrations','Users','Audit'],k:['Integration health','Failed messages','Rule changes this week'],f:'Names only',x:'Phone, email (reveal with reason), date of birth, address (masked)',z:'Category, income, marks, documents, payments'},
+'Privacy officer':{h:'Consent and Requests',s:'Privacy requests and audit',n:['Consent and Requests','Audit Log','Reports (privacy)','Approvals (erasure)'],m:['Requests','Audit','Ask'],k:['Open requests and 90-day clock','Consent withdrawals','Overdue requests'],f:'Names',x:'Everything else, only by reveal with a logged reason',z:'Nothing'},
+'Applicant':{h:'My Application',s:'Own record only',n:['My Application','Documents','Payments','Offer','Messages','Privacy and Consent','Help'],m:['Home','Documents','Pay','Messages','Help'],k:['Status steps','Tasks due','Next deadline'],f:'Everything about themselves',x:'Nothing',z:'Counsellor notes, review scores'},
+'Parent':{h:'Applicant summary',s:'Own minor children only',n:['Summary','Payments','Offer','Messages','Consent'],m:['Summary','Pay','Messages','Consent'],k:['Child status','Fees due','Consents given'],f:'Linked child record',x:'Nothing',z:'Notes, review scores, anyone not their own child'},
+'Faculty reviewer (v2)':{h:'Reviews',s:'Assigned reviews only',n:['Reviews','Interviews'],m:['Reviews','Interviews'],k:['Pending reviews','Due this week'],f:'Initials (blind mode), marks, rubric documents',x:'Other reviewers’ scores until all submitted',z:'Phone, email, address, category, income'},
+'Marketing (v2)':{h:'Marketing and Sources',s:'All leads, contact masked',n:['Marketing','Targets','Leads (masked)','Imports','Campaigns','Automations','Templates','Events','Reports'],m:['Marketing','Campaigns','Events','Ask'],k:['Leads by source','Applications and admits by source','Cost per application'],f:'Names, source, campaign',x:'Phone, email, address (city only)',z:'Category, income, marks, documents'}
+};
+const rb=document.getElementById('rb');
+const set=(id,t)=>{document.getElementById(id).textContent=t};
+const list=(id,a)=>{const e=document.getElementById(id);e.innerHTML='';a.forEach(x=>{const li=document.createElement('li');li.textContent=x;e.appendChild(li)})};
+function show(n){const r=R[n];set('home',r.h);set('scope',r.s);list('nav',r.n);list('kpi',r.k);set('full',r.f);set('mask',r.x);set('hide',r.z);const m=document.getElementById('mob');m.innerHTML='';r.m.forEach(x=>{const s=document.createElement('span');s.textContent=x;m.appendChild(s)});[...rb.children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===n))}
+Object.keys(R).forEach(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>show(n);rb.appendChild(b)});
+show('Director');
+</script>
+</body>
+</html>
