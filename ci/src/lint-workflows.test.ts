@@ -27,6 +27,13 @@ describe("every workflow", () => {
   it("refuses pull_request_target", () => {
     expect(lintWorkflow("x.yml", "on:\n  pull_request_target:\njobs: {}\n").map((f) => f.rule)).toEqual(["pull-request-target"]);
   });
+  it("makes a job that assumes an AWS role name its environment, because each deploy role trusts one environment only", () => {
+    const job = (environment: string) =>
+      `on: workflow_dispatch\njobs:\n  j:\n    runs-on: x\n${environment}    steps:\n      - uses: aws-actions/configure-aws-credentials@${"a".repeat(40)}\n        with:\n          role-to-assume: arn:aws:iam::1:role/x\n`;
+    expect(lintWorkflow("live-checks.yml", job("")).map((f) => f.rule)).toEqual(["oidc-needs-environment"]);
+    expect(lintWorkflow("live-checks.yml", job("    environment: staging\n"))).toEqual([]);
+    expect(lintWorkflow("live-checks.yml", job("    environment:\n      name: staging\n"))).toEqual([]);
+  });
   it("keeps the preview reset to preview secrets", () => {
     const text = "on: workflow_dispatch\njobs:\n  r:\n    runs-on: x\n    steps:\n      - run: echo ${{ secrets.PRODUCTION_DATABASE_URL }}\n";
     expect(lintWorkflow("preview-reset.yml", text).map((f) => f.rule)).toEqual(["preview-reset-scope"]);
