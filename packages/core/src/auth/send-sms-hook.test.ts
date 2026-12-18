@@ -92,6 +92,44 @@ describe("the Send SMS hook", () => {
     expect(s.gateway.attempts).toBe(0);
   });
 
+  // Supabase Auth names the number being confirmed in sms.phone. For a phone change that is the NEW number, while
+  // user.phone is still the old one. Sending to user.phone would let a signed-in phone account take over any number.
+  it("refuses a phone change: the number being confirmed differs from the account's number, and nothing is spent or sent", async () => {
+    const s = setup();
+    await s.allow("+919876500001");
+    await s.allow("+919812300002");
+    const change = JSON.stringify({ user: { id: "u1", phone: "919876500001" }, sms: { otp: "482913", phone: "919812300002" } });
+    expect(await s.call(change, headers(change))).toMatchObject({ status: 400, body: { error: { http_code: 400 } } });
+    expect(s.gateway.attempts).toBe(0);
+    // Neither ticket was spent: each number can still sign in by itself.
+    const own = JSON.stringify({ user: { id: "u1", phone: "919876500001" }, sms: { otp: "111111", phone: "+919876500001" } });
+    expect(await s.call(own, headers(own))).toEqual({ status: 200, body: {} });
+    expect(s.gateway.delivered.map((d) => d.to)).toEqual(["+919876500001"]);
+  });
+
+  it("sends to and spends the ticket of sms.phone, in either spelling of the same number", async () => {
+    for (const spelled of ["919876543210", "+919876543210", "9876543210"]) {
+      const s = setup();
+      await s.allow();
+      const b = JSON.stringify({ user: { id: "u1", phone: "919876543210" }, sms: { otp: "482913", phone: spelled } });
+      expect(await s.call(b, headers(b)), spelled).toEqual({ status: 200, body: {} });
+      expect(s.gateway.delivered.map((d) => d.to), spelled).toEqual(["+919876543210"]);
+    }
+  });
+
+  it("uses sms.phone when the account has no phone yet, and refuses a sms.phone that is not an Indian mobile", async () => {
+    const s = setup();
+    await s.allow("+919812300002");
+    const fresh = JSON.stringify({ user: { id: "u1" }, sms: { otp: "482913", phone: "919812300002" } });
+    expect(await s.call(fresh, headers(fresh))).toEqual({ status: 200, body: {} });
+    expect(s.gateway.delivered.map((d) => d.to)).toEqual(["+919812300002"]);
+    for (const bad of [{ phone: "14155550100" }, { phone: 9812300002 }, { phone: "" }]) {
+      const b = JSON.stringify({ user: { id: "u1", phone: "919812300002" }, sms: { otp: "482913", ...bad } });
+      expect(await s.call(b, headers(b)), JSON.stringify(bad)).toMatchObject({ status: 400 });
+    }
+    expect(s.gateway.delivered).toHaveLength(1);
+  });
+
   it("reports a gateway failure to Supabase Auth, not as a success", async () => {
     const gateway = new FakeSmsGateway({ registered: {} });
     const gate = new InMemoryOtpGate(() => NOW * 1000);

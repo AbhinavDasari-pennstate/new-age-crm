@@ -46,16 +46,26 @@ export async function handleSendSmsHook(input: {
   hashSecret: string;
 }): Promise<HookResponse> {
   if (!verifyWebhook({ secret: input.secret, rawBody: input.rawBody, headers: input.headers, nowSeconds: input.nowSeconds })) return refuse(401, "Not signed by Supabase Auth");
-  let parsed: { user?: { phone?: unknown }; sms?: { otp?: unknown } };
+  let parsed: { user?: { phone?: unknown }; sms?: { otp?: unknown; phone?: unknown } };
   try {
     parsed = JSON.parse(input.rawBody) as typeof parsed;
   } catch {
     return refuse(400, "Body is not JSON");
   }
-  const rawPhone = parsed.user?.phone;
   const code = parsed.sms?.otp;
-  const phone = typeof rawPhone === "string" ? normalisePhone(rawPhone) : null;
-  if (!phone || typeof code !== "string" || !/^\d{4,8}$/.test(code)) return refuse(400, "Needs an Indian mobile number and a numeric code");
+  if (typeof code !== "string" || !/^\d{4,8}$/.test(code)) return refuse(400, "Needs an Indian mobile number and a numeric code");
+  // The number being confirmed is sms.phone (for a phone change, the new number). user.phone is the account's current
+  // number and is only a fallback when Supabase Auth names no other. R1 has no phone-change flow, so a request whose two
+  // numbers differ is refused: sending to user.phone would let a phone account take over any number it does not own.
+  const confirmed = parsed.sms?.phone;
+  const account = parsed.user?.phone;
+  const toNumber = (v: unknown): string | null | undefined => (v === undefined || v === null ? undefined : typeof v === "string" ? normalisePhone(v) : null);
+  const smsPhone = toNumber(confirmed);
+  const userPhone = account === "" ? undefined : toNumber(account);
+  if (smsPhone === null || userPhone === null) return refuse(400, "Needs an Indian mobile number and a numeric code");
+  if (smsPhone !== undefined && userPhone !== undefined && smsPhone !== userPhone) return refuse(400, "A phone number cannot be changed here");
+  const phone = smsPhone ?? userPhone;
+  if (!phone) return refuse(400, "Needs an Indian mobile number and a numeric code");
 
   if (!(await input.gate.consume("sms", hashIdentifier(input.hashSecret, phone)))) return refuse(429, "No OTP request is waiting for this number");
   try {
