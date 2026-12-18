@@ -60,23 +60,29 @@ Inputs a person supplies once per college, because they depend on the college's 
 | `infra/test/infra-plan.test.ts` | `unit` job | A fake second college plans to exactly the table above, in every environment, with no credentials, no context lookup and no parameter that needs a person |
 | `infra/test/college-stack.test.ts`, `baseline-stack.test.ts` | `unit` job | Encryption, private buckets, Object Lock 365 days, TLS-only, 365 day logs, Bedrock only for the worker and only on the India profile, caching rules, break-glass limits |
 | `pnpm infra:synth` then `pnpm lint:infra` | `infra` job | The synthesized templates have no IAM user or key, no public bucket, no log group under 365 days, no wildcard action, no administrator role outside break-glass. Proven to fail by four bad fixtures |
-| `pnpm lint:workflows` | `workflow-lint` job | The production deploy: manual trigger only, a guard job, the `production` environment, main only, OIDC, no stored AWS keys. Proven to fail by seven bad fixtures |
+| `pnpm lint:workflows` | `workflow-lint` job | The production deploy: manual trigger only, a guard job, the `production` environment, main only, OIDC, no stored AWS keys. Every workflow: a job that assumes an AWS role names its `environment:`, because each role trusts one environment only. Proven to fail by eight bad fixtures |
 | `ci/src/deploy-guard.test.ts` | `unit` job | The guard refuses non-main refs, a missing or failed `master-reviewer` status, and a missing AWS role |
 | `infra/test/live-logic.test.ts` | `unit` job | The logic of the live checks, against invented answers. It says nothing about a real account |
+| `infra/test/bootstrap.test.ts` | `unit` job | Both bootstrap templates trust one repository and one environment, with no branch wildcard. The audit role can only Get, List or Describe, and grants exactly the actions `infra/src/live/account-checks.ts` calls |
+| `infra/test/live-workflow.test.ts` | `unit` job | `live-checks.yml` runs in the environment it is asked to check, assumes the audit role and never a deploy role, runs only the two live files it can feed, and sets every variable those files read |
 
 To plan by hand: `pnpm infra:synth` writes templates to `infra/cdk.out`. It needs no network.
 
 ## Runs only after AWS access exists
 
-These are written and wired in, and they are SKIPPED, not passed, until the account exists. A skipped test is reported as skipped by Vitest and does not count toward the zero-test guard. `LIVE_AWS=1` is the opt-in; `REQUIRE_LIVE_AWS=1` (set by `.github/workflows/live-checks.yml`) turns a missing credential into a failure, so the live run cannot go green by skipping. `infra/test/live-gate.test.ts` fails if a live file registers a test outside the gate or is missing from this table.
+These are written and wired in, and they are SKIPPED, not passed, until the account exists. A skipped test is reported as skipped by Vitest and does not count toward the zero-test guard. `LIVE_AWS=1` is the opt-in; `REQUIRE_LIVE_AWS=1` turns a missing credential into a failure, so a live run cannot go green by skipping. `infra/test/live-gate.test.ts` fails if a live file registers a test outside the gate or is missing from this table.
 
-| File | Roadmap acceptance it carries | Needs |
-|---|---|---|
-| `infra/test/live/edge-cache.int.test.ts` | `/api/*` and signed-in HTML are `no-store, private` and a CloudFront miss; `/_next/static/*` is cached | Staging deployed; `EDGE_BASE_URL`. The signed-in case also needs a session cookie from a later milestone |
-| `infra/test/live/account-checks.int.test.ts` | Zero IAM users in the production account; CloudTrail and log retention report 365 days | Credentials for the production account (read-only is enough). Also `pnpm --filter @newage/infra check:account` |
-| `infra/test/live/bedrock-smoke.int.test.ts` | A completion on the India profile from the staging worker; the request log shows ap-south-1 | Bedrock model access in ap-south-1. Also `pnpm --filter @newage/infra check:bedrock` |
-| `infra/test/live/break-glass-drill.int.test.ts` | Sealed account used 10 minutes by two people, a written reason, an entry in the break-glass log, pgaudit lines in CloudWatch | A person runs `infra/runbooks/break-glass.md` with the college's second person. pgaudit lines also need the Postgres log drain, which is R1-M2 |
-| `infra/test/live/supabase-org.int.test.ts` | Production org has the one break-glass owner and no other member | Supabase org, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROD_ORG_SLUG` |
+`.github/workflows/live-checks.yml` runs two of the five files, the two it can give every input they read. It runs inside the GitHub environment you pick (`staging` or `production`) and assumes the read-only audit role `infra/bootstrap/github-audit-role.yaml` through the variable `AWS_AUDIT_ROLE_ARN`, never a deploy role. The role trusts that one environment, which is why the job must name it (the `oidc-needs-environment` lint rule). `AWS_AUDIT_ROLE_ARN` and `EDGE_BASE_URL` are variables of each GitHub environment, so staging and production each hold their own. The other three files are run by hand (`infra/runbooks/production-deploy.md`, "Live checks"), because the workflow cannot give them what they need. `infra/test/live-workflow.test.ts` pins all of this.
+
+| File | Roadmap acceptance it carries | Run by | Needs |
+|---|---|---|---|
+| `infra/test/live/edge-cache.int.test.ts` | `/api/*` and signed-in HTML are `no-store, private` and a CloudFront miss; `/_next/static/*` is cached | `live-checks.yml` | The environment deployed; `EDGE_BASE_URL`. Calls no AWS API, only the CloudFront URL. The signed-in case is not run: see below |
+| `infra/test/live/account-checks.int.test.ts` | Zero IAM users in the production account; CloudTrail and log retention report 365 days | `live-checks.yml` | The audit role in that account. Also `pnpm --filter @newage/infra check:account` |
+| `infra/test/live/bedrock-smoke.int.test.ts` | A completion on the India profile from the staging worker; the request log shows ap-south-1 | by hand | Bedrock model access in ap-south-1, and the staging worker's role (the audit role holds no Bedrock permission). Also `pnpm --filter @newage/infra check:bedrock` |
+| `infra/test/live/break-glass-drill.int.test.ts` | Sealed account used 10 minutes by two people, a written reason, an entry in the break-glass log, pgaudit lines in CloudWatch | by hand | A person runs `infra/runbooks/break-glass.md` with the college's second person; `DRILL_TICKET`, `TRAIL_LOG_GROUP`, `PGAUDIT_LOG_GROUP`. pgaudit lines also need the Postgres log drain, which is R1-M2 |
+| `infra/test/live/supabase-org.int.test.ts` | Production org has the one break-glass owner and no other member | by hand | Supabase org, `LIVE_SUPABASE=1`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROD_ORG_SLUG` |
+
+**The signed-in half of the edge cache check stays open.** The roadmap asks that signed-in HTML is `no-store, private` and a CloudFront miss. There is no sign-in until a later milestone, so there is no session cookie to send. The case in `edge-cache.int.test.ts` only runs when `EDGE_SIGNED_IN_COOKIE` holds a staging session cookie; `live-checks.yml` does not set it, so the case is reported skipped on every run. Until sign-in exists and that cookie is wired in, only the anonymous half is proven: `/api/health` and the home page HTML are `no-store, private` and never a cache hit, and a `/_next/static` asset is cached. Do not read a green live run as covering signed-in pages.
 
 Also not exercised by any test, because each needs AWS, Docker or GitHub settings that do not exist yet:
 
@@ -95,6 +101,8 @@ Also not exercised by any test, because each needs AWS, Docker or GitHub setting
 3. `deploy`: assumes the AWS role through OIDC (no stored keys) and runs `infra/scripts/deploy-env.sh production`.
 
 Merges to `main` deploy staging (`deploy-staging.yml`); a same-repository pull request deploys the shared preview (`deploy-preview.yml`). Both do nothing, and print a warning, until their AWS role variable is set.
+
+The live checks (`live-checks.yml`) are manual too, and read-only. A production run is held for the `production` environment's approval and runs from `main` only, like a deploy, because the audit role trusts the environment and not a branch.
 
 ## Supabase tiers
 
