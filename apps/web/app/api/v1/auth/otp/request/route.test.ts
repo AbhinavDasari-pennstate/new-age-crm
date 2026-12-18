@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENV, fakeFetch } from "../../../../../../lib/test-support";
+import { openValue } from "../../../../../../lib/signed";
 import { POST } from "./route";
 
 const post = (fields: Record<string, string>, headers: Record<string, string> = { origin: "https://app.test" }) => {
@@ -70,6 +71,27 @@ describe("POST /api/v1/auth/otp/request", () => {
     expect(sent.headers.get("location")).toBe("https://app.test/sign-in/verify?lang=hi");
     const other = await POST(post({ channel: "sms", identifier: "9876543210", lang: "fr", "cf-turnstile-response": "" }));
     expect(other.headers.get("location")).toBe("https://app.test/sign-in?error=captcha_required");
+  });
+
+  it("hands back what was typed in a short sealed cookie when the form is refused, so the field is not emptied, and drops it once a code is on its way", async () => {
+    const typed = (res: Response): { v: string; channel: string } | null => {
+      const raw = (res.headers.getSetCookie().find((c) => c.startsWith("na_typed=")) ?? "").split(";")[0]?.slice("na_typed=".length) ?? "";
+      return openValue(raw, ENV.SESSION_SECRET ?? "", "typed", Math.floor(Date.now() / 1000));
+    };
+    vi.stubGlobal("fetch", fakeFetch({}).fetch);
+    const short = await POST(post({ channel: "sms", identifier: "987654321", "cf-turnstile-response": "ok" }));
+    expect(short.headers.get("location")).toBe("https://app.test/sign-in?error=invalid_identifier");
+    expect(typed(short)).toEqual({ v: "987654321", channel: "sms" });
+    expect(short.headers.getSetCookie().find((c) => c.startsWith("na_typed="))).toMatch(/Path=\/sign-in/);
+    expect(short.headers.get("location")).not.toContain("987654321");
+    const mail = await POST(post({ channel: "email", identifier: "asha@", "cf-turnstile-response": "ok" }));
+    expect(typed(mail)).toEqual({ v: "asha@", channel: "email" });
+    const long = await POST(post({ channel: "sms", identifier: "9".repeat(500), "cf-turnstile-response": "ok" }));
+    expect(typed(long)?.v).toHaveLength(80);
+    const f = fakeFetch({ "turnstile.test": { json: { success: true } }, "svc_otp_gate": { json: allowed }, "/auth/v1/otp": { json: {} } });
+    vi.stubGlobal("fetch", f.fetch);
+    const sent = await POST(post({ channel: "sms", identifier: "9876543210", "cf-turnstile-response": "ok" }));
+    expect(sent.headers.getSetCookie().find((c) => c.startsWith("na_typed="))).toMatch(/Max-Age=0/);
   });
 
   it("strips spaces, +91 and a leading 0 down to the ten digits before anything is asked", async () => {

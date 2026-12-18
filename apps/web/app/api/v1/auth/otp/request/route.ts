@@ -5,10 +5,11 @@ import { parseLang } from "../../../../../../lib/messages";
 import { sameOrigin, to, withQuery } from "../../../../../../lib/http";
 import { otpService } from "../../../../../../lib/services";
 import { requestIp } from "../../../../../../lib/config";
-import { nowSeconds, OTP_COOKIE, setShortCookie } from "../../../../../../lib/session-server";
+import { nowSeconds, OTP_COOKIE, OTP_COOKIE_SECONDS, setShortCookie, TYPED_COOKIE } from "../../../../../../lib/session-server";
 import { sealValue } from "../../../../../../lib/signed";
 
-export const OTP_COOKIE_SECONDS = 600;
+const TYPED_SECONDS = 120;
+const TYPED_MAX = 80;
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   let cfg;
@@ -23,7 +24,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const channel = form.get("channel") === "email" ? "email" : "sms";
   const raw = String(form.get("identifier") ?? "");
   const lang = parseLang(String(form.get("lang") ?? ""));
-  const back = (error: string, wait?: number): NextResponse => to(cfg.appUrl, withQuery("/sign-in", { error, wait, lang, by: channel === "email" ? "email" : undefined }));
+  // A refusal goes back to the form with what was typed, in a sealed cookie (never in the address), so the field is not emptied.
+  const back = (error: string, wait?: number): NextResponse => {
+    const res = to(cfg.appUrl, withQuery("/sign-in", { error, wait, lang, by: channel === "email" ? "email" : undefined }));
+    setShortCookie(res, TYPED_COOKIE, sealValue({ v: raw.slice(0, TYPED_MAX), channel }, cfg.sessionSecret, "typed", nowSeconds() + TYPED_SECONDS), TYPED_SECONDS, "/sign-in", cfg);
+    return res;
+  };
 
   let result;
   try {
@@ -36,5 +42,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const identifier = channel === "email" ? normaliseEmail(raw) : normalisePhone(raw);
   const res = to(cfg.appUrl, withQuery("/sign-in/verify", { lang }));
   setShortCookie(res, OTP_COOKIE, sealValue({ channel, identifier }, cfg.sessionSecret, "otp", nowSeconds() + OTP_COOKIE_SECONDS), OTP_COOKIE_SECONDS, "/", cfg);
+  setShortCookie(res, TYPED_COOKIE, "", 0, "/sign-in", cfg);
   return res;
 }
