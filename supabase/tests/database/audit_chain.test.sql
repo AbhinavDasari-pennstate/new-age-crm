@@ -1,7 +1,7 @@
 -- The audit log (blueprint 2.3 audit_log, 4.5 item 10): every write on an R1 table adds a row, nobody can
 -- change or delete a row, and editing history makes app.verify_audit_chain() fail.
 begin;
-select plan(72);
+select plan(73);
 
 -- Run one statement as `p_role` with a JWT for p_sub at p_aal. A select returns its row count, a write the rows it
 -- touched, a refused statement its SQLSTATE. Nothing it does is kept.
@@ -204,6 +204,11 @@ select is(
   (select char_length(ip) from app.audit_log where table_name = 'leads' and action = 'update' and row_id = '77777777-7777-4777-8777-000000000001' order by id desc limit 1),
   200,
   'a long header is cut at 200 characters'
+);
+select ok(
+  (select ip from app.audit_log where table_name = 'leads' and action = 'update' and row_id = '77777777-7777-4777-8777-000000000001' order by id desc limit 1)
+    like '%, 198.51.100.4',
+  'the cap keeps the right end, so a long forged prefix cannot push out the platform-added address'
 );
 select pg_temp.update_with_headers('{"x-forwarded-for":"   "}', 'admitted');
 select is(

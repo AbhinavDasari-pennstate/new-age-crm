@@ -22,7 +22,9 @@ begin
   if v is null then
     return null;
   end if;
-  return nullif(left((v::jsonb) ->> lower(p_name), 256), '');
+  -- X-Forwarded-For keeps its right end: proxies append there, so a long forged prefix cannot push their entries out.
+  return nullif(case when lower(p_name) = 'x-forwarded-for' then right((v::jsonb) ->> lower(p_name), 256)
+                     else left((v::jsonb) ->> lower(p_name), 256) end, '');
 exception when others then
   return null;
 end
@@ -78,8 +80,9 @@ begin
     coalesce(p_tenant, app.tenant_id()), v_actor.o_kind, v_actor.o_id, v_actor.o_label, p_action, p_table, p_row_id,
     coalesce(p_fields, '{}'), p_reason, coalesce(p_detail, '{}'::jsonb),
     -- The whole chain as received, capped. Proxies append to the right, so the left of it is what the caller wrote: no part
-    -- of it is trusted here, and the leftmost entry is never taken alone as the caller's address.
-    nullif(left(btrim(coalesce(app.request_header('x-forwarded-for'), app.request_header('x-real-ip'), '')), 200), ''),
+    -- of it is trusted here, and the leftmost entry is never taken alone as the caller's address. The cap keeps the right
+    -- end, where the platform's own entries are.
+    nullif(right(btrim(coalesce(app.request_header('x-forwarded-for'), app.request_header('x-real-ip'), '')), 200), ''),
     app.request_header('user-agent'),
     coalesce(app.request_header('x-request-id'), app.request_header('x-amzn-trace-id')),
     app.audit_genesis(), app.audit_genesis()
