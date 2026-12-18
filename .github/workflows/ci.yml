@@ -141,6 +141,8 @@ jobs:
       - run: pnpm exec supabase status -o env --override-name api.url=PROBE_API_URL --override-name auth.anon_key=PROBE_ANON_KEY --override-name auth.jwt_secret=PROBE_JWT_SECRET | grep -E '^PROBE_(API_URL|ANON_KEY|JWT_SECRET)=' | sed 's/"//g' >> "$GITHUB_ENV"
       # Every principal calls the real PostgREST; the run fails if it ran zero tests.
       - run: pnpm test:int
+      # The assignment job under load (a thousand parallel enquiries). It writes leads the probe above would see, so it runs after it.
+      - run: pnpm test:int:load
 
   # Roadmap R1-M4: no plaintext contact data at rest. The product's own encryption loads leads into a real database, the whole
   # database is dumped, and every seeded phone and email is searched for as text and as hex. Fails if none is looked for.

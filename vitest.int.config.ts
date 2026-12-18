@@ -4,7 +4,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["apps/**/*.int.test.ts"],
-    exclude: ["**/node_modules/**"],
+    // assignment.int.test.ts writes a thousand leads and runs afterwards on its own (vitest.int-load.config.ts).
+    exclude: ["**/node_modules/**", "apps/worker/test/assignment.int.test.ts"],
     testTimeout: 30_000,
   },
 });
