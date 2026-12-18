@@ -1,0 +1,122 @@
+[
+  {
+    "principal": "DIR aal2",
+    "whoami": "staff",
+    "listLeads": "L1,L2,L3,L4,L5,L6"
+  },
+  {
+    "principal": "DIR aal1",
+    "whoami": "staff",
+    "listLeads": "L1,L2,L3,L4,L5,L6"
+  },
+  {
+    "principal": "LDR aal2",
+    "whoami": "staff",
+    "listLeads": ""
+  },
+  {
+    "principal": "LDR aal1",
+    "whoami": "staff",
+    "listLeads": ""
+  },
+  {
+    "principal": "ADM aal2",
+    "whoami": "staff",
+    "listLeads": "L1,L2,L3,L4,L5,L6"
+  },
+  {
+    "principal": "ADM aal1",
+    "whoami": "staff",
+    "listLeads": "L1,L2,L3,L4,L5,L6"
+  },
+  {
+    "principal": "DPO aal2",
+    "whoami": "staff",
+    "listLeads": "L1,L2,L3,L4,L5,L6"
+  },
+  {
+    "principal": "DPO aal1",
+    "whoami": "staff",
+    "listLeads": "L1,L2,L3,L4,L5,L6"
+  },
+  {
+    "principal": "TL_A aal2",
+    "whoami": "staff",
+    "listLeads": "L1,L2,L4,L6"
+  },
+  {
+    "principal": "TL_A aal1",
+    "whoami": "staff",
+    "listLeads": "L1,L2,L4,L6"
+  },
+  {
+    "principal": "TL_B aal2",
+    "whoami": "staff",
+    "listLeads": "L3,L5"
+  },
+  {
+    "principal": "TL_B aal1",
+    "whoami": "staff",
+    "listLeads": "L3,L5"
+  },
+  {
+    "principal": "CNS_A aal2",
+    "whoami": "staff",
+    "listLeads": "L1,L3,L4"
+  },
+  {
+    "principal": "CNS_A aal1",
+    "whoami": "staff",
+    "listLeads": "L1,L4"
+  },
+  {
+    "principal": "CNS_B aal2",
+    "whoami": "staff",
+    "listLeads": "L3"
+  },
+  {
+    "principal": "CNS_B aal1",
+    "whoami": "staff",
+    "listLeads": "L3"
+  },
+  {
+    "principal": "TC aal2",
+    "whoami": "staff",
+    "listLeads": "L1,L5,L6"
+  },
+  {
+    "principal": "TC aal1",
+    "whoami": "staff",
+    "listLeads": "L1,L5,L6"
+  },
+  {
+    "principal": "STAFF_X aal2",
+    "whoami": "none",
+    "listLeads": ""
+  },
+  {
+    "principal": "APL",
+    "whoami": "account_holder",
+    "listLeads": "L1"
+  },
+  {
+    "principal": "GRD",
+    "whoami": "account_holder",
+    "listLeads": "L4"
+  },
+  {
+    "principal": "PAR_ADULT",
+    "whoami": "account_holder",
+    "listLeads": ""
+  },
+  {
+    "principal": "NOBODY",
+    "whoami": "none",
+    "listLeads": ""
+  },
+  {
+    "principal": "ANON",
+    "whoami": "denied",
+    "listLeads": "denied"
+  }
+]

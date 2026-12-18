@@ -8,8 +8,9 @@ Admissions CRM for Indian colleges. Plans live in `plan/` (blueprint and roadmap
 |---|---|
 | `apps/web` | Next.js (App Router), `output: standalone` |
 | `apps/worker` | Node worker |
-| `packages/core` | Domain logic, plus the synthetic seed generator (`@newage/core/seed`) |
+| `packages/core` | Domain logic, the synthetic seed generator (`@newage/core/seed`), and the RBAC model, generators and oracle (`packages/core/src/rbac`) |
 | `packages/schemas` | zod schemas shared by web, worker and core |
+| `rbac.yaml` | The single source of roles, permissions, table access rules and nav (see RBAC below) |
 | `supabase` | Supabase CLI project: `config.jsonc`, `migrations/`, `tests/database/` (pgTAP) |
 | `ci` | CI tooling and `ci/fixtures/bad/` (inputs that every check must reject) |
 | `infra` | AWS CDK module that stands up a college in ap-south-1, break-glass and CloudTrail baseline, deploy scripts, runbooks. See `infra/README.md` |
@@ -31,6 +32,9 @@ Node 22 and pnpm 10.6.4 (from `packageManager`). Install with `pnpm install --fr
 | `pnpm lint:infra` | Policy lint over `infra/cdk.out`; run `pnpm infra:synth` first |
 | `pnpm lint:workflows` | Checks the GitHub workflows, including the production deploy's gates |
 | `pnpm selftest` | Runs each check against `ci/fixtures/bad`; passes only if every check fails on its fixture |
+| `pnpm rbac:generate` | Regenerates the SQL seed, the pgTAP matrix and the nav config from `rbac.yaml` |
+| `pnpm rbac:check` | Fails if any of those is stale or missing (the `rbac-drift` job) |
+| `pnpm test:int` | The PostgREST probe; needs a running local stack and `PROBE_API_URL`, `PROBE_ANON_KEY`, `PROBE_JWT_SECRET` (the `postgrest-probe` job sets them) |
 
 pgTAP needs Docker: `pnpm exec supabase start`, then `pnpm exec supabase test db`. Save the output to a file and run `pnpm assert:tap <file>`, which fails on zero tests.
 
@@ -45,10 +49,12 @@ If the bundled Chromium is not installed, run Playwright with `PW_CHANNEL=chrome
 | `typecheck` | `tsc --noEmit` | `type-error` |
 | `lint` | ESLint | `lint-error` |
 | `unit` | Vitest, zero-test guard | `zero-tests-vitest.json` |
-| `pgtap` | pgTAP on a fresh database with all migrations, zero-test guard, catalog guards in `supabase/tests/database/guards.test.sql` | `zero-tests-tap.txt` |
+| `pgtap` | pgTAP on a fresh database with all migrations, zero-test guard, catalog guards in `supabase/tests/database/` | `zero-tests-tap.txt` |
 | `secrets` | gitleaks over full history, config `.gitleaks.toml` | `fake-secret` |
 | `audit` | `pnpm audit --audit-level=high` | `vulnerable-dep` |
 | `migration-lint` | `ci/src/lint-migrations.ts` | `view-without-security-invoker`, `matview-in-api`, `grant-on-leads`, `drop-column-without-two-step` |
+| `rbac-drift` | `pnpm rbac:check`: generated seed, matrix and nav equal what `rbac.yaml` generates | `rbac-drift` (a permission added to a copy of `rbac.yaml`, nothing regenerated) |
+| `postgrest-probe` | Every principal calls the local PostgREST with its own JWT; the run must match the matrix and run at least one test | `postgrest-probe` (a recorded run where a counsellor sees the other team's lead) |
 | `bundle-budget` | `ci/src/bundle-budget.ts` | `bundle-over-budget` |
 | `e2e` | Playwright smoke and axe | `axe-violation` |
 | `infra` | `pnpm infra:synth` plans two invented colleges with no AWS credentials, then `ci/src/lint-infra.ts` checks the templates | `infra-iam-user`, `infra-public-bucket`, `infra-short-retention`, `infra-wildcard-admin` |
@@ -66,6 +72,32 @@ To add a check: add the job, a bad fixture in `ci/fixtures/bad/`, and a case in 
 - **P2 and P3 tables** (`leads`, `lead_contact`, `lead_sensitive`, `applicants`, `applicant_sensitive`, `guardians`, `academic_records`, `documents`, `interactions`, `payments`): migrations never grant on them or disable RLS for them.
 - **Dropping a column** takes two migrations. First one runs `comment on column t.c is 'deprecated: ...'`. The dropping migration starts with `-- two-step: <that earlier file name>`.
 - **Applicant routes**: `pnpm budget:bundle` checks `/` today. Add each new applicant route to that script in `package.json`. It reads the prerendered HTML, so an applicant route must be static or the check must be extended.
+
+## RBAC and row-level security
+
+`rbac.yaml` is the one place that says who may do what: the nine R1 roles, the permission codes with the scope each role holds (blueprint 4.3), what each table lets a caller do, and the nav each role sees. Nothing else is edited by hand to change access, except the RLS policies (`supabase/migrations/20261218100600_rls_policies.sql`), which the generated matrix checks.
+
+**Change a permission:** edit `rbac.yaml`, run `pnpm rbac:generate`, commit the three generated files with it. `rbac-drift` fails the pull request if you forget.
+
+| Generated | From | Used by |
+|---|---|---|
+| `supabase/migrations/..._rbac_seed.sql` | roles, permissions and their scopes | the database: `app.can()` reads these rows |
+| `supabase/tests/database/rls_matrix_r1.test.sql` | every principal x every table x select, insert, update, delete, plus every principal through `api.whoami` and `api.list_leads` | `pgtap`; it prints the assertion count with `plan()` |
+| `packages/core/src/rbac/nav.generated.ts` | the nav per role | the web app, later |
+
+The seed migration is rewritten in place until a deploy has applied it. After that, run `pnpm rbac:generate --new-migration` (a second `_rbac_sync.sql` is written, and the check follows the newest one) so a migration that already ran is never edited.
+
+**How the data is kept safe:**
+- The R1 tables live in schema `app`, owned by the no-login role `app_owner`, with RLS enabled and forced. `anon`, `authenticated` and `service_role` hold no privilege on them and cannot use the schema.
+- PostgREST exposes only schema `api` (`supabase/config.jsonc`). It holds functions, never tables or views. Each function is `security definer`, owned by `app_owner`, so its queries run under the policies with the caller's JWT claims.
+- Who the caller is comes from the database, never from a claim: `app.uid()` reads the token subject, the tenant is the one row in `app.settings`, and roles come from `app.memberships`. A revoked or expired membership, a suspended person or a changed role takes effect on the next query (`role_change.test.sql`).
+- Staff need `aal2` for every lead change and for `lead_contact` and `lead_sensitive`; the masked lead list is readable at `aal1` (`mfa_gate.test.sql`).
+- A grant that carries a qualifier in blueprint 4.3 (a `*`, a section mark and so on) is stored as `limited` and does not open rows by itself. A later milestone adds the limited view that honours it.
+- `app.is_adult(declared, verified, on)`: verified date of birth beats declared; with neither it is false; a person is an adult on their 18th birthday (`is_adult.test.sql`).
+
+**Reading a failed matrix assertion:** the name is `<principal>: <operation> <table>`, for example `CNS_A aal2: select leads`. `have` is what the database did, `want` is what `rbac.yaml` says. Principals and the test world are in `packages/core/src/rbac/fixture.ts` and `oracle.ts`.
+
+**Demo, once `supabase start` is running:** sign in as a counsellor (`rpc/list_leads` returns only their own leads) and as the team leader (returns the whole team); the counsellor never sees the other team's lead. `apps/worker/test/postgrest-probe.int.test.ts` does exactly this for every role.
 
 ## Test data
 

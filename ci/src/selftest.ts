@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { cpSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { planOutputs } from "../../packages/core/src/rbac/generate";
 
 // ci-selftest: run every CI check against a deliberately bad input and pass only if the
 // check fails, and fails for the expected reason. A check that cannot fail proves nothing.
@@ -43,6 +44,26 @@ function bundleOverBudget(): RunResult {
     mkdirSync(join(tmp, "static", "chunks"), { recursive: true });
     writeFileSync(join(tmp, "static", "chunks", "huge.js"), randomBytes(200_000));
     return tsx("ci/src/bundle-budget.ts", tmp, "/");
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+function rbacDriftAfterAddingAPermission(): RunResult {
+  // A copy of the repo's rbac.yaml and its generated files, then a permission added to the YAML
+  // alone: the check must notice that nothing was regenerated.
+  const tmp = mkdtempSync(join(tmpdir(), "selftest-rbac-"));
+  try {
+    for (const f of ["rbac.yaml", ...planOutputs(root).map((o) => o.path)]) {
+      mkdirSync(dirname(join(tmp, f)), { recursive: true });
+      cpSync(join(root, f), join(tmp, f));
+    }
+    const added = readFileSync(join(root, "ci/fixtures/bad/rbac-drift/new-permission.yaml"), "utf8");
+    const marker = "\n# What each table lets a caller do";
+    const yaml = readFileSync(join(tmp, "rbac.yaml"), "utf8");
+    if (!yaml.includes(marker)) return { status: null, output: "", error: "selftest: marker line missing from rbac.yaml" };
+    writeFileSync(join(tmp, "rbac.yaml"), yaml.replace(marker, `\n${added}${marker}`));
+    return tsx("ci/src/rbac-generate.ts", "check", "--root", tmp);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
@@ -118,6 +139,20 @@ export const cases: Case[] = [
     fixture: "ci/fixtures/bad/drop-column-without-two-step",
     expect: /\[drop-column-two-step\]/,
     run: () => migrationLint("drop-column-without-two-step"),
+  },
+  {
+    job: "rbac-drift",
+    name: "permission added to rbac.yaml without regenerating",
+    fixture: "ci/fixtures/bad/rbac-drift",
+    expect: /\[rbac-drift\] stale/,
+    run: rbacDriftAfterAddingAPermission,
+  },
+  {
+    job: "postgrest-probe",
+    name: "counsellor sees the other team's lead",
+    fixture: "ci/fixtures/bad/postgrest-probe",
+    expect: /\[probe-mismatch\] CNS_A aal2/,
+    run: () => tsx("ci/src/probe-compare.ts", "ci/fixtures/bad/postgrest-probe/observed.json"),
   },
   {
     job: "bundle-budget",

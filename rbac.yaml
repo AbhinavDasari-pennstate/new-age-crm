@@ -1,0 +1,541 @@
+# rbac.yaml: the single source for roles, permissions, scopes and table access (blueprint 4.5 item 1).
+#
+# `pnpm rbac:generate` turns this file into three things, and `pnpm rbac:check` (the rbac-drift
+# CI job) fails when any of them is stale:
+#   1. the SQL seed for roles, permissions and role_permissions (a migration),
+#   2. the pgTAP matrix supabase/tests/database/rls_matrix_r1.test.sql,
+#   3. the nav config packages/core/src/rbac/nav.generated.ts.
+# Nobody edits permissions in two places. The hand-written RLS policies are tested against
+# this file, so a policy that disagrees with it turns the matrix red.
+#
+# Grant cells use the scope codes of blueprint 4.2. A trailing glyph is a qualifier from the notes
+# under 4.3 (`*`, degree sign, section sign, `#`). RLS cannot show part of a row, so a qualified
+# grant is stored with limited = true and no row policy honours it. The later api function that
+# returns the limited view opts in on purpose.
+version: 1
+release: R1
+
+scopes:
+  A: all rows in the tenant
+  T: team (rows whose team is one of the caller's teams)
+  O: own (rows whose owner is the caller)
+  S: assigned (not used by an R1 table)
+  G: programme set (rows for a programme listed on the membership)
+  Q: queue (rows in a stage listed on the membership, within the programmes listed on the membership)
+  R: referred (not used by an R1 table)
+  L: linked (an account holder reaches only profiles it is linked to with can_view)
+  Y: allowed, not row scoped
+  Agg: aggregates only, never rows
+
+# R1 roles (roadmap R1-M3). The other roles of 4.1 join with the milestone that needs them.
+roles:
+  - code: DIR
+    name: Director of Admissions
+    kind: staff
+  - code: LDR
+    name: Leadership viewer
+    kind: staff
+  - code: ADM
+    name: CRM Administrator
+    kind: staff
+  - code: DPO
+    name: Data Protection and Grievance Officer
+    kind: staff
+  - code: TL
+    name: Counselling Team Lead
+    kind: staff
+  - code: CNS
+    name: Admissions Counsellor
+    kind: staff
+  - code: TC
+    name: Tele-caller
+    kind: staff
+  - code: APL
+    name: Applicant
+    kind: account_holder
+    holder_kind: self
+  - code: GRD
+    name: Parent or Guardian
+    kind: account_holder
+    holder_kind: parent
+
+# Blueprint 4.3, R1 role columns only. A permission with no grant here is held by no R1 role yet.
+permissions:
+  - code: lead.read
+    grants:
+      DIR: A
+      LDR: Agg
+      ADM: A
+      DPO: A
+      TL: T
+      CNS: O
+      TC: Q
+      APL: L
+      GRD: L
+  - code: lead.create
+    grants:
+      DIR: Y
+      ADM: Y
+      TL: Y
+      CNS: Y
+      TC: Y
+  - code: lead.edit
+    note: fields, stage
+    grants:
+      DIR: A
+      ADM: A
+      TL: T
+      CNS: O
+      TC: Q
+  - code: lead.assign
+    grants:
+      DIR: A
+      ADM: A
+      TL: T
+      TC: Q
+  - code: lead.bulk
+    grants:
+      DIR: A
+      ADM: A
+      TL: T
+  - code: lead.import
+    grants:
+      DIR: Y
+      ADM: Y
+  - code: lead.export_pii
+    note: export with personal data
+    grants:
+      DIR: Y
+      DPO: Y
+  - code: lead.export_masked
+    note: export with masked contact data
+    grants:
+      DIR: Y
+      ADM: Y
+      DPO: Y
+      TL: T
+  - code: lead.merge
+    grants:
+      DIR: A
+      ADM: A
+      TL: T
+  - code: lead.erase
+    note: via privacy request only
+    grants:
+      DPO: Y
+  - code: privacy.erase_approve
+    note: second approver
+    grants:
+      DIR: Y
+  - code: pii.contact.full
+    grants:
+      DIR: A
+      TL: T
+      CNS: O
+      TC: Q°
+      APL: L
+      GRD: L
+  - code: pii.reveal_with_reason
+    grants:
+      DIR: Y
+      ADM: Y
+      DPO: Y
+      TL: Y
+  - code: pii.sensitive.view
+    grants:
+      DIR: A
+      CNS: "O*"
+      APL: L
+      GRD: L
+  - code: academics.view
+    grants:
+      DIR: A
+      TL: T
+      CNS: O
+      APL: L
+      GRD: L
+  - code: documents.view
+    grants:
+      DIR: A
+      TL: T
+      CNS: O
+      APL: L
+      GRD: L
+  - code: documents.verify
+    grants: {}
+  - code: comm.send
+    note: "1:1, approved templates or within WA window"
+    grants:
+      DIR: A
+      DPO: Y
+      TL: T
+      CNS: O
+      TC: Q
+  - code: comm.bulk
+    grants:
+      DIR: Y
+      TL: T
+  - code: campaign.manage
+    grants: {}
+  - code: automation.edit
+    grants:
+      ADM: Y
+  - code: automation.publish
+    grants:
+      ADM: Y
+  - code: template.manage
+    grants:
+      ADM: Y
+  - code: application.manage
+    note: on behalf
+    grants:
+      DIR: A
+      TL: T
+      CNS: O
+      APL: L
+      GRD: L§
+  - code: application.submit
+    grants:
+      APL: L
+      GRD: L§
+  - code: review.score
+    grants: {}
+  - code: review.view_all
+    grants:
+      DIR: Y
+  - code: interview.schedule
+    grants: {}
+  - code: committee.recommend
+    grants: {}
+  - code: decision.second_approval
+    note: rejections
+    grants:
+      DIR: Y
+  - code: eligibility.exception
+    grants:
+      DIR: Y
+  - code: merit.generate
+    grants: {}
+  - code: merit.publish
+    grants:
+      DIR: Y
+  - code: offer.issue
+    grants:
+      DIR: Y
+  - code: offer.accept
+    grants:
+      APL: L
+      GRD: L§
+  - code: seat_matrix.manage
+    grants:
+      DIR: Y
+      ADM: Y
+  - code: concession.recommend
+    grants:
+      DIR: Y
+      TL: T
+  - code: concession.award
+    grants:
+      DIR: Y
+  - code: payment.view
+    grants:
+      DIR: A
+      LDR: Agg
+      TL: T
+      CNS: O
+      APL: L
+      GRD: L
+  - code: payment.pay
+    grants:
+      APL: L
+      GRD: L
+  - code: refund.request
+    grants:
+      APL: L
+      GRD: L
+  - code: refund.approve
+    grants:
+      DIR: Y
+  - code: partner.manage
+    grants:
+      DIR: Y
+      ADM: Y
+  - code: commission.approve
+    grants:
+      DIR: Y
+  - code: report.aggregate
+    grants:
+      DIR: Y
+      LDR: Y
+      ADM: Y
+      DPO: Y
+      TL: T
+      CNS: O
+  - code: report.drill_to_rows
+    grants:
+      DIR: A
+      ADM: "A#"
+      TL: T
+      CNS: O
+  - code: privacy.requests
+    grants:
+      DPO: Y
+      APL: L
+      GRD: L
+  - code: privacy.consent_manage
+    grants:
+      DPO: Y
+      APL: L
+      GRD: L
+  - code: breach.register
+    grants:
+      DPO: Y
+  - code: audit.view
+    grants:
+      DIR: Y
+      ADM: Y
+      DPO: Y
+  - code: user.manage
+    grants:
+      ADM: Y
+  - code: setup.manage
+    note: stages, programmes, forms, rules
+    grants:
+      ADM: Y
+  - code: integration.manage
+    grants:
+      ADM: Y
+  - code: ai.ask
+    grants:
+      DIR: Y
+      LDR: Y
+      ADM: Y
+      DPO: Y
+      TL: Y
+      CNS: Y
+      TC: Y
+      APL: Y
+      GRD: Y
+  - code: ai.propose_actions
+    grants:
+      DIR: Y
+      DPO: Y
+      TL: Y
+      CNS: Y
+      TC: Y
+  - code: ai.settings
+    grants:
+      ADM: Y
+      DPO: Y
+
+# What each table lets a caller do, in rule terms. The generator builds the expected result of
+# every (principal, table, operation) from this and the permissions above; the RLS policies in
+# supabase/migrations are written by hand and must agree.
+#
+# rule := term ( or term )* [ + mfa ]
+#   none              nobody, through a direct table operation
+#   any               every caller of this tenant, signed in or not (P0 data)
+#   identity          any active staff user or account holder
+#   staff             any active staff user
+#   self:<column>     the row's column equals the caller's auth user id
+#   via:<table>.<col> the row points at a row of <table> that the caller can select
+#   perm:<code>       the caller holds the permission with a scope that covers this row
+#   perm_wide:<code>  the caller holds the permission with scope A or Y (no row needed)
+#   + mfa             a staff caller also needs aal2 (account holders have no MFA)
+# scope: how a row becomes the row_scope that app.can() reads
+#   lead        the row is a lead
+#   lead_child  the row belongs to the lead named by lead_id
+# Every table also filters on tenant_id = app.tenant_id() before any rule applies.
+tables:
+  tenants:
+    class: P0
+    select: any
+    insert: none
+    update: perm_wide:setup.manage + mfa
+    delete: none
+  campuses:
+    class: P0
+    select: any
+    insert: perm_wide:setup.manage + mfa
+    update: perm_wide:setup.manage + mfa
+    delete: perm_wide:setup.manage + mfa
+  departments:
+    class: P0
+    select: any
+    insert: perm_wide:setup.manage + mfa
+    update: perm_wide:setup.manage + mfa
+    delete: perm_wide:setup.manage + mfa
+  programmes:
+    class: P0
+    select: any
+    insert: perm_wide:setup.manage + mfa
+    update: perm_wide:setup.manage + mfa
+    delete: perm_wide:setup.manage + mfa
+  intakes:
+    class: P0
+    select: any
+    insert: perm_wide:setup.manage + mfa
+    update: perm_wide:setup.manage + mfa
+    delete: perm_wide:setup.manage + mfa
+  teams:
+    class: P1
+    select: staff
+    insert: perm_wide:user.manage + mfa
+    update: perm_wide:user.manage + mfa
+    delete: perm_wide:user.manage + mfa
+  roles:
+    class: P1
+    select: identity
+    insert: none
+    update: none
+    delete: none
+  permissions:
+    class: P1
+    select: identity
+    insert: none
+    update: none
+    delete: none
+  role_permissions:
+    class: P1
+    select: identity
+    insert: none
+    update: none
+    delete: none
+  staff_users:
+    class: P2
+    select: self:id or perm_wide:user.manage
+    insert: perm_wide:user.manage + mfa
+    update: perm_wide:user.manage + mfa
+    delete: perm_wide:user.manage + mfa
+  memberships:
+    class: P1
+    select: self:staff_user_id or perm_wide:user.manage
+    insert: perm_wide:user.manage + mfa
+    update: perm_wide:user.manage + mfa
+    delete: perm_wide:user.manage + mfa
+  account_holders:
+    class: P2
+    select: self:id or perm_wide:privacy.requests + mfa
+    insert: none
+    update: none
+    delete: none
+  account_profile_links:
+    class: P1
+    select: self:account_holder_id or via:leads.lead_id
+    insert: none
+    update: none
+    delete: none
+  leads:
+    class: P2
+    scope: lead
+    select: perm:lead.read
+    insert: perm:lead.create + mfa
+    update: perm:lead.edit + mfa
+    delete: none
+  lead_contact:
+    class: P2
+    scope: lead_child
+    select: perm:pii.contact.full + mfa
+    insert: perm:lead.edit + mfa
+    update: perm:lead.edit + mfa
+    delete: none
+  lead_sensitive:
+    class: P3
+    scope: lead_child
+    select: perm:pii.sensitive.view + mfa
+    insert: perm:lead.edit + mfa
+    update: perm:lead.edit + mfa
+    delete: none
+
+# Nav items. `permission` is the permission a role must hold to see the item; the generator
+# fails when a role lists an item whose permission it does not hold. R2 and later pages join with
+# the milestone that builds them.
+nav_items:
+  - id: my_day
+    label: My Day
+    permission: lead.read
+  - id: overview
+    label: Overview
+    permission: report.aggregate
+  - id: leads
+    label: Leads
+    permission: lead.read
+  - id: follow_ups
+    label: Follow-ups
+    permission: lead.read
+  - id: duplicates
+    label: Duplicates
+    permission: lead.merge
+  - id: imports
+    label: Imports
+    permission: lead.import
+  - id: inbox
+    label: Inbox
+    permission: comm.send
+  - id: consent_requests
+    label: Consent and Requests
+    permission: privacy.requests
+  - id: breach_register
+    label: Breach Register
+    permission: breach.register
+  - id: audit_log
+    label: Audit Log
+    permission: audit.view
+  - id: setup_home
+    label: Setup
+    permission: setup.manage
+  - id: users_roles
+    label: Users and Roles
+    permission: user.manage
+  - id: integrations
+    label: Integrations
+    permission: integration.manage
+  - id: my_application
+    label: My Application
+    permission: lead.read
+  - id: privacy_consent
+    label: Privacy and Consent
+    permission: privacy.consent_manage
+  - id: messages
+    label: Messages
+  - id: help
+    label: Help
+
+# Blueprint 6.2, R1 pages only, in the order the blueprint gives.
+nav:
+  DIR:
+    home: overview
+    items: [my_day, overview, leads, follow_ups, inbox, audit_log]
+    mobile: [overview, leads]
+  LDR:
+    home: overview
+    items: [overview]
+    mobile: [overview]
+  ADM:
+    home: setup_home
+    items: [overview, leads, duplicates, imports, setup_home, users_roles, integrations, audit_log]
+    mobile: [setup_home, integrations, users_roles, audit_log]
+  DPO:
+    home: consent_requests
+    items: [consent_requests, breach_register, audit_log]
+    mobile: [consent_requests, breach_register, audit_log]
+  TL:
+    home: my_day
+    items: [my_day, overview, leads, follow_ups, duplicates, inbox]
+    mobile: [my_day, leads, inbox]
+  CNS:
+    home: my_day
+    items: [my_day, leads, follow_ups, inbox]
+    mobile: [my_day, leads, inbox, follow_ups]
+  TC:
+    home: my_day
+    items: [my_day, leads, inbox]
+    mobile: [my_day, inbox]
+  APL:
+    home: my_application
+    items: [my_application, messages, privacy_consent, help]
+    mobile: [my_application, messages, help]
+  GRD:
+    home: my_application
+    items: [my_application, messages, privacy_consent, help]
+    mobile: [my_application, messages, help]

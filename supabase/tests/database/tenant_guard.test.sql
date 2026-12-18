@@ -1,0 +1,167 @@
+-- The tenant guard (blueprint 2.1, 4.5 item 1). A row carrying another tenant_id is invisible to every
+-- role, even when everything else about it matches the caller: same owner, same team, same programme,
+-- linked to the caller's own account. The tenant comes from the settings row, never from the token.
+begin;
+select plan(15);
+
+-- Rows of every table that carries a tenant_id, as seen by one caller, that are not in the home tenant.
+-- Returns 'none' or a list such as 'leads:1,lead_contact:1'.
+create function pg_temp.leaks(p_sub uuid, p_extra jsonb default '{}') returns text
+language plpgsql as $fn$
+declare v_tables text[]; v_t text; v_n bigint; v_out text[] := '{}'; v_msg text;
+begin
+  select array_agg(c.relname::text order by c.relname) into v_tables
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
+  where n.nspname = 'app' and c.relkind = 'r';
+  perform set_config('request.jwt.claims', (jsonb_build_object('role', 'authenticated', 'sub', p_sub, 'aal', 'aal2') || p_extra)::text, true);
+  begin
+    set local role app_owner;
+    foreach v_t in array v_tables loop
+      execute format('select count(*) from app.%I where tenant_id <> %L', v_t, '11111111-1111-4111-8111-000000000001') into v_n;
+      if v_n > 0 then v_out := v_out || (v_t || ':' || v_n); end if;
+    end loop;
+    select count(*) into v_n from app.tenants where id <> '11111111-1111-4111-8111-000000000001';
+    if v_n > 0 then v_out := v_out || ('tenants:' || v_n); end if;
+    raise exception '__undo__';
+  exception when others then
+    get stacked diagnostics v_msg = message_text;
+    if v_msg is distinct from '__undo__' then
+      perform set_config('request.jwt.claims', '', true);
+      return 'error:' || v_msg;
+    end if;
+  end;
+  perform set_config('request.jwt.claims', '', true);
+  return coalesce(nullif(array_to_string(v_out, ','), ''), 'none');
+end
+$fn$;
+
+-- Run one statement as app_owner as p_sub (aal2). A select returns its row count, a write the rows it touched.
+create function pg_temp.run(p_sub uuid, p_stmt text) returns text
+language plpgsql as $fn$
+declare v_n bigint; v_state text; v_msg text;
+begin
+  perform set_config('request.jwt.claims', jsonb_build_object('role', 'authenticated', 'sub', p_sub, 'aal', 'aal2')::text, true);
+  begin
+    set local role app_owner;
+    if p_stmt ilike 'select%' then
+      execute 'select count(*) from (' || p_stmt || ') s' into v_n;
+    else
+      execute p_stmt;
+      get diagnostics v_n = row_count;
+    end if;
+    raise exception '__undo__';
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate, v_msg = message_text;
+    if v_msg is distinct from '__undo__' then
+      perform set_config('request.jwt.claims', '', true);
+      return 'error:' || v_state;
+    end if;
+  end;
+  perform set_config('request.jwt.claims', '', true);
+  return v_n::text;
+end
+$fn$;
+
+-- The home college (T1) and a second one (T2). Every T2 row is built to look as reachable as possible:
+-- it is owned by a T1 counsellor, sits in a T1 team, wants a T1 programme and is linked to a T1 applicant.
+insert into auth.users (id, email) values
+  ('44444444-4444-4444-8444-000000000001', 'dir@guard.invalid'),
+  ('44444444-4444-4444-8444-000000000002', 'adm@guard.invalid'),
+  ('44444444-4444-4444-8444-000000000003', 'dpo@guard.invalid'),
+  ('44444444-4444-4444-8444-000000000004', 'ldr@guard.invalid'),
+  ('44444444-4444-4444-8444-000000000005', 'tl@guard.invalid'),
+  ('44444444-4444-4444-8444-000000000006', 'cns@guard.invalid'),
+  ('44444444-4444-4444-8444-000000000007', 'tc@guard.invalid'),
+  ('44444444-4444-4444-8444-000000000008', 'other-dir@guard.invalid'),
+  ('55555555-5555-4555-8555-000000000001', 'apl@guard.invalid'),
+  ('55555555-5555-4555-8555-000000000002', 'other-apl@guard.invalid');
+insert into app.tenants (id, name) values
+  ('11111111-1111-4111-8111-000000000001', 'College One'),
+  ('11111111-1111-4111-8111-000000000002', 'College Two');
+insert into app.settings (singleton, tenant_id) values (true, '11111111-1111-4111-8111-000000000001');
+insert into app.campuses (id, tenant_id, name) values
+  ('cccccccc-cccc-4ccc-8ccc-000000000001', '11111111-1111-4111-8111-000000000001', 'Main'),
+  ('cccccccc-cccc-4ccc-8ccc-000000000002', '11111111-1111-4111-8111-000000000002', 'Other');
+insert into app.departments (id, tenant_id, name) values
+  ('dddddddd-dddd-4ddd-8ddd-000000000001', '11111111-1111-4111-8111-000000000001', 'Computing'),
+  ('dddddddd-dddd-4ddd-8ddd-000000000002', '11111111-1111-4111-8111-000000000002', 'Other');
+insert into app.programmes (id, tenant_id, name, level) values
+  ('33333333-3333-4333-8333-000000000001', '11111111-1111-4111-8111-000000000001', 'BSc', 'UG'),
+  ('33333333-3333-4333-8333-000000000002', '11111111-1111-4111-8111-000000000002', 'Other BSc', 'UG');
+insert into app.intakes (id, tenant_id, academic_year) values
+  ('eeeeeeee-eeee-4eee-8eee-000000000001', '11111111-1111-4111-8111-000000000001', '2027-28'),
+  ('eeeeeeee-eeee-4eee-8eee-000000000002', '11111111-1111-4111-8111-000000000002', '2027-28');
+insert into app.teams (id, tenant_id, name) values
+  ('22222222-2222-4222-8222-000000000001', '11111111-1111-4111-8111-000000000001', 'Team A'),
+  ('22222222-2222-4222-8222-000000000002', '11111111-1111-4111-8111-000000000002', 'Team Two');
+insert into app.staff_users (id, tenant_id, name) values
+  ('44444444-4444-4444-8444-000000000001', '11111111-1111-4111-8111-000000000001', 'Dir'),
+  ('44444444-4444-4444-8444-000000000002', '11111111-1111-4111-8111-000000000001', 'Adm'),
+  ('44444444-4444-4444-8444-000000000003', '11111111-1111-4111-8111-000000000001', 'Dpo'),
+  ('44444444-4444-4444-8444-000000000004', '11111111-1111-4111-8111-000000000001', 'Ldr'),
+  ('44444444-4444-4444-8444-000000000005', '11111111-1111-4111-8111-000000000001', 'Tl'),
+  ('44444444-4444-4444-8444-000000000006', '11111111-1111-4111-8111-000000000001', 'Cns'),
+  ('44444444-4444-4444-8444-000000000007', '11111111-1111-4111-8111-000000000001', 'Tc'),
+  ('44444444-4444-4444-8444-000000000008', '11111111-1111-4111-8111-000000000002', 'Other Dir');
+insert into app.memberships (tenant_id, staff_user_id, role_id, team_id, programme_ids, queue_stages)
+select '11111111-1111-4111-8111-000000000001', v.sid::uuid, (select id from app.roles where code = v.role), v.team::uuid, v.progs, v.stages
+from (values
+  ('44444444-4444-4444-8444-000000000001', 'DIR', null, '{}'::uuid[], '{}'::text[]),
+  ('44444444-4444-4444-8444-000000000002', 'ADM', null, '{}', '{}'),
+  ('44444444-4444-4444-8444-000000000003', 'DPO', null, '{}', '{}'),
+  ('44444444-4444-4444-8444-000000000004', 'LDR', null, '{}', '{}'),
+  ('44444444-4444-4444-8444-000000000005', 'TL', '22222222-2222-4222-8222-000000000001', '{}', '{}'),
+  ('44444444-4444-4444-8444-000000000006', 'CNS', '22222222-2222-4222-8222-000000000001', '{}', '{}'),
+  ('44444444-4444-4444-8444-000000000007', 'TC', '22222222-2222-4222-8222-000000000001', array['33333333-3333-4333-8333-000000000001']::uuid[], array['new'])
+) as v(sid, role, team, progs, stages);
+insert into app.memberships (tenant_id, staff_user_id, role_id)
+  values ('11111111-1111-4111-8111-000000000002', '44444444-4444-4444-8444-000000000008', (select id from app.roles where code = 'DIR'));
+insert into app.account_holders (id, tenant_id, kind) values
+  ('55555555-5555-4555-8555-000000000001', '11111111-1111-4111-8111-000000000001', 'self'),
+  ('55555555-5555-4555-8555-000000000002', '11111111-1111-4111-8111-000000000002', 'self');
+insert into app.leads (id, tenant_id, enquiry_ref, owner_id, team_id, stage, interested_programme_ids) values
+  ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 'NA-27-GUARD1', '44444444-4444-4444-8444-000000000006', '22222222-2222-4222-8222-000000000001', 'new', array['33333333-3333-4333-8333-000000000001']::uuid[]),
+  ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000002', 'NA-27-GUARD2', '44444444-4444-4444-8444-000000000006', '22222222-2222-4222-8222-000000000001', 'new', array['33333333-3333-4333-8333-000000000001']::uuid[]);
+insert into app.lead_contact (lead_id, tenant_id, phone_enc) values
+  ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', decode('0102', 'hex')),
+  ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000002', decode('0304', 'hex'));
+insert into app.lead_sensitive (lead_id, tenant_id, category_declared) values
+  ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 'general'),
+  ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000002', 'general');
+insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view) values
+  ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000001', 'self', true, true),
+  ('11111111-1111-4111-8111-000000000002', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000002', 'self', true, true);
+
+-- The check is not vacuous: there are tenant tables, and a new one added later fails here until the fixture covers it.
+select ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r') >= 12, 'at least 12 app tables carry a tenant_id');
+select is(
+  (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r'
+   and c.relname not in ('campuses', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'settings')),
+  null, 'every tenant table is covered by the fixture above'
+);
+
+-- Every role, one assertion each: nothing of the other tenant is visible anywhere.
+select is(pg_temp.leaks('44444444-4444-4444-8444-000000000001'), 'none', 'DIR sees no row of another tenant');
+select is(pg_temp.leaks('44444444-4444-4444-8444-000000000002'), 'none', 'ADM sees no row of another tenant');
+select is(pg_temp.leaks('44444444-4444-4444-8444-000000000003'), 'none', 'DPO sees no row of another tenant');
+select is(pg_temp.leaks('44444444-4444-4444-8444-000000000004'), 'none', 'LDR sees no row of another tenant');
+select is(pg_temp.leaks('44444444-4444-4444-8444-000000000005'), 'none', 'TL sees no row of another tenant');
+select is(pg_temp.leaks('44444444-4444-4444-8444-000000000006'), 'none', 'CNS sees no row of another tenant, even one they own');
+select is(pg_temp.leaks('44444444-4444-4444-8444-000000000007'), 'none', 'TC sees no row of another tenant');
+select is(pg_temp.leaks('55555555-5555-4555-8555-000000000001'), 'none', 'an applicant sees no row of another tenant, even one linked to them');
+
+-- A token that names another tenant changes nothing: the tenant is the settings row.
+select is(pg_temp.leaks('44444444-4444-4444-8444-000000000001', '{"tenant_id": "11111111-1111-4111-8111-000000000002", "app_metadata": {"tenant_id": "11111111-1111-4111-8111-000000000002"}}'), 'none', 'a tenant_id claim is ignored');
+
+-- Staff of the other college hold a valid token and a DIR membership, and see none of this college.
+select is(pg_temp.run('44444444-4444-4444-8444-000000000008', 'select id from app.leads'), '0', 'the other college''s director sees no lead');
+select is(pg_temp.run('44444444-4444-4444-8444-000000000008', 'select id from app.staff_users'), '0', 'the other college''s director sees no staff member');
+
+-- Writes cannot reach the other tenant either.
+select is(pg_temp.run('44444444-4444-4444-8444-000000000001', $$insert into app.leads (tenant_id, enquiry_ref) values ('11111111-1111-4111-8111-000000000002', 'NA-27-GUARD9')$$), 'error:42501', 'DIR cannot insert a lead into another tenant');
+select is(pg_temp.run('44444444-4444-4444-8444-000000000001', $$update app.leads set updated_at = now() where tenant_id = '11111111-1111-4111-8111-000000000002'$$), '0', 'DIR cannot update a lead of another tenant');
+
+select * from finish();
+rollback;

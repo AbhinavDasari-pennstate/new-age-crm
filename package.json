@@ -18,7 +18,10 @@
     "infra:synth": "tsx infra/src/synth.ts infra/cdk.out --example",
     "lint:infra": "tsx ci/src/lint-infra.ts infra/cdk.out",
     "lint:workflows": "tsx ci/src/lint-workflows.ts .github/workflows",
-    "selftest": "tsx ci/src/selftest.ts"
+    "selftest": "tsx ci/src/selftest.ts",
+    "rbac:generate": "tsx ci/src/rbac-generate.ts write",
+    "rbac:check": "tsx ci/src/rbac-generate.ts check",
+    "test:int": "vitest run --config vitest.int.config.ts --reporter=default --reporter=json --outputFile.json=reports/vitest-int.json && tsx ci/src/assert-nonzero-tests.ts vitest reports/vitest-int.json"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

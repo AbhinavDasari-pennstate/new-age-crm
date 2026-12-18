@@ -1,0 +1,330 @@
+import { HOLDERS, ID, LINKS, MEMBERSHIPS, fixtureRows, raw, type HolderKey, type Membership, type Row, type StaffKey, type TenantKey, type Val } from "./fixture";
+import type { Grant, Model, Op, Rule, TableSpec, Term } from "./model";
+
+// The expected outcome of every (principal, table, operation), computed from rbac.yaml and the
+// fixture. This is a second, independent reading of the access rules: the RLS policies in
+// supabase/migrations are written by hand, and the matrix is red wherever the two disagree.
+
+export type Principal = {
+  label: string;
+  sub: string | null; // auth user id; null is an anonymous request
+  aal: "aal1" | "aal2" | null;
+  kind: "staff" | "holder" | "none" | "anon";
+  staff: StaffKey | null;
+  holder: HolderKey | null;
+};
+
+const STAFF_ROLES: StaffKey[] = ["DIR", "LDR", "ADM", "DPO", "TL_A", "TL_B", "CNS_A", "CNS_B", "TC"];
+
+// Staff are tested at aal2 and aal1; the rest have no second factor.
+export function principals(): Principal[] {
+  const out: Principal[] = [];
+  for (const k of STAFF_ROLES) {
+    out.push({ label: `${k} aal2`, sub: ID.staff[k], aal: "aal2", kind: "staff", staff: k, holder: null });
+    out.push({ label: `${k} aal1`, sub: ID.staff[k], aal: "aal1", kind: "staff", staff: k, holder: null });
+  }
+  // A staff member of the other college: signed in, but not of this tenant.
+  out.push({ label: "STAFF_X aal2", sub: ID.staff.STAFF_X, aal: "aal2", kind: "none", staff: "STAFF_X", holder: null });
+  for (const h of ["APL", "GRD", "PAR_ADULT"] as HolderKey[]) out.push({ label: h, sub: ID.holder[h], aal: null, kind: "holder", staff: null, holder: h });
+  out.push({ label: "NOBODY", sub: ID.holder.NOBODY, aal: null, kind: "none", staff: null, holder: null });
+  out.push({ label: "ANON", sub: null, aal: null, kind: "anon", staff: null, holder: null });
+  return out;
+}
+
+// ---- who holds what -------------------------------------------------------------------------
+
+function activeMemberships(p: Principal): Membership[] {
+  if (p.kind !== "staff" || !p.staff) return [];
+  return MEMBERSHIPS.filter((m) => m.staff === p.staff && m.tenant === "T1");
+}
+
+const grantFor = (model: Model, perm: string, role: string): Grant | undefined => model.permissions.find((x) => x.code === perm)?.grants[role];
+
+type Scope = { lead_id: string; owner_id: string | null; team_id: string | null; stage: string; programme_ids: string[] };
+
+const overlaps = (a: string[], b: string[]) => a.some((x) => b.includes(x));
+
+// app.can(perm, row_scope): scope A and Y match any row; the others compare the row to the membership.
+export function can(model: Model, p: Principal, perm: string, scope: Scope | null): boolean {
+  if (!scope) return false;
+  for (const m of activeMemberships(p)) {
+    const g = grantFor(model, perm, m.role);
+    if (!g || g.limited) continue;
+    if (g.scope === "A" || g.scope === "Y") return true;
+    if (g.scope === "T" && m.teamId !== null && scope.team_id === m.teamId) return true;
+    if (g.scope === "O" && scope.owner_id === p.sub) return true;
+    if (g.scope === "Q" && m.queueStages.includes(scope.stage) && overlaps(scope.programme_ids, m.programmeIds)) return true;
+    if (g.scope === "G" && overlaps(scope.programme_ids, m.programmeIds)) return true;
+  }
+  if (p.kind === "holder" && p.holder) {
+    const h = HOLDERS.find((x) => x.key === p.holder);
+    if (!h || h.tenant !== "T1") return false;
+    const g = grantFor(model, perm, h.kind === "self" ? "APL" : "GRD");
+    if (!g || g.limited) return false;
+    if (g.scope === "Y") return true;
+    if (g.scope === "L") return LINKS.some((l) => l.holder === p.holder && l.tenant === "T1" && l.canView && ID.lead[l.lead] === scope.lead_id);
+  }
+  return false;
+}
+
+// app.can_wide(perm): scope A or Y only.
+export function canWide(model: Model, p: Principal, perm: string): boolean {
+  for (const m of activeMemberships(p)) {
+    const g = grantFor(model, perm, m.role);
+    if (g && !g.limited && (g.scope === "A" || g.scope === "Y")) return true;
+  }
+  if (p.kind === "holder" && p.holder) {
+    const h = HOLDERS.find((x) => x.key === p.holder);
+    if (h && h.tenant === "T1") {
+      const g = grantFor(model, perm, h.kind === "self" ? "APL" : "GRD");
+      if (g && !g.limited && g.scope === "Y") return true;
+    }
+  }
+  return false;
+}
+
+const isIdentity = (p: Principal) => p.kind === "staff" || p.kind === "holder";
+
+// ---- rows and rules -------------------------------------------------------------------------
+
+const leadRows = (): Row[] => fixtureRows().leads as Row[];
+
+// The row_scope a lead row, or a row that belongs to a lead, presents to app.can().
+export function rowScope(table: TableSpec, row: { cols: Record<string, Val> }): Scope | null {
+  if (table.scope === null) return null;
+  // A lead row describes itself, so a lead about to be inserted carries its own scope. A row that
+  // belongs to a lead takes the scope of that lead, and has none when the lead is missing or in
+  // another tenant.
+  const source =
+    table.scope === "lead"
+      ? row
+      : leadRows().find((l) => l.id === String(row.cols.lead_id) && l.tenant === "T1");
+  if (!source) return null;
+  const progs = source.cols.interested_programme_ids as { raw: string };
+  return {
+    lead_id: String(table.scope === "lead" ? row.cols.id : row.cols.lead_id),
+    owner_id: (source.cols.owner_id as string | null) ?? null,
+    team_id: (source.cols.team_id as string | null) ?? null,
+    stage: String(source.cols.stage),
+    programme_ids: [...progs.raw.matchAll(/'([0-9a-f-]{36})'/g)].map((m) => m[1] as string),
+  };
+}
+
+function termPasses(model: Model, p: Principal, table: TableSpec, term: Term, row: { cols: Record<string, Val> }, selectLeadIds: () => Set<string>): boolean {
+  switch (term.type) {
+    case "none":
+      return false;
+    case "any":
+      return true;
+    case "identity":
+      return isIdentity(p);
+    case "staff":
+      return p.kind === "staff";
+    case "self":
+      return p.sub !== null && row.cols[term.column] === p.sub;
+    case "via":
+      return selectLeadIds().has(String(row.cols[term.column]));
+    case "perm":
+      return can(model, p, term.code, rowScope(table, row));
+    case "perm_wide":
+      return canWide(model, p, term.code);
+  }
+}
+
+// Does `rule` let `p` through for `row`? The tenant filter comes first: a row of another tenant is never seen.
+function rulePasses(model: Model, p: Principal, table: TableSpec, rule: Rule, row: { tenant: TenantKey | null; cols: Record<string, Val> }, selectLeadIds: () => Set<string>): boolean {
+  if (row.tenant !== null && row.tenant !== "T1") return false;
+  if (rule.mfa && p.kind === "staff" && p.aal !== "aal2") return false;
+  return rule.terms.some((t) => termPasses(model, p, table, t, row, selectLeadIds));
+}
+
+function visibleLeadIds(model: Model, p: Principal): Set<string> {
+  const leads = model.tables.find((t) => t.name === "leads") as TableSpec;
+  const sel = leads.ops.select;
+  return new Set(leadRows().filter((r) => rulePasses(model, p, leads, sel, r, () => new Set())).map((r) => r.id));
+}
+
+// ---- the statements the matrix runs ---------------------------------------------------------
+
+export type Template = {
+  // select: ids come back as labels; count: only the number of rows (seeded definition tables)
+  selectMode: "ids" | "count";
+  selectSql: string;
+  insertSql: string;
+  insertRow: { tenant: TenantKey; cols: Record<string, Val> };
+  updateSql: string;
+  deleteSql: string;
+  // the one row the delete statement targets, so its outcome is a single yes or no
+  deleteRowId: string;
+};
+
+const T1 = "T1" as const;
+const tid = (k: TenantKey) => (k === "T1" ? "11111111-1111-4111-8111-000000000001" : "11111111-1111-4111-8111-000000000002");
+const idOfRoleLookup = (code: string) => `(select id from pg_temp.matrix_ids where name = 'role:${code}')`;
+const idOfPermLookup = (code: string) => `(select id from pg_temp.matrix_ids where name = 'perm:${code}')`;
+
+export const TEMPLATES: Record<string, Template> = {
+  tenants: {
+    selectMode: "ids", selectSql: "select id from app.tenants",
+    insertSql: `insert into app.tenants (name) values ('Tmp College')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.tenants set updated_at = now()",
+    deleteSql: `delete from app.tenants where id = '${tid("T1")}'`, deleteRowId: tid("T1"),
+  },
+  campuses: {
+    selectMode: "ids", selectSql: "select id from app.campuses",
+    insertSql: `insert into app.campuses (tenant_id, name) values ('${tid("T1")}', 'Tmp Campus')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.campuses set updated_at = now()",
+    deleteSql: `delete from app.campuses where id = '${ID.campusDisposable}'`, deleteRowId: ID.campusDisposable,
+  },
+  departments: {
+    selectMode: "ids", selectSql: "select id from app.departments",
+    insertSql: `insert into app.departments (tenant_id, name) values ('${tid("T1")}', 'Tmp Dept')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.departments set updated_at = now()",
+    deleteSql: `delete from app.departments where id = '${ID.deptDisposable}'`, deleteRowId: ID.deptDisposable,
+  },
+  programmes: {
+    selectMode: "ids", selectSql: "select id from app.programmes",
+    insertSql: `insert into app.programmes (tenant_id, name, level) values ('${tid("T1")}', 'Tmp Programme', 'UG')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.programmes set updated_at = now()",
+    deleteSql: `delete from app.programmes where id = '${ID.pDisposable}'`, deleteRowId: ID.pDisposable,
+  },
+  intakes: {
+    selectMode: "ids", selectSql: "select id from app.intakes",
+    insertSql: `insert into app.intakes (tenant_id, academic_year) values ('${tid("T1")}', '2098-99')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.intakes set updated_at = now()",
+    deleteSql: `delete from app.intakes where id = '${ID.intakeDisposable}'`, deleteRowId: ID.intakeDisposable,
+  },
+  teams: {
+    selectMode: "ids", selectSql: "select id from app.teams",
+    insertSql: `insert into app.teams (tenant_id, name) values ('${tid("T1")}', 'Tmp Team')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.teams set updated_at = now()",
+    deleteSql: `delete from app.teams where id = '${ID.teamDisposable}'`, deleteRowId: ID.teamDisposable,
+  },
+  roles: {
+    selectMode: "count", selectSql: "select id from app.roles",
+    insertSql: `insert into app.roles (code, name, kind) values ('TMP', 'Tmp Role', 'staff')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.roles set name = 'x'",
+    deleteSql: `delete from app.roles where code = 'APL'`, deleteRowId: "",
+  },
+  permissions: {
+    selectMode: "count", selectSql: "select id from app.permissions",
+    insertSql: `insert into app.permissions (code) values ('tmp.permission')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.permissions set note = 'x'",
+    deleteSql: `delete from app.permissions where code = 'lead.read'`, deleteRowId: "",
+  },
+  role_permissions: {
+    selectMode: "count", selectSql: "select role_id from app.role_permissions",
+    insertSql: `insert into app.role_permissions (role_id, permission_id, scope, limited) values (${idOfRoleLookup("APL")}, ${idOfPermLookup("audit.view")}, 'A', false)`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.role_permissions set scope = 'A'",
+    deleteSql: "delete from app.role_permissions where scope = 'A'", deleteRowId: "",
+  },
+  staff_users: {
+    selectMode: "ids", selectSql: "select id from app.staff_users",
+    insertSql: `insert into app.staff_users (id, tenant_id, name) values ('${ID.staff.SPARE_STAFF}', '${tid("T1")}', 'Tmp Staff')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.staff_users set updated_at = now()",
+    deleteSql: `delete from app.staff_users where id = '${ID.staff.STAFF_BARE}'`, deleteRowId: ID.staff.STAFF_BARE,
+  },
+  memberships: {
+    selectMode: "ids", selectSql: "select id from app.memberships",
+    insertSql: `insert into app.memberships (tenant_id, staff_user_id, role_id) values ('${tid("T1")}', '${ID.staff.TL_A}', ${idOfRoleLookup("DIR")})`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.memberships set updated_at = now()",
+    deleteSql: `delete from app.memberships where id = '${MEMBERSHIPS.find((m) => m.staff === "STAFF_DISPOSABLE")?.id}'`, deleteRowId: MEMBERSHIPS.find((m) => m.staff === "STAFF_DISPOSABLE")?.id ?? "",
+  },
+  account_holders: {
+    selectMode: "ids", selectSql: "select id from app.account_holders",
+    insertSql: `insert into app.account_holders (id, tenant_id, kind) values ('${ID.holder.SPARE_HOLDER}', '${tid("T1")}', 'self')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.account_holders set updated_at = now()",
+    deleteSql: `delete from app.account_holders where id = '${ID.holder.APL}'`, deleteRowId: ID.holder.APL,
+  },
+  account_profile_links: {
+    selectMode: "ids", selectSql: "select id from app.account_profile_links",
+    insertSql: `insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation) values ('${tid("T1")}', '${ID.holder.APL}', '${ID.lead.L2}', 'self')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.account_profile_links set updated_at = now()",
+    deleteSql: `delete from app.account_profile_links where id = '${LINKS[0]?.id}'`, deleteRowId: LINKS[0]?.id ?? "",
+  },
+  leads: {
+    selectMode: "ids", selectSql: "select id from app.leads",
+    insertSql: `insert into app.leads (tenant_id, enquiry_ref) values ('${tid("T1")}', 'NA-27-TMP001')`,
+    insertRow: { tenant: T1, cols: { id: "tmp", owner_id: null, team_id: null, stage: "new", interested_programme_ids: raw("'{}'::uuid[]") } },
+    updateSql: "update app.leads set updated_at = now()",
+    deleteSql: `delete from app.leads where id = '${ID.lead.L6}'`, deleteRowId: ID.lead.L6,
+  },
+  lead_contact: {
+    selectMode: "ids", selectSql: "select lead_id from app.lead_contact",
+    insertSql: `insert into app.lead_contact (lead_id, tenant_id, phone_enc) values ('${ID.lead.L6}', '${tid("T1")}', decode('0102', 'hex'))`,
+    insertRow: { tenant: T1, cols: { lead_id: ID.lead.L6 } },
+    updateSql: "update app.lead_contact set updated_at = now()",
+    deleteSql: `delete from app.lead_contact where lead_id = '${ID.lead.L1}'`, deleteRowId: ID.lead.L1,
+  },
+  lead_sensitive: {
+    selectMode: "ids", selectSql: "select lead_id from app.lead_sensitive",
+    insertSql: `insert into app.lead_sensitive (lead_id, tenant_id, category_declared) values ('${ID.lead.L6}', '${tid("T1")}', 'general')`,
+    insertRow: { tenant: T1, cols: { lead_id: ID.lead.L6 } },
+    updateSql: "update app.lead_sensitive set updated_at = now()",
+    deleteSql: `delete from app.lead_sensitive where lead_id = '${ID.lead.L1}'`, deleteRowId: ID.lead.L1,
+  },
+};
+
+// ---- expectations ---------------------------------------------------------------------------
+
+export type Expectation = { mode: "ids" | "count" | "insert" | "rows"; sql: string; expected: string };
+
+function passingRows(model: Model, p: Principal, table: TableSpec, rule: Rule): Row[] {
+  const rows = (fixtureRows()[table.name] ?? []) as Row[];
+  const leadIds = visibleLeadIds(model, p);
+  return rows.filter((r) => rulePasses(model, p, table, rule, r, () => leadIds));
+}
+
+export function expectation(model: Model, p: Principal, table: TableSpec, op: Op): Expectation {
+  const tpl = TEMPLATES[table.name] as Template;
+  const rule = table.ops[op];
+  const leadIds = visibleLeadIds(model, p);
+  switch (op) {
+    case "select": {
+      if (tpl.selectMode === "count") {
+        // roles, permissions and role_permissions are seeded, not fixture rows: count what the rule lets through.
+        const total = table.name === "roles" ? model.roles.length : table.name === "permissions" ? model.permissions.length : model.permissions.reduce((n, x) => n + Object.keys(x.grants).length, 0);
+        const open = rulePasses(model, p, table, rule, { tenant: null, cols: {} }, () => leadIds);
+        return { mode: "count", sql: tpl.selectSql, expected: String(open ? total : 0) };
+      }
+      const labels = passingRows(model, p, table, rule).map((r) => r.label);
+      return { mode: "ids", sql: tpl.selectSql, expected: labels.sort(byCode).join(",") };
+    }
+    case "insert": {
+      const row = { tenant: tpl.insertRow.tenant, cols: tpl.insertRow.cols };
+      const ok = rulePasses(model, p, table, rule, row, () => leadIds);
+      return { mode: "insert", sql: tpl.insertSql, expected: ok ? "allowed" : "denied" };
+    }
+    case "update": {
+      const n = passingRows(model, p, table, rule).length;
+      return { mode: "rows", sql: tpl.updateSql, expected: `rows:${n}` };
+    }
+    case "delete": {
+      // The delete names one row, so a WHERE clause is present and PostgreSQL also applies the
+      // select policy to find it. The row must pass both.
+      const selected = passingRows(model, p, table, table.ops.select);
+      const deleted = passingRows(model, p, table, rule);
+      const target = (fixtureRows()[table.name] ?? []).find((r) => r.id === tpl.deleteRowId);
+      // Seeded definition tables have no target row: no delete rule passes for anyone.
+      const n = target && selected.some((r) => r.id === target.id) && deleted.some((r) => r.id === target.id) ? 1 : 0;
+      return { mode: "rows", sql: tpl.deleteSql, expected: `rows:${n}` };
+    }
+  }
+}
+
+// What the exposed api functions return for a principal: api.whoami() names the kind of caller,
+// api.list_leads() returns the same lead ids the table policy lets that caller select.
+// An anonymous caller may call neither.
+export type ApiExpectation = { whoami: string; listLeads: string };
+export function apiExpectation(model: Model, p: Principal): ApiExpectation {
+  if (p.kind === "anon") return { whoami: "denied", listLeads: "denied" };
+  const leads = model.tables.find((t) => t.name === "leads") as TableSpec;
+  const whoami = p.kind === "staff" ? "staff" : p.kind === "holder" ? "account_holder" : "none";
+  return { whoami, listLeads: expectation(model, p, leads, "select").expected };
+}
+
+// Sort the way the database does with collate "C": by code unit.
+export const byCode = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+// Tables where some operation asks for aal2: the matrix also runs staff at aal1 there.
+export const hasMfaRule = (t: TableSpec): boolean => Object.values(t.ops).some((r) => r.mfa);
