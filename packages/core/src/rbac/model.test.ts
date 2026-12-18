@@ -66,6 +66,24 @@ describe("loadModel on rbac.yaml", () => {
     expect(model.permissions).toHaveLength(56);
   });
 
+  it("marks the director as the one role whose grant needs a second approver", () => {
+    expect(model.roles.filter((r) => r.secondApproval).map((r) => r.code)).toEqual(["DIR"]);
+  });
+
+  it("stops anyone granting or changing their own membership", () => {
+    const m = model.tables.find((t) => t.name === "memberships");
+    expect(m?.ops.insert.notSelf).toEqual(["staff_user_id"]);
+    expect(m?.ops.update.notSelf).toEqual(["staff_user_id"]);
+    expect(m?.ops.select.notSelf).toEqual([]);
+  });
+
+  it("keeps the OTP counters and lockouts away from every caller", () => {
+    for (const name of ["otp_requests", "otp_lockouts"]) {
+      const t = model.tables.find((x) => x.name === name);
+      for (const op of ["select", "insert", "update", "delete"] as const) expect(t?.ops[op].terms, `${name}.${op}`).toEqual([{ type: "none" }]);
+    }
+  });
+
   it("holds the grants the blueprint gives", () => {
     const grant = (perm: string, role: string) => model.permissions.find((p) => p.code === perm)?.grants[role];
     expect(grant("lead.read", "TL")).toEqual({ scope: "T", qualifier: null, limited: false });
@@ -113,7 +131,7 @@ describe("loadModel on rbac.yaml", () => {
         }
       }
     }
-    expect(model.tables).toHaveLength(16);
+    expect(model.tables).toHaveLength(19);
   });
 
   it("lists only nav items whose permission the role holds", () => {
@@ -135,9 +153,21 @@ describe("parseRule", () => {
     expect(parseRule("self:id or perm_wide:user.manage + mfa", "x")).toEqual({
       terms: [{ type: "self", column: "id" }, { type: "perm_wide", code: "user.manage" }],
       mfa: true,
+      notSelf: [],
     });
-    expect(parseRule("any", "x")).toEqual({ terms: [{ type: "any" }], mfa: false });
+    expect(parseRule("any", "x")).toEqual({ terms: [{ type: "any" }], mfa: false, notSelf: [] });
     expect(parseRule("via:leads.lead_id", "x").terms).toEqual([{ type: "via", table: "leads", column: "lead_id" }]);
+  });
+  it("reads a not_self guard after the mfa suffix, in either order", () => {
+    const want = { terms: [{ type: "perm_wide", code: "user.manage" }], mfa: true, notSelf: ["staff_user_id"] };
+    expect(parseRule("perm_wide:user.manage + mfa + not_self:staff_user_id", "x")).toEqual(want);
+    expect(parseRule("perm_wide:user.manage + not_self:staff_user_id + mfa", "x")).toEqual(want);
+    expect(parseRule("perm_wide:user.manage + not_self:staff_user_id", "x")).toEqual({ ...want, mfa: false });
+  });
+  it("rejects a guard it does not know, a guard with no column and a repeated suffix", () => {
+    expect(() => parseRule("any + whenever", "t.insert")).toThrow(/t\.insert: unknown rule suffix whenever/);
+    expect(() => parseRule("any + not_self:", "t.insert")).toThrow(/t\.insert: unknown rule suffix not_self:/);
+    expect(() => parseRule("any + mfa + mfa", "t.insert")).toThrow(/t\.insert: repeated rule suffix mfa/);
   });
   it("rejects an unknown term", () => {
     expect(() => parseRule("everyone", "t.select")).toThrow(/t\.select: unknown rule term everyone/);
@@ -177,6 +207,12 @@ describe("loadModel validation", () => {
   });
   it("rejects a changed scope set", () => {
     bad(mutate("  Agg: aggregate\n", ""), /scopes must be exactly/);
+  });
+  it("reads second_approval as a boolean on staff roles only", () => {
+    expect(loadModel(mutate("    kind: staff\n", "    kind: staff\n    second_approval: true\n")).roles[0]?.secondApproval).toBe(true);
+    expect(loadModel(base).roles[0]?.secondApproval).toBe(false);
+    bad(mutate("    kind: staff\n", "    kind: staff\n    second_approval: yes\n"), /role DIR: second_approval must be true or false/);
+    bad(mutate("    holder_kind: self\n", "    holder_kind: self\n    second_approval: true\n"), /role APL: second_approval is for staff roles only/);
   });
   it("rejects a via rule that points at an unknown table", () => {
     bad(mutate("select: perm:lead.read", "select: via:nowhere.id"), /leads\.select: via table nowhere is not in tables/);

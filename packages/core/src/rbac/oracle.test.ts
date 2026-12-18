@@ -56,6 +56,37 @@ describe("the oracle reads the blueprint correctly", () => {
   });
 });
 
+describe("grants cannot be given to oneself, and the grant list is for administrators at aal2", () => {
+  // Memberships of tenant one: ten (the eleventh belongs to the other college). Hand counted.
+  it("lets the administrator change every membership except their own", () => {
+    expect(run("ADM aal2", "memberships", "select").split(",")).toHaveLength(10);
+    expect(run("ADM aal2", "memberships", "update")).toBe("rows:9");
+    expect(run("ADM aal1", "memberships", "update")).toBe("rows:0");
+    expect(run("DIR aal2", "memberships", "update")).toBe("rows:0");
+  });
+  it("lets the administrator add a membership for someone else, and nobody else", () => {
+    expect(run("ADM aal2", "memberships", "insert")).toBe("allowed");
+    for (const who of ["ADM aal1", "DIR aal2", "DPO aal2", "TL_A aal2", "APL", "ANON"]) expect(run(who, "memberships", "insert"), who).toBe("denied");
+  });
+  it("shows the grant list to the administrator at aal2 only, never the other college's", () => {
+    expect(run("ADM aal2", "membership_grants", "select")).toBe("G_APPLIED_DIR,G_INVITE_CNS");
+    for (const who of ["ADM aal1", "DIR aal2", "DPO aal2", "LDR aal2", "CNS_A aal2", "APL", "GRD", "ANON", "STAFF_X aal2"]) expect(run(who, "membership_grants", "select"), who).toBe("");
+    expect(run("ADM aal2", "membership_grants", "insert")).toBe("allowed");
+    expect(run("ADM aal2", "membership_grants", "update")).toBe("rows:2");
+    for (const who of principals().map((p) => p.label)) expect(run(who, "membership_grants", "delete"), who).toBe("rows:0");
+  });
+  it("shows nobody an OTP counter or lockout", () => {
+    for (const p of principals()) {
+      for (const t of ["otp_requests", "otp_lockouts"]) {
+        expect(run(p.label, t, "select"), `${p.label} ${t}`).toBe("");
+        expect(run(p.label, t, "insert"), `${p.label} ${t}`).toBe("denied");
+        expect(run(p.label, t, "update"), `${p.label} ${t}`).toBe("rows:0");
+        expect(run(p.label, t, "delete"), `${p.label} ${t}`).toBe("rows:0");
+      }
+    }
+  });
+});
+
 describe("the matrix covers the whole model", () => {
   it("has a statement template for every table in rbac.yaml", () => {
     for (const t of model.tables) expect(TEMPLATES[t.name], t.name).toBeDefined();

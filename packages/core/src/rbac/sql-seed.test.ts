@@ -20,6 +20,14 @@ describe("generateSeedSql", () => {
     for (const p of model.permissions) expect(sql).toContain(`('${p.code}'`);
   });
 
+  it("seeds second_approval for every role, true only for the director", () => {
+    expect(sql).toContain("insert into app.roles (code, name, kind, holder_kind, second_approval) values");
+    expect(sql).toContain("('DIR', 'Director of Admissions', 'staff', null, true)");
+    expect(sql).toContain("('ADM', 'CRM Administrator', 'staff', null, false)");
+    expect(sql).toContain("('APL', 'Applicant', 'account_holder', 'self', false)");
+    expect(sql).toContain("second_approval = excluded.second_approval");
+  });
+
   it("inserts exactly one role_permissions value row per grant", () => {
     const grants = model.permissions.reduce((n, p) => n + Object.keys(p.grants).length, 0);
     const block = sql.slice(sql.indexOf("insert into app.role_permissions"), sql.indexOf("as v(role_code"));

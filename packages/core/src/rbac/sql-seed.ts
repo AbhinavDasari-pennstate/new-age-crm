@@ -23,9 +23,9 @@ export function generateSeedSql(model: Model): string {
     "",
   ];
 
-  out.push("insert into app.roles (code, name, kind, holder_kind) values");
-  out.push(model.roles.map((r) => `  (${sqlString(r.code)}, ${sqlString(r.name)}, ${sqlString(r.kind)}, ${sqlNullable(r.holderKind)})`).join(",\n"));
-  out.push("on conflict (code) do update set name = excluded.name, kind = excluded.kind, holder_kind = excluded.holder_kind;", "");
+  out.push("insert into app.roles (code, name, kind, holder_kind, second_approval) values");
+  out.push(model.roles.map((r) => `  (${sqlString(r.code)}, ${sqlString(r.name)}, ${sqlString(r.kind)}, ${sqlNullable(r.holderKind)}, ${r.secondApproval})`).join(",\n"));
+  out.push("on conflict (code) do update set name = excluded.name, kind = excluded.kind, holder_kind = excluded.holder_kind, second_approval = excluded.second_approval;", "");
 
   out.push("insert into app.permissions (code, note) values");
   out.push(model.permissions.map((p) => `  (${sqlString(p.code)}, ${sqlNullable(p.note)})`).join(",\n"));

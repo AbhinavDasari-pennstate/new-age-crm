@@ -117,6 +117,9 @@ from (values
 ) as v(sid, role, team, progs, stages);
 insert into app.memberships (tenant_id, staff_user_id, role_id)
   values ('11111111-1111-4111-8111-000000000002', '44444444-4444-4444-8444-000000000008', (select id from app.roles where code = 'DIR'));
+insert into app.membership_grants (tenant_id, target_email, role_id, requested_by, status) values
+  ('11111111-1111-4111-8111-000000000001', 'hire@guard.invalid', (select id from app.roles where code = 'CNS'), '44444444-4444-4444-8444-000000000002', 'approved'),
+  ('11111111-1111-4111-8111-000000000002', 'hire@other.invalid', (select id from app.roles where code = 'CNS'), '44444444-4444-4444-8444-000000000008', 'approved');
 insert into app.account_holders (id, tenant_id, kind) values
   ('55555555-5555-4555-8555-000000000001', '11111111-1111-4111-8111-000000000001', 'self'),
   ('55555555-5555-4555-8555-000000000002', '11111111-1111-4111-8111-000000000002', 'self');
@@ -138,7 +141,7 @@ select ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.reln
 select is(
   (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r'
-   and c.relname not in ('campuses', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'settings')),
+   and c.relname not in ('campuses', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'settings')),
   null, 'every tenant table is covered by the fixture above'
 );
 

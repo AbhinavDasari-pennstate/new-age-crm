@@ -27,6 +27,7 @@ export const ID = {
   },
   holder: { APL: uuid("5", 1), GRD: uuid("5", 2), PAR_ADULT: uuid("5", 3), HOLDER_X: uuid("5", 4), SPARE_HOLDER: uuid("5", 5), NOBODY: uuid("6", 1) },
   lead: { L1: uuid("7", 1), L2: uuid("7", 2), L3: uuid("7", 3), L4: uuid("7", 4), L5: uuid("7", 5), L6: uuid("7", 6), LX: uuid("7", 7) },
+  grant: { appliedDir: uuid("a", 1), inviteCns: uuid("a", 2), otherCollege: uuid("a", 3) },
 };
 
 export type StaffKey = "DIR" | "LDR" | "ADM" | "DPO" | "TL_A" | "TL_B" | "CNS_A" | "CNS_B" | "TC" | "STAFF_X" | "STAFF_DISPOSABLE" | "STAFF_BARE";
@@ -116,6 +117,33 @@ export function fixtureRows(): Record<string, Row[]> {
       team_id: m.teamId, programme_ids: arr(m.programmeIds), queue_stages: textArr(m.queueStages),
     },
   }));
+  // The grant list of Users and Roles. The director's own membership came from a second-approved grant (the
+  // approver here is the DPO only because the fixture has one administrator), one invitation waits to be claimed,
+  // and one row belongs to the other college.
+  const dirMembership = MEMBERSHIPS.find((m) => m.staff === "DIR") as Membership;
+  rows.membership_grants = [
+    {
+      label: "G_APPLIED_DIR", id: ID.grant.appliedDir, tenant: "T1",
+      cols: {
+        id: ID.grant.appliedDir, tenant_id: t("T1"), target_staff_user_id: ID.staff.DIR, role_id: raw("(select id from app.roles where code = 'DIR')"),
+        second_approval_required: true, requested_by: ID.staff.ADM, approved_by: ID.staff.DPO, status: "applied", applied_membership_id: dirMembership.id,
+      },
+    },
+    {
+      label: "G_INVITE_CNS", id: ID.grant.inviteCns, tenant: "T1",
+      cols: {
+        id: ID.grant.inviteCns, tenant_id: t("T1"), target_email: "new.hire@college.invalid", target_name: "New Hire", role_id: raw("(select id from app.roles where code = 'CNS')"),
+        requested_by: ID.staff.ADM, status: "approved",
+      },
+    },
+    {
+      label: "G_OTHER_COLLEGE", id: ID.grant.otherCollege, tenant: "T2",
+      cols: {
+        id: ID.grant.otherCollege, tenant_id: t("T2"), target_email: "someone@other.invalid", role_id: raw("(select id from app.roles where code = 'CNS')"),
+        requested_by: ID.staff.STAFF_X, status: "approved",
+      },
+    },
+  ];
   rows.account_holders = HOLDERS.map((h) => ({
     label: h.key, id: ID.holder[h.key], tenant: h.tenant, cols: { id: ID.holder[h.key], tenant_id: t(h.tenant), name: `${h.key} Test`, kind: h.kind },
   }));
@@ -145,7 +173,7 @@ export function fixtureRows(): Record<string, Row[]> {
   return rows;
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links"];
+export const INSERT_ORDER = ["tenants", "campuses", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";
