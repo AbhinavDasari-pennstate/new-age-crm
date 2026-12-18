@@ -25,7 +25,7 @@ Node 22 and pnpm 10.6.4 (from `packageManager`). Install with `pnpm install --fr
 | `pnpm lint` | ESLint over the repo, fixtures excluded |
 | `pnpm test` | Vitest, then fails if zero tests passed |
 | `pnpm build` | Next.js standalone build |
-| `pnpm e2e` | Playwright smoke and axe at 390 px (low-end Android: CPU 4x, slow 4G) and 1440 px; needs `pnpm build` first |
+| `pnpm e2e` | Playwright at 390 px (low-end Android: CPU 4x, slow 4G) and 1440 px: smoke and axe, the design gallery, and the sign-in flows against a local fake of Supabase Auth, PostgREST, Turnstile and the SMS gateway (`apps/web/e2e/support/fake-backend.ts`); needs `pnpm build` first. `E2E_APP_PORT` and `E2E_FAKE_PORT` move it off ports 3100 and 3199, but the gallery spec still expects 3100 |
 | `pnpm budget:bundle` | Gzipped JS of applicant routes, at most 170 KB (1 KB = 1,000 bytes); needs `pnpm build` first |
 | `pnpm lint:migrations` | Migration lint over `supabase/migrations` |
 | `pnpm infra:synth` | Plans two invented colleges into `infra/cdk.out` (offline, no AWS credentials) |
@@ -34,7 +34,7 @@ Node 22 and pnpm 10.6.4 (from `packageManager`). Install with `pnpm install --fr
 | `pnpm selftest` | Runs each check against `ci/fixtures/bad`; passes only if every check fails on its fixture |
 | `pnpm rbac:generate` | Regenerates the SQL seed, the pgTAP matrix and the nav config from `rbac.yaml` |
 | `pnpm rbac:check` | Fails if any of those is stale or missing (the `rbac-drift` job) |
-| `pnpm test:int` | The PostgREST probe; needs a running local stack and `PROBE_API_URL`, `PROBE_ANON_KEY`, `PROBE_JWT_SECRET` (the `postgrest-probe` job sets them) |
+| `pnpm test:int` | The PostgREST probe and the OTP limit tests (`apps/worker/test/otp-rate-limit.int.test.ts`); needs a running local stack and `PROBE_API_URL`, `PROBE_ANON_KEY`, `PROBE_JWT_SECRET` (the `postgrest-probe` job sets them) |
 
 pgTAP needs Docker: `pnpm exec supabase start`, then `pnpm exec supabase test db`. Save the output to a file and run `pnpm assert:tap <file>`, which fails on zero tests.
 
@@ -98,6 +98,37 @@ The seed migration is rewritten in place until a deploy has applied it. After th
 **Reading a failed matrix assertion:** the name is `<principal>: <operation> <table>`, for example `CNS_A aal2: select leads`. `have` is what the database did, `want` is what `rbac.yaml` says. Principals and the test world are in `packages/core/src/rbac/fixture.ts` and `oracle.ts`.
 
 **Demo, once `supabase start` is running:** sign in as a counsellor (`rpc/list_leads` returns only their own leads) and as the team leader (returns the whole team); the counsellor never sees the other team's lead. `apps/worker/test/postgrest-probe.int.test.ts` does exactly this for every role.
+
+## Sign-in (R1-M5)
+
+Staff sign in with the college's Google or Microsoft account, then a TOTP code. Applicants and parents sign in with a one-time code by SMS or email. Everything the browser can reach goes through `apps/web`; every outside service sits behind an interface in `packages/core/src/auth` (`ports.ts`) with a real adapter for production and a fake for tests (`packages/core/src/auth/fakes.ts`, exported as `@newage/core/auth-fakes`, never imported by the app: `apps/web/lib/no-fakes.test.ts` checks that).
+
+| Piece | Where |
+|---|---|
+| OTP limits and lockout (real, in Postgres) | `app.otp_limits()` in `supabase/migrations/20261218300400_otp_gate.sql`; the app calls `api.svc_otp_*` with the service key. A test pins the TypeScript copy of the numbers to the SQL |
+| Staff SSO claim (`api.claim_staff_access`) | `20261218300300_users_roles_api.sql`: Google or Microsoft sign-in only, provider-verified email, college domain, an approved and unexpired invitation |
+| Users and Roles api, no self-grant, DIR needs a second approver | `20261218300200_auth_foundation.sql`, `20261218300300_users_roles_api.sql` |
+| Session guard (30 min idle; applicant 7 days, staff 12 hours absolute) | `apps/web/proxy.ts`, rules in `packages/core/src/auth/session.ts` |
+| Send SMS hook (DLT template id required, signed by Supabase Auth, one ticket per request) | `apps/web/app/api/v1/hooks/send-sms/route.ts`, `packages/core/src/auth/send-sms-hook.ts`, `sms-adapter.ts` |
+
+**Settings the app reads (all required unless marked).** A missing one is reported by name and sign-in answers 503; no value has a default. `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET` (32 characters or more), `OTP_HASH_SECRET` (32 or more), `APP_URL` (the public address, `https://` in production), `TURNSTILE_SECRET`, `TURNSTILE_SITE_KEY`, `SEND_SMS_HOOK_SECRET` (the `v1,whsec_...` value Supabase shows), `DLT_SENDER_ID`, `DLT_TEMPLATE_ID`, `DLT_TEMPLATE_TEXT` (the registered text with exactly one `{#var#}`), `SMS_GATEWAY_URL`, `SMS_GATEWAY_KEY`. Optional: `TRUSTED_PROXY_HOPS` (default 1, see below), `COLLEGE_NAME` and `COLLEGE_SEAL` (the header of the sign-in pages), `TURNSTILE_VERIFY_URL` and `TURNSTILE_SCRIPT_URL` (only for tests).
+
+**Hosted Supabase settings to make (Dashboard, Authentication).**
+- Providers: turn on Google and Azure (Microsoft Entra), and add `APP_URL` + `/auth/callback` to the allowed redirect URLs. The Entra app needs admin consent in the college's tenant.
+- Phone: turn on the phone provider, choose "Send SMS" hook as the sender, set the hook URL to `APP_URL` + `/api/v1/hooks/send-sms` and copy its secret into `SEND_SMS_HOOK_SECRET`. A request that reaches Supabase Auth without passing the app has no ticket in the gate, and the hook sends nothing for it.
+- Captcha: leave Supabase's own captcha off. The app verifies Turnstile itself, before it asks the limits or Supabase Auth for anything.
+- Sessions: set the time-box to 168 hours and the inactivity timeout to 30 minutes, and keep the JWT expiry short (3600 seconds). The cookie carries the same limits (the staff absolute limit of 12 hours is shorter than Supabase's).
+- Sign-ups: keep "Allow new users to sign up" on only for the phone and email OTP; staff accounts are claimed through an invitation and are refused otherwise.
+- Rate limits: leave Supabase's own email and SMS rate limits at their defaults or lower. They are the only limit on a script that talks to Supabase Auth directly (see residuals).
+- MFA: TOTP on, enrolment and verification on.
+
+**Per college.** Set the college's email domains in `app.settings.staff_email_domains` (empty means nobody can be invited: it fails closed). The OTP limits are the one function `app.otp_limits()`; change them in a new migration, and update `otpLimits` in `packages/core/src/auth/otp-policy.ts` so the pinning test passes.
+
+**Daily job.** Call `api.svc_otp_purge()` once a day with the service key. It deletes request rows older than two days and expired lockouts; without it the tables only grow.
+
+**Behind CloudFront and the load balancer.** The per-address limit counts the visitor's address from `X-Forwarded-For`. Each trusted proxy appends the address it saw, so anything the visitor wrote sits on the left and is ignored. `TRUSTED_PROXY_HOPS` is how many entries were added after the visitor's own (default 1: CloudFront records the visitor, the load balancer then records CloudFront). Use 0 if the load balancer is the only proxy. Check it with one real request before launch: a wrong value makes every visitor share one address, or lets a visitor choose theirs. Not verified against a real CloudFront and load balancer.
+
+**Known limits.** (1) The limits guard the app's own form. Someone who calls Supabase Auth's `/otp` or `/verify` endpoints directly with the public key is limited only by Supabase Auth's own rate limits for email codes; for phone codes the hook sends nothing without a ticket. (2) An email address with plus-addressing (`a+1@x.in`) counts as a new identifier, so only the per-address limit stops it. (3) Applicant accounts get their `account_holders` row in R1-M6, so until then a signed-in applicant has no data and `whoami` says `none`. (4) The 12 hour staff session and the 30 minute idle limits are this milestone's defaults, not blueprint numbers.
 
 ## Test data
 
