@@ -1,0 +1,8 @@
+title = "New Age gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "The one deliberately fake secret that ci-selftest scans to prove the scan can fail"
+paths = ['''ci/fixtures/bad/fake-secret/''']
