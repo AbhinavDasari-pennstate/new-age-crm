@@ -1,0 +1,35 @@
+name: Deploy preview
+
+# A pull request from this repository gets the shared preview service, on synthetic data only.
+# Forks never get credentials. Does nothing, and says so, until the preview AWS role is configured.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: github.event.pull_request.head.repo.full_name == github.repository && vars.AWS_PREVIEW_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: preview
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_PREVIEW_ROLE_ARN }}
+          aws-region: ap-south-1
+      - name: Deploy
+        env:
+          APP_SECRETS_JSON: ${{ secrets.APP_SECRETS_JSON }}
+          ORIGIN_VERIFY_SECRETS: ${{ secrets.ORIGIN_VERIFY_SECRETS }}
+        run: bash infra/scripts/deploy-env.sh preview

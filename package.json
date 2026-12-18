@@ -15,6 +15,9 @@
     "lint:migrations": "tsx ci/src/lint-migrations.ts supabase/migrations",
     "e2e": "pnpm --filter @newage/web exec playwright test",
     "budget:bundle": "tsx ci/src/bundle-budget.ts apps/web/.next /",
+    "infra:synth": "tsx infra/src/synth.ts infra/cdk.out --example",
+    "lint:infra": "tsx ci/src/lint-infra.ts infra/cdk.out",
+    "lint:workflows": "tsx ci/src/lint-workflows.ts .github/workflows",
     "selftest": "tsx ci/src/selftest.ts"
   },
   "pnpm": {
@@ -33,6 +36,7 @@
     "turbo": "^2.11.17",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   }
 }

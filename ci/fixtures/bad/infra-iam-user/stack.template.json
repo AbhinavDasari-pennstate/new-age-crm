@@ -1,0 +1,6 @@
+{
+  "Resources": {
+    "DeployerUser": { "Type": "AWS::IAM::User", "Properties": { "UserName": "deployer" } },
+    "DeployerKey": { "Type": "AWS::IAM::AccessKey", "Properties": { "UserName": { "Ref": "DeployerUser" } } }
+  }
+}

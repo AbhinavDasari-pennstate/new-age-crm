@@ -1,0 +1,37 @@
+name: Live AWS checks
+
+# The checks that cannot run without an AWS account: edge caching, zero IAM users, 365 day retention,
+# the Bedrock India smoke, and the break-glass log. Run by hand against staging, and against production
+# read-only. REQUIRE_LIVE_AWS=1 makes a missing credential a failure instead of a skip, so this workflow can never go green by skipping.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to check
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ inputs.environment == 'production' && vars.AWS_DEPLOY_ROLE_ARN || vars.AWS_STAGING_ROLE_ARN }}
+          aws-region: ap-south-1
+      - run: pnpm exec vitest run infra/test/live
+        env:
+          LIVE_AWS: "1"
+          REQUIRE_LIVE_AWS: "1"
+          LIVE_ENVIRONMENT: ${{ inputs.environment }}
+          EDGE_BASE_URL: ${{ vars.EDGE_BASE_URL }}

@@ -1,0 +1,49 @@
+name: Deploy staging
+
+# Every merge to main. Does nothing, and says so, until the staging AWS role is configured.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  configured:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      aws: ${{ steps.check.outputs.aws }}
+    steps:
+      - id: check
+        env:
+          ROLE: ${{ vars.AWS_STAGING_ROLE_ARN }}
+        run: |
+          if [ -n "$ROLE" ]; then echo "aws=true" >> "$GITHUB_OUTPUT"; else echo "aws=false" >> "$GITHUB_OUTPUT"; echo "::warning::AWS staging is not configured (AWS_STAGING_ROLE_ARN is empty). Nothing was deployed."; fi
+
+  deploy:
+    needs: configured
+    if: needs.configured.outputs.aws == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_STAGING_ROLE_ARN }}
+          aws-region: ap-south-1
+      - name: Deploy
+        env:
+          APP_SECRETS_JSON: ${{ secrets.APP_SECRETS_JSON }}
+          ORIGIN_VERIFY_SECRETS: ${{ secrets.ORIGIN_VERIFY_SECRETS }}
+        run: bash infra/scripts/deploy-env.sh staging
