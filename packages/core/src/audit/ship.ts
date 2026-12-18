@@ -65,6 +65,9 @@ export function objectKey(at: Date, fromId: number, toId: number): string {
   return `audit/${d.slice(0, 4)}/${d.slice(5, 7)}/${d.slice(8, 10)}/${pad(fromId)}-${pad(toId)}.jsonl`;
 }
 
+/** The only keys shipAudit writes (objectKey). Anything else under audit/ (a live check, a note) is not a shipped object. */
+const SHIPPED_KEY = /^audit\/\d{4}\/\d{2}\/\d{2}\/\d{12}-\d{12}\.jsonl$/;
+
 const plain = (o: ShippedObject): ShippedObject => ({
   key: o.key, versionId: o.versionId, sha256: o.sha256, fromId: o.fromId, toId: o.toId, lastHash: o.lastHash, retainUntil: o.retainUntil, mode: o.mode,
 });
@@ -190,7 +193,7 @@ export function s3ObjectLockStore(d: S3Deps): ObjectLockStore {
       let token: string | undefined;
       do {
         const page = (await d.client.send(new d.ListObjectsV2Command({ Bucket: d.bucket, Prefix: "audit/", ContinuationToken: token }))) as ListOut;
-        for (const c of page.Contents ?? []) if (c.Key && (newest === undefined || c.Key > newest)) newest = c.Key;
+        for (const c of page.Contents ?? []) if (c.Key && SHIPPED_KEY.test(c.Key) && (newest === undefined || c.Key > newest)) newest = c.Key;
         token = page.IsTruncated ? page.NextContinuationToken : undefined;
       } while (token);
       if (newest === undefined) return null;

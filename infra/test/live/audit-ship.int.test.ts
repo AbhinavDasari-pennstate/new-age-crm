@@ -43,6 +43,7 @@ liveSuite("audit shipping on the real Object Lock bucket", "aws", () => {
     const dir = mkdtempSync(join(tmpdir(), "audit-ship-"));
     const body = join(dir, "check.jsonl");
     writeFileSync(body, '{"check":"live"}\n');
+    // Under audit/live-check/, which s3ObjectLockStore.latest() ignores (it takes only keys shaped like objectKey()), so this object never becomes the shipper's tip.
     const key = `audit/live-check/${Date.now()}.jsonl`;
     const until = new Date(Date.now() + 365 * DAY).toISOString();
     const put = aws(["s3api", "put-object", "--bucket", bucket, "--key", key, "--body", body, "--object-lock-mode", "GOVERNANCE", "--object-lock-retain-until-date", until]);
