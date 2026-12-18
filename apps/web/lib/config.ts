@@ -65,14 +65,14 @@ export const requestIp = (headers: Headers, hops: number): string | null => clie
 
 // What the lead screens need to protect a phone number or an email address (blueprint 4.4). The wrapped blind-index key is
 // a KMS data key; in dev and test a local root key stands in for KMS, and nowhere else may.
-export type CryptoConfig = { appEnv: "dev" | "test" | "staging" | "prod"; college: string; blindIndexKeyWrapped: Buffer; localRoot: Buffer | undefined };
+export type CryptoConfig = { appEnv: "dev" | "test" | "staging" | "production"; college: string; blindIndexKeyWrapped: Buffer; localRoot: Buffer | undefined };
 
 export function cryptoConfig(env: Env = process.env): CryptoConfig {
   const r = reader(env);
   const appEnv = r.need("APP_ENV");
   const c = { college: r.need("COLLEGE_SLUG"), wrapped: r.need("BLIND_INDEX_KEY_WRAPPED") };
   r.done();
-  if (!["dev", "test", "staging", "prod"].includes(appEnv)) throw new ConfigError("APP_ENV must be dev, test, staging or prod");
+  if (!["dev", "test", "staging", "production"].includes(appEnv)) throw new ConfigError("APP_ENV must be dev, test, staging or production");
   if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(c.college)) throw new ConfigError("COLLEGE_SLUG must be lowercase letters, digits and -");
   const root = r.opt("LOCAL_KEY_ROOT");
   if (root && appEnv !== "dev" && appEnv !== "test") throw new ConfigError("LOCAL_KEY_ROOT is for dev and test only");

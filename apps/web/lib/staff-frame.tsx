@@ -3,9 +3,12 @@ import { navByRole, roleNames } from "@newage/core/nav";
 import type { ReactNode } from "react";
 import { LanguageToggle } from "../components/ui/language-toggle";
 import { MarginRow } from "../components/ui/margin";
-import type { NavGroup } from "../components/shell/staff-nav";
+import type { NavGroup, NavItem } from "../components/shell/staff-nav";
 import { StaffShell, staffShellLabels, type StaffShellLabels } from "../components/shell/staff-shell";
+import { Button } from "../components/ui/button";
 import type { Lang } from "./messages";
+import { followUpSummary } from "./leads-api";
+import { copy, type CopyKey } from "./leads-copy";
 import { LogOut } from "./portal";
 
 // Which of the pages built so far this person's roles open (the generated nav lists every page by role).
@@ -48,17 +51,46 @@ const toggle = (path: string, lang: Lang, label: string, className?: string) => 
 );
 export const languageToggle = toggle;
 
-// The staff shell with the pages that exist today. More pages join the nav as their milestones land.
-export function StaffFrame({ session, roles, current, title, wide, children }: { session: SessionData; roles: string[]; current: "/staff" | "/staff/users"; title: string; wide?: boolean; children: ReactNode }) {
+// Pages built so far: the generated nav lists every page by role, and these are the ones with a screen. An item shows when any
+// of the person's roles has it (rbac.yaml decides); the database still checks every request.
+const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: CopyKey }> = {
+  leads: { href: "/staff/leads", icon: "user", label: "navLeads" },
+  follow_ups: { href: "/staff/follow-ups", icon: "flag", label: "navFollowUps" },
+  duplicates: { href: "/staff/duplicates", icon: "doc", label: "navDuplicates" },
+  stages_rules: { href: "/staff/setup/stages", icon: "matrix", label: "navStages" },
+  users_roles: { href: "/staff/users", icon: "user", label: "navUsers" },
+};
+
+const hasItem = (roles: string[], id: string): boolean => roles.some((r) => navByRole[r]?.items.some((i) => i.id === id));
+
+/** Roles whose rbac.yaml grants include lead.create: the ones that see the Add lead button. */
+export const canAddLead = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "TL", "CNS", "TC"].includes(r));
+
+// The staff shell with the pages that exist today. More pages join the nav as their milestones land. The follow-up count beside
+// the nav item is the number of overdue follow-ups the person can see, or nothing when it cannot be read.
+export async function StaffFrame({ session, roles, current, title, wide, children }: { session: SessionData; roles: string[]; current: string; title: string; wide?: boolean; children: ReactNode }) {
   const lang = staffLang(session);
   const t = FRAME[lang];
+  const c = copy(lang);
   const email = decodeClaims(session.accessToken).email ?? "";
   const name = email.split("@")[0] || "Staff";
-  const manage = canManageUsers(roles);
+  let overdue: number | undefined;
+  if (hasItem(roles, "follow_ups")) {
+    try {
+      overdue = (await followUpSummary(session))?.overdue;
+    } catch {
+      overdue = undefined;
+    }
+  }
+  const item = (id: string): NavItem[] => {
+    const p = PAGES[id];
+    return p && hasItem(roles, id) ? [{ label: c(p.label), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue !== undefined ? { count: overdue, urgent: overdue > 0 } : {}) }] : [];
+  };
   const groups: NavGroup[] = [
-    { label: t.home, items: [{ label: t.staffHome, href: "/staff", icon: "home" }] },
-    ...(manage ? [{ label: t.setup, items: [{ label: t.users, href: "/staff/users", icon: "user" as const }] }] : []),
-  ];
+    { label: t.home, items: [{ label: t.staffHome, href: "/staff", icon: "home" as const }] },
+    { label: c("groupLeads"), items: ["leads", "follow_ups", "duplicates"].flatMap(item) },
+    { label: t.setup, items: ["stages_rules", "users_roles"].flatMap(item) },
+  ].filter((g) => g.items.length > 0);
   return (
     <StaffShell
       lang={lang}
@@ -68,8 +100,17 @@ export function StaffFrame({ session, roles, current, title, wide, children }: {
       user={{ name, initials: name.slice(0, 2).toUpperCase(), role: roles.map(roleName).join(", ") || t.noRole }}
       title={title}
       wide={wide}
-      searchAction="/staff"
-      actions={toggle(current, lang, t.language)}
+      searchAction="/staff/leads"
+      actions={
+        <>
+          {canAddLead(roles) ? (
+            <Button variant="primary" icon="plus" asChild>
+              <a href="/staff/leads/new">{c("addLead")}</a>
+            </Button>
+          ) : null}
+          {toggle(current, lang, t.language)}
+        </>
+      }
       bottomNav={groups.flatMap((g) => g.items).map((i) => ({ ...i, current: i.href === current }))}
     >
       {children}

@@ -3,7 +3,7 @@ import { BlindIndexer, protectContact, normalisePhone } from "../crypto/contact"
 import { Envelope } from "../crypto/envelope";
 import { LocalKeyProvider } from "../crypto/keys";
 import {
-  createLeadArgs, csvCell, filtersToQuery, istDayStart, istWeek, istWeekday, leadsCsv, openNote, parentStartLink, parseFilters, sealNote, toPgBytea, updateLeadContactArgs,
+  createLeadArgs, csvCell, filtersToQuery, isAdultOn, istDayStart, istWeek, istWeekday, leadsCsv, openNote, parentStartLink, parseFilters, sealNote, toPgBytea, updateLeadContactArgs,
 } from "./leads";
 
 const provider = new LocalKeyProvider(Buffer.alloc(32, 9));
@@ -139,5 +139,21 @@ describe("the export file", () => {
       { enquiry_ref: "NA-27-000001", first_name: "=HYPERLINK(1)", last_name: "Rao", phone_masked: "98xxxxxx10", email_masked: null, state: "Kerala", city: null, stage: "new", created_at: "2026-12-19T01:02:03Z" },
     ]);
     expect(csv).toBe("Reference,Name,Phone,Email,State,City,Stage,Added\r\nNA-27-000001,'=HYPERLINK(1) Rao,98xxxxxx10,,Kerala,,new,2026-12-19\r\n");
+  });
+});
+
+describe("isAdultOn", () => {
+  const today = new Date("2026-12-19T10:00:00Z");
+  it("turns adult on the 18th birthday, not the day before", () => {
+    expect(isAdultOn("2008-12-19", today)).toBe(true);
+    expect(isAdultOn("2008-12-20", today)).toBe(false);
+    expect(isAdultOn("2001-02-03", today)).toBe(true);
+    expect(isAdultOn("2012-01-01", today)).toBe(false);
+  });
+  it("counts the birthday in India time, so the evening before in UTC is already the day", () => {
+    expect(isAdultOn("2008-12-20", new Date("2026-12-19T19:00:00Z"))).toBe(true);
+  });
+  it("is false for a date that is not a date", () => {
+    for (const bad of ["", "2001-13-01", "2001-02-30", "01/02/2001", "2001-2-3"]) expect(isAdultOn(bad, today), bad).toBe(false);
   });
 });

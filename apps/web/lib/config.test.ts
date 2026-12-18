@@ -32,7 +32,7 @@ describe("config", () => {
     expect(cryptoConfig(C)).toMatchObject({ appEnv: "dev", college: "stjohns" });
     expect(cryptoConfig(C).blindIndexKeyWrapped).toHaveLength(60);
     expect(() => cryptoConfig({})).toThrow(/APP_ENV, COLLEGE_SLUG, BLIND_INDEX_KEY_WRAPPED/);
-    expect(() => cryptoConfig({ ...C, APP_ENV: "prod" })).toThrow(/dev and test only/);
+    expect(() => cryptoConfig({ ...C, APP_ENV: "production" })).toThrow(/dev and test only/);
     expect(() => cryptoConfig({ ...C, APP_ENV: "qa" })).toThrow(/APP_ENV must be/);
     expect(() => cryptoConfig({ ...C, COLLEGE_SLUG: "St Johns" })).toThrow(/COLLEGE_SLUG/);
     expect(cryptoConfig({ ...C, APP_ENV: "staging", LOCAL_KEY_ROOT: "" }).localRoot).toBeUndefined();

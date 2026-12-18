@@ -23,7 +23,7 @@ describe("contactCrypto", () => {
   });
 
   it("refuses to start in staging or production without a KMS client, rather than use a key next to the data", async () => {
-    const c = await cfg({ APP_ENV: "prod", LOCAL_KEY_ROOT: "" });
+    const c = await cfg({ APP_ENV: "production", LOCAL_KEY_ROOT: "" });
     expect(() => contactCrypto(c)).toThrow(/KMS client/);
   });
 

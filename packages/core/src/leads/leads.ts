@@ -202,3 +202,18 @@ export function leadsCsv(rows: ExportRow[]): string {
   );
   return [EXPORT_HEADER.join(","), ...lines].join("\r\n") + "\r\n";
 }
+
+// ---- age ------------------------------------------------------------------------------------------------------------------
+
+/** True when someone born on `dob` (YYYY-MM-DD) has had their 18th birthday by `today`. The database decides again (app.is_adult). */
+export function isAdultOn(dob: string, today: Date): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const probe = new Date(Date.UTC(y, mo - 1, d));
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) return false;
+  const t = new Date(today.getTime() + IST_MS); // the date in India
+  const ty = t.getUTCFullYear() - y;
+  const had = t.getUTCMonth() + 1 > mo || (t.getUTCMonth() + 1 === mo && t.getUTCDate() >= d);
+  return (had ? ty : ty - 1) >= 18;
+}

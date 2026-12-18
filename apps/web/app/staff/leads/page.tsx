@@ -1,0 +1,274 @@
+import { filtersToQuery, LEAD_SORTS, parseFilters, QUICK_FILTERS, type LeadFilters } from "@newage/core/leads";
+import { Button } from "../../../components/ui/button";
+import { MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
+import { Notice } from "../../../components/leads/notice";
+import { Pick, TextBox } from "../../../components/leads/field";
+import { fmtDay, fmtTime } from "../../../lib/dates";
+import { fullName, leadCounts, listAssignees, listProgrammes, listSavedViews, listStages, listTeams, searchLeads, type LeadRow } from "../../../lib/leads-api";
+import { copy, doneNotice, errorNotice, reasonName, stageName } from "../../../lib/leads-copy";
+import { api, requireStaff } from "../../../lib/session-server";
+import { StaffFrame, staffLang } from "../../../lib/staff-frame";
+
+export const dynamic = "force-dynamic";
+
+const PAGE_SIZE = 50;
+type Who = { kind: string; roles?: string[] };
+type Q = Record<string, string | string[] | undefined>;
+
+const canBulk = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "TL"].includes(r));
+const canExport = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "DPO", "TL"].includes(r));
+
+export default async function Leads({ searchParams }: { searchParams: Promise<Q> }) {
+  const session = await requireStaff();
+  const lang = staffLang(session);
+  const c = copy(lang);
+  const q = await searchParams;
+  const one = (k: string): string | undefined => (typeof q[k] === "string" ? (q[k] as string) : undefined);
+  const filters: LeadFilters = parseFilters(one);
+  const sort = LEAD_SORTS.find((s) => s === one("sort")) ?? "recent";
+  const page = Math.max(1, Math.min(10_000, Number(one("page")) || 1));
+  const who = await api<Who>(session, "whoami");
+  const roles = who.kind === "staff" ? (who.roles ?? []) : [];
+
+  const [rows, counts, stages, assignees, programmes, teams, views] = await Promise.all([
+    searchLeads(session, filters, PAGE_SIZE, (page - 1) * PAGE_SIZE, sort),
+    leadCounts(session, filters),
+    listStages(session),
+    listAssignees(session),
+    listProgrammes(session),
+    listTeams(session),
+    listSavedViews(session),
+  ]);
+  const total = rows[0]?.total ?? 0;
+  const here = (extra: Record<string, string | undefined> = {}, f: LeadFilters = filters): string => `/staff/leads${filtersToQuery(f, { sort: sort === "recent" ? undefined : sort, ...extra })}`;
+  const active = stages.filter((s) => s.active);
+  const bulk = canBulk(roles);
+  const now = new Date();
+
+  const quick: { key: (typeof QUICK_FILTERS)[number] | null; label: string; n: number | undefined }[] = [
+    { key: null, label: c("quickAll"), n: undefined },
+    { key: "untouched", label: c("quickUntouched"), n: counts?.untouched },
+    { key: "overdue", label: c("quickOverdue"), n: counts?.overdue },
+    { key: "unassigned", label: c("quickUnassigned"), n: counts?.unassigned },
+    { key: "mine", label: c("quickMine"), n: undefined },
+  ];
+  const withoutQuick: LeadFilters = { ...filters };
+  delete withoutQuick.quick;
+
+  return (
+    <StaffFrame session={session} roles={roles} current="/staff/leads" title={c("leadsTitle")} wide>
+      <PageHeader
+        title={c("leadsTitle")}
+        sub={`${total.toLocaleString(lang === "hi" ? "hi-IN" : "en-IN")} ${c("leadsCount")}`}
+        hideTitleOnPhone
+        actions={
+          canExport(roles) ? (
+            <form method="post" action="/staff/leads/export">
+              <Button type="submit">{c("exportMasked")}</Button>
+            </form>
+          ) : undefined
+        }
+      />
+      <Notice done={doneNotice(one("done"), lang)} error={errorNotice(one("error"), lang)} />
+
+      <MarginRow columnClassName="pt-2">
+        <nav aria-label={c("filters")} className="flex flex-wrap gap-x-4 gap-y-1 text-body">
+          {quick.map((x) => {
+            const on = (filters.quick ?? null) === x.key;
+            return (
+              <a key={x.key ?? "all"} href={here({ page: undefined }, x.key ? { ...withoutQuick, quick: x.key } : withoutQuick)} aria-current={on ? "true" : undefined} className={on ? "min-h-11 py-2 font-semibold text-pri underline underline-offset-4" : "min-h-11 py-2 text-ink hover:underline"}>
+                {x.label}
+                {x.n !== undefined ? <span className="ml-1 text-mut">{x.n}</span> : null}
+              </a>
+            );
+          })}
+        </nav>
+      </MarginRow>
+
+      <MarginRow columnClassName="pt-1 pb-3">
+        <form method="get" action="/staff/leads" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <TextBox label={c("fSearch")} name="q" defaultValue={filters.q ?? ""} className="sm:col-span-2" />
+          <Pick label={c("fStage")} name="stage" defaultValue={filters.stage ?? ""}>
+            <option value="">{c("fAny")}</option>
+            {active.map((s) => (
+              <option key={s.code} value={s.code}>{lang === "hi" ? s.name_hi : s.name_en}</option>
+            ))}
+          </Pick>
+          <Pick label={c("fOwner")} name="owner_id" defaultValue={filters.owner_id ?? ""}>
+            <option value="">{c("fAny")}</option>
+            <option value="none">{c("fNobody")}</option>
+            {assignees.map((a) => (
+              <option key={a.id} value={a.id}>{a.name}</option>
+            ))}
+          </Pick>
+          <Pick label={c("fProgramme")} name="programme_id" defaultValue={filters.programme_id ?? ""}>
+            <option value="">{c("fAny")}</option>
+            {programmes.map((p) => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </Pick>
+          <Pick label={c("fTeam")} name="team_id" defaultValue={filters.team_id ?? ""}>
+            <option value="">{c("fAny")}</option>
+            {teams.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}</option>
+            ))}
+          </Pick>
+          <TextBox label={c("fSource")} name="source" defaultValue={filters.source ?? ""} />
+          <TextBox label={c("fState")} name="state" defaultValue={filters.state ?? ""} />
+          <Pick label={c("fVerified")} name="verified" defaultValue={filters.verified ?? ""}>
+            <option value="">{c("fAny")}</option>
+            <option value="true">{c("fYes")}</option>
+            <option value="false">{c("fNo")}</option>
+          </Pick>
+          <Pick label={c("sortLabel")} name="sort" defaultValue={sort}>
+            <option value="recent">{c("sortRecent")}</option>
+            <option value="oldest">{c("sortOldest")}</option>
+            <option value="quiet">{c("sortQuiet")}</option>
+            <option value="name">{c("sortName")}</option>
+          </Pick>
+          {filters.quick ? <input type="hidden" name="quick" value={filters.quick} /> : null}
+          <div className="flex items-end gap-3 sm:col-span-2 lg:col-span-3">
+            <Button type="submit" variant="primary">{c("apply")}</Button>
+            <Button variant="quiet" asChild>
+              <a href="/staff/leads">{c("clear")}</a>
+            </Button>
+          </div>
+        </form>
+      </MarginRow>
+
+      {views.length > 0 || Object.keys(filters).length > 0 ? (
+        <MarginRow columnClassName="pb-3">
+          <section aria-label={c("views")} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3 text-body">
+            <h2 className="font-serif text-name font-semibold text-pri">{c("views")}</h2>
+            {views.map((v) => (
+              <span key={v.id} className="flex items-center gap-1">
+                <a href={`/staff/leads${filtersToQuery(v.filters as LeadFilters)}`} className="min-h-11 py-2 hover:underline">
+                  {v.name}
+                  {v.team_id ? <span className="ml-1 text-note text-mut">{c("viewTeam")}</span> : null}
+                </a>
+                {v.mine ? (
+                  <form method="post" action="/staff/leads/action">
+                    <input type="hidden" name="intent" value="delete_view" />
+                    <input type="hidden" name="view" value={v.id} />
+                    <Button type="submit" variant="quiet" aria-label={`${c("viewDelete")}: ${v.name}`} className="text-note text-mut">×</Button>
+                  </form>
+                ) : null}
+              </span>
+            ))}
+          </section>
+          {Object.keys(filters).length > 0 ? (
+            <form method="post" action="/staff/leads/action" className="mt-1 flex flex-wrap items-end gap-3">
+              <input type="hidden" name="intent" value="save_view" />
+              {Object.entries(filters).map(([k, v]) => (
+                <input key={k} type="hidden" name={k} value={String(v)} />
+              ))}
+              <TextBox label={c("viewName")} name="name" required maxLength={60} className="w-56" />
+              <label className="flex min-h-11 items-center gap-2 text-body">
+                <input type="checkbox" name="share" value="1" className="size-5" />
+                {c("viewShare")}
+              </label>
+              <Button type="submit">{c("viewSave")}</Button>
+            </form>
+          ) : null}
+        </MarginRow>
+      ) : null}
+
+      <form method="post" action="/staff/leads/action">
+        <input type="hidden" name="back" value={here({ page: page > 1 ? String(page) : undefined })} />
+        {rows.length === 0 ? (
+          <MarginRow columnClassName="py-6">
+            <p className="text-lead text-mut">{c("noLeads")}</p>
+          </MarginRow>
+        ) : (
+          <ul>
+            {rows.map((l) => (
+              <LeadLine key={l.id} l={l} lang={lang} bulk={bulk} stage={stageName(stages, l.stage, lang)} reason={reasonName(stages, l.stage, l.sub_reason, lang)} now={now} unassigned={c("unassignedWord")} select={c("select")} />
+            ))}
+          </ul>
+        )}
+
+        {bulk && rows.length > 0 ? (
+          <MarginRow columnClassName="pt-4 pb-2">
+            <fieldset className="grid gap-3 border-t border-line pt-3 md:grid-cols-2">
+              <legend className="font-serif text-name font-semibold text-pri">{c("selectedActions")}</legend>
+              <div className="flex flex-wrap items-end gap-2">
+                <Pick label={c("assignTo")} name="owner" className="min-w-52">
+                  <option value="">{c("choosePerson")}</option>
+                  {assignees.map((a) => (
+                    <option key={a.id} value={a.id}>{a.name} ({a.team_name})</option>
+                  ))}
+                </Pick>
+                <Button type="submit" name="intent" value="assign">{c("assign")}</Button>
+              </div>
+              <div className="flex flex-wrap items-end gap-2">
+                <Pick label={c("moveTo")} name="stage" className="min-w-44">
+                  <option value="">{c("chooseStage")}</option>
+                  {active.map((s) => (
+                    <option key={s.code} value={s.code}>{lang === "hi" ? s.name_hi : s.name_en}</option>
+                  ))}
+                </Pick>
+                <Pick label={c("reason")} name="sub_reason" className="min-w-44">
+                  <option value="">{c("chooseReason")}</option>
+                  {active.filter((s) => s.sub_reasons.length > 0).map((s) => (
+                    <optgroup key={s.code} label={lang === "hi" ? s.name_hi : s.name_en}>
+                      {s.sub_reasons.map((r) => (
+                        <option key={r.code} value={r.code}>{lang === "hi" ? r.name_hi : r.name_en}</option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </Pick>
+                <Button type="submit" name="intent" value="stage">{c("move")}</Button>
+              </div>
+            </fieldset>
+          </MarginRow>
+        ) : null}
+      </form>
+
+      {total > PAGE_SIZE ? (
+        <MarginRow columnClassName="flex flex-wrap items-center gap-4 pt-3">
+          {page > 1 ? <a href={here({ page: String(page - 1) })} className="min-h-11 py-2 font-semibold text-pri hover:underline">{c("prev")}</a> : null}
+          <span className="text-mut">
+            {c("showing")} {(page - 1) * PAGE_SIZE + 1}-{Math.min(page * PAGE_SIZE, total)} {c("of")} {total.toLocaleString(lang === "hi" ? "hi-IN" : "en-IN")}
+          </span>
+          {page * PAGE_SIZE < total ? <a href={here({ page: String(page + 1) })} className="min-h-11 py-2 font-semibold text-pri hover:underline">{c("next")}</a> : null}
+        </MarginRow>
+      ) : null}
+    </StaffFrame>
+  );
+}
+
+function LeadLine({ l, lang, bulk, stage, reason, now, unassigned, select }: { l: LeadRow; lang: "en" | "hi"; bulk: boolean; stage: string; reason: string | null; now: Date; unassigned: string; select: string }) {
+  const quiet = now.getTime() - new Date(l.last_activity_at ?? l.created_at).getTime();
+  return (
+    <li>
+      <MarginRow
+        marginClassName="pt-3"
+        margin={
+          <MarginNote strong={fmtDay(l.created_at, lang)} short={fmtDay(l.created_at, lang)}>
+            <span className="block">{fmtTime(l.created_at, lang)}</span>
+            {quiet > 24 * 3600_000 ? <span className="block text-note">{Math.floor(quiet / 86_400_000)} d</span> : null}
+          </MarginNote>
+        }
+        columnClassName="border-t border-line py-3"
+      >
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 md:grid-cols-[auto_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] md:items-center">
+          {bulk ? (
+            <input type="checkbox" name="ids" value={l.id} aria-label={`${select}: ${fullName(l)}`} className="mt-1 size-5 md:mt-0" />
+          ) : (
+            <span aria-hidden="true" className="hidden md:block" />
+          )}
+          <a href={`/staff/leads/${l.id}`} className="min-w-0 font-serif text-name font-semibold hover:text-pri hover:underline">
+            {fullName(l)}
+            <span className="ml-2 font-sans text-note font-normal text-mut">{l.enquiry_ref}</span>
+          </a>
+          <span className="col-start-2 text-mut md:col-start-auto md:text-ink">{l.phone_masked ?? "-"}</span>
+          <span className="col-start-2 md:col-start-auto">
+            {stage}
+            {reason ? <span className="text-mut">, {reason}</span> : null}
+          </span>
+          <span className={l.owner_name ? "col-start-2 text-mut md:col-start-auto md:text-ink" : "col-start-2 text-warn md:col-start-auto"}>{l.owner_name ?? unassigned}</span>
+        </div>
+      </MarginRow>
+    </li>
+  );
+}
