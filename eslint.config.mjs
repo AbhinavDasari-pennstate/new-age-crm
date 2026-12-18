@@ -9,6 +9,7 @@ export default defineConfig(
     "**/dist/**",
     "**/.turbo/**",
     "reports/**",
+    "infra/cdk.out/**",
     "**/playwright-report/**",
     "**/test-results/**",
     // Deliberately broken inputs for ci-selftest. Never linted as source.
