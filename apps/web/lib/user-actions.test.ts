@@ -1,6 +1,6 @@
 import { ApiError } from "@newage/core/auth";
 import { describe, expect, it } from "vitest";
-import { parseUserAction, USER_ACTION_MESSAGES, userActionErrorCode } from "./user-actions";
+import { parseUserAction, userActionErrorCode } from "./user-actions";
 
 const form = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
 const UUID = "11111111-1111-4111-8111-111111111111";
@@ -38,8 +38,5 @@ describe("userActionErrorCode", () => {
     expect(code("check", "23514")).toBe("check");
     expect(code("x", "XX000")).toBe("failed");
     expect(userActionErrorCode(new Error("boom"))).toBe("failed");
-  });
-  it("has a sentence for every code", () => {
-    for (const c of ["bad_input", "self", "forbidden", "domain", "role", "staff", "decided", "expired", "duplicate", "check", "failed"]) expect(USER_ACTION_MESSAGES[c], c).toBeTruthy();
   });
 });

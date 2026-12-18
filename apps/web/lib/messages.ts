@@ -1,5 +1,3 @@
-import { staffClaimMessage } from "@newage/core/auth";
-
 // Every sentence a sign-in page can show, in the page language (English and Hindi). The address carries a short
 // code and a language, never text, so a crafted link cannot put its own words on our page.
 export type Lang = "en" | "hi";
@@ -20,7 +18,7 @@ const SIGN_IN: Record<string, Pair> = {
 };
 
 const NOTICES: Record<string, Pair> = {
-  signed_out: ["You are logged out on this device.", "आप इस डिवाइस पर लॉग आउट हो गए हैं।"],
+  signed_out: ["You are signed out on this device.", "आप इस डिवाइस पर साइन आउट हो गए हैं।"],
   idle: ["You were signed out after a while with no activity.", "कुछ देर कोई गतिविधि न होने पर आपको साइन आउट कर दिया गया।"],
   absolute: ["Your sign-in time is over. Sign in again.", "आपके साइन इन का समय पूरा हो गया। दोबारा साइन इन करें।"],
   refresh: ["Your sign-in could not be renewed. Sign in again.", "आपका साइन इन नवीनीकृत नहीं हो सका। दोबारा साइन इन करें।"],
@@ -48,20 +46,53 @@ export const signInNotice = (code: string | undefined, lang: Lang): string | nul
 
 export const verifyError = (code: string | undefined, wait: string | undefined, lang: Lang): string | null => (code === "invalid" || code === "locked" || code === "unavailable" ? signInError(code, "phone", wait, lang) : null);
 
-// Staff screens are in English.
-const STAFF_SIGN_IN: Record<string, string> = { sso_failed: "Sign-in did not complete. Try again, or ask your administrator." };
-export const staffSignInMessage = (code: string | undefined): string | null => (code ? (STAFF_SIGN_IN[code] ?? staffClaimMessage(code)) : null);
+// What the resend button on the code page reports: the new code is on its way, or the same limits as the first request.
+export function resendNotice(code: string | undefined, wait: string | undefined, lang: Lang): { tone: "ok" | "warn"; text: string } | null {
+  if (code === "sent") return { tone: "ok", text: say(lang, ["A new code is on its way.", "नया कोड भेजा जा रहा है।"]) };
+  const text = code && ["rate_limited", "captcha_required", "captcha_failed", "unavailable"].includes(code) ? signInError(code, "phone", wait, lang) : null;
+  return text ? { tone: "warn", text } : null;
+}
 
-export const MFA_MESSAGES: Record<string, string> = {
-  invalid: "That code is not right. Check the app and try again.",
-  unavailable: "The authenticator check is not working right now. Try again in a few minutes.",
+// Staff screens, in the same two languages. Every text here is ours: a code in the address picks a sentence.
+const STAFF_SIGN_IN: Record<string, Pair> = {
+  sso_failed: ["Sign-in did not complete. Try again, or ask your administrator.", "साइन इन पूरा नहीं हुआ। दोबारा कोशिश करें, या अपने एडमिन से पूछें।"],
+  sso_required: ["Sign in with your college Google or Microsoft account.", "अपने कॉलेज के Google या Microsoft खाते से साइन इन करें।"],
+  email_not_verified: ["Your college account has not confirmed this email address.", "आपके कॉलेज खाते ने इस ईमेल पते की पुष्टि नहीं की है।"],
+  domain_not_allowed: ["That email address is not one of your college's.", "यह ईमेल पता आपके कॉलेज का नहीं है।"],
+  no_invitation: ["There is no invitation for this account. Ask your administrator.", "इस खाते के लिए कोई निमंत्रण नहीं है। अपने एडमिन से पूछें।"],
+  access_closed: ["This account no longer has access. Ask your administrator.", "इस खाते की पहुँच बंद हो चुकी है। अपने एडमिन से पूछें।"],
+  not_signed_in: ["Sign in first.", "पहले साइन इन करें।"],
 };
+export const staffSignInMessage = (code: string | undefined, lang: Lang): string | null => (code ? say(lang, STAFF_SIGN_IN[code] ?? STAFF_SIGN_IN.sso_failed!) : null);
 
-export const USER_DONE_MESSAGES: Record<string, string> = {
-  invite: "Invitation recorded.",
-  grant: "Request recorded.",
-  approve: "Request approved.",
-  reject: "Request rejected.",
-  revoke: "Role ended.",
-  offboard: "Access closed.",
+const MFA: Record<string, Pair> = {
+  invalid: ["That code is not right. Check the app and try again.", "यह कोड सही नहीं है। ऐप जाँचें और दोबारा कोशिश करें।"],
+  unavailable: ["The authenticator check is not working right now. Try again in a few minutes.", "ऑथेंटिकेटर की जाँच अभी नहीं हो पा रही। कुछ मिनट बाद दोबारा कोशिश करें।"],
 };
+export const mfaError = (code: string | undefined, lang: Lang): string | null => (code && MFA[code] ? say(lang, MFA[code]) : null);
+
+const USER_DONE: Record<string, Pair> = {
+  invite: ["Invitation recorded.", "निमंत्रण दर्ज हो गया।"],
+  grant: ["Request recorded.", "अनुरोध दर्ज हो गया।"],
+  approve: ["Request approved.", "अनुरोध मंज़ूर हो गया।"],
+  reject: ["Request rejected.", "अनुरोध अस्वीकार हो गया।"],
+  revoke: ["Role ended.", "भूमिका समाप्त हो गई।"],
+  offboard: ["Access closed.", "पहुँच बंद कर दी गई।"],
+};
+export const userDone = (code: string | undefined, lang: Lang): string | null => (code && USER_DONE[code] ? say(lang, USER_DONE[code]) : null);
+
+// What went wrong on Users and Roles, from the short code user-actions.ts puts in the address.
+const USER_ACTION: Record<string, Pair> = {
+  bad_input: ["Check the details and try again.", "जानकारी जाँचें और दोबारा कोशिश करें।"],
+  self: ["No one can change their own access.", "कोई भी अपनी पहुँच खुद नहीं बदल सकता।"],
+  forbidden: ["You cannot do that. Set up your authenticator, or ask another administrator.", "आप यह नहीं कर सकते। अपना ऑथेंटिकेटर सेट करें, या किसी दूसरे एडमिन से कहें।"],
+  domain: ["That email address is not one of your college's domains.", "यह ईमेल पता आपके कॉलेज के डोमेन में नहीं है।"],
+  role: ["That role is not one a staff member can hold.", "यह भूमिका स्टाफ़ को नहीं दी जा सकती।"],
+  staff: ["That person is not active staff.", "यह व्यक्ति सक्रिय स्टाफ़ नहीं है।"],
+  decided: ["That request was already decided.", "इस अनुरोध पर पहले ही फ़ैसला हो चुका है।"],
+  expired: ["That request ran out of time. Ask for it again.", "इस अनुरोध का समय निकल गया। दोबारा अनुरोध करें।"],
+  duplicate: ["That person already has an open invitation for this role.", "इस व्यक्ति के लिए इस भूमिका का निमंत्रण पहले से खुला है।"],
+  check: ["Not allowed: you cannot approve your own request, or make a request for yourself.", "अनुमति नहीं: आप अपना अनुरोध खुद मंज़ूर नहीं कर सकते, और न अपने लिए अनुरोध कर सकते हैं।"],
+  failed: ["Something went wrong. Try again.", "कुछ गड़बड़ हुई। दोबारा कोशिश करें।"],
+};
+export const userActionError = (code: string | undefined, lang: Lang): string | null => (code ? say(lang, USER_ACTION[code] ?? USER_ACTION.failed!) : null);

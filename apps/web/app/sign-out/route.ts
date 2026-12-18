@@ -4,7 +4,7 @@ import { baseConfig } from "../../lib/config";
 import { sameOrigin, to, withQuery } from "../../lib/http";
 import { clearSession, gotrue, nowSeconds, SESSION_COOKIE } from "../../lib/session-server";
 
-// "Log out on this device": the cookie goes, the Supabase session ends, and the browser drops what it cached.
+// "Sign out on this device": the cookie goes, the Supabase session ends, and the browser drops what it cached.
 export async function POST(req: NextRequest): Promise<NextResponse> {
   let cfg;
   try {

@@ -36,21 +36,8 @@ export function parseUserAction(form: FormData): UserAction | { error: string } 
   }
 }
 
-// What went wrong, as a short code that travels in the address. The page turns the code into a sentence, so the
-// text on screen is always ours and never something a crafted link supplied.
-export const USER_ACTION_MESSAGES: Record<string, string> = {
-  bad_input: "Check the details and try again.",
-  self: "No one can change their own access.",
-  forbidden: "You cannot do that. Finish the authenticator step, or ask another administrator.",
-  domain: "That email address is not one of your college's domains.",
-  role: "That role is not one a staff member can hold.",
-  staff: "That person is not active staff.",
-  decided: "That request was already decided.",
-  expired: "That request ran out of time. Ask for it again.",
-  duplicate: "That person already has an open invitation for this role.",
-  check: "Not allowed: you cannot approve your own request, or make a request for yourself.",
-  failed: "Something went wrong. Try again.",
-};
+// What went wrong, as a short code that travels in the address. The page turns the code into a sentence
+// (userActionError in messages.ts), so the text on screen is always ours and never something a crafted link supplied.
 
 export function userActionErrorCode(e: unknown): string {
   if (!(e instanceof ApiError)) return "failed";

@@ -14,12 +14,13 @@ const LABELS: Record<Lang, { skip: string; language: string }> = {
 };
 
 // The applicant shell for sign-in pages. The language links keep the rest of the address (which form, which
-// error) and change only the language; a staff page passes only English.
-export function SignInFrame({ lang, path, query = {}, only, children }: { lang: Lang; path: string; query?: Record<string, string | undefined>; only?: Lang[]; children: ReactNode }) {
+// error) and change only the language. A page of a signed-in person sets explicitLang, so the link back to English
+// is written out (the session remembers the last choice).
+export function SignInFrame({ lang, path, query = {}, only, explicitLang, children }: { lang: Lang; path: string; query?: Record<string, string | undefined>; only?: Lang[]; explicitLang?: boolean; children: ReactNode }) {
   const c = college();
   const href = (l: Lang): string => {
     const q = new URLSearchParams(Object.entries(query).filter((e): e is [string, string] => Boolean(e[1])));
-    if (l !== "en") q.set("lang", l);
+    if (explicitLang || l !== "en") q.set("lang", l);
     const s = q.toString();
     return s ? `${path}?${s}` : path;
   };
@@ -31,11 +32,12 @@ export function SignInFrame({ lang, path, query = {}, only, children }: { lang: 
   );
 }
 
-// "Log out on this device": one POST, no client script.
-export function LogOut({ label = "Log out on this device", variant = "secondary" }: { label?: string; variant?: "secondary" | "quiet" }) {
+// "Sign out on this device": one POST, no client script.
+const SIGN_OUT: Record<Lang, string> = { en: "Sign out on this device", hi: "इस डिवाइस पर साइन आउट करें" };
+export function LogOut({ lang = "en", variant = "secondary" }: { lang?: Lang; variant?: "secondary" | "quiet" }) {
   return (
     <form method="post" action="/sign-out">
-      <Button type="submit" variant={variant}>{label}</Button>
+      <Button type="submit" variant={variant}>{SIGN_OUT[lang]}</Button>
     </form>
   );
 }

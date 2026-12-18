@@ -1,49 +1,70 @@
 import { MarginRow, PageHeader } from "../../components/ui/margin";
 import { Button } from "../../components/ui/button";
 import { StatusText } from "../../components/ui/status-text";
-import { LogOut } from "../../lib/portal";
+import type { Lang } from "../../lib/messages";
 import { aalOf, api, requireSession } from "../../lib/session-server";
-import { canManageUsers, StaffFrame } from "../../lib/staff-frame";
+import { canManageUsers, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
 
 export const dynamic = "force-dynamic";
 
 type Who = { kind: string; aal: string; roles?: string[] };
 
+const COPY: Record<Lang, { title: string; roles: (r: string) => string; none: string; noAccess: string; unfinished: string; finish: string; users: string }> = {
+  en: {
+    title: "Staff",
+    roles: (r) => `Your roles: ${r}.`,
+    none: "none yet",
+    noAccess: "This account has no staff access yet. Ask your administrator.",
+    unfinished: "Your authenticator step is not finished, so some details are hidden.",
+    finish: "Finish the authenticator step",
+    users: "Users and Roles",
+  },
+  hi: {
+    title: "स्टाफ़",
+    roles: (r) => `आपकी भूमिकाएँ: ${r}।`,
+    none: "अभी कोई नहीं",
+    noAccess: "इस खाते को अभी स्टाफ़ की पहुँच नहीं मिली है। अपने एडमिन से पूछें।",
+    unfinished: "आपका ऑथेंटिकेटर सेट नहीं हुआ है, इसलिए कुछ जानकारी छिपी है।",
+    finish: "ऑथेंटिकेटर सेट करें",
+    users: "उपयोगकर्ता और भूमिकाएँ",
+  },
+};
+
 export default async function StaffHome() {
   const session = await requireSession("staff");
+  const lang = staffLang(session);
+  const c = COPY[lang];
   const who = await api<Who>(session, "whoami");
   const roles = who.kind === "staff" ? (who.roles ?? []) : [];
+  const unfinished = who.kind === "staff" && aalOf(session) !== "aal2";
   return (
-    <StaffFrame session={session} roles={roles} current="/staff" title="Staff">
-      <PageHeader title="Staff" sub={who.kind === "staff" ? `Your roles: ${roles.length ? roles.join(", ") : "none yet"}.` : undefined} hideTitleOnPhone />
+    <StaffFrame session={session} roles={roles} current="/staff" title={c.title}>
+      <PageHeader title={c.title} sub={who.kind === "staff" ? c.roles(roles.length ? roles.map(roleName).join(", ") : c.none) : undefined} hideTitleOnPhone />
       <MarginRow columnClassName="pt-2">
         {who.kind !== "staff" ? (
           <p role="status" className="text-lead">
-            <StatusText tone="warn">This account has no staff access yet. Ask your administrator.</StatusText>
+            <StatusText tone="warn">{c.noAccess}</StatusText>
           </p>
         ) : null}
-        {who.kind === "staff" && aalOf(session) !== "aal2" ? (
+        {unfinished ? (
           <p role="status" className="text-lead">
-            <StatusText tone="warn">Your authenticator step is not finished, so some details are hidden.</StatusText>
+            <StatusText tone="warn">{c.unfinished}</StatusText>
           </p>
         ) : null}
-        {who.kind === "staff" && aalOf(session) !== "aal2" ? (
+        {unfinished ? (
           <p>
             <Button variant="quiet" asChild>
-              <a href="/staff/mfa">Finish the authenticator step</a>
+              <a href="/staff/mfa">{c.finish}</a>
             </Button>
           </p>
         ) : null}
         {canManageUsers(roles) ? (
           <p className="mt-3">
             <Button variant="primary" asChild>
-              <a href="/staff/users">Users and Roles</a>
+              <a href="/staff/users">{c.users}</a>
             </Button>
           </p>
         ) : null}
-        <div className="mt-6">
-          <LogOut />
-        </div>
       </MarginRow>
     </StaffFrame>
   );
