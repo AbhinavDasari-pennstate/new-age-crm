@@ -1,0 +1,58 @@
+name: Deploy production
+
+# Manual only. Three gates, in order:
+#   1. guard: runs on main, for a commit with a recorded master-reviewer PASS, with AWS configured. Any miss fails the run.
+#   2. the `production` environment: Abhinav's approval (required reviewer) and a main-only branch rule, set in repository settings.
+#   3. deploy: runs with OIDC credentials for the production account. There are no stored AWS keys.
+# See infra/runbooks/production-deploy.md for recording the reviewer PASS and for the settings.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+      - uses: ./.github/actions/setup
+      - name: Refuse unless this is main, reviewed, and AWS is configured
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+        run: pnpm exec tsx ci/src/deploy-guard.ts
+
+  deploy:
+    needs: guard
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+      - uses: ./.github/actions/setup
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+      - name: Deploy
+        env:
+          APP_SECRETS_JSON: ${{ secrets.APP_SECRETS_JSON }}
+          ORIGIN_VERIFY_SECRETS: ${{ secrets.ORIGIN_VERIFY_SECRETS }}
+        run: bash infra/scripts/deploy-env.sh production

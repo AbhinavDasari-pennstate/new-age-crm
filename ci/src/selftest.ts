@@ -33,6 +33,8 @@ function sh(cmd: string, args: string[], opts: { cwd?: string; env?: Record<stri
 
 const tsx = (script: string, ...args: string[]) => sh("pnpm", ["exec", "tsx", script, ...args]);
 const migrationLint = (dir: string) => tsx("ci/src/lint-migrations.ts", `ci/fixtures/bad/${dir}`);
+const infraLint = (dir: string) => tsx("ci/src/lint-infra.ts", `ci/fixtures/bad/${dir}`);
+const workflowLint = (dir: string) => tsx("ci/src/lint-workflows.ts", `ci/fixtures/bad/${dir}`);
 
 function bundleOverBudget(): RunResult {
   // The oversized chunk is generated, not committed: 200,000 random bytes do not compress.
@@ -168,6 +170,90 @@ export const cases: Case[] = [
       sh("pnpm", ["--filter", "@newage/web", "exec", "playwright", "test"], {
         env: { SMOKE_URL: pathToFileURL(join(root, "ci/fixtures/bad/axe-violation/index.html")).href },
       }),
+  },
+  {
+    job: "infra",
+    name: "IAM user in the infrastructure",
+    fixture: "ci/fixtures/bad/infra-iam-user",
+    expect: /\[iam-user\]/,
+    run: () => infraLint("infra-iam-user"),
+  },
+  {
+    job: "infra",
+    name: "bucket that is not fully private",
+    fixture: "ci/fixtures/bad/infra-public-bucket",
+    expect: /\[public-bucket\]/,
+    run: () => infraLint("infra-public-bucket"),
+  },
+  {
+    job: "infra",
+    name: "log group kept under 365 days",
+    fixture: "ci/fixtures/bad/infra-short-retention",
+    expect: /\[log-retention\]/,
+    run: () => infraLint("infra-short-retention"),
+  },
+  {
+    job: "infra",
+    name: "wildcard action and administrator role outside break-glass",
+    fixture: "ci/fixtures/bad/infra-wildcard-admin",
+    expect: /\[wildcard-action\]/,
+    run: () => infraLint("infra-wildcard-admin"),
+  },
+  {
+    job: "workflow-lint",
+    name: "production deploy without the production environment",
+    fixture: "ci/fixtures/bad/workflow-no-environment",
+    expect: /\[production-environment\]/,
+    run: () => workflowLint("workflow-no-environment"),
+  },
+  {
+    job: "workflow-lint",
+    name: "production deploy that a pull request can trigger",
+    fixture: "ci/fixtures/bad/workflow-pr-trigger",
+    expect: /\[production-trigger\]/,
+    run: () => workflowLint("workflow-pr-trigger"),
+  },
+  {
+    job: "workflow-lint",
+    name: "production deploy with stored AWS keys",
+    fixture: "ci/fixtures/bad/workflow-static-keys",
+    expect: /\[static-aws-keys\]/,
+    run: () => workflowLint("workflow-static-keys"),
+  },
+  {
+    job: "workflow-lint",
+    name: "production deploy without the guard job",
+    fixture: "ci/fixtures/bad/workflow-no-guard",
+    expect: /\[production-guard\]/,
+    run: () => workflowLint("workflow-no-guard"),
+  },
+  {
+    job: "workflow-lint",
+    name: "production guard that cannot see whether AWS is configured",
+    fixture: "ci/fixtures/bad/workflow-guard-blind-to-aws",
+    expect: /\[production-guard\]/,
+    run: () => workflowLint("workflow-guard-blind-to-aws"),
+  },
+  {
+    job: "workflow-lint",
+    name: "production deploy job that does not itself refuse non-main refs",
+    fixture: "ci/fixtures/bad/workflow-no-main-check",
+    expect: /\[production-main-only\]/,
+    run: () => workflowLint("workflow-no-main-check"),
+  },
+  {
+    job: "workflow-lint",
+    name: "job that assumes an AWS role but names no environment",
+    fixture: "ci/fixtures/bad/workflow-oidc-no-environment",
+    expect: /\[oidc-needs-environment\]/,
+    run: () => workflowLint("workflow-oidc-no-environment"),
+  },
+  {
+    job: "workflow-lint",
+    name: "unpinned action and continue-on-error",
+    fixture: "ci/fixtures/bad/workflow-unpinned",
+    expect: /\[unpinned-action\]/,
+    run: () => workflowLint("workflow-unpinned"),
   },
 ];
 

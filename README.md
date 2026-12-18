@@ -13,6 +13,7 @@ Admissions CRM for Indian colleges. Plans live in `plan/` (blueprint and roadmap
 | `rbac.yaml` | The single source of roles, permissions, table access rules and nav (see RBAC below) |
 | `supabase` | Supabase CLI project: `config.jsonc`, `migrations/`, `tests/database/` (pgTAP) |
 | `ci` | CI tooling and `ci/fixtures/bad/` (inputs that every check must reject) |
+| `infra` | AWS CDK module that stands up a college in ap-south-1, break-glass and CloudTrail baseline, deploy scripts, runbooks. See `infra/README.md` |
 
 ## Run it
 
@@ -27,6 +28,9 @@ Node 22 and pnpm 10.6.4 (from `packageManager`). Install with `pnpm install --fr
 | `pnpm e2e` | Playwright smoke and axe at 390 px (low-end Android: CPU 4x, slow 4G) and 1440 px; needs `pnpm build` first |
 | `pnpm budget:bundle` | Gzipped JS of applicant routes, at most 170 KB (1 KB = 1,000 bytes); needs `pnpm build` first |
 | `pnpm lint:migrations` | Migration lint over `supabase/migrations` |
+| `pnpm infra:synth` | Plans two invented colleges into `infra/cdk.out` (offline, no AWS credentials) |
+| `pnpm lint:infra` | Policy lint over `infra/cdk.out`; run `pnpm infra:synth` first |
+| `pnpm lint:workflows` | Checks the GitHub workflows, including the production deploy's gates |
 | `pnpm selftest` | Runs each check against `ci/fixtures/bad`; passes only if every check fails on its fixture |
 | `pnpm rbac:generate` | Regenerates the SQL seed, the pgTAP matrix and the nav config from `rbac.yaml` |
 | `pnpm rbac:check` | Fails if any of those is stale or missing (the `rbac-drift` job) |
@@ -38,7 +42,7 @@ If the bundled Chromium is not installed, run Playwright with `PW_CHANNEL=chrome
 
 ## CI
 
-`.github/workflows/ci.yml` runs one job per check on every pull request and on `main`. Require `ci-pass` in branch protection: it fails when any job fails, is cancelled or is skipped.
+`.github/workflows/ci.yml` runs one job per check on every pull request and on `main`. Deploys are separate workflows (`deploy-production.yml`, `deploy-staging.yml`, `deploy-preview.yml`, `preview-reset.yml`) and the AWS checks are `live-checks.yml`; see `infra/README.md`. Checks that need an AWS account are skipped, not passed, until one exists, and `infra/README.md` lists them. Require `ci-pass` in branch protection: it fails when any job fails, is cancelled or is skipped.
 
 | Job | Check | Proven to fail on |
 |---|---|---|
@@ -53,6 +57,8 @@ If the bundled Chromium is not installed, run Playwright with `PW_CHANNEL=chrome
 | `postgrest-probe` | Every principal calls the local PostgREST with its own JWT; the run must match the matrix and run at least one test | `postgrest-probe` (a recorded run where a counsellor sees the other team's lead) |
 | `bundle-budget` | `ci/src/bundle-budget.ts` | `bundle-over-budget` |
 | `e2e` | Playwright smoke and axe | `axe-violation` |
+| `infra` | `pnpm infra:synth` plans two invented colleges with no AWS credentials, then `ci/src/lint-infra.ts` checks the templates | `infra-iam-user`, `infra-public-bucket`, `infra-short-retention`, `infra-wildcard-admin` |
+| `workflow-lint` | `ci/src/lint-workflows.ts`: the production deploy's gates, pinned actions, no stored AWS keys | `workflow-no-environment`, `workflow-pr-trigger`, `workflow-static-keys`, `workflow-no-guard`, `workflow-guard-blind-to-aws`, `workflow-no-main-check`, `workflow-unpinned` |
 | `ci-selftest` | `ci/src/selftest.ts` | not applicable |
 
 `ci-selftest` fails if a check passes on its fixture, or fails for a different reason than the one expected. A unit test fails if a job in `ci.yml` has no selftest case, or a fixture is unused.

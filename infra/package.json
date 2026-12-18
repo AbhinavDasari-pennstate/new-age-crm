@@ -1,0 +1,20 @@
+{
+  "name": "@newage/infra",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "synth": "tsx src/synth.ts",
+    "check:account": "tsx src/live/cli.ts account",
+    "check:bedrock": "tsx src/live/cli.ts bedrock"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.279.0",
+    "constructs": "^10.8.1"
+  },
+  "devDependencies": {
+    "aws-cdk": "^2.1151.0",
+    "tsx": "^4.23.16"
+  }
+}

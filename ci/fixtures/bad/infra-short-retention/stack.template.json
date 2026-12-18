@@ -1,0 +1,6 @@
+{
+  "Resources": {
+    "WebLogs": { "Type": "AWS::Logs::LogGroup", "Properties": { "LogGroupName": "/newage/web", "RetentionInDays": 30 } },
+    "WorkerLogs": { "Type": "AWS::Logs::LogGroup", "Properties": { "LogGroupName": "/newage/worker" } }
+  }
+}

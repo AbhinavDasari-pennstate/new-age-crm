@@ -8,6 +8,11 @@ const config: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, "../.."),
   transpilePackages: ["@newage/core"],
   poweredByHeader: false,
+  // CloudFront caches only /_next/static and the public asset folders. Everything else, HTML and
+  // /api included, carries no-store so no cache keeps one user's page for another.
+  async headers() {
+    return [{ source: "/((?!_next/static/|icons/|images/|fonts/).*)", headers: [{ key: "Cache-Control", value: "no-store, private" }] }];
+  },
 };
 
 export default config;

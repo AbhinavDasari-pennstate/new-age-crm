@@ -1,0 +1,81 @@
+# Run once per AWS account by an administrator signed in through SSO (never with an IAM user), before the
+# first deploy. It lets one GitHub environment of this repository, and nothing else, deploy.
+# Production account: GitHubEnvironment=production. Non-production account: one stack per environment
+# (staging, preview), the OIDC provider created by the first only.
+#   aws cloudformation deploy --stack-name newage-github-deploy-production --template-file infra/bootstrap/github-deploy-role.yaml \
+#     --capabilities CAPABILITY_NAMED_IAM --region ap-south-1 --parameter-overrides GitHubRepository=<owner>/<repo> GitHubEnvironment=production
+# Then set the repository variable AWS_DEPLOY_ROLE_ARN (production) or AWS_STAGING_ROLE_ARN / AWS_PREVIEW_ROLE_ARN to the RoleArn output.
+# Not yet deployed: there is no AWS account.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: New Age GitHub Actions deploy role (OIDC, one environment)
+
+Parameters:
+  GitHubRepository:
+    Type: String
+    AllowedPattern: "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    Description: owner/name of the repository
+  GitHubEnvironment:
+    Type: String
+    AllowedValues: [preview, staging, production]
+  CreateOidcProvider:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "true"
+    Description: Set false when this account already has the GitHub OIDC provider
+
+Conditions:
+  MakeProvider: !Equals [!Ref CreateOidcProvider, "true"]
+
+Resources:
+  GitHubProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: MakeProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub newage-github-deploy-${GitHubEnvironment}
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubRepository}:environment:${GitHubEnvironment}
+      Policies:
+        - PolicyName: deploy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: UseTheCdkBootstrapRoles
+                Effect: Allow
+                Action: sts:AssumeRole
+                Resource: !Sub arn:aws:iam::${AWS::AccountId}:role/cdk-hnb659fds-*-role-${AWS::AccountId}-ap-south-1
+              - Sid: ReadBootstrapVersionAndStacks
+                Effect: Allow
+                Action: [ssm:GetParameter, cloudformation:DescribeStacks]
+                Resource: "*"
+              - Sid: RegistryLogin
+                Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Sid: PushImages
+                Effect: Allow
+                Action: [ecr:BatchCheckLayerAvailability, ecr:InitiateLayerUpload, ecr:UploadLayerPart, ecr:CompleteLayerUpload, ecr:PutImage, ecr:BatchGetImage, ecr:DescribeImages]
+                Resource: !Sub arn:aws:ecr:ap-south-1:${AWS::AccountId}:repository/newage-*
+              - Sid: WriteAppSecrets
+                Effect: Allow
+                Action: [secretsmanager:CreateSecret, secretsmanager:PutSecretValue, secretsmanager:DescribeSecret]
+                Resource: !Sub arn:aws:secretsmanager:ap-south-1:${AWS::AccountId}:secret:newage/*
+
+Outputs:
+  RoleArn:
+    Value: !GetAtt DeployRole.Arn

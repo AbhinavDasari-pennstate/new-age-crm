@@ -1,0 +1,31 @@
+name: Live AWS checks
+
+# Bad on purpose: the job assumes an AWS role but names no environment. The role trusts the subject
+# repo:<owner>/<repo>:environment:<name>, and without `environment:` the token carries a branch subject
+# instead, so AWS would refuse the assume. lint-workflows must fail this with [oidc-needs-environment].
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to check
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_AUDIT_ROLE_ARN }}
+          aws-region: ap-south-1
+      - run: echo checking

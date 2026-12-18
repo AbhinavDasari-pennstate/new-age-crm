@@ -1,0 +1,30 @@
+name: Reset preview database
+
+# The shared preview Supabase project holds synthetic data only and is wiped every night.
+# This workflow can touch the preview project and nothing else: it reads only the preview environment's secrets.
+on:
+  schedule:
+    - cron: "30 20 * * *" # 02:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: preview
+    env:
+      PREVIEW_DATABASE_URL: ${{ secrets.PREVIEW_DATABASE_URL }}
+    steps:
+      - name: Skip when the preview project does not exist yet
+        if: env.PREVIEW_DATABASE_URL == ''
+        run: echo "::warning::PREVIEW_DATABASE_URL is empty. Nothing was reset."
+      - if: env.PREVIEW_DATABASE_URL != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: env.PREVIEW_DATABASE_URL != ''
+        uses: ./.github/actions/setup
+      - if: env.PREVIEW_DATABASE_URL != ''
+        name: Reset and reseed
+        run: pnpm exec supabase db reset --db-url "$PREVIEW_DATABASE_URL" --yes
