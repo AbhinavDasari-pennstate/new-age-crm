@@ -4,3 +4,5 @@ export { AuditChainBroken, MIN_RETENTION_DAYS, MemoryObjectLockStore, objectKey,
 export type { AuditSource, CommitArgs, LockMode, ObjectLockStore, S3Deps, ShipBatch, ShipOptions, ShipResult, ShippedObject, WireRow } from "./ship";
 export { postgrestDeniedSink, routePattern, withAccessDeniedAudit } from "./access-denied";
 export type { DeniedEvent, DeniedSink, WrapOptions } from "./access-denied";
+export { postgrestAuditSource } from "./source";
+export type { PostgrestSourceOptions } from "./source";

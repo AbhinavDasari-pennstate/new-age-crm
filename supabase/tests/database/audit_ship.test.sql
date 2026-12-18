@@ -3,7 +3,7 @@
 -- api.audit_ship_commit() records the object as an audit_shipped row. The upload and the retention lock are in
 -- packages/core/src/audit/ship.ts and infra/test/live/audit-ship.int.test.ts.
 begin;
-select plan(33);
+select plan(34);
 
 -- Call an api function as the service key. Nothing is undone. A failure returns 'error:<sqlstate>'.
 create function pg_temp.svc(p_role text, p_sql text) returns text
@@ -88,6 +88,7 @@ select is((pg_temp.svc('service_role', $$select api.audit_ship_batch()::text$$))
 select is((select detail ->> 'kind' from app.audit_log where action = 'alert' order by id desc limit 1), 'chain_broken', 'with an alert row');
 select is((select (detail ->> 'first_bad_id')::bigint from app.audit_log where action = 'alert' order by id desc limit 1), 2::bigint, 'naming the first bad row');
 select is((pg_temp.svc('service_role', $$select api.audit_ship_batch()::text$$))::jsonb ? 'rows', false, 'and no rows go out');
+select is((pg_temp.svc('service_role', $$select api.audit_ship_batch()::text$$))::jsonb -> 'firstBadId', '2'::jsonb, 'the answer names the bad row in the same camelCase the shipper reads');
 update app.audit_log set reason = null where id = 2;
 -- The attacker who recomputes the whole chain from row 3 on cannot match the shipped tip.
 create function pg_temp.rewrite_from(p_id bigint) returns void language plpgsql as $fn$

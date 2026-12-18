@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { GENESIS, auditHash, verifyChain, type ChainedRow } from "./hash";
-import type { ShipBatch, WireRow } from "./ship";
+import { AuditChainBroken, MemoryObjectLockStore, shipAudit, type ShipBatch, type WireRow } from "./ship";
 
 // fixtures/sql-batch.json is a real api.audit_ship_batch() answer (made by fixtures/make-sql-batch.sql), with non-ASCII text,
 // nulls, an array, a jsonb detail and rows by a user, the anonymous role and a service job. Its hashes were computed by PostgreSQL.
@@ -56,5 +56,19 @@ describe("a batch made by the database", () => {
       expect(res.ok, name).toBe(false);
       expect(res.firstBadId, name).toBe(5);
     }
+  });
+});
+
+describe("the answer a tampered chain gets from the database", () => {
+  const broken = JSON.parse(readFileSync(new URL("./fixtures/sql-batch-broken.json", import.meta.url), "utf8")) as ShipBatch;
+
+  it("is the shape shipAudit reads, and shipAudit refuses to ship on it", async () => {
+    expect(broken).toMatchObject({ ok: false, firstBadId: 4 });
+    const store = new MemoryObjectLockStore();
+    const source = { batch: async () => broken, commit: async () => { throw new Error("must not commit"); } };
+    const err = await shipAudit({ source, store, now: () => new Date("2026-12-19T01:00:00Z"), mode: "GOVERNANCE" }).then(() => null, (e: unknown) => e);
+    expect(err).toBeInstanceOf(AuditChainBroken);
+    expect(err).toMatchObject({ firstBadId: 4 });
+    expect(await store.latest()).toBeNull();
   });
 });

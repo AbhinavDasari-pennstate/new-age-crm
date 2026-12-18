@@ -252,7 +252,7 @@ begin
   select * into v_check from app.verify_audit_chain((v_last ->> 'to_id')::bigint, case when v_last is null then null else v_prev_hash end);
   if not v_check.ok then
     perform app.audit_event('alert', null, null, '{}', null, jsonb_build_object('kind', 'chain_broken', 'first_bad_id', v_check.first_bad_id, 'problem', v_check.problem));
-    return jsonb_build_object('ok', false, 'problem', v_check.problem, 'first_bad_id', v_check.first_bad_id);
+    return jsonb_build_object('ok', false, 'problem', v_check.problem, 'firstBadId', v_check.first_bad_id);
   end if;
 
   select coalesce(jsonb_agg(app.audit_row_json(a) order by a.id), '[]'::jsonb) into v_rows

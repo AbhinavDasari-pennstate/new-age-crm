@@ -18,4 +18,11 @@ delete from app.campuses where id = 'cccccccc-cccc-4ccc-8ccc-000000000001';
 \o sql-batch.json
 select app.audit_ship_batch()::text;
 \o
+-- The same log with row 4 edited after the fact: the answer a tampered chain gets.
+alter table app.audit_log disable trigger audit_log_no_change;
+update app.audit_log set reason = 'edited after the fact' where id = 4;
+alter table app.audit_log enable trigger audit_log_no_change;
+\o sql-batch-broken.json
+select app.audit_ship_batch()::text;
+\o
 rollback;
