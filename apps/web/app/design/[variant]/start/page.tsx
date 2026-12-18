@@ -32,7 +32,7 @@ export default async function PortalStart({ params }: { params: Promise<{ varian
         ))}
       </ol>
       <MarginRow columnClassName="pt-3.5">
-        <form>
+        <form method="post">
           <TelInput label={s.mobileLabel} placeholder={s.mobilePlaceholder} hint={s.mobileHint} name="mobile" required />
           <Button variant="primary" wide className="mt-3.5" type="submit">
             {s.send}

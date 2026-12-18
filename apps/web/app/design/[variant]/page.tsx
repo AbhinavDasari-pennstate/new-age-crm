@@ -219,7 +219,8 @@ export default async function Components({ params }: { params: Promise<{ variant
         <div lang={c.lang}>
           <MarginRow>
             <div className="max-w-[316px]">
-              <Figures items={c.myDay.brief} />
+              {/* Linked, so the e2e axe gate also covers the href branch. */}
+              <Figures items={c.myDay.brief.map((f) => ({ ...f, href: "#figures" }))} />
             </div>
           </MarginRow>
         </div>

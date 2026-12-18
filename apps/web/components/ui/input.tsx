@@ -62,6 +62,8 @@ export type TelInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "
 
 // Indian mobile number: a fixed +91 and ten digits. type=tel with inputmode=numeric opens the
 // number pad on Android and iOS, and autocomplete lets the phone offer its own number.
+// No maxLength or pattern: a pasted "+91 98765 43210" must reach the form handler whole,
+// which strips it to ten digits and reports errors through the error prop.
 export function TelInput({ label, hint, error, className, ...rest }: TelInputProps) {
   const id = useId();
   const hintId = `${id}-hint`;
@@ -78,8 +80,6 @@ export function TelInput({ label, hint, error, className, ...rest }: TelInputPro
           type="tel"
           inputMode="numeric"
           autoComplete="tel-national"
-          pattern="[6-9][0-9]{9}"
-          maxLength={10}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy(hintId, errorId, hint, error)}
           className="min-w-0 flex-1 bg-transparent px-3 outline-none"

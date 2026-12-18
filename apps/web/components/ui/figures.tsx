@@ -16,27 +16,24 @@ export type Figure = {
 export function Figures({ items }: { items: Figure[] }) {
   return (
     <dl>
-      {items.map((f, i) => {
-        const body = (
-          <>
-            <dd className={cn("order-first font-serif text-figure font-semibold", f.urgent && "text-hot")}>{f.value}</dd>
-            <dt>
-              {f.label}
-              {f.compare ? <span className="block text-note text-mut">{f.compare}</span> : null}
-            </dt>
-          </>
-        );
-        const row = "grid grid-cols-[70px_minmax(0,1fr)] items-baseline gap-2.5 border-t border-rule py-4";
-        return f.href ? (
-          <a key={i} href={f.href} className={cn(row, "hover:bg-tint")}>
-            {body}
-          </a>
-        ) : (
-          <div key={i} className={row}>
-            {body}
-          </div>
-        );
-      })}
+      {items.map((f, i) => (
+        // dt comes first in the DOM for valid dl markup; order-first puts the value on top visually.
+        <div key={i} className="grid grid-cols-[70px_minmax(0,1fr)] items-baseline gap-2.5 border-t border-rule py-4">
+          <dt>
+            {f.label}
+            {f.compare ? <span className="block text-note text-mut">{f.compare}</span> : null}
+          </dt>
+          <dd className={cn("order-first font-serif text-figure font-semibold", f.urgent && "text-hot")}>
+            {f.href ? (
+              <a href={f.href} className="block min-h-11 hover:underline">
+                {f.value}
+              </a>
+            ) : (
+              f.value
+            )}
+          </dd>
+        </div>
+      ))}
     </dl>
   );
 }

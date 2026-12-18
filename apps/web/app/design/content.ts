@@ -322,7 +322,7 @@ export function content(lang: Lang) {
         { label: t("Help", "मदद"), icon: "help" as const },
       ],
       date: { strong: t("18 Dec", "18 दिसं"), rest: "2026" },
-      title: t("Aarav's application", "आरव का आवेदन"),
+      title: t("Aarav’s application", "आरव का आवेदन"),
       sub: t("B.Tech CSE · 2027 · NA27 004182", "बी.टेक CSE · 2027 · NA27 004182"),
       greeting: t("Dear Aarav,", "प्रिय आरव,"),
       received: {
@@ -367,7 +367,7 @@ export function content(lang: Lang) {
         t("Your mobile number", "आपका मोबाइल नंबर"),
         t("Confirm you are an adult with DigiLocker", "DigiLocker से पुष्टि करें कि आप वयस्क हैं"),
         t("Read and give consent", "पढ़कर सहमति दें"),
-        t("Add your child's details", "अपने बच्चे का विवरण जोड़ें"),
+        t("Add your child’s details", "अपने बच्चे का विवरण जोड़ें"),
       ],
       mobileLabel: t("Your mobile number", "आपका मोबाइल नंबर"),
       mobilePlaceholder: t("10 digit number", "10 अंकों का नंबर"),
