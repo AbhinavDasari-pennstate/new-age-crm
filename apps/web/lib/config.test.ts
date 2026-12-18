@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseConfig, ConfigError, otpConfig, smsHookConfig } from "./config";
+import { baseConfig, ConfigError, cryptoConfig, otpConfig, smsHookConfig } from "./config";
 
 const BASE = { SUPABASE_URL: "https://x.supabase.test", SUPABASE_ANON_KEY: "anon", SESSION_SECRET: "s".repeat(32), APP_URL: "https://app.example/" };
 
@@ -26,5 +26,15 @@ describe("config", () => {
   it("falls back to one trusted hop when the setting is not a number", () => {
     expect(baseConfig({ ...BASE, TRUSTED_PROXY_HOPS: "two" }).trustedHops).toBe(1);
     expect(baseConfig({ ...BASE, TRUSTED_PROXY_HOPS: "0" }).trustedHops).toBe(0);
+  });
+  it("reads the contact encryption settings, and keeps the local root key out of staging and production", () => {
+    const C = { APP_ENV: "dev", COLLEGE_SLUG: "stjohns", BLIND_INDEX_KEY_WRAPPED: Buffer.alloc(60, 1).toString("base64"), LOCAL_KEY_ROOT: Buffer.alloc(32, 2).toString("base64") };
+    expect(cryptoConfig(C)).toMatchObject({ appEnv: "dev", college: "stjohns" });
+    expect(cryptoConfig(C).blindIndexKeyWrapped).toHaveLength(60);
+    expect(() => cryptoConfig({})).toThrow(/APP_ENV, COLLEGE_SLUG, BLIND_INDEX_KEY_WRAPPED/);
+    expect(() => cryptoConfig({ ...C, APP_ENV: "prod" })).toThrow(/dev and test only/);
+    expect(() => cryptoConfig({ ...C, APP_ENV: "qa" })).toThrow(/APP_ENV must be/);
+    expect(() => cryptoConfig({ ...C, COLLEGE_SLUG: "St Johns" })).toThrow(/COLLEGE_SLUG/);
+    expect(cryptoConfig({ ...C, APP_ENV: "staging", LOCAL_KEY_ROOT: "" }).localRoot).toBeUndefined();
   });
 });

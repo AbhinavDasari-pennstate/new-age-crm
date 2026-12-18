@@ -1,11 +1,12 @@
 import { sealSession, type SessionData } from "@newage/core/auth";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ENV, fakeFetch, tokenResponse } from "./lib/test-support";
+import { ENV, fakeFetch, jwt, tokenResponse } from "./lib/test-support";
 import { proxy } from "./proxy";
 
 const now = () => Math.floor(Date.now() / 1000);
-const session = (over: Partial<SessionData> = {}): SessionData => ({ kind: "staff", sub: "u1", accessToken: "AT", refreshToken: "RT", accessExp: now() + 3000, issuedAt: now() - 60, lastActive: now() - 10, ...over });
+const SSO = jwt({ aal: "aal2", exp: 9999999999, app_metadata: { provider: "google" } });
+const session = (over: Partial<SessionData> = {}): SessionData => ({ kind: "staff", sub: "u1", accessToken: over.kind === "applicant" ? "AT" : SSO, refreshToken: "RT", accessExp: now() + 3000, issuedAt: now() - 60, lastActive: now() - 10, ...over });
 const req = (path: string, s?: SessionData | string) => new NextRequest(`https://app.test${path}`, { headers: s ? { cookie: `na_session=${typeof s === "string" ? s : sealSession(s, ENV.SESSION_SECRET ?? "")}` } : {} });
 const cleared = (res: Response) => (res.headers.getSetCookie().find((c) => c.startsWith("na_session=")) ?? "").includes("Max-Age=0");
 
@@ -77,6 +78,22 @@ describe("the session guard", () => {
     const res = await proxy(req("/staff", session({ accessExp: now() + 5 })));
     expect(res.headers.get("location")).toBe("https://app.test/staff/sign-in?expired=refresh");
     expect(cleared(res)).toBe(true);
+  });
+
+  it("does not let a one-time-code sign-in open a staff page, even in a staff session (R1-M4 follow-up 15)", async () => {
+    const f = fakeFetch({ "/auth/v1/logout": { json: {} } });
+    vi.stubGlobal("fetch", f.fetch);
+    for (const provider of ["email", "phone", undefined]) {
+      const res = await proxy(req("/staff/leads", session({ accessToken: jwt({ aal: "aal2", exp: 9999999999, ...(provider ? { app_metadata: { provider } } : {}) }) })));
+      expect(res.headers.get("location"), String(provider)).toBe("https://app.test/staff/sign-in?error=sso_required");
+      expect(cleared(res)).toBe(true);
+    }
+    expect(f.calls.filter((c) => c.url.includes("/auth/v1/logout"))).toHaveLength(3);
+    // The college accounts in use do pass.
+    for (const provider of ["google", "azure"]) {
+      const ok = await proxy(req("/staff/leads", session({ accessToken: jwt({ aal: "aal2", exp: 9999999999, app_metadata: { provider } }) })));
+      expect(ok.headers.get("location"), provider).toBeNull();
+    }
   });
 
   it("lets the staff sign-in page open without a session, and says so plainly when sign-in is not configured", async () => {
