@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkDeployGuard, fetchStatuses, main, type GuardInput } from "./deploy-guard";
 
 const sha = "a".repeat(40);
@@ -56,6 +56,11 @@ const respond = (body: unknown, status = 200): typeof fetch => (async () => new 
 const env = { GITHUB_REF: "refs/heads/main", GITHUB_SHA: sha, GITHUB_REPOSITORY: "owner/repo", GH_TOKEN: "t", AWS_DEPLOY_ROLE_ARN: ok.awsDeployRoleArn };
 
 describe("main", () => {
+  // main prints its verdict; keep the test output free of FAIL lines that are expected here.
+  beforeEach(() => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+
   it("exits 0 when the API shows a PASS", async () => {
     expect(await main(env, respond([{ context: "master-reviewer", state: "success" }]))).toBe(0);
   });
