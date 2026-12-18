@@ -1,0 +1,170 @@
+import { Duration, RemovalPolicy } from "aws-cdk-lib";
+import * as cloudfront from "aws-cdk-lib/aws-cloudfront";
+import * as origins from "aws-cdk-lib/aws-cloudfront-origins";
+import * as acm from "aws-cdk-lib/aws-certificatemanager";
+import * as ec2 from "aws-cdk-lib/aws-ec2";
+import * as ecr from "aws-cdk-lib/aws-ecr";
+import * as ecs from "aws-cdk-lib/aws-ecs";
+import * as elbv2 from "aws-cdk-lib/aws-elasticloadbalancingv2";
+import * as logs from "aws-cdk-lib/aws-logs";
+import * as secretsmanager from "aws-cdk-lib/aws-secretsmanager";
+import { Construct } from "constructs";
+import { BEDROCK_INFERENCE_PROFILE_ID } from "./bedrock";
+import { REGION, resourcePrefix, type CollegeConfig, type Environment } from "./college-config";
+import type { CollegeMail } from "./mail";
+import type { CollegeStorage } from "./storage";
+import { createTaskRoles, DOCUMENTS_PREFIX, QUARANTINE_PREFIX } from "./task-roles";
+
+export const WEB_PORT = 3000;
+export const HEALTH_PATH = "/api/health";
+export const ORIGIN_VERIFY_HEADER = "x-origin-verify";
+/** CloudFront caches only these. Everything else, HTML and /api included, goes to the origin every time. */
+export const CACHED_PATHS = ["/_next/static/*", "/icons/*", "/images/*", "/fonts/*"] as const;
+export const LOG_RETENTION = logs.RetentionDays.ONE_YEAR; // 365 days
+export const APP_SECRET_KEYS = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "DATABASE_URL"] as const;
+export const appSecretName = (collegeId: string, env: Environment) => `newage/${collegeId}/${env}/app`;
+
+const SIZING: Record<Environment, { cpu: number; memory: number; webCount: number }> = {
+  preview: { cpu: 512, memory: 1024, webCount: 1 },
+  staging: { cpu: 1024, memory: 2048, webCount: 2 },
+  production: { cpu: 1024, memory: 2048, webCount: 2 },
+};
+
+export interface ServiceProps {
+  college: CollegeConfig;
+  environment: Environment;
+  account: string;
+  vpc: ec2.IVpc;
+  repository: ecr.IRepository;
+  imageTag: string;
+  originVerifySecret: string;
+  storage: CollegeStorage;
+  mail: CollegeMail;
+}
+
+/** One web service and one worker service from the same image, the ALB in front, CloudFront in front of that. */
+export class CollegeService extends Construct {
+  readonly distribution: cloudfront.Distribution;
+  readonly alb: elbv2.ApplicationLoadBalancer;
+
+  constructor(scope: Construct, id: string, props: ServiceProps) {
+    super(scope, id);
+    const { college, environment, account, vpc, storage, mail } = props;
+    const prefix = resourcePrefix(college.id, environment);
+    const sizing = SIZING[environment];
+
+    if (props.originVerifySecret.length < 32) {
+      throw new Error(`originVerifySecret for ${college.id} must be at least 32 characters (set it in the GitHub environment, never in the repo)`);
+    }
+
+    // The deploy workflow creates this secret and fills it from the GitHub environment before `cdk deploy`.
+    const appSecret = secretsmanager.Secret.fromSecretNameV2(this, "AppSecret", appSecretName(college.id, environment));
+    const roles = createTaskRoles(this, { account, storage, mail, appSecret });
+
+    const logGroup = (name: string) =>
+      new logs.LogGroup(this, `${name}Logs`, { logGroupName: `/newage/${prefix}/${name.toLowerCase()}`, retention: LOG_RETENTION, removalPolicy: RemovalPolicy.RETAIN });
+    const webLogs = logGroup("Web");
+    const workerLogs = logGroup("Worker");
+
+    const cluster = new ecs.Cluster(this, "Cluster", { vpc, clusterName: prefix });
+    const image = ecs.ContainerImage.fromEcrRepository(props.repository, props.imageTag);
+    const environmentVars = {
+      NODE_ENV: "production",
+      AWS_REGION: REGION,
+      NEWAGE_ENV: environment,
+      COLLEGE_ID: college.id,
+      PUBLIC_DOMAIN: college.domain,
+      DOCUMENTS_BUCKET: storage.documents.bucketName,
+      AUDIT_BUCKET: storage.audit.bucketName,
+      QUARANTINE_PREFIX,
+      DOCUMENTS_PREFIX,
+      KMS_KEY_ARN: storage.key.keyArn,
+      SES_CONFIGURATION_SET: mail.configurationSet.configurationSetName,
+      SES_FROM_DOMAIN: college.sesDomain,
+      BEDROCK_INFERENCE_PROFILE: BEDROCK_INFERENCE_PROFILE_ID,
+    };
+    const secrets = Object.fromEntries(APP_SECRET_KEYS.map((k) => [k, ecs.Secret.fromSecretsManager(appSecret, k)]));
+
+    const webTask = new ecs.FargateTaskDefinition(this, "WebTask", { cpu: sizing.cpu, memoryLimitMiB: sizing.memory, executionRole: roles.execution, taskRole: roles.web });
+    webTask.addContainer("web", {
+      image,
+      command: ["node", "apps/web/server.js"],
+      portMappings: [{ containerPort: WEB_PORT }],
+      environment: { ...environmentVars, PORT: String(WEB_PORT), HOSTNAME: "0.0.0.0" },
+      secrets,
+      logging: ecs.LogDrivers.awsLogs({ logGroup: webLogs, streamPrefix: "web" }),
+      readonlyRootFilesystem: false,
+    });
+
+    const workerTask = new ecs.FargateTaskDefinition(this, "WorkerTask", { cpu: 512, memoryLimitMiB: 1024, executionRole: roles.execution, taskRole: roles.worker });
+    workerTask.addContainer("worker", {
+      image,
+      command: ["node", "--import", "tsx", "apps/worker/src/index.ts"],
+      environment: environmentVars,
+      secrets,
+      logging: ecs.LogDrivers.awsLogs({ logGroup: workerLogs, streamPrefix: "worker" }),
+    });
+
+    const serviceDefaults = { cluster, assignPublicIp: false, vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS }, circuitBreaker: { rollback: true } };
+    const webService = new ecs.FargateService(this, "WebService", { ...serviceDefaults, taskDefinition: webTask, desiredCount: sizing.webCount, healthCheckGracePeriod: Duration.seconds(60) });
+    new ecs.FargateService(this, "WorkerService", { ...serviceDefaults, taskDefinition: workerTask, desiredCount: 1 });
+
+    // Only CloudFront, which sends the shared header, gets past the ALB's default 403.
+    this.alb = new elbv2.ApplicationLoadBalancer(this, "Alb", { vpc, internetFacing: true, vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC }, dropInvalidHeaderFields: true, deletionProtection: environment === "production" });
+    const listener = this.alb.addListener("Https", {
+      port: 443,
+      protocol: elbv2.ApplicationProtocol.HTTPS,
+      certificates: [elbv2.ListenerCertificate.fromArn(college.albCertificateArn)],
+      sslPolicy: elbv2.SslPolicy.RECOMMENDED_TLS,
+      defaultAction: elbv2.ListenerAction.fixedResponse(403, { contentType: "text/plain", messageBody: "Forbidden" }),
+    });
+    const targets = new elbv2.ApplicationTargetGroup(this, "WebTargets", {
+      vpc,
+      port: WEB_PORT,
+      protocol: elbv2.ApplicationProtocol.HTTP,
+      targetType: elbv2.TargetType.IP,
+      deregistrationDelay: Duration.seconds(30),
+      healthCheck: { path: HEALTH_PATH, healthyHttpCodes: "200" },
+    });
+    webService.attachToApplicationTargetGroup(targets);
+    listener.addAction("FromCloudFront", {
+      priority: 1,
+      conditions: [elbv2.ListenerCondition.httpHeader(ORIGIN_VERIFY_HEADER, [props.originVerifySecret])],
+      action: elbv2.ListenerAction.forward([targets]),
+    });
+
+    const origin = new origins.HttpOrigin(college.originDomain, {
+      protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
+      originSslProtocols: [cloudfront.OriginSslPolicy.TLS_V1_2],
+      customHeaders: { [ORIGIN_VERIFY_HEADER]: props.originVerifySecret },
+    });
+    const cachedBehavior: cloudfront.BehaviorOptions = {
+      origin,
+      viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+      allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD,
+      cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
+      compress: true,
+    };
+    const uncachedBehavior: cloudfront.BehaviorOptions = {
+      origin,
+      viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+      allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+      cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+      originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER,
+    };
+    this.distribution = new cloudfront.Distribution(this, "Cdn", {
+      comment: `${prefix} public front door`,
+      defaultBehavior: uncachedBehavior,
+      additionalBehaviors: {
+        "/api/*": uncachedBehavior,
+        ...Object.fromEntries(CACHED_PATHS.map((p) => [p, cachedBehavior])),
+      },
+      ...(college.cloudFrontCertificateArn
+        ? { domainNames: [college.domain], certificate: acm.Certificate.fromCertificateArn(this, "CdnCert", college.cloudFrontCertificateArn) }
+        : {}),
+      minimumProtocolVersion: cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
+      httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
+      priceClass: cloudfront.PriceClass.PRICE_CLASS_200,
+    });
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "id": "example",
+  "name": "Example College",
+  "domain": "apply.example-college.example",
+  "originDomain": "origin.example-college.example",
+  "albCertificateArn": "arn:aws:acm:ap-south-1:111111111111:certificate/00000000-0000-0000-0000-000000000000",
+  "sesDomain": "mail.example-college.example",
+  "deployTo": ["staging", "production"]
+}
