@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "synth": "tsx src/synth.ts"
+    "synth": "tsx src/synth.ts",
+    "check:account": "tsx src/live/cli.ts account",
+    "check:bedrock": "tsx src/live/cli.ts bedrock"
   },
   "dependencies": {
     "aws-cdk-lib": "^2.279.0",
