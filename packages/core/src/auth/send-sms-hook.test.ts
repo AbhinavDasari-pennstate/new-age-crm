@@ -8,7 +8,7 @@ import { OtpSmsSender } from "./sms-adapter";
 const SECRET_BYTES = Buffer.from("a-test-signing-secret-of-32-bytes!!");
 const SECRET = `v1,whsec_${SECRET_BYTES.toString("base64")}`;
 const NOW = 1_800_000_000;
-const body = JSON.stringify({ user: { id: "u1", phone: "919876543210" }, sms: { otp: "482913" } });
+const body = JSON.stringify({ user: { id: "u1", phone: "919876543210" }, sms: { otp: "482913", phone: "919876543210" } });
 const headers = (b: string, id = "msg_1", ts = NOW) => ({ "webhook-id": id, "webhook-timestamp": String(ts), "webhook-signature": signWebhook(SECRET, id, ts, b) });
 
 describe("Standard Webhooks signatures", () => {
@@ -86,7 +86,7 @@ describe("the Send SMS hook", () => {
   it("refuses a body that has no phone or code, and a number that is not Indian", async () => {
     const s = setup();
     await s.allow();
-    for (const b of [JSON.stringify({}), JSON.stringify({ user: { phone: "919876543210" } }), JSON.stringify({ user: { phone: "14155550100" }, sms: { otp: "482913" } }), "not json"]) {
+    for (const b of [JSON.stringify({}), JSON.stringify({ user: { phone: "919876543210" } }), JSON.stringify({ user: { phone: "919876543210", new_phone: "919812300002" }, sms: { otp: "482913" } }), JSON.stringify({ user: { phone: "14155550100" }, sms: { otp: "482913" } }), "not json"]) {
       expect(await s.call(b, headers(b))).toMatchObject({ status: 400 });
     }
     expect(s.gateway.attempts).toBe(0);

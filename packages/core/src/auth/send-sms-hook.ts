@@ -54,18 +54,18 @@ export async function handleSendSmsHook(input: {
   }
   const code = parsed.sms?.otp;
   if (typeof code !== "string" || !/^\d{4,8}$/.test(code)) return refuse(400, "Needs an Indian mobile number and a numeric code");
-  // The number being confirmed is sms.phone (for a phone change, the new number). user.phone is the account's current
-  // number and is only a fallback when Supabase Auth names no other. R1 has no phone-change flow, so a request whose two
-  // numbers differ is refused: sending to user.phone would let a phone account take over any number it does not own.
+  // The number being confirmed is sms.phone (for a phone change, the new number); Supabase Auth has sent it since
+  // auth PR 2160. It is required: user.phone is the account's current number and is never a destination. R1 has no
+  // phone-change flow, so a request whose two numbers differ is refused: sending to user.phone would let a phone
+  // account take over any number it does not own.
   const confirmed = parsed.sms?.phone;
   const account = parsed.user?.phone;
   const toNumber = (v: unknown): string | null | undefined => (v === undefined || v === null ? undefined : typeof v === "string" ? normalisePhone(v) : null);
   const smsPhone = toNumber(confirmed);
   const userPhone = account === "" ? undefined : toNumber(account);
-  if (smsPhone === null || userPhone === null) return refuse(400, "Needs an Indian mobile number and a numeric code");
-  if (smsPhone !== undefined && userPhone !== undefined && smsPhone !== userPhone) return refuse(400, "A phone number cannot be changed here");
-  const phone = smsPhone ?? userPhone;
-  if (!phone) return refuse(400, "Needs an Indian mobile number and a numeric code");
+  if (!smsPhone || userPhone === null) return refuse(400, "Needs an Indian mobile number and a numeric code");
+  if (userPhone !== undefined && smsPhone !== userPhone) return refuse(400, "A phone number cannot be changed here");
+  const phone = smsPhone;
 
   if (!(await input.gate.consume("sms", hashIdentifier(input.hashSecret, phone)))) return refuse(429, "No OTP request is waiting for this number");
   try {
