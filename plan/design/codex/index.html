@@ -9,7 +9,7 @@
 <style>
 *{box-sizing:border-box}
 body,h1,h2,h3,p{margin:0}
-body{--canvas:#e8e8e5;--chrome:#fafaf9;--fg:#202120;--muted:#626360;--edge:#0002;background:var(--canvas);color:var(--fg);font:14px 'Segoe UI',Arial,sans-serif}
+body{--canvas:#e8e8e5;--chrome:#fafaf9;--fg:#202120;--muted:#626360;--edge:#0002;background:var(--canvas);color:var(--fg);font:15px Hind,sans-serif}
 body.night{--canvas:#111211;--chrome:#202120;--fg:#fafafa;--muted:#b8bbb6;--edge:#fff3}
 button{cursor:pointer;border:0;background:none;color:inherit;font:inherit;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap}
 button:focus-visible{outline:3px solid #4085ff;outline-offset:2px}
@@ -23,10 +23,10 @@ svg{display:block;flex:none}
 .brand svg{width:1.48em}
 #bar{background:var(--chrome);border-bottom:1px solid var(--edge);padding:12px 2vw;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
 .pair{padding:4px;background:var(--canvas);border-radius:10px;gap:2px}
-.pair button,#views button{height:34px;padding:0 13px;border-radius:7px;font-size:13px;font-weight:600}
+.pair button,#views button{height:44px;min-width:44px;padding:0 13px;border-radius:7px;font-size:13px;font-weight:600}
 .pair button[aria-pressed=true],#views button[aria-pressed=true]{background:var(--chrome);box-shadow:0 1px 4px #0002;color:var(--fg)}
 .pair button[aria-pressed=false],#views{color:var(--muted)}
-#styles button{font:bold 13px Arial;letter-spacing:.055em;padding:0 20px}
+#styles button{font:700 14px Hind,sans-serif;letter-spacing:.055em;padding:0 20px}
 #styles button:first-child svg{color:#e93822}
 #styles button:last-child:before{content:"";background:#c5f451;box-shadow:0 0 0 1.5px #202421,0 2px #202421;border-radius:2px;width:12px;height:11px}
 #controls{justify-self:end}
@@ -34,7 +34,7 @@ svg{display:block;flex:none}
 #views{gap:2px;overflow:auto;scrollbar-width:none}
 #views button:hover{color:var(--fg)}
 #zoom{gap:6px}
-#zoom button{height:33px;min-width:34px;border:1px solid var(--edge);border-radius:7px}
+#zoom button{height:44px;min-width:44px;border:1px solid var(--edge);border-radius:7px}
 #zoom button:first-child{padding:0 11px;margin-right:6px;font-size:13px}
 #rail{display:flex;gap:48px;align-items:flex-start;overflow:auto;height:calc(100dvh - var(--top));padding:6px var(--pad) 20px;scrollbar-width:thin;scrollbar-color:var(--edge) transparent}
 .frame{position:relative;flex:none;box-shadow:0 10px 26px #0002,0 1px 3px #0002;border-radius:10px;overflow:hidden}
@@ -50,19 +50,47 @@ svg{display:block;flex:none}
 #tools{height:50px}
 #zoom button:first-child{font-size:0;gap:0;padding:0}
 #zoom .i{width:17px;height:17px}
-#controls .pair button{height:28px}
+#controls .pair button{padding:0 9px}
+#controls{gap:4px}
+#zoom{gap:3px}
+#bar .pair{padding:2px}
+#views button{flex:none}
 #rail{gap:22px}
+.handset{border-radius:0;box-shadow:none}
+#rail .handset{scroll-snap-align:center}
+#tools{gap:6px}
+
 }
 .screen{
 --bg:#fff9eb;--ink:#191815;--dim:#635e54;--soft:#f5ecd8;--line:#19181545;--red:#e93822;--accent:#bc2818;--lit:#ffdf58;--black:#191815;
-background:var(--bg);color:var(--ink);width:1440px;height:940px;position:relative;transform:scale(var(--scale));transform-origin:0 0;font:18px/1.38 Hind,'Nirmala UI','Segoe UI',Arial,sans-serif;isolation:isolate;overflow:hidden}
+background:var(--bg);color:var(--ink);width:1440px;height:940px;position:relative;transform:scale(var(--scale));transform-origin:0 0;font:18px/1.38 Hind,sans-serif;isolation:isolate;overflow:hidden}
 .night .loud{--bg:#191815;--ink:#fff9eb;--soft:#302c24;--line:#fff9eb59;--dim:#cac1ac;--accent:#ff7760;--red:#ff553d}
 .screen:lang(hi){letter-spacing:0}
+.screen:not(.phone) main,.board article{overflow-y:auto;scrollbar-width:none}
+.loud:not(.phone) main{height:848px;padding-inline:5px;margin-inline:53px}
+.loud.phone .poster h1{font-size:39px;line-height:1.02}
+.loud.phone .giant{max-width:48%}
+.loud .poster h1:lang(hi){letter-spacing:0}
+.loud.phone .poster h1:lang(hi){font-size:32px}
+.screen .poster h1:lang(hi) .dot{margin-left:-.1em}
+.phone .poster:has(.giant) h1{white-space:nowrap}
+.phone .poster h1:lang(hi) .dot,.parent .print:lang(hi) .dot{letter-spacing:0}
+.board .queue .sel:focus-visible{outline-offset:-3px}
+.phone .bank button:focus-visible,.phone .bottom button:focus-visible{outline-offset:-4px}
+.phone .poster:not(:has(.giant)) h1{font-size:34px}
+.loud.phone:lang(hi) .poster:not(:has(.giant)) h1{font-size:30px}
+.loud .poster:not(:has(.giant)){gap:36px}
+.loud.phone .poster:not(:has(.giant)){gap:10px}
+.loud.phone .poster:not(:has(.giant)) svg{max-width:120px}
+.loud .history strong:lang(hi){font-size:19px}
+.loud .note h2:lang(hi){line-height:1.24}
+.loud .poster .giant{font-variant-numeric:tabular-nums}
+.screen:lang(hi) :is(.fields,.history,.note){line-height:1.5}
 .screen button{font-weight:600}
 .screen small,.sub{display:block;font-size:16px;color:var(--dim);font-weight:500}
 .label,.screen th{font-size:14px;letter-spacing:.105em;font-weight:700;text-transform:uppercase}
 :lang(hi) :is(.label,th){letter-spacing:.01em}
-.screen h1,.screen h2,.screen h3,.loud .brand,.num{font-family:'Rozha One','Nirmala UI',Georgia,serif;font-weight:400;letter-spacing:-.038em;line-height:1}
+.screen h1,.screen h2,.screen h3,.loud .brand,.num{font-family:'Rozha One',serif;font-weight:400;letter-spacing:-.038em;line-height:1}
 .screen h2{font-size:36px}
 .screen h3{font-size:27px}
 .loud .brand{font-size:34px;gap:10px}
@@ -72,32 +100,32 @@ background:var(--bg);color:var(--ink);width:1440px;height:940px;position:relativ
 .loud>header{height:92px;padding:0 58px;border-bottom:2px solid;gap:38px}
 .mast{border-left:1px solid var(--line);padding-left:26px;line-height:1.23;font-weight:600}
 .loud nav{align-self:stretch;gap:35px;margin:auto auto auto 32px;height:100%}
-.loud nav button{font-size:19px;position:relative;gap:8px}
+.loud nav button{font-size:19px;position:relative;gap:8px;height:100%;min-height:40px}
 .loud nav button.sel{color:var(--accent)}
-.loud nav .sel:after{position:absolute;content:"";height:5px;width:100%;bottom:-30px;background:var(--red)}
+.loud nav .sel:after{position:absolute;content:"";height:5px;width:100%;bottom:0;background:var(--red)}
 .me{line-height:1.25}
 .me small{font-size:14px}
 .loud main{margin:0 58px}
 .dateline{height:71px}
 .burst{width:1.7em;height:1.7em;color:var(--red)}
-.poster{height:276px;overflow:hidden;display:flex;align-items:center;position:relative;border-block:3px solid}
-.giant{font-size:412px;letter-spacing:-.095em;color:var(--red);width:506px;flex:none;line-height:1;transform:translate(-22px,-8px);text-shadow:6px 6px var(--lit);white-space:nowrap}
+.poster{height:246px;overflow:hidden;display:flex;align-items:center;position:relative;border-block:3px solid}
+.giant{font-size:350px;letter-spacing:-.055em;color:var(--red);width:486px;flex:none;line-height:1;transform:translate(-10px,-5px);text-shadow:6px 6px var(--lit);white-space:nowrap}
 .night .giant{text-shadow:5px 5px #ffdf58}
-.poster h1,.print{font-size:100px;line-height:.86;text-shadow:3px 3px var(--lit)}
+.poster h1,.print{font-size:95px;line-height:.91;text-shadow:3px 3px var(--lit)}
 .night .print,.night .poster h1{text-shadow:3px 3px #a52b1b}
 .poster h1{position:relative;z-index:1}
 .poster h1:lang(hi){font-size:78px;line-height:1.15}
 .dot{color:var(--red)}
-.art{width:366px;height:auto;position:absolute;right:9px}
-.poster:has(.art):before{content:"";position:absolute;right:70px;top:32px;width:238px;height:218px;border-radius:50%;background:radial-gradient(circle,var(--ink) 1.15px,transparent 1.4px) 0 0/6px 6px;opacity:.32}
+.art{width:328px;height:auto;position:absolute;right:9px}
+.poster:has(.art):before{content:"";position:absolute;right:70px;top:15px;width:230px;height:212px;border-radius:50%;background:radial-gradient(circle,var(--ink) 1.15px,transparent 1.4px) 0 0/6px 6px;opacity:.32}
 .leadline:hover{background:var(--soft)}
 .listhead,.leadline{display:grid;grid-template-columns:170px 310px 245px 1fr 145px 54px;align-items:center}
 .listhead{height:51px;border-bottom:2px solid;color:var(--dim);border-color:var(--ink)}
-.leadline{height:95px;border-bottom:1px solid var(--line)}
+.leadline{height:101px;border-bottom:1px solid var(--line)}
 .leadline h3{font-size:29px}
 .leadline .reason{padding-right:32px;font-weight:500}
 .leadline .time{font-size:21px;font-weight:700}
-.go{justify-self:end;width:40px;height:44px}
+.go{justify-self:end;width:44px;height:44px}
 .loud .key,.loud .primary{padding:0 20px;min-height:50px;background:var(--bg);color:var(--ink);border:2px solid;border-radius:3px;box-shadow:3px 3px var(--ink);font-weight:700;font-size:18px}
 .loud .primary{background:var(--lit);color:var(--black);border-color:var(--black);box-shadow:3px 3px var(--black)}
 .night .loud .primary{box-shadow:3px 3px #b39122}
@@ -122,22 +150,21 @@ background:var(--bg);color:var(--ink);width:1440px;height:940px;position:relativ
 .note .label{gap:7px}
 .note .key{margin-top:22px}
 .wide{width:100%}
-.phone{width:390px;height:844px;font-size:17px}
+.phone{width:390px;height:844px;font-size:17px;display:flex;flex-direction:column}
 .phone button{min-width:52px;min-height:52px}
-.status{padding:0 26px;height:44px;font:600 15px 'Segoe UI',Arial,sans-serif}
-.status:after{content:"";position:absolute;left:50%;transform:translateX(-50%);width:103px;height:26px;background:#0b0c0b;border-radius:30px}
+.status{padding:0 24px;height:32px;font:600 14px Hind,sans-serif}
 .phone:after{content:"";position:absolute;bottom:9px;left:135px;width:120px;height:5px;border-radius:5px;background:currentColor}
 .phone>header{padding:0 21px;height:64px}
 .phone .brand{font-size:27px}
 .phone .avatar{width:38px;height:38px;font-size:15px}
-.phone main{margin:0 21px}
+.phone main{min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;flex:1;padding:0 4px 8px;margin:0 17px}
 .phone .dateline{height:50px;font-size:13px}
-.phone .poster{height:160px;border-width:2px}
-.phone .giant{width:176px;font-size:149px;transform:translate(-5px,-2px);text-shadow:3px 3px var(--lit)}
-.phone .poster h1{font-size:43px;line-height:.97;text-shadow:1.5px 1.5px var(--lit)}
-.phone .poster h1:lang(hi){font-size:34px;line-height:1.25}
+.phone .poster{height:132px;border-width:2px}
+.phone .giant{width:169px;font-size:137px;transform:translate(-5px,-2px);text-shadow:3px 3px var(--lit)}
+.phone .poster h1{text-shadow:1.5px 1.5px var(--lit)}
+.phone .poster h1:lang(hi){line-height:1.25}
 .night .phone .poster h1{text-shadow:2px 2px #9b2118}
-.mobileline{height:103px;border-bottom:1px solid var(--line);gap:5px}
+.mobileline{min-height:102px;padding:8px 0;border-bottom:1px solid var(--line);gap:5px}
 .mobileline h3{font-size:24px;margin-bottom:5px}
 .mobileline small{font-size:15px;margin-bottom:3px}
 .mobileline .primary{width:54px;padding:0;flex:none;min-height:54px}
@@ -147,21 +174,51 @@ background:var(--bg);color:var(--ink);width:1440px;height:940px;position:relativ
 .phone footer .i{width:23px;height:23px}
 .loud footer .sel{color:var(--accent)}
 .imprint{font-size:23px;line-height:1;font-weight:bold;letter-spacing:-.04em}
-.loud .imprint{font-family:'Rozha One','Nirmala UI',Georgia,serif;font-weight:400}
-.imprint small{font:600 12px/1.5 Hind,'Nirmala UI',Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase}
-.parent .print{font-size:62px;line-height:.93;margin-top:24px}
+.loud .imprint{font-family:'Rozha One',serif;font-weight:400}
+.imprint small{font:600 12px/1.5 Hind,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.parent .print{font-size:58px;line-height:.99;margin-top:20px}
 .parent .print:lang(hi){font-size:49px;line-height:1.2}
-.paper{height:241px;width:100%;margin:10px 0}
+.paper{height:218px;width:100%;margin:14px 0 18px}
+.loud.parent:not(.enrol) h3{border-top:2px solid;padding-top:16px}
+.loud.parent:not(.enrol) .dateline{border-bottom:2px solid}
+.loud .bottom small{margin-top:10px}
+.loud.parent .bottom button{justify-content:space-between;padding-inline:18px}
+.loud.parent .bottom button:after{content:"";width:16px;height:16px;background:var(--black);clip-path:polygon(0 0,100% 0,100% 100%,80% 100%,80% 35%,15% 100%,0 85%,65% 20%,0 20%)}
+.loud .history>.i{border:0;background:var(--soft);color:var(--accent);border-radius:2px}
+.loud .leadline:has(.live),.loud .mobileline:has(.live){background:var(--soft)}
+.loud .primary.live{background:var(--ink);color:var(--bg);box-shadow:3px 3px var(--red)}
+.loud .screenprint{background:repeating-linear-gradient(110deg,var(--red) 0 5px,transparent 5px 10px);height:12px;width:64px;margin-left:6px}
+.loud main>.dateline .row{flex:1}
+.loud .phoneprint{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600;color:var(--dim);margin-top:6px}
+.loud .phoneprint .meter{flex:1;margin:0}
+.loud .phoneprint b{color:var(--ink)}
 .parent p{line-height:1.48}
-.bottom{position:absolute;bottom:43px;left:21px;right:21px}
-.phone .bottom button{min-height:62px;font-size:19px}
+.phone :is(.status,header,footer){flex:none}
+.phone.parent main{display:flex;flex-direction:column;padding-bottom:38px}
+.phone.parent main>*{flex:none}
+.bottom{margin-top:auto;padding:22px 0 2px}
+.phone:not(.parent) main{margin-bottom:92px}
+.phone.board:has(.phonekeys) main{margin-bottom:198px}
+.phone.board main{margin-inline:13px}
+.phone.board .phonekeys{background:var(--bg);bottom:102px}
+.phone .bank button{white-space:normal;line-height:1.25}
+.phone.enrol .privacy{font-size:15px}
+.phone.enrol .bottom{padding-top:12px}
+.phone .bottom button{white-space:normal;min-height:62px;font-size:19px}
+.phone:lang(hi) :is(h1,h2,h3,.imprint){letter-spacing:0}
+.screen:lang(hi) h3{line-height:1.2}
+.phone.parent:lang(hi) .imprint{line-height:1.24}
+.phone.loud:lang(hi) .paper{height:193px}
+.phone.loud.enrol:lang(hi) .paper{height:108px}
+.phone.loud.enrol:lang(hi) .print{font-size:36px}
 .bottom small{text-align:center;margin-top:14px;font-size:15px}
-.enrol .paper{height:141px;margin:8px 0}
-.enrol .print{font-size:46px;line-height:1.04;margin-top:8px}
+.enrol .paper{height:121px;margin:8px 0}
+.enrol .print{font-size:43px;line-height:1.09;margin-top:8px}
 .enrol .print:lang(hi){line-height:1.23;font-size:39px}
 .loud.enrol p{font-size:16px;line-height:1.4}
-.numberbox{margin:9px 0 19px;border:2px solid var(--ink);font-size:21px;letter-spacing:.04em;padding:14px}
+.numberbox{margin:7px 0 12px;border:2px solid var(--ink);font-size:21px;letter-spacing:.04em;padding:0 11px}
 .numberbox b{padding-right:14px;border-right:1px solid var(--line)}
+.numberbox input{flex:1;min-width:0;height:48px;border:0;padding:0;background:transparent;color:inherit;font:inherit;letter-spacing:inherit}
 .privacy{display:flex;gap:12px;font-size:16px;color:var(--dim)}
 .privacy .i{margin-top:2px}
 
@@ -169,14 +226,14 @@ background:var(--bg);color:var(--ink);width:1440px;height:940px;position:relativ
 .board{--bg:#e4e8e5;--soft:#d6dbd7;--ink:#202421;--dim:#505952;--line:#20242136;--lit:#c5f451;--panel:#fff;--black:#202421;--accent:#ad360c;--orange:#f56532;--rim:#a0a8a1;--shine:#fff;--cap:#f6f8f6}
 .night .board{--bg:#202421;--soft:#191c1a;--ink:#fff;--dim:#c0c9c2;--line:#ffffff35;--panel:#2a302c;--accent:#ff9469;--rim:#131613;--shine:#ffffff40;--cap:#373e39}
 .board:not(.phone){display:flex}
-.board :is(h1,h2,h3){font-family:Hind,'Nirmala UI','Segoe UI',Arial,sans-serif;font-weight:600;line-height:1.16;letter-spacing:-.025em}
-.board .num{font-family:Teko,'Arial Narrow',Impact,sans-serif;font-weight:500;letter-spacing:0;line-height:.94}
-.board .brand{font:700 29px Hind,'Segoe UI',Arial,sans-serif;letter-spacing:-1.4px}
+.board :is(h1,h2,h3){font-family:Hind,sans-serif;font-weight:600;line-height:1.16;letter-spacing:-.025em}
+.board .num{font-family:Teko,sans-serif;font-weight:500;letter-spacing:0;line-height:.94}
+.board .brand{font:700 29px Hind,sans-serif;letter-spacing:-1.4px}
 .board .brand svg{color:#c5f451}
 .board aside{width:246px;display:flex;flex-direction:column;flex:none;background:#202421;color:white;padding:29px 19px 25px;border-right:1px solid #ffffff25}
 .board aside small,.graph small,.graph .sub{color:#c5cec7}
 .board aside .brand{margin-left:9px}
-.board aside .uni{margin:26px 5px 40px;border-block:1px solid #fff3;padding:18px 3px}
+.board aside .uni{margin:26px 5px 24px;border-block:1px solid #fff3;padding:18px 3px}
 .board nav{display:grid;gap:10px}
 .board nav button{height:56px;gap:14px;padding:0 15px;border-radius:7px;justify-content:flex-start}
 .board nav button:not(.sel){color:#e4e8e5}
@@ -189,7 +246,7 @@ background:var(--bg);color:var(--ink);width:1440px;height:940px;position:relativ
 .meter{height:12px;background:linear-gradient(90deg,var(--lit) var(--pct),#505851 var(--pct));mask:repeating-linear-gradient(to right,black 0 3.6%,transparent 3.6% 5%);margin:10px 0}
 .loud .meter{width:150px;background:linear-gradient(90deg,var(--red) var(--pct),var(--line) var(--pct))}
 .board article{flex:1;min-width:0;padding:0 34px}
-.board article>header{height:91px;border-bottom:1px solid var(--line);margin-bottom:27px}
+.board article>header{height:91px;border-bottom:1px solid var(--line);margin-bottom:20px}
 .board article>header h2{font-size:33px}
 .led{width:10px;height:10px;border-radius:100%;background:var(--orange);display:inline-block;box-shadow:inset 0 1px 2px #0003,0 0 0 3px #f5653222}
 .led.green{background:var(--lit);box-shadow:0 0 9px #c5f45177,0 0 0 2px #202421}
@@ -199,9 +256,9 @@ background:var(--bg);color:var(--ink);width:1440px;height:940px;position:relativ
 .graph .num,.signal{color:var(--lit)}
 .grille{width:74px;height:27px;background:radial-gradient(circle,#0a0c0a 2px,#ffffff40 2.5px,transparent 3px) 0 0/9px 9px}
 .dial{padding:20px;background:var(--soft);border:1px solid var(--line);border-radius:14px;box-shadow:inset 0 1px 2px #0001}
-.dial .graph{padding:25px 29px;box-shadow:inset 0 3px 8px #0005}
-.dial .graph h1{font-size:59px;margin:35px 0 5px}
-.dial .graph .num{font-size:37px;margin-top:18px}
+.dial .graph{padding:25px 29px;box-shadow:inset 0 3px 8px #0005;background:linear-gradient(130deg,#242b25,#191c1a);min-height:276px}
+.dial .graph h1{font-size:59px;margin:35px 0 5px;margin-top:26px}
+.dial .graph .num{margin-top:18px;font-size:42px;letter-spacing:.025em}
 .wave{height:51px;display:flex;align-items:center;gap:4px;transform:skewX(-8deg)}
 .wave i{display:block;background:var(--lit);width:4px;border-radius:1px}
 .brief{padding:0 25px;margin:16px 0}
@@ -211,7 +268,7 @@ background:var(--bg);color:var(--ink);width:1440px;height:940px;position:relativ
 .brief p{margin-top:8px}
 .keys{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:11px}
 .keys button{flex-direction:column;gap:6px;font-size:19px}
-.board .keys button{min-height:103px}
+.board .keys button{white-space:normal;gap:9px;min-height:96px}
 .keys .i{width:27px;height:27px}
 .queuehead{margin:3px 0 18px}
 .queuehead .num{font-size:74px}
@@ -220,82 +277,133 @@ background:var(--bg);color:var(--ink);width:1440px;height:940px;position:relativ
 .queue button{border-bottom:1px solid var(--line);padding:21px 0;width:100%;text-align:left;justify-content:flex-start;gap:15px;font-size:20px}
 .queue button:last-child{border:0}
 .queue button .num{font-size:27px;color:var(--dim)}
-.queue button.sel{background:var(--lit);color:#202421;margin:0 -18px;width:calc(100% + 36px);padding:21px 18px;border-radius:9px;border:1px solid #92b344}
+.queue button.sel{margin:0 -18px;width:calc(100% + 36px);padding-inline:18px;border-radius:9px}
 .queue .sel small,.queue button.sel .num{color:#404b37}
 .queue button .i{margin-left:auto}
 .inset{margin-top:21px}
 .board .sectiontitle{border-width:1px;font-size:24px}
-.board .columns{grid-template-columns:420px 1fr;gap:22px;padding-top:22px}
+.board .columns{grid-template-columns:420px 1fr;gap:22px;padding-top:16px}
 .board .history:last-child,.board .fields>div:last-child{border:none}
-.board .history{padding:12px 0}
+.board .history{padding:9px 0}
 .board .history p{font-size:17px;margin-top:4px}
-.board .note{padding:18px 22px;margin-bottom:16px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
-.board .note h2{font-size:25px;margin:10px 0}
-.board .graph .key{color:var(--ink)}
+.board .note{padding:14px 22px;margin-bottom:16px;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+.board .note h2{font-size:25px;margin:5px 0}
 .board .print{text-shadow:none}
-.board .leadtitle{padding:24px 27px}
-.board .leadtitle h1{font-size:52px;margin:12px 0 4px}
+.board .leadtitle{padding:18px 24px}
+.board .leadtitle h1{font-size:52px;margin:12px 0 4px;margin-top:8px}
 .board .leadtitle p{font-size:18px}
-.board .phone,.board.phone{background:var(--bg)}
 .board.phone>header{border-bottom:1px solid var(--line)}
-.board.phone main{margin:0 17px}
+
 .board.phone .brand{font-size:24px}
 .board.phone .brand svg{color:var(--ink)}
-.board.phone .graph{padding:19px}
-.board.phone .graph h1{font-size:37px;margin:18px 0 5px}
+.board.phone .graph{padding:16px}
+.board.phone .graph h1{margin:12px 0 3px;font-size:32px}
 .board.phone .graph .num{font-size:30px;margin-top:10px}
-.board.phone .brief{padding:0 15px;margin:11px 0}
+.board.phone .brief{padding:0 15px;margin:11px 0;min-height:144px}
 .board.phone .brief>div{padding:10px 0}
-.board.phone .brief p{font-size:16px;margin:5px 0 0}
+.board.phone .brief p{font-size:16px;margin:5px 0 0;line-height:1.35}
 .board.phone .label{font-size:13px}
 .compact{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 .board .compact button{flex-direction:column;align-items:flex-start;gap:3px;padding:8px 10px;font-size:16px}
 .compact small{font-size:13px}
 .board .phonekeys{position:absolute;bottom:104px;left:16px;right:16px;gap:7px;grid-template-columns:repeat(3,1fr)}
-.board .phonekeys button{min-height:85px;font-size:16px;padding:0}
+.board .phonekeys button{min-height:85px;font-size:16px;padding:0;white-space:normal;line-height:1.25}
 .board footer{border-top:1px solid var(--line);padding:0 12px 15px;gap:4px}
 .board footer button{min-height:56px}
 .board footer .sel{padding:0;min-height:56px}
-.board.phone.parent .graph{margin:18px 0}
+.board.phone.parent .graph{margin:14px 0 16px}
 .board.phone.parent h1{font-size:30px}
 .board .bank{display:grid;gap:12px}
-.board .bank button{min-height:90px;text-align:left;justify-content:start;font-size:21px;gap:15px}
+.board .bank button{text-align:left;justify-content:start;font-size:21px;gap:15px;min-height:84px}
 .bank .i{width:26px;height:26px}
 .bank .i:last-child{margin-left:auto;width:19px}
 .bank small{font-size:15px}
 .bank .primary small{color:#384424}
 .receipt{padding:15px;margin-top:20px}
-.board .receipt button{margin-top:14px;min-height:53px}
-.board.phone .bottom{left:17px;right:17px}
+.board .receipt button{min-height:53px;margin-top:10px}
+
 .board .numberbox{background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:inset 0 2px 4px #0001}
 .board.enrol .module{padding:19px}
 .board.enrol .graph{padding:25px 19px}
 .board.enrol .graph h1{margin-top:27px;font-size:36px}
 .board.enrol .graph p{margin-top:14px;color:#e4e8e5}
+/* Keep the bezel and the queue stable as the selected line changes. */
+.chassis,.queuefoot,.deferred{display:flex;align-items:center;gap:12px;color:var(--dim)}
+.chassis{padding:0 6px 14px}
+.slots{margin-left:auto;width:108px;height:10px;background:repeating-linear-gradient(105deg,var(--rim) 0 3px,transparent 3px 7px)}
+.queuefoot,.deferred{margin-top:14px;font-size:16px}
+.queuefoot b,.deferred button{margin-left:auto;color:var(--ink)}
+.deferred button{min-width:48px;min-height:44px;text-decoration:underline}
+.board .nextup{padding:16px 20px}
+.board .nextup .label{margin-bottom:6px;color:var(--dim)}
+.board .queue button{position:relative;min-height:86px;padding-block:14px;gap:11px;font-size:19px}
+.board .graph .spread:has(.num){min-height:55px}
+.board .graph .spread:has(.num) .num{margin-top:10px}
+.board.phone .graph .spread:has(.num){min-height:38px}
+.board.phone .wave{height:36px;transform:scaleY(.7);gap:2px}
+.board.phone .deferred{margin:0 0 6px;font-size:15px}
+.loud.phone .screenprint{display:none}
+.loud.phone main>.dateline .row{flex:none}
+.loud.phone .dateline{gap:6px}
+.loud.phone .dateline .row{gap:6px}
+.loud.phone:lang(hi) .dateline{font-size:12px}
+.loud.phone .num.giant{letter-spacing:-.04em}
+.board .brief{min-height:198px;border-radius:8px}
+.board .dial .graph:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 3px,#fff 3px 4px);opacity:.025;pointer-events:none}
+.board .queue button.sel{background:var(--soft);color:var(--ink);border:1px solid var(--rim);border-left:6px solid #86b520;padding-left:12px}
+.board .queue button.sel small{color:var(--dim)}
+.board .queue button.sel .num{background:var(--lit);color:var(--black)}
+.board .queue .num{display:grid;place-items:center;min-width:34px;height:40px;padding-top:5px;border-radius:5px;background:var(--bg)}
+.board .queue small{font-size:15px}
+.board .dial{padding:16px 20px 24px;align-self:start}
+.board .keys button .i{width:26px;height:26px}
+.board .keys button:active{translate:0 3px}
+.board .brief>div{padding-block:19px}
+.board.phone .wave i{width:2px}
+.board.phone .keys button{font-size:15px;gap:6px;min-height:84px}
+.board.phone .compact button{font-size:15px;white-space:normal;line-height:1.25}
+.board.phone .graph small{font-size:15px}
+.board.phone.parent .progress{display:flex;align-items:center;gap:5px;margin-top:15px;font-size:14px}
+.progress i{flex:1;height:6px;background:var(--lit);border-radius:1px}
+.progress i:nth-child(2){background:#616b63}
+.progress span{margin-left:7px;color:#e4e8e5}
+.board .receipt{border-radius:6px;padding:14px 16px}
+.receipt .label{border-bottom:2px dashed var(--line);padding-bottom:11px}
+.punch{margin-left:auto;width:68px;height:16px;background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 5px,transparent 5px 7px,currentColor 7px 11px,transparent 11px 14px)}
+.board .receipt h3{font-size:29px}
+.board.phone .bottom{padding-inline:1px}
+.board .leadtitle .key{color:var(--ink)}
+.board .columns .module{padding:18px 22px}
+.board .fields>div{min-height:48px}
+.board .inset{margin-top:16px}
 /* Allocation ledger */
 .matrixhead{height:110px}
 .matrixhead h1{font-size:76px}
 .matrix{display:grid;grid-template-columns:1fr 285px;gap:44px;border-top:3px solid}
-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;text-align:right}
-.screen th{height:53px;font-size:14px;letter-spacing:.045em;color:var(--dim);border-bottom:2px solid var(--ink)}
+table{border-collapse:collapse;width:100%;text-align:left}
+.screen th{height:53px;padding:0;text-align:left;font-size:14px;letter-spacing:.045em;color:var(--dim);border-bottom:2px solid var(--ink)}
 td{height:30px;padding:0;border-bottom:1px solid var(--line)}
-td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){text-align:left}
+.matrix .numeric,.matrix th.capacity{text-align:right;font-variant-numeric:tabular-nums}
 td[rowspan]{vertical-align:top;padding-top:14px;width:198px}
-td:last-child{font-weight:700}
+td:last-child,.board td:nth-last-child(2){font-weight:700}
+.screen .matrix tbody tr:hover td:not([rowspan]){background:var(--soft)}
+.screen .matrix td.hot{font-weight:700}
+.screen .matrix tbody tr.start td{border-top-color:var(--ink)}
+.board:has(.matrix) .matrixhead{margin-bottom:10px}
+.screen:has(.matrix) td[rowspan]{padding-left:8px}
 tr.start td,tfoot td{border-top:2px solid}
 tfoot td{height:50px;font-weight:700}
 .scarcity{padding-top:20px}
 .scarcity .num{font-size:128px;line-height:1.1}
 .scarcity .rule{border-top:3px solid;margin-top:26px;padding-top:24px}
-.scarcity .flag{padding:20px 0;border-bottom:1px solid var(--line)}
+.scarcity .flag{padding:12px 0;border-bottom:1px solid var(--line)}
 .flag .num{font-size:56px}
 .board .matrix{display:block;border:none;padding:0 21px}
-.board .matrixhead{height:108px;gap:12px;display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:16px}
-.board .matrixhead>div{align-self:stretch}
+.board .matrixhead{height:100px;gap:12px;display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:16px}
 .board .matrixhead>div{padding:14px 20px}
 .board .matrixhead .num{font-size:48px;display:block;margin-top:4px}
 .board th{height:44px}
-.board td{height:29px;font-size:17px}
+.board td{height:28px;font-size:17px}
 .board tr.start td,.board th{border-color:var(--line)}
 .board td[rowspan]{width:170px}
 .board td h3{font-size:22px}
@@ -319,7 +427,7 @@ tfoot td{height:50px;font-weight:700}
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id);
-let board=false,hi=false,dark=false,actual=false,index=0,selected=0,calling=-1,cleared=new Set();
+let board=false,hi=false,dark=false,actual=false,index=0,selected=0,calling=-1,draft=-1,cleared=new Set(),snoozed=new Set();
 const t=(en,hindi)=>hi?hindi:en;
 const paths={
  call:'M5 3h3l2 5-2.5 2a14 14 0 0 0 6.5 6.5l2-2.5 5 2v3c0 2-2 3-4 2.5C9 20 4 15 2.5 7 2 5 3 3 5 3Z',
@@ -387,16 +495,16 @@ function documentArt(secure){
 }
 function people(){
  return [
- ['Aarav Sharma','Jaipur','B.Tech CSE','10:00','+91 98XXX XX123',t('Explain the fee split to his mother','माँ को फ़ीस की किस्तें समझाएँ'),t('Kavita asked if the annual fee of ₹1,85,000 can be paid in two instalments.','कविता जानना चाहती हैं कि क्या ₹1,85,000 की सालाना फ़ीस दो किस्तों में दे सकते हैं।')],
+ ['Aarav Sharma','Jaipur','B.Tech CSE','10:00','+91 98XXX XX123',t('Discuss instalments with his mother','माँ से फ़ीस की किस्तों पर बात करें'),t('Kavita asked if the annual fee of ₹1,85,000 can be paid in two instalments.','कविता जानना चाहती हैं कि क्या ₹1,85,000 की सालाना फ़ीस दो किस्तों में दे सकते हैं।')],
  ['Isha Kulkarni','Nashik','BBA','10:10','+91 97XXX XX482',t('Confirm Saturday’s campus visit','शनिवार के कैंपस दौरे की पुष्टि करें'),t('Isha and her father will arrive by train. They prefer the afternoon tour.','ईशा और उनके पिता ट्रेन से आएँगे। वे दोपहर में कैंपस देखना चाहते हैं।')],
  ['Kabir Khan','Lucknow','B.Tech ECE','10:20','+91 88XXX XX275',t('Share hostel options','हॉस्टल के विकल्प बताएँ'),t('Kabir wants a twin room close to the engineering block.','कबीर को इंजीनियरिंग विभाग के पास दो लोगों वाला कमरा चाहिए।')],
  ['Ananya Rao','Bengaluru','B.Com','10:30','+91 91XXX XX693',t('Check scholarship eligibility','छात्रवृत्ति की पात्रता जाँचें'),t('Her family asked about merit scholarships for commerce students.','परिवार ने कॉमर्स के छात्रों की मेरिट छात्रवृत्ति के बारे में पूछा।')]
  ];
 }
-const pending=()=>people().map((_,i)=>i).filter(i=>!cleared.has(i));
+const pending=()=>people().map((_,i)=>i).filter(i=>!cleared.has(i)&&!snoozed.has(i));
 const brand=()=>`<div class="brand">${mark}New Age</div>`;
-const me=()=>`<div class="row me"><span class="avatar">MN</span><div>Meera Nair<small>${t('Counsellor','काउंसलर')}</small></div></div>`;
-const uni=()=>`Horizon University<small>${t('Pune','पुणे')}</small>`;
+const me=()=>`<div class="row me"><span class="avatar">MN</span><div>${t('Meera Nair','मीरा नायर')}<small>${t('Counsellor','काउंसलर')}</small></div></div>`;
+const uni=()=>`${t('Horizon University','होराइज़न यूनिवर्सिटी')}<small>${t('Pune','पुणे')}</small>`;
 const date=()=>t('Friday, 18 Dec','शुक्रवार, 18 दिस॰');
 const time=()=>date()+' &nbsp; / &nbsp; 10:40 am';
 const day=()=>t('My Day','मेरा दिन');
@@ -411,54 +519,63 @@ function desktop(n,content){
  if(!board)return `<header>${brand()}<div class="mast">${uni()}</div>${menu}${me()}</header><main>${content}</main>`;
  return `<aside>${brand()}<div class="uni">${uni()}</div>${menu}
  <div class="shift"><div class="spread label">${t('Calls today','आज के कॉल')}<span>${12+cleared.size} / 20</span></div>${meter()}<small>${date()}</small></div>${me()}</aside>
- <article><header><h2>${[day(),lead(),seats()][n]}</h2><div class="row">${n===2?`<div class="legend"><b>${t('Allocated','आवंटित')}</b><b>${t('Held','आरक्षित')}</b><b>${t('Available','उपलब्ध')}</b></div> &nbsp; `:`<span class="led green"></span>${t('Online','ऑनलाइन')} &nbsp; `}${time()}</div></header>${content}</article>`;
+ <article><header><h2>${[day(),lead(),seats()][n]}</h2><div class="row">${n===2?`<div class="legend"><b>${t('Allocated','आवंटित')}</b><b>${t('Held','होल्ड पर')}</b><b>${t('Available','उपलब्ध')}</b></div> &nbsp; `:`<span class="led green"></span>${t('Online','ऑनलाइन')} &nbsp; `}${time()}</div></header>${content}</article>`;
 }
-const dateline=(name,right=time())=>`<div class="dateline spread label"><span class="row">${spark}${name}</span><span>${right}</span></div>`;
-const status=()=>`<div class="spread status">10:40<svg width="66" height="15" viewBox="0 0 66 15" fill="currentColor"><path d="M0 13V9h3v4zm5 0V7h3v6zm5 0V4h3v9zm5 0V1h3v12zM22 5q8-8 17 0l-2 2q-6-6-13 0zm3 3q5-5 11 0l-2 2q-3-3-7 0zm3 3q3-3 5 0l-2.5 3Z"/><rect x="43" y="2" width="20" height="11" rx="3" fill="none" stroke="currentColor"/><rect x="45" y="4" width="16" height="7" rx="1"/><path d="M65 6v4" stroke="currentColor"/></svg></div>`;
+const dateline=(name,right=time())=>`<div class="dateline spread label"><span class="row">${spark}${name}<i class="screenprint"></i></span><span>${right}</span></div>`;
+const status=()=>`<div class="spread status" aria-hidden="true">10:40<svg width="48" height="16" viewBox="0 0 48 16" fill="currentColor"><path d="M0 5Q9-2 18 5L9 15ZM19 15L32 2V15ZM39 3H41V1H45V3H47V15H39Z"/></svg></div>`;
 const phoneTop=()=>status()+`<header>${brand()}<span class="avatar">MN</span></header>`;
 const mobileNav=()=>`<footer>${nav(0,true)}</footer>`;
-const call=i=>btn(calling===i?'check':'call',calling===i?t('Done','पूर्ण'):t('Call','कॉल'),'primary','call'+i);
+const call=i=>btn(calling===i?'check':'call',calling===i?t('Done','पूर्ण'):t('Call','कॉल'),calling===i?'primary live':'primary','call'+i);
 function poster(mobile){
  const n=pending().length;
- return `<div class="poster">${n?`<div class="num giant">${pad(n)}</div>`:sunshine().replace('class="art"','style="width:'+(mobile?155:460)+'px"') }
- <h1>${n?t('Overdue<br>calls','लंबित<br>कॉल'):t('All caught<br>up','सभी कॉल<br>पूरे')}<span class="dot">.</span></h1>${mobile||!n?'':telephone()}</div>`;
+ return `<div class="poster">${n?`<div class="num giant">${pad(n)}</div>`:sunshine().replace('class="art"','style="width:'+(mobile?130:330)+'px"') }
+ <h1>${n?t('Overdue<br>calls','लंबित<br>कॉल'):t('All caught<br>up','सभी कॉल<br>पूरे')}<span class="dot">${t('.','।')}</span></h1>${mobile||!n?'':telephone()}</div>`;
 }
 function loudDay(mobile){
  const rows=pending().map(i=>{
- const [name,city,program,due,,reason]=people()[i];
- return mobile?`<div class="spread mobileline"><div><small><b class="hot">${due} am</b> &nbsp; / &nbsp; ${program}</small><h3>${name}</h3><span>${reason}</span></div>${btn(calling===i?'check':'call','','primary','call'+i,calling===i?t('Done','पूर्ण'):t('Call ','कॉल ')+name)}</div>`:
+ const [name,city,program,due,tel,task]=people()[i];
+ const reason=calling===i?t('Calling ','कॉल जारी है ')+(i?tel:'+91 99XXX XX204'):task;
+ return mobile?`<div class="spread mobileline"><div><small><b class="hot">${due} am</b> &nbsp; / &nbsp; ${program}</small><h3>${name}</h3><span>${reason}</span></div>${btn(calling===i?'check':'call','',calling===i?'primary live':'primary','call'+i,calling===i?t('Done','पूर्ण'):t('Call ','कॉल ')+name)}</div>`:
  `<div class="leadline"><div class="time hot">${due} am</div><div><h3>${name}</h3><small>${city}</small></div><div>${program}</div><div class="reason">${reason}</div>${call(i)}${btn('up','','go','show'+i,lead())}</div>`;
  }).join('');
  const reset=btn('clock',t('Reset queue','सूची रीसेट करें'),'key','reset');
- if(mobile)return phoneTop()+`<main>${dateline(day(),date())}${poster(true)}${rows||'<div class="inset">'+reset+'</div>'}</main>${mobileNav()}`;
+ if(mobile)return phoneTop()+`<main>${dateline(day(),date())}${poster(true)}${rows||'<div class="inset">'+reset+'</div>'}<div class="phoneprint">${t("Calls today","आज के कॉल")} <b>${12+cleared.size} / 20</b>${meter()}</div></main>${mobileNav()}`;
  return desktop(0,dateline(day())+poster(false)+`<div class="label listhead"><span>${t('Due at','समय')}</span><span>${t('Applicant','आवेदक')}</span><span>${t('Programme','कोर्स')}</span><span>${t('Reason to call','कॉल का कारण')}</span></div>${rows}
  <footer><span>${t('Up next','अगला कॉल')} &nbsp; / &nbsp; 11:00 am &nbsp; · &nbsp; Diya Patil</span>${rows?`<span class="row">${t('Calls today','आज के कॉल')} &nbsp; ${12+cleared.size} / 20 ${meter()}</span>`:reset}</footer>`);
 }
 const wave=()=>`<div class="wave" aria-hidden="true">${[6,12,22,10,30,44,22,14,34,49,27,17,28,40,24,14,20,9,16,26,13,8,5].map(h=>`<i style="height:${h}px"></i>`).join('')}</div>`;
 function keys(i,mobile=false){
  const outcomes=[['check',t('Connected','बात हुई')],['close',t('No answer','जवाब नहीं')],['clock',t('Call back','फिर कॉल')]];
- const actions=[['call',t('Call','कॉल')],['msg',t('Message','संदेश')],['clock',t('Snooze','टालें')]];
- return `<div class="keys ${mobile?'phonekeys':''}">${(calling===i?outcomes:actions).map(([k,s],j)=>btn(k,s,j?'key':'primary',calling===i||j===2?'done'+i:j===0?'call'+i:'')).join('')}</div>`;
+ const actions=[['call',t('Call','कॉल')],['msg',draft===i?t('Close draft','ड्राफ़्ट बंद करें'):t('Message','संदेश')],['clock',t('Snooze 15 min','15 मिनट टालें')]];
+ return `<div class="keys ${mobile?'phonekeys':''}">${(calling===i?outcomes:actions).map(([k,s],j)=>btn(k,s,j?'key':'primary',calling===i?'done'+i:j===2?'snooze'+i:j===0?'call'+i:'draft'+i)).join('')}</div>`;
 }
 function switchDay(mobile){
  const ids=pending(),i=ids.includes(selected)?selected:ids[0];
+ const deferred=snoozed.size?`<div class="deferred">${icon('clock')} ${t('Snoozed until 10:55 am','10:55 am तक टाले गए')} · ${snoozed.size} ${btn('',t('Undo','वापस'),'','undo')}</div>`:'';
  if(!ids.length){
- const clear=`<div class="graph inset"><h2>${t('All caught up','सभी कॉल पूरे')}</h2><br>${btn('clock',t('Reset queue','सूची रीसेट करें'),'primary','reset')}</div>`;
+ const clear=deferred+`<div class="graph inset"><h2>${snoozed.size?t("No calls due now","अभी कोई कॉल नहीं"):t("All caught up","सभी कॉल पूरे")}</h2><br>${btn('clock',t('Reset queue','सूची रीसेट करें'),'primary','reset')}</div>`;
  return mobile?phoneTop()+'<main>'+clear+'</main>'+mobileNav():desktop(0,clear);
  }
  const [name,city,prog,due,tel,reason,prev]=people()[i];
  const next=ids.filter(j=>j!==i);
  const display=`<div class="graph"><div class="spread label"><span class="row"><span class="led ${calling===i?'green':''}"></span>${calling===i?t('Call in progress','कॉल जारी है'):t('Overdue','लंबित')+' &nbsp; / &nbsp; '+due+' am'}</span><div class="grille"></div></div>
- <h1>${name}</h1><div class="sub">${prog} &nbsp; / &nbsp; 2027 &nbsp; / &nbsp; ${city}</div><div class="spread"><span class="num">${i===0?'+91 99XXX XX204':tel}</span>${mobile?'':wave()}</div>${i===0?`<small>${t('Kavita Sharma · Mother','कविता शर्मा · माँ')}</small>`:''}</div>`;
- const brief=`<div class="brief module"><div><div class="row label hot">${icon('clock')}${t('Callback reason','कॉल का कारण')}</div>${mobile?`<p><b>${reason}</b></p>`:`<h3>${reason}</h3>`}</div>
+ <h1>${name}</h1><div class="sub">${prog} &nbsp; / &nbsp; 2027 &nbsp; / &nbsp; ${city}</div><div class="spread"><span class="num">${i===0?'+91 99XXX XX204':tel}</span>${calling===i?wave():''}</div>${i===0?`<small>${t('Kavita Sharma · Mother','कविता शर्मा · माँ')}</small>`:''}</div>`;
+ const reply=[
+ t('Kavita, can we talk about paying the ₹1,85,000 tuition in instalments?', 'कविता जी, क्या हम ₹1,85,000 की फ़ीस की किस्तों पर बात कर सकते हैं?'),
+ t('Isha, would Saturday afternoon work for your campus visit?', 'ईशा, क्या आप शनिवार दोपहर कैंपस आ सकेंगी?'),
+ t('Kabir, shall I share the twin room options near the engineering block?', 'कबीर, क्या मैं इंजीनियरिंग विभाग के पास के कमरों की जानकारी भेजूँ?'),
+ t('Ananya, can we discuss the merit scholarship for B.Com?', 'अनन्या, क्या हम बी.कॉम की मेरिट छात्रवृत्ति पर बात कर सकते हैं?')
+ ][i];
+ const brief=draft===i?`<div class="brief module"><div><div class="label row">${icon('msg')}${t('Message draft','संदेश का ड्राफ़्ट')}</div><p>${reply}</p></div></div>`:`<div class="brief module"><div><div class="row label hot">${icon('clock')}${t('Callback reason','कॉल का कारण')}</div>${mobile?`<p><b>${reason}</b></p>`:`<h3>${reason}</h3>`}</div>
  <div><div class="spread label"><span>${t('Last conversation','पिछली बातचीत')}</span><span>${t('17 Dec','17 दिस॰')}</span></div><p>${prev}</p></div></div>`;
- if(mobile)return phoneTop()+`<main><div class="spread dateline label">${day()}<span>${pad(ids.length)} &nbsp; ${overdue()}</span></div>${display}${brief}
+ if(mobile)return phoneTop()+`<main><div class="spread dateline label">${day()}<span>${pad(ids.length)} &nbsp; ${overdue()}</span></div>${display}${brief}${deferred}
  <div class="compact">${next.slice(0,2).map(j=>btn('',`<small>${t('Next','अगला')} &nbsp; ${people()[j][3]} am</small>${people()[j][0]}`,'key','pick'+j)).join('')}</div>${keys(i,true)}</main>${mobileNav()}`;
- return desktop(0,`<div class="console"><div class="dial">${display}${brief}${keys(i)}</div><div>
+ return desktop(0,`<div class="console"><div class="dial"><div class="chassis label"><span>${t('Line','लाइन')} ${pad(ids.indexOf(i)+1)} / ${pad(ids.length)}</span><span class="slots"></span></div>${display}${brief}${keys(i)}</div><div>
  <div class="spread queuehead"><h3 class="row"><span class="led"></span>${overdue()}</h3><span class="num">${pad(ids.length)}</span></div>
- <div class="module queue">${[i,...next].map((j,pos)=>btn('',`<span class="num">${pad(pos+1)}</span><span>${people()[j][0]}<small>${people()[j][3]} am &nbsp; / &nbsp; ${people()[j][2]}</small></span>${icon('next')}`,pos?'':'sel','pick'+j)).join('')}</div>
- <div class="module inset"><div class="label">${t('Later today','इसके बाद')}</div><br><strong>Diya Patil</strong><small>11:00 am &nbsp; / &nbsp; BBA</small></div>
- ${btn('up',lead(),'wide key inset','show'+i)}</div></div>`);
+ <div class="module queue">${ids.map((j,pos)=>btn('',`<span class="num">${pad(pos+1)}</span><span>${people()[j][0]}<small>${people()[j][3]} am &nbsp; / &nbsp; ${people()[j][2]}</small></span>${icon('next')}`,j===i?'sel':'','pick'+j)).join('')}</div>
+ ${deferred}<div class="module inset nextup"><div class="label">${t('Later today','इसके बाद')}</div><strong>Diya Patil</strong><small>11:00 am &nbsp; / &nbsp; BBA</small></div>
+ ${btn('up',lead(),'wide key inset','show'+i)}
+ <div class="queuefoot">${icon('clock')}${t('Oldest call','सबसे पुराना कॉल')} <b>${40-ids[0]*10} ${t('min late','मिनट देर')}</b></div></div></div>`);
 }
 
 function record(){
@@ -474,7 +591,7 @@ function record(){
  ['money',t('Application fee paid','आवेदन शुल्क जमा हुआ'),'16 Dec · 2:15 pm',t('₹1,000 received via UPI. Receipt sent to parent.','UPI से ₹1,000 मिले। रसीद अभिभावक को भेजी गई।')],
  ['shield',t('Parent verified','अभिभावक सत्यापित'),'16 Dec · 2:02 pm',t('Parent started the application and gave consent.','अभिभावक ने सहमति दी और आवेदन शुरू किया।')]];
  const heading=`<div class="leadtitle spread ${board?'graph':''}"><div><div class="label ${board?'signal':'hot'}">HU / 27 / 043${i+1} &nbsp; · &nbsp; ${t('Application in progress','आवेदन जारी है')}</div><h1 class="print">${name}</h1><p>${i?prog:'B.Tech Computer Science'} &nbsp; / &nbsp; ${t('2027 intake','प्रवेश 2027')} &nbsp; / &nbsp; ${city}</p></div>
- <div class="row">${btn('msg',t('Message','संदेश'),'key')}${call(i)}</div></div>`;
+ <div class="row">${btn('msg',t('Message','संदेश'),'key',board&&pending().includes(i)?'compose'+i:'')}${call(i)}</div></div>`;
  const fields=`<section class="${board?'module':''}"><h2 class="sectiontitle">${t('Applicant details','आवेदक का विवरण')}</h2><div class="fields">${facts.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div></section>`;
  const history=`<section class="${board?'module':''}"><h2 class="sectiontitle">${t('Activity','गतिविधि')}</h2>${events.map(([k,title,when,desc])=>`<div class="history">${icon(k)}<div><strong>${title}</strong><small>${when} &nbsp; / &nbsp; Meera Nair</small><p>${desc}</p></div></div>`).join('')}</section>`;
  const note=`<div class="note"><div class="row label">${icon('clock')}${t('Callback','कॉल का समय')} &nbsp; / &nbsp; ${due} am</div><h2>${reason}</h2><p>${facts[5][1]} &nbsp; · &nbsp; ${facts[6][1]}</p></div>`;
@@ -489,24 +606,24 @@ function parent(){
  const title=t('Class 10 marksheet','कक्षा 10 की अंकतालिका');
  const upload=t('Upload marksheet','अंकतालिका अपलोड करें');
  if(!board)return imprint()+`<main><div class="dateline label spread">${applicant}<span>${t('Application 0431','आवेदन 0431')}</span></div>
- <h1 class="print">${t('Just one<br>task left','बस एक काम<br>बाकी है')}<span class="dot">.</span></h1>
+ <h1 class="print">${t('Just one<br>task left','बस एक काम<br>बाकी है')}<span class="dot">${t('.','।')}</span></h1>
  ${documentArt(false)}
- <h3>${title}</h3><p style="margin-top:10px">${t('Kavita, please upload a clear photo or PDF to complete Aarav’s application.','कविता जी, आरव का आवेदन पूरा करने के लिए एक साफ़ फ़ोटो या PDF अपलोड करें।')}</p>
+ <h3>${title}</h3><p style="margin-top:10px">${t('Kavita, upload a clear copy to finish Aarav’s B.Tech CSE application.','कविता जी, आरव का बी.टेक CSE आवेदन पूरा करने के लिए साफ़ कॉपी अपलोड करें।')}</p>
  <div class="bottom">${btn('upload',upload,'primary wide')}<small>${t('JPG, PNG or PDF · Up to 5 MB','JPG, PNG या PDF · अधिकतम 5 MB')}</small></div></main>`;
  const controls=[['doc',t('Application','आवेदन'),t('Details complete','विवरण पूरा है')],['upload',t('Documents','दस्तावेज़'),title+' · '+t('Upload','अपलोड करें')],['money',t('Fees','फ़ीस'),t('Application fee paid','आवेदन शुल्क जमा हुआ')]];
- return imprint()+`<main><div class="graph"><div class="spread label signal">${t('Application 0431','आवेदन 0431')}<div class="grille"></div></div><h1>${applicant}</h1><small>${course}</small></div>
+ return imprint()+`<main><div class="graph"><div class="spread label signal">${t('Application 0431','आवेदन 0431')}<div class="grille"></div></div><h1>${applicant}</h1><small>${course}</small><div class="progress"><i></i><i></i><i></i><span>${t("2 of 3 complete","3 में से 2 पूरे")}</span></div></div>
  <div class="bank">${controls.map(([k,v,s],j)=>btn(k,`<span>${v}<small>${s}</small></span>${icon(j===1?'next':'check')}`,j===1?'primary':'key')).join('')}</div>
- <div class="receipt module"><div class="label row">${icon('check')}${t('Payment complete','भुगतान पूरा हुआ')}</div>
+ <div class="receipt module"><div class="label row">${icon('check')}${t('Fee receipt','फ़ीस रसीद')}<span class="punch"></span></div>
  <div class="spread" style="margin-top:8px"><h3>₹1,000</h3><small>${t('16 Dec 2026','16 दिस॰ 2026')} · UPI</small></div>
  ${btn('down',t('Download receipt','रसीद डाउनलोड करें'),'key wide')}</div></main>`;
 }
 function enquiry(){
  const title=t('Start your<br>child’s profile','अपने बच्चे की<br>प्रोफ़ाइल बनाएँ');
  const intro=t('For a child under 18, a parent or guardian must verify their mobile number first.','18 साल से कम उम्र के बच्चे के लिए पहले माता, पिता या अभिभावक को अपना मोबाइल नंबर सत्यापित करना होगा।');
- const form=`<div class="${board?'module':''}"><b>${t('Parent’s mobile number','अभिभावक का मोबाइल नंबर')}</b><div class="row numberbox"><b>+91</b>99XXX XX204</div>
+ const form=`<div class="${board?'module':''}"><label><b>${t('Parent’s mobile number','अभिभावक का मोबाइल नंबर')}</b><span class="row numberbox"><b>+91</b><input type="tel" inputmode="numeric" autocomplete="tel"></span></label>
  <div class="privacy">${icon('lock')}<span>${t('We won’t save any information about your child until you’re verified.','आपका सत्यापन पूरा होने तक हम आपके बच्चे की कोई जानकारी सेव नहीं करेंगे।')}</span></div></div>`;
  const step=t('01 / 03 &nbsp; Parent verification','01 / 03 &nbsp; अभिभावक का सत्यापन');
- return imprint()+`<main>${board?`<div class="graph"><div class="spread label signal">${step}${icon('shield')}</div><h1>${title}</h1><p>${intro}</p></div>`:`<div class="dateline label">${step}</div><h1 class="print">${title}<span class="dot">.</span></h1>${documentArt(true)}<p style="margin-bottom:20px">${intro}</p>`}${form}
+ return imprint()+`<main>${board?`<div class="graph"><div class="spread label signal">${step}${icon('shield')}</div><h1>${title}</h1><p>${intro}</p></div>`:`<div class="dateline label">${step}</div><h1 class="print">${title}<span class="dot">${t('.','।')}</span></h1>${documentArt(true)}<p style="margin-bottom:20px">${intro}</p>`}${form}
  <div class="bottom">${btn('msg',t('Send verification code','सत्यापन कोड भेजें'),'wide primary')}<small>${t('You’ll receive a 6-digit code by SMS.','SMS से 6 अंकों का कोड मिलेगा।')}</small></div></main>`;
 }
 // Each row contains sanctioned, held and allocated counts.
@@ -518,19 +635,20 @@ const capacity=[
 ];
 function matrix(){
  const categories=['Gen','EWS','OBC-NCL','SC','ST'];
- const measures=[t('Sanctioned','स्वीकृत'),t('Held','आरक्षित'),t('Allocated','आवंटित'),t('Available','उपलब्ध')];
+ const measures=[t('Sanctioned','स्वीकृत'),t('Held','होल्ड पर'),t('Allocated','आवंटित'),t('Available','उपलब्ध')];
  const sums=[0,0,0,0];
- const cells=counts=>counts.map((v,m)=>`<td class="${m===3&&v<=2?'hot':''}">${v}</td>`).join('')+(board?`<td><span class="segments" style="--a:${100*counts[2]/counts[0]}%;--h:${100*(1-counts[3]/counts[0])}%"></span></td>`:'');
+ const cells=counts=>counts.map((v,m)=>`<td class="numeric${m===3&&v<=2?' hot':''}">${v}</td>`).join('')+(board?`<td><span aria-hidden="true" class="segments" style="--a:${100*counts[2]/counts[0]}%;--h:${100*(1-counts[3]/counts[0])}%"></span></td>`:'');
  const rows=capacity.map(([program,groups])=>groups.map(([s,h,a],j)=>{
  const data=[s,h,a,s-h-a];
  data.forEach((x,k)=>sums[k]+=x);
  return `<tr class="${j===0?'start':''}">${j===0?`<td rowspan="5"><h3>${program}</h3><small>${groups.reduce((sum,g)=>sum+g[0],0)} ${t('seats','सीटें')}</small></td>`:''}<td>${categories[j]}</td>${cells(data)}</tr>`;
  }).join('')).join('');
- const table=`<table><thead><tr>${[t('Programme','कोर्स'),t('Category','श्रेणी'),...measures,...board?[t('Capacity','क्षमता')]:[]].map(s=>'<th>'+s+'</th>').join('')}</tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="2">${t('All programmes','सभी कोर्स')}</td>${cells(sums)}</tr></tfoot></table>`;
+ const table=`<table><thead><tr><th>${t('Programme','कोर्स')}</th><th>${t('Category','श्रेणी')}</th>${measures.map(s=>`<th class="numeric">${s}</th>`).join('')}${board?`<th class="capacity">${t('Capacity','क्षमता')}</th>`:''}</tr></thead><tbody>${rows}</tbody><tfoot><tr><td colspan="2">${t('All programmes','सभी कोर्स')}</td>${cells(sums)}</tr></tfoot></table>`;
  const summary=board?`<div class="matrixhead">${measures.map((s,j)=>`<div class="${j===3?'graph':'module'}"><span class="label">${s}</span><span class="num">${sums[j]}</span></div>`).join('')}</div>`:
- `<div class="matrixhead spread"><h1 class="print">${seats()}<span class="dot">.</span></h1><b>${time()}</b></div>`;
+ `<div class="matrixhead spread"><h1 class="print">${seats()}<span class="dot">${t('.','।')}</span></h1><b>${time()}</b></div>`;
+ const shortages=capacity[0][1].map(([s,h,a],j)=>[categories[j],s-h-a]).filter(([,n])=>n<=2).sort((a,b)=>a[1]-b[1]);
  const margin=`<div class="scarcity"><div class="label">${t('Total available','कुल उपलब्ध')}</div><div class="num hot">${sums[3]}</div><h3>${t('of','/')} ${sums[0]} ${t('seats','सीटें')}</h3>
- <div class="rule row">${spark}<h3>${t('Last seats','अंतिम सीटें')}</h3></div>${['EWS','OBC-NCL','Gen'].map((s,j)=>`<div class="spread flag"><b>B.Tech CSE<small>${s}</small></b><span class="num hot">${j===2?'02':'01'}</span></div>`).join('')}</div>`;
+ <div class="rule row">${spark}<h3>${t('CSE · Last seats','CSE · अंतिम सीटें')}</h3></div>${shortages.map(([category,count])=>`<div class="spread flag"><b>${category}</b><span class="num hot">${pad(count)}</span></div>`).join('')}</div>`;
  return desktop(2,summary+`<div class="matrix ${board?'module':''}">${table}${board?'':margin}</div>`);
 }
 
@@ -567,15 +685,15 @@ function layout(){
  document.body.style.setProperty('--top',top+'px');
  const w=rail.clientWidth,h=rail.clientHeight-39;
  const d=actual?1:Math.min(1,(w-36)/1440,Math.max(.55,h/940));
- const p=actual?1:Math.min(1,Math.max(.88,h/844));
- rail.style.setProperty('--pad',Math.max(16,(w-1440*d)/2)+'px');
+ const p=actual?1:w<=460?Math.min(1,w/390):Math.min(1,Math.max(.9,h/844));
+ rail.style.setProperty('--pad',Math.max(0,(w-1440*d)/2)+'px');
  frames.forEach((f,i)=>{
  const phone=f.classList.contains('handset'),s=phone?p:d;
  f.style.width=s*(phone?390:1440)+'px';
  f.style.height=s*(phone?844:940)+'px';
  f.style.setProperty('--scale',s);
  });
- positions=frames.map(f=>f.offsetLeft-Math.max(12,(w-f.offsetWidth)/2));
+ positions=frames.map(f=>f.offsetLeft-Math.max(0,(w-f.offsetWidth)/2));
  jump(index,false);
 }
 function jump(n,motion=true){
@@ -596,23 +714,36 @@ document.addEventListener('click',e=>{
  if(!b)return;
  const [,action,v]=b.dataset.action.match(/^([a-z]+)(\d*)$/);
  const i=Number(v);
+ const scroll=rail.scrollTop,inside=b.closest('.screen'),body=inside?.querySelector('main');
+ const offset=body?.scrollTop||0;
  if(action==='jump')return jump(i);
  if(action==='next'||action==='prev')return jump((index+(action==='next'?1:5))%6);
+ if(action==='compose'){index=0;selected=i;draft=i;calling=-1}
+ if(action==='draft'){draft=draft===i?-1:i;selected=i}
+ else if(['loud','board','call','done','pick','snooze','reset','undo'].includes(action))draft=-1;
  if(action==='show'){selected=i;index=1}
- if(action==='loud'||action==='board'){board=action==='board';calling=-1;cleared.clear();selected=0}
+ if(action==='loud'||action==='board'){board=action==='board';calling=-1;cleared.clear();snoozed.clear();selected=0}
  if(action==='light'||action==='dark')dark=action==='dark';
  if(action==='en'||action==='hi')hi=action==='hi';
  if(action==='zoom')actual=!actual;
- if(action==='reset'){cleared.clear();calling=-1;selected=0}
+ if(action==='reset'){cleared.clear();snoozed.clear();calling=-1;selected=0}
+ if(action==='undo'){selected=[...snoozed].pop();snoozed.delete(selected);calling=-1}
  if(action==='pick'){selected=i;calling=-1}
+ if(action==='snooze'){snoozed.add(i);selected=pending()[0]??0;calling=-1}
  if(action==='done'||action==='call'){
- if(calling===i||action==='done'){cleared.add(i);calling=-1;selected=pending()[0]??0}
- else calling=i;
+ if(calling===i||action==='done'){snoozed.delete(i);cleared.add(i);calling=-1;selected=pending()[0]??0}
+ else {calling=i;selected=i}
  }
  controls();screens();layout();
+ if(inside&&action!=='show'&&action!=='compose'){
+   rail.scrollTop=scroll;
+   const main=frames[index].querySelector('main');
+   if(main&&action!=='pick')main.scrollTop=offset;
+ }
 });
 window.addEventListener('resize',layout);
 document.addEventListener('keydown',e=>{
+ if(e.target.matches('input'))return;
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();jump(index+(e.key==='ArrowRight'?1:-1))}
 });
 controls();screens();layout();

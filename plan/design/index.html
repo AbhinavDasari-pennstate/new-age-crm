@@ -292,11 +292,11 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
 .ill .tx{font:700 8.5px var(--f);fill:var(--il1);letter-spacing:.03em}
 
 /* ---------- Direction 4: The Margin ---------- */
-.d4{--f:'Noto Sans Devanagari','Mukta',system-ui,sans-serif;--fh:'Noto Serif Devanagari',Georgia,serif;--r:4px;--mw:132px}
+.d4{--f:'Noto Sans Devanagari','Mukta',sans-serif;--fh:'Noto Serif Devanagari',serif;--r:4px;--mw:132px}
 .d4.lt{--bg:#FCFBF8;--paper:#FFFFFF;--paper2:#F5E5E9;--line:#E7DFE1;--line2:#C6B8BD;--rule:#EFE9EA;--edge:#8E7C84;--ink:#242329;--mut:#5F5761;--pri:#702846;--priInk:#FFFFFF;--tint:#F5E5E9;--tintInk:#702846;--ok:#246B58;--warn:#84490A;--hot:#9E2B25;--mar:#702846;--marInk:#FCFBF8;--marMut:#EDCFDA;--navbg:#FCFBF8;--navink:#3A3740;--navmut:#5F5761;--navhi:#702846;--navline:#E7DFE1;--navon:#F5E5E9;--navonink:#702846;--topbg:transparent}
 .d4.dk{--bg:#17161A;--paper:#2C2931;--paper2:#352C39;--line:#3B3640;--line2:#6D6373;--rule:#302C35;--edge:#877D8D;--ink:#F1EDEA;--mut:#B6ADB7;--pri:#EDB3CA;--priInk:#3A1024;--tint:#4A2236;--tintInk:#F7D9E4;--ok:#7CCBB3;--warn:#E9B872;--hot:#F2A08F;--mar:#5F2039;--marInk:#FCF3F6;--marMut:#E4BECC;--navbg:#1B1A1F;--navink:#D8D2D6;--navmut:#A9A0AA;--navhi:#F1EDEA;--navline:#2C2931;--navon:#4A2236;--navonink:#F7D9E4;--topbg:transparent}
 .d4.desk{grid-template-columns:208px minmax(0,1fr)}
-.d4.ph{--mw:68px}
+.d4.ph{--mw:74px}
 .d4 .main,.d4.ph{background:linear-gradient(90deg,var(--mar) 0,var(--mar) var(--mw),var(--bg) var(--mw))}
 .d4 .top{display:grid;grid-template-columns:var(--mw) minmax(0,1fr);align-items:center;padding:0;border-bottom:0;background:transparent;gap:0}
 .d4 .body,.d4.ph .scr{padding:0}
@@ -304,37 +304,40 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
 .d4 .r.tp{align-items:start}
 .d4 .m{padding:0 14px 0 10px;text-align:right;color:var(--marMut);font-size:12.5px;line-height:1.35;min-width:0}
 .d4 .m b{display:block;color:var(--marInk);font-weight:600}
-.d4.ph .m{padding:0 8px 0 4px}
+.d4.ph .m{padding:0 8px 0 4px;padding-right:9px}
 .d4 .c{padding:0 28px 0 24px;min-width:0}
-.d4.ph .c{padding:0 16px 0 12px}
-.d4 .h1{font:600 30px/1.25 var(--fh);letter-spacing:0}
+.d4.ph .c{padding:0 16px 0 12px;padding-left:16px}
+.d4 .h1{font:600 36px/1.25 var(--fh);letter-spacing:-.025em}
 .d4 .sf{font:400 16px/1.5 var(--fh);color:var(--mut);margin:2px 0 4px!important}
 .d4 .nm{font:600 17px/1.3 var(--fh)}
 .d4 .imp{font:600 15px/1.2 var(--fh)}
-.d4 .gh h2{font:600 15px/1.3 var(--fh);color:var(--pri);padding:14px 0 6px}
-.d4 .gh h2 span{font:500 13px var(--f);color:var(--mut);margin-left:4px}
-.d4 .gh .m{padding-top:8px}
-.d4 .q .in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;min-height:43px;border-top:1px solid var(--rule)}
-.d4 .q .ln{font-size:14.5px}
-.d4 .q .pl{font-size:12.5px;color:var(--mut);text-align:right}
-.d4 .q.open{align-items:start}
-.d4 .q.open .m{padding-top:6px}
-.d4 .ex{border-left:2px solid var(--pri);padding:0 0 0 14px;margin:0 0 12px;color:var(--mut);font-size:13.5px}
-.d4 .ex .bt{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;color:var(--ink)}
-.d4.ph .q .in{display:block;padding:9px 0;min-height:0}
-.d4.ph .q .pl{display:none}
-.d4.ph .q.open .m{padding-top:11px}
+.d4 .gh h2{font:600 18px/1.3 var(--fh);color:var(--pri);padding:14px 0 7px}
+.d4 .gh h2 span{font:500 13px var(--f);margin-left:4px;color:var(--pri)}
+.d4 .q .in{display:grid;align-items:center;min-height:46px;border-top:1px solid var(--line)}
+.d4 .q .entry{width:100%;background:none;border:0;border-top:1px solid var(--line);padding:0;text-align:left;grid-template-columns:200px 1fr 20px;gap:12px}
+.d4 .entry:hover,.d4 .entry[aria-expanded=true] .nm{color:var(--pri)}
+.d4 .entry[aria-expanded=true] svg{transform:rotate(90deg)}
+.d4 .entry[aria-expanded=false]+.ex{display:none}
+.d4 .q:has([aria-expanded=true]){align-items:start;background:linear-gradient(90deg,#ffffff16 var(--mw),var(--paper2) var(--mw))}
+.d4 .q:has([aria-expanded=true]) .m{padding-top:9px}
+.d4 .q .pl{color:var(--pri);font-weight:600;margin-bottom:4px}
+.d4 .ex{padding:0 0 14px 212px;line-height:1.5}
+.d4 .ex .bt{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.d4.ph .q .entry{grid-template-columns:1fr 20px;gap:3px 6px;padding:12px 0}
+.d4.ph .entry svg{grid-area:1/2/3/3}
+.d4.ph .q .ln{grid-column:1;color:var(--mut)}
+.d4.ph .ex{padding-left:0}
 .d4.ph .ex .bt{display:grid;grid-template-columns:1fr 1fr}
-.d4.ph .ex .btn{padding:0 8px}
+.d4.ph .ex .btn{padding:0 6px;font-size:14px}
 .d4 .dcols{display:grid;grid-template-columns:minmax(0,1fr) 316px}
 .d4 .dcols.w2{grid-template-columns:minmax(0,1fr) 388px}
-.d4 .aside{padding:6px 28px 0 6px;min-width:0}
-.d4 .aside h3{font:600 15px/1.3 var(--fh);color:var(--pri);padding:14px 0 4px}
-.d4 .bf{display:grid;grid-template-columns:70px minmax(0,1fr);gap:10px;align-items:baseline;padding:9px 0;border-top:1px solid var(--rule)}
-.d4 .bf b{font-size:22px;font-weight:600;line-height:1.2}
+.d4 .aside{padding:0 28px 0 6px;min-width:0}
+.d4 .aside h3{font:600 19px/1.3 var(--fh);color:var(--pri);padding:6px 0 12px}
+.d4 .bf{display:grid;grid-template-columns:70px minmax(0,1fr);gap:10px;align-items:baseline;border-top:1px solid var(--rule);padding:16px 0}
+.d4 .bf b{font:600 22px/1.25 var(--fh)}
 .d4 .bf.hot b{color:var(--hot)}
 .d4 .bf span{display:block;font-size:12.5px;color:var(--mut)}
-.d4 .aside .lnk{display:block;padding:4px 0}
+.d4 .aside .lnk{padding:4px 0;display:flex;align-items:center;border-top:1px solid var(--line);color:var(--pri)}
 .d4 .pth{display:grid;grid-template-columns:repeat(11,1fr);gap:6px;margin:16px 0 6px}
 .d4 .pc{border-top:3px solid var(--line2);padding-top:6px;font-size:12.5px;line-height:1.3;color:var(--mut)}
 .d4 .pc b{display:block;font-weight:500}
@@ -353,14 +356,54 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
 .d4 .lt4 .m{padding-top:6px}
 .d4 .lt4 .in b{font-weight:600}
 .d4 .stick{flex:none;padding:10px 16px;background:var(--paper);border-top:1px solid var(--line)}
-.d4.ph .h1{font-size:26px}
-.d4 .sr .in{min-height:46px;border-top:1px solid var(--rule)}
+.d4.ph .h1{font-size:27px}
+.d4 .sr .in{border-top:1px solid var(--rule);min-height:56px}
 .d4 .sr .nm{font-size:15px}
 .d4 .sr .m{color:var(--marInk)}
 .d4 .sr.tot .in{border-top:2px solid var(--ink);font-weight:600}
 
+
+/* The time column stays continuous through the register and the letter. */
+:is(.d4,.d5) :is(.btn,.ib,.ni,.srch,.lnk,.pn h3 a){min-height:44px;min-width:44px}
+:is(.d4,.d5) :is(.lnk,.pn h3 a){display:inline-flex;align-items:center}
+:is(.d4,.d5) .pn h3{align-items:center}
+:is(.d4,.d5) .ngl{display:none}
+:is(.d4,.d5) .brand{font-size:23px;padding-bottom:32px}
+:is(.d4,.d5) .phead .brand{padding:0;font-size:17px}
+:is(.d4,.d5) :is(.scr,.body){overflow:auto;scrollbar-width:none}
+:is(.d4,.d5) .side .pn{padding:5px 0 9px}
+:is(.d4,.d5) .side .pn h3{margin:0}
+:is(.d4,.d5) .side .pn:has(a) h3{margin-top:-4px}
+:is(.d4,.d5) .sgr:not(.sgh):hover{background:var(--tint)}
+:is(.d4,.d5) .sgr:not(.sgh) .sgc.full{box-shadow:inset 0 -2px currentColor}
+:is(.d4,.d5) .sgr>.sgc:nth-child(7){border-left:1px solid var(--line2);border-radius:0;font-weight:600}
+.d4 .main .body{padding-top:12px}
+.d4 .gh h2 .later{float:right;font-weight:400;color:var(--mut)}
+.d4.desk .ex .pl{display:inline;margin-right:8px}
+.d4.desk .ex p{display:inline}
+.d4 .q .entry:focus-visible{outline-offset:-2px}
+.d4 .q .entry[aria-expanded=true] .nm{font-weight:700}
+.d4.ph .q .entry .nm{font-size:18px}
+.d4 .q .entry[aria-expanded=false] svg{color:var(--mut)}
+.d4 .r.gh .m{padding:0}
+.d4 .gh .m:after{content:"";display:block;border-top:1px solid #ffffff55;margin:6px 14px 0}
+.d4 .q .m b,.d4 .top .m b{font-size:14px}
+.d4 .sr .m:not(:empty){border-right:3px solid var(--marMut)}
+.d4 .sr.tot .m{font-weight:700;font-size:15px}
+.d4.ph .m b{font-size:12.5px}
+.d4.ph .seal{text-align:center;font:600 20px var(--fh);letter-spacing:-1px;color:var(--marInk)}
+.d4.ph .lh h3{font-size:17px;padding:12px 0 4px}
+.d4.ph .lt4 .in{font-size:15px;padding:7px 0}
+.d4.ph .lt4 .m{padding-top:9px}
+.d4.ph .scr>.lh:nth-child(2) h3,.d4.ph .scr>.lt4:last-child .nm{color:var(--ok)}
+.d4.ph .lt4 .in b{color:var(--pri)}
+.d4.ph .scr>.lt4:has(.in b){background:linear-gradient(90deg,transparent var(--mw),color-mix(in srgb,var(--paper2) 55%,transparent) var(--mw))}
+.d4.ph .stick{padding:10px 16px}
+.d4.ph .imp{font-size:14px}
+.d4.ph .lang a{padding:0 4px}
+
 /* ---------- Direction 5: Courtyard ---------- */
-.d5{--f:'Mukta',system-ui,sans-serif;--fh:'Baloo 2','Mukta',sans-serif;--r:10px}
+.d5{--f:'Mukta',sans-serif;--fh:'Baloo 2','Mukta',sans-serif;--r:10px}
 .d5.lt{--bg:#F8F5EC;--paper:#FFFFFF;--paper2:#EEF4E3;--line:#E0DCCD;--line2:#B8BCA8;--rule:#ECE9DD;--edge:#7C887B;--ink:#24332E;--mut:#56645D;--pri:#07594F;--priInk:#FFFFFF;--tint:#DCEACB;--tintInk:#07594F;--ok:#07594F;--warn:#A23F28;--hot:#A23F28;--il1:#07594F;--il2:#B94B32;--ilg:#DCEACB;--navbg:#07594F;--navink:#E3EFD8;--navmut:#BBD6C3;--navhi:#FFFFFF;--navline:#07594F;--navon:#DCEACB;--navonink:#07594F;--topbg:#F8F5EC}
 .d5.dk{--bg:#0F1A17;--paper:#1E2F2A;--paper2:#253C33;--line:#30453D;--line2:#5E776D;--rule:#293C35;--edge:#7F988E;--ink:#EEF1E6;--mut:#ABBAB0;--pri:#8FD6C4;--priInk:#05302A;--tint:#1F4A41;--tintInk:#D2EEDF;--ok:#8FD6C4;--warn:#F2997F;--hot:#F2997F;--il1:#8FD6C4;--il2:#E8825F;--ilg:#1F4A41;--navbg:#0A1411;--navink:#CFE0D3;--navmut:#9DB3A6;--navhi:#FFFFFF;--navline:#22332D;--navon:#1F4A41;--navonink:#D2EEDF;--topbg:#0F1A17}
 .d5 .h1{font:600 28px/1.15 var(--fh);letter-spacing:0}
@@ -378,16 +421,15 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
 .d5 .gk b{font-size:20px;font-weight:600;color:var(--ink);margin-right:6px}
 .d5 .gk .hot b{color:var(--hot)}
 .d5 .cols{display:grid;grid-template-columns:minmax(0,1fr) 304px;gap:20px}
-.d5 .lg{padding:6px 16px 3px;font:600 15px/1.4 var(--fh);color:var(--pri);border-top:1px solid var(--rule);background:var(--paper2)}
-.d5 .lg span{font:500 13px var(--f);color:var(--mut)}
-.d5 .cr{display:grid;grid-template-columns:262px minmax(0,1fr) 92px 84px;gap:14px;align-items:center;padding:0 16px;min-height:48px;border-top:1px solid var(--rule)}
-.d5 .who b{font:600 17px/1.15 var(--fh)}
-.d5 .lact b{font-weight:700;color:var(--pri)}
+.d5 .lg{font:600 15px/1.4 var(--fh);border-top:1px solid var(--rule);display:flex;align-items:center;gap:8px;padding:6px 16px;font-size:16px;background:var(--tint);color:var(--tintInk)}
+.d5 .lg span{font:500 13px var(--f);margin-left:auto;color:inherit}
+.d5 .cr{display:grid;align-items:center;padding:0 16px;border-top:1px solid var(--rule);grid-template-columns:242px minmax(0,1fr) 85px 96px;min-height:52px;gap:10px}
+.d5 .who b{font:600 17px/1.15 var(--fh);font-size:18px}
 .d5 .late{color:var(--hot);font-weight:600}
 .d5 .rail .card{padding:14px 16px;margin-bottom:14px}
 .d5 .rail h3,.d5 .sh{font:600 16px/1.3 var(--fh);margin-bottom:6px}
 .d5 .clr{display:grid;grid-template-columns:92px minmax(0,1fr);gap:14px;align-items:center}
-.d5 .rail .lnk{display:block;padding:3px 0}
+.d5 .rail .lnk{padding:3px 0;display:flex;align-items:center;border-top:1px solid var(--line);color:var(--pri)}
 .d5 .hd{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:18px;align-items:center;padding:10px 20px}
 .d5 .colon{display:grid;grid-template-columns:repeat(11,1fr);padding:12px 12px 10px;margin:12px 0}
 .d5 .ar{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:0 3px}
@@ -406,28 +448,29 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
 .fr.d5 .sh svg,.fr.d5 .sh1 svg{color:var(--il2);width:22px;height:22px}
 .d5 .sh1{display:flex;align-items:center;gap:10px}
 .d5 .lcols .tl{padding:0 20px 8px}
-.d5 .side{padding:0 18px}
+.d5 .side{padding:0 18px;font-size:13px}
 .d5 .side .pn:first-child{border-top:0}
-.d5 .side{font-size:13px}
 .d5 .side .pn{padding:8px 0}
 .d5 .side .pn h3{margin-bottom:2px}
 .d5 .side .dl{font-size:13px;gap:2px 12px}
 .d5 .nav .nb.hot{color:#FFD2C2}
+.d5 .nav .ni:hover .nb.hot{color:var(--navonink)}
+.d5 .nav .ni:hover .nb{color:inherit}
 .d5 .mcard5{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:0 12px}
 .d5 .mcard5 .mrow:first-child{border-top:0}
 .d5 .mrow .who b{font-size:18px}
-.d5 .hero5{display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;align-items:end;margin:2px 0 14px}
-.d5 .hero5 .big{font:600 27px/1.2 var(--fh)}
-.d5 .hero5 .sm{font-size:13.5px;color:var(--mut)}
-.d5 .note5{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14.5px}
-.d5 .note5 small{display:block;color:var(--mut);font-size:13px;margin-top:4px}
+.d5 .hero5{display:grid;gap:14px;align-items:center;grid-template-columns:142px 1fr;margin:10px 0 16px}
+.d5 .hero5 .big{font:600 33px/1.03 var(--fh);color:var(--pri);margin:8px 0;max-width:10ch}
+.d5 .hero5 .sm{font-weight:600;color:var(--hot);font-size:14px}
+.d5 .note5{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;font-size:16px;border:none;background:none;border-radius:0;border-top:1px solid var(--line2);padding:16px 0 4px}
+.d5 .note5 small{display:block;color:var(--mut);margin-top:4px;font-size:14px}
 .d5 .duo{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);margin:14px 0 2px;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
-.d5 .duo>div{padding:14px;display:flex;flex-direction:column;gap:4px;font-size:13.5px}
-.d5 .duo .l{background:var(--paper)}
+.d5 .duo>div{display:flex;flex-direction:column;gap:4px;padding:16px 12px;font-size:15px}
+.d5 .duo .l{background:var(--paper);justify-content:space-between}
 .d5 .duo .n{background:var(--tint);color:var(--tintInk)}
-.d5 .duo b{font:600 16px/1.3 var(--fh)}
-.d5 .duo .btn{margin-top:8px}
-.d5 .vs5{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:center;min-height:42px;border-top:1px solid var(--rule)}
+.d5 .duo b{font:600 18px/1.3 var(--fh)}
+.d5 .duo .btn{margin-top:auto}
+.d5 .vs5{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:center;border-top:1px solid var(--rule);min-height:46px;font-size:15px}
 .d5 .vs5:first-child{border-top:0}
 .fr.d5 .vs5 svg.pa{width:26px}
 .d5 .st5{--pw:204px;--bw:128px;overflow:hidden}
@@ -437,14 +480,69 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
 .d5 .st5 .pn5{font:600 15.5px/1.2 var(--fh)}
 .d5 .st5 .tot{border-top:2px solid var(--ink);font-weight:600;min-height:50px}
 .d5 .sgc.full{background:none;color:var(--hot);font-weight:700}
-.d5 .bc{display:flex;align-items:center;gap:8px;font-size:12.5px;white-space:nowrap}
+.d5 .bc{align-items:center;gap:8px;font-size:12.5px;white-space:nowrap;display:grid;grid-template-columns:1fr 48px;text-align:right}
 .d5 .bar{display:flex;flex:1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
 .d5 .bar i{background:var(--il1)}
 .d5 .bar i.h{background:var(--il2)}
-.d5 .nts{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:14px}
-.d5 .nts .card{padding:12px 14px}
-.d5 .nts b{font:600 15px/1.3 var(--fh);display:block}
+.d5 .nts{display:grid;grid-template-columns:repeat(4,1fr);margin-top:14px;border-block:1px solid var(--line2);gap:0}
+.d5 .nts .card{padding:12px 14px;background:none;border:none;border-radius:0}
+.d5 .nts b{font:600 15px/1.3 var(--fh);display:block;font-size:16px;color:var(--pri)}
 
+
+.d5.desk{font-size:15px}
+.d5.desk .dawn{display:flex;align-items:center;padding:0 28px;justify-content:space-between;color:var(--tintInk);margin-bottom:18px}
+.d5.desk .dawn svg{width:65%;max-width:none;margin:10px 0 0}
+.d5.desk .h1{font-size:34px}
+.d5 .cr:hover{background:var(--paper2)}
+.d5 .cr .who span,.d5 .mrow .who span{font-size:13.5px}
+.d5 .lg b{font:600 14px var(--f)}
+.d5 .rail h3{font-size:20px;color:var(--pri)}
+.d5 .metric{display:grid;grid-template-columns:74px 1fr;align-items:center;padding:13px 0 6px;border-top:1px solid var(--rule)}
+.d5 .metric b{font:600 26px var(--fh)}
+.d5 .metric small{display:block;color:var(--mut);font-size:13.5px}
+.d5 .rail .clr{margin:20px 0;padding:0 8px}
+.d5 .clr p{font-size:15px}
+.d5 .cr .ib{width:44px;height:44px}
+.d5 .cr .ra{gap:8px}
+.d5 .cr .late,.d5 .cr>.mut{text-align:right;padding-right:6px;font-size:14px}
+.d5 .rail .clr h3{margin-bottom:2px}
+.d5 .nav .brand svg{width:29px;height:29px}
+.d5 .nav .brand{font-size:25px}
+.d5 .nav .me{border-top:1px solid #ffffff30;padding-top:18px}
+.d4 .nav .brand{letter-spacing:-.04em}
+.d4 .nav .me{border-top:1px solid var(--line);padding-top:18px}
+:is(.d4,.d5) .nav .ni:hover{background:var(--navon);color:var(--navonink)}
+:is(.d4,.d5) .nav .ni:focus-visible{outline-color:var(--navhi)}
+:is(.d4,.d5) :is(.btn,.ib):hover{box-shadow:0 0 0 2px var(--edge)}
+:is(.d4,.d5) .nav .ni{font-size:15px}
+:is(.d4,.d5) .pn h3 a:hover,:is(.d4,.d5) .lnk:hover{text-decoration:underline}
+.d4 .sr .sgr{--pw:182px}
+.d4 .sr .sgr:not(.sgh){font-size:15px}
+.d4 .sr .sgr .nm{line-height:1.35}
+.d4.ph .q .entry{line-height:1.45}
+.d4 .r.gh h2:lang(hi){line-height:1.45}
+.d5 .st5 .sgr:not(.sgh){min-height:49px}
+.d5 .mgh{font-size:18px;padding-top:6px}
+.d5 .mgh span{font-size:16px;color:var(--pri)}
+.d5 .mrow .ma{font-size:14.5px}
+.d5 .duo .l span{margin-bottom:10px}
+.d5 .task b{font-size:17px}
+.d5 .task span{font-size:14.5px}
+.d5 .task{padding:16px 0}
+.d5 .mrow .ra{align-self:center}
+.d5.ph .mrow .ma{font-size:14px}
+.d5 .st5 .sgh .sgc:lang(hi){font-size:12px}
+:is(.d4,.d5) .sgh .sgc:lang(hi){grid-template-columns:1fr 1fr 1.25fr}
+:is(.d4,.d5) .pc:lang(hi){line-height:1.5}
+.d4.ph .imp:lang(hi){font-size:13px}
+.d4.ph .m:lang(hi){line-height:1.5}
+.d5 .lang a:lang(hi){padding-inline:4px}
+.d5.ph .phead .brand:lang(hi){font-size:16px}
+@media(max-width:460px){
+  .s-bez:has(:is(.d4,.d5)){zoom:1!important;margin:0;border-radius:0;box-shadow:none}
+  .s-bez :is(.d4,.d5){width:min(100vw,390px)}
+  .s-phones:has(.d4,.d5){margin-inline:-20px}
+}
 /* ---------- phone shared (My Day mobile) ---------- */
 .mk{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin:4px 0 12px}
 .mk .kpi{display:flex;flex-direction:column;padding:8px 0;border-top:1px solid var(--line)}
@@ -788,11 +886,24 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
   P.margin = 'M8 3v18M12 8h8M12 12h8M12 16h5';
   P.arch = 'M5 21v-9c0-4 4-6 7-9 3 3 7 5 7 9v9M3 21h18';
   MARK.d4 = 'margin'; MARK.d5 = 'arch';
+  P.matrix = 'M3 4h18v16H3zM3 10h18M3 15h18M10 4v16M16 4v16';
+  function staffNav(d, screen) {
+    var matrix = '<a class="ni' + (screen === 'seats' ? ' on' : '') + '" href="#">' + I('matrix') + 'Seat matrix</a>';
+    return nav(d, screen).replace('<div class="ngl">Engage', matrix + '<div class="ngl">Engage');
+  }
+  document.addEventListener('click', function (e) {
+    var item = e.target.closest('#host :is(.d4,.d5) .nav .ni');
+    if (!item) return;
+    var tabs = ['My Day', 'Leads', 'Seat matrix'];
+    var name = item.textContent.replace(/\d+$/, '').trim();
+    var stage = tabs.findIndex(function (tab) { return name === tab || name === staffHindi[tab]; });
+    if (stage >= 0) document.querySelectorAll('#host .s-stage')[stage].scrollIntoView({block:'start'});
+  });
   function rep(n, f) { var s = ''; for (var i = 0; i < n; i++) s += f(i); return s; }
   function lang(l) { return '<div class="lang"><a data-l="en" class="' + (l === 'hi' ? '' : 'on') + '" href="#">English</a><a data-l="hi" class="' + (l === 'hi' ? 'on' : '') + '" href="#">हिन्दी</a></div>'; }
   var BN_HI = [['होम', 'home'], ['दस्तावेज़', 'doc'], ['भुगतान', 'rupee'], ['संदेश', 'chat'], ['मदद', 'help']];
   var PSTEPS_HI = ['आपका मोबाइल नंबर', 'DigiLocker से पुष्टि करें कि आप वयस्क हैं', 'पढ़कर सहमति दें', 'अपने बच्चे का विवरण जोड़ें'];
-  var MINOR = ['For anyone under 18, we need you first. We keep nothing about your child until you say yes.', '18 साल से कम उम्र के आवेदक के लिए पहले आपकी ज़रूरत है। आपकी हाँ के बिना हम आपके बच्चे की कोई जानकारी नहीं रखते।'];
+  var MINOR = ['For anyone under 18, we need you first. We keep nothing about your child until you say yes.', 'यदि बच्चा 18 साल से छोटा है, तो आपके सत्यापन और सहमति के बाद ही हम उसकी जानकारी सहेजेंगे।'];
   var LOCK = ['Step 2 opens DigiLocker. We never see or store your Aadhaar number.', 'चरण 2 में DigiLocker खुलेगा। हम आपका आधार नंबर न देखते हैं, न रखते हैं।'];
   function field(l) {
     var H = l === 'hi';
@@ -820,40 +931,63 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
   var SEATSUB = '2027 intake, round 1. As of Friday 18 December, 10:40 am.';
   var SEATKEY = 'Sanc is the sanctioned intake. Held seats have an offer out and lapse at the offer deadline. Alloc is allocated.';
 
+  var REMINDERS = [
+    'Explain the fee breakdown to his father.', 'Reply on WhatsApp within 40 minutes.',
+    'Remind him about tomorrow’s ₹1,200 fee.', 'Call her mother about the draft.',
+    'Make the first call.', 'Share last year’s JEE Main cut-off.', 'Confirm the hostel fees.',
+    'Ask for a photo ID.', 'Confirm Saturday’s campus visit.', 'Follow up after four days.', 'Follow up after three days.'
+  ];
+
   /* ----- Direction 4: The Margin ----- */
-  var NOTE4 = ['You promised a call back about the fee break-up.', 'Her WhatsApp window closes in 40 minutes. Reply now.', 'The application fee of ₹1,200 is due tomorrow.', 'Mother Lakshmi asked for a call. Draft untouched for 3 days.', 'Verified 2 hours ago. Nobody has called yet.', 'Asked for last year\'s JEE Main cut-off.', 'Wants the hostel fees before she applies.', 'Photo ID still to upload. A reminder will do.', 'Confirm the Saturday campus visit.', 'No contact for 4 days.', 'No contact for 3 days.'];
+  var DETAIL4 = [
+    'Fee sheet sent on Wednesday at 4:44 pm. Tuition ₹1,85,000 and hostel ₹95,000 a year.',
+    'The WhatsApp reply window closes at 11:20 am.', 'The application fee is due on 19 December.',
+    'Lakshmi Iyer requested a call. The draft has been idle for three days.',
+    'Phone verified two hours ago. No calls yet.', 'He asked about the Computer Science intake.',
+    'She wants to know the cost before applying.', 'The photo ID is missing from his documents.',
+    'The visit is tomorrow, 19 December.', 'Last contact on 14 December.', 'Last contact on 15 December.'
+  ];
   function top4() {
     return '<header class="top"><div class="m"><b>Fri 18 Dec</b>10:40 am</div><div class="c" style="display:flex;align-items:center;gap:10px"><div class="srch">' + I('search') + 'Search leads, phones, applications</div><div class="sp"></div>' +
       '<button class="btn">' + I('ask') + 'Ask New Age</button><button class="btn pri">' + I('plus') + 'Add lead</button><button class="ib" aria-label="Notifications">' + I('bell') + '</button></div></header>';
   }
   function mt(q, ph) {
     if (q.g === 2) return '<b>' + q.due.replace('Since ', '') + '</b>last contact';
-    if (ph) return '<b>' + q.due.replace('Thu ', '') + '</b>' + (q.late ? '+' + q.late.replace(' late', '') : '');
-    return '<b>' + q.due + '</b>' + (q.late || '');
-  }
-  function ex4(ph) {
-    return '<div class="ex"><p>' + (ph ? 'B.Tech Computer Science, Jaipur. Father wants the fee break-up. Fee sheet sent Wed 4:44 pm.' : 'Father wants the full fee break-up before they apply. Fee sheet sent on WhatsApp, Wed 4:44 pm.') +
-      '</p><div class="bt"><button class="btn pri">' + I('phone') + 'Call now</button><button class="btn">' + I('chat') + 'WhatsApp</button><button class="btn">Log outcome</button><button class="btn">Snooze</button></div></div>';
+    return '<b>' + (ph ? q.due.replace('Thu ', '') : q.due) + '</b>' + (q.late || '');
   }
   function q4(q, i, ph) {
-    return '<div class="r q' + (i ? '' : ' open') + '"><div class="m">' + mt(q, ph) + '</div><div class="c"><div class="in"><div class="ln"><b class="nm">' + q.n + '.</b> ' + NOTE4[i] + '</div><span class="pl">' + q.p + ' · ' + q.c.split(/, | · /)[0] + '</span></div>' + (i ? '' : ex4(ph)) + '</div></div>';
+    var call = '<button class="btn' + (i === 1 ? '' : ' pri') + '">' + I('phone') + 'Call now</button>';
+    var wa = '<button class="btn' + (i === 1 ? ' pri' : '') + '">' + I('chat') + 'WhatsApp</button>';
+    return '<div class="r q"><div class="m">' + mt(q, ph) + '</div><div class="c">' +
+      '<button class="in entry" aria-expanded="' + !i + '"><span class="nm">' + q.n + '</span><span class="ln">' + REMINDERS[i] + '</span>' + I('chev') + '</button>' +
+      '<div class="ex"><div class="pl">' + q.p + ' · ' + q.c.split(/, | · /)[0] + '</div><p>' + DETAIL4[i] +
+      '</p><div class="bt">' + (i === 1 ? wa + call : call + wa) + '<button class="btn">Log outcome</button><button class="btn">Snooze</button></div></div></div></div>';
   }
-  function head4(l) { return '<header class="r" style="height:56px;flex:none"><div class="m"></div><div class="c" style="display:flex;align-items:center"><span class="imp">' + (l === 'hi' ? 'होराइज़न यूनिवर्सिटी' : 'Horizon University') + '</span><div class="sp"></div>' + lang(l) + '</div></header>'; }
+  document.addEventListener('click', function (event) {
+    var entry = event.target.closest('.d4 .entry');
+    if (!entry) return;
+    var frame = entry.closest('.fr'), open = entry.getAttribute('aria-expanded') === 'true';
+    var scroller = entry.closest('.scr, .body'), y = entry.getBoundingClientRect().top;
+    frame.querySelectorAll('.entry').forEach(function (row) {
+      row.setAttribute('aria-expanded', row === entry && !open);
+    });
+    scroller.scrollTop += (entry.getBoundingClientRect().top - y) / (frame.getBoundingClientRect().width / frame.offsetWidth);
+    if (!open) entry.parentElement.scrollIntoView({block:'nearest'});
+  });
+  function head4(l) { return '<header class="r" style="height:64px;flex:none"><div class="m seal">HU</div><div class="c" style="display:flex;align-items:center"><span class="imp">' + (l === 'hi' ? 'होराइज़न यूनिवर्सिटी' : 'Horizon University') + '</span><div class="sp"></div>' + lang(l) + '</div></header>'; }
   S.d4 = {
     myday: function () {
-      var ann = ['2 fewer than yesterday', '5 before lunch', '2 leads going cold'];
-      var h = nav('d4', 'My Day') + '<div class="main">' + top4() + '<div class="body"><div class="dcols"><div>' +
-        '<div class="r tp"><div class="m"></div><div class="c"><div class="h1">My Day</div><p class="sf">Four calls are overdue. Eleven more are due today, five of them before lunch.</p></div></div>';
+      var h = staffNav('d4', 'My Day') + '<div class="main">' + top4() + '<div class="body"><div class="dcols"><div>' +
+        '<div class="r tp"><div class="m"></div><div class="c"><div class="h1">My Day</div></div></div>';
       G.forEach(function (g, gi) {
-        h += '<div class="r gh tp"><div class="m">' + ann[gi] + '</div><div class="c"><h2>' + g[0] + ' <span>' + g[1] + '</span></h2></div></div>';
+        h += '<div class="r gh"><div class="m"></div><div class="c"><h2>' + g[0] + ' <span>' + g[1] + '</span>' + (gi === 1 ? '<span class="later">' + MORE + '</span>' : '') + '</h2></div></div>';
         Q.forEach(function (q, i) { if (q.g === gi) h += q4(q, i, 0); });
-        if (gi === 1) h += '<div class="r q"><div class="m"><b>4:00 pm</b>onwards</div><div class="c"><div class="in"><a class="lnk" href="#">' + MORE + '</a></div></div></div>';
       });
       return h + '</div><aside class="aside"><h3>In brief</h3>' + K.map(function (k) { return '<div class="bf' + (k.hot ? ' hot' : '') + '"><b>' + k.v + '</b><div>' + k.l + '<span>' + k.c + '</span></div></div>'; }).join('') +
-        '<h3 style="margin-top:10px">Ask New Age</h3><a class="lnk" href="#">Summarise Aarav Sharma</a><a class="lnk" href="#">Draft a follow-up for Aarav in Hindi</a><a class="lnk" href="#">Who is waiting longest today?</a></aside></div></div></div>';
+        '<h3 style="margin-top:22px">Ask New Age</h3><a class="lnk" href="#">Summarise Aarav Sharma</a><a class="lnk" href="#">Draft a follow-up for Aarav in Hindi</a><a class="lnk" href="#">Who is waiting longest today?</a></aside></div></div></div>';
     },
     lead: function () {
-      var h = nav('d4', 'Leads') + '<div class="main">' + top4() + '<div class="body">' +
+      var h = staffNav('d4', 'Leads') + '<div class="main">' + top4() + '<div class="body">' +
         '<div class="r tp"><div class="m" style="padding-top:10px"><b>NA27 004182</b>opened 14 Dec</div><div class="c"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px"><div><div class="h1">Aarav Sharma</div><div class="sub">B.Tech Computer Science, 2027 intake</div></div>' + leadActs() + '</div><div style="margin-top:10px">' + leadFacts() + '</div></div></div>' +
         '<div class="r tp"><div class="m" style="padding-top:22px"><b>Stage 3 of 11</b>since Wed 16 Dec</div><div class="c"><div class="pth">' + ST.map(function (s, i) { return '<div class="pc ' + (i < 2 ? 'dn' : i === 2 ? 'cu' : '') + '"><b>' + s + '</b>' + (i < 2 ? '14 Dec' : i === 2 ? 'Section 2 of 5' : i === 3 ? '₹1,200 to pay' : '') + '</div>'; }).join('') + '</div></div></div>' +
         '<div class="dcols w2"><div><div class="r gh"><div class="m"></div><div class="c"><h2>Register <span>calls, messages, changes</span></h2></div></div>';
@@ -866,7 +1000,7 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
     },
     seats: function () {
       var cols = seatCols(), all = sum3(cols);
-      var h = nav('d4', 'Applications') + '<div class="main" style="--mw:184px">' + top4() + '<div class="body">' +
+      var h = staffNav('d4', 'seats') + '<div class="main" style="--mw:180px">' + top4() + '<div class="body">' +
         '<div class="r tp"><div class="m"></div><div class="c"><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px"><div><div class="h1">Seat matrix</div><p class="sf">' + SEATSUB + '</p></div><div style="display:flex;gap:8px;padding-bottom:10px"><button class="btn">Compare with last round</button><button class="btn">Export</button></div></div></div></div>' +
         '<div class="r sr"><div class="m"><b>What changed</b></div><div class="c">' + seatHead() + '</div></div>';
       SEAT.forEach(function (r) {
@@ -876,23 +1010,26 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
         '<div class="r tp"><div class="m"></div><div class="c"><p class="mut" style="font-size:13px;margin-top:12px!important">' + SEATKEY + ' A shaded cell has no seat left to offer.</p></div></div></div></div>';
     },
     mday: function () {
-      return '<header class="r" style="height:64px;flex:none"><div class="m"><b>Fri 18</b>10:40 am</div><div class="c" style="display:flex;align-items:center"><div class="h1" style="font-size:24px">My Day</div><div class="sp"></div><button class="ib" aria-label="Add lead">' + I('plus') + '</button></div></header><div class="scr">' +
-        '<div class="r tp"><div class="m"></div><div class="c"><p class="sf" style="font-size:15px">Four calls are overdue. Eleven more are due today.</p></div></div>' +
-        '<div class="r gh tp"><div class="m">2 fewer than Thu</div><div class="c"><h2>Overdue <span>4</span></h2></div></div>' + Q.slice(0, 4).map(function (q, i) { return q4(q, i, 1); }).join('') +
-        '<div class="r gh tp"><div class="m">5 before lunch</div><div class="c"><h2>Due today <span>11</span></h2></div></div>' + Q.slice(4, 6).map(function (q, i) { return q4(q, i + 4, 1); }).join('') + '</div>' + bn(BN_CNS, 'My Day');
+      return '<header class="r" style="height:64px;flex:none"><div class="m"><b>Fri 18 Dec</b>10:40 am</div><div class="c" style="display:flex;align-items:center"><div class="h1" style="font-size:24px">My Day</div><div class="sp"></div><button class="ib" aria-label="Add lead">' + I('plus') + '</button></div></header><div class="scr">' +
+        '<div class="r tp"><div class="m"></div><div class="c"><p class="sf" style="font-size:15px">Start with Aarav’s fee breakdown.</p></div></div>' +
+        '<div class="r gh"><div class="m"></div><div class="c"><h2>Overdue <span>4</span></h2></div></div>' + Q.slice(0, 4).map(function (q, i) { return q4(q, i, 1); }).join('') +
+        '<div class="r gh"><div class="m"></div><div class="c"><h2>Due today <span>11</span></h2></div></div>' + Q.slice(4, 9).map(function (q, i) { return q4(q, i + 4, 1); }).join('') +
+        '<div class="r"><div class="m"></div><div class="c"><p class="mut">' + MORE + '</p></div></div>' +
+        '<div class="r gh"><div class="m"></div><div class="c"><h2>No contact in 3 days <span>2</span></h2></div></div>' +
+        Q.slice(9).map(function (q, i) { return q4(q, i + 9, 1); }).join('') + '</div>' + bn(BN_CNS, 'My Day');
     },
     portal: function (l) {
       var H = l === 'hi';
       var sec = H ? [
         ['हमें क्या मिला', [['14 दिसं', 'आपकी पूछताछ मिली और फ़ोन नंबर की पुष्टि हो गई।'], ['16 दिसं', 'आपने आवेदन शुरू किया। व्यक्तिगत विवरण पूरे हैं।']]],
         ['क्या बाकी है', [['आज', '<b>आवेदन के तीन भाग।</b> आप शैक्षणिक विवरण पर रुके थे।'], ['31 दिसं', '<b>आवेदन शुल्क, ₹1,200।</b> UPI या कार्ड से।'], ['कभी भी', '<b>एक फ़ोटो पहचान पत्र।</b> अपलोड करें या DigiLocker से लाएँ।']]],
-        ['जवाब कब मिलेगा', [['+2 दिन', 'दस्तावेज़ मिलने के दो कार्य दिवसों में मीरा आपको WhatsApp पर लिखेंगी।']]]
+        ['जवाब कब मिलेगा', [['+2 दिन', 'दस्तावेज़ मिलने के दो कार्य दिवसों के भीतर मैं आपको WhatsApp पर लिखूँगी।']]]
       ] : [
-        ['What we have received', [['14 Dec', 'Your enquiry, and your phone number verified by OTP.'], ['16 Dec', 'Your application, started. Personal details are complete.']]],
-        ['What remains', [['Today', '<b>Three sections of the application.</b> You stopped at Academic details.'], ['31 Dec', '<b>The application fee, ₹1,200.</b> By UPI or card.'], ['Any day', '<b>A photo ID.</b> Upload it, or fetch it from DigiLocker.']]],
-        ['When you will hear from us', [['+2 days', 'Within 2 working days of your documents, Meera will write to you on WhatsApp.']]]
+        ['Received', [['14 Dec', 'We verified your mobile number.'], ['16 Dec', 'You completed your personal details.']]],
+        ['What remains', [['Today', '<b>Academic details</b> are next. You have three sections left.'], ['31 Dec', '<b>Pay ₹1,200</b> by UPI or card.'], ['Any day', '<b>Upload a photo ID</b> or get it from DigiLocker.']]],
+        ['After you submit', [['+2 days', 'I’ll review your documents and message you on WhatsApp within two working days.']]]
       ];
-      var h = head4(l) + '<div class="scr"><div class="r tp"><div class="m" style="padding-top:12px"><b>' + (H ? '18 दिसं' : '18 Dec') + '</b>2026</div><div class="c"><div class="h1">' + (H ? 'आरव का आवेदन' : 'Aarav\'s application') + '</div><div class="sub" style="font-size:13.5px">' + (H ? 'बी.टेक कंप्यूटर साइंस, 2027 · फ़ाइल NA27 004182' : 'B.Tech Computer Science, 2027 · File NA27 004182') + '</div><p style="margin-top:8px!important;font-size:14.5px">' + (H ? 'प्रिय आरव,' : 'Dear Aarav,') + '</p></div></div>';
+      var h = head4(l) + '<div class="scr"><div class="r tp"><div class="m" style="padding-top:12px"><b>' + (H ? '18 दिसं' : '18 Dec') + '</b>2026</div><div class="c"><div class="h1">' + (H ? 'आरव का आवेदन' : 'Aarav\'s application') + '</div><div class="sub" style="font-size:13.5px">' + (H ? 'बी.टेक CSE · 2027 · NA27 004182' : 'B.Tech CSE · 2027 · NA27 004182') + '</div><p style="margin-top:8px!important;font-size:14.5px">' + (H ? 'प्रिय आरव,' : 'Dear Aarav,') + '</p></div></div>';
       sec.forEach(function (s) {
         h += '<div class="r lh"><div class="m"></div><div class="c"><h3>' + s[0] + '</h3></div></div>';
         s[1].forEach(function (x) { h += '<div class="r tp lt4"><div class="m"><b>' + x[0] + '</b></div><div class="c"><div class="in">' + x[1] + '</div></div></div>'; });
@@ -902,7 +1039,7 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
     },
     parent: function (l) {
       var H = l === 'hi', n = H ? 1 : 0;
-      var h = head4(l) + '<div class="scr"><div class="r tp"><div class="m"></div><div class="c"><div class="h1" style="font-size:24px;margin-top:6px!important">' + (H ? 'शुरुआत माता-पिता या अभिभावक करेंगे' : 'A parent or guardian begins this application') + '</div><p class="mut" style="margin:8px 0 12px!important;font-size:14.5px">' + MINOR[n] + '</p></div></div>';
+      var h = head4(l) + '<div class="scr"><div class="r tp"><div class="m"></div><div class="c"><div class="h1" style="font-size:24px;margin-top:6px!important">' + (H ? 'शुरुआत माता-पिता या अभिभावक करेंगे' : 'Start as a parent or guardian') + '</div><p class="mut" style="margin:8px 0 12px!important;font-size:14.5px">' + MINOR[n] + '</p></div></div>';
       (H ? PSTEPS_HI : PSTEPS).forEach(function (s, i) {
         h += '<div class="r tp lt4"><div class="m" style="padding-top:9px">' + (i ? (H ? 'चरण ' : 'Step ') + (i + 1) : '<b>' + (H ? 'चरण 1' : 'Step 1') + '</b>') + '</div><div class="c"><div class="in" style="border-top:1px solid var(--rule);padding:8px 0' + (i ? ';color:var(--mut)' : ';font-weight:600') + '">' + s + '</div></div></div>';
       });
@@ -920,10 +1057,10 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
     return '<circle class="a" cx="' + x + '" cy="164" r="8"/><path class="a" d="M' + (x - 10) + ' 226l3-46c1-8 13-8 14 0l3 46z"/>' + (bag ? '<rect class="b" x="' + (x + 6) + '" y="178" width="9" height="16" rx="3"/>' : '<path class="b" d="M' + (x - 9) + ' 182l-6 22h6z"/>');
   }
   var IL = {
-    gate: '<circle class="b" cx="152" cy="76" r="17"/><path class="a" d="M28 204v-72h144v72zM74 132c0-32 52-32 52 0zM32 132v-8c0-12 20-12 20 0v8zM148 132v-8c0-12 20-12 20 0v8z"/>' +
-      '<path class="sa" stroke-width="3" d="M100 108V86"/><path class="b" d="M101 86l15 5-15 5z"/><rect class="g" x="46" y="140" width="108" height="15" rx="2"/><text class="tx" x="100" y="151" text-anchor="middle">HORIZON UNIVERSITY</text>' +
+    gate: '<circle class="b" cx="141" cy="78" r="24"/><path class="a" opacity=".22" d="M0 94Q24 70 73 99T200 87V178H0Z"/><path class="sa" stroke-width="2" d="M51 77q6 0 8 5q2-5 8-5M66 64q5 0 7 4q2-4 7-4"/><path class="a" d="M28 204v-72h144v72zM74 132c0-32 52-32 52 0zM32 132v-8c0-12 20-12 20 0v8zM148 132v-8c0-12 20-12 20 0v8z"/>' +
+      '<path class="sa" stroke-width="3" d="M100 108V86"/><path class="b" d="M101 86l15 5-15 5z"/><path class="sl" stroke-width="3" d="M37 146h46m34 0h46M30 157h140"/><circle class="g" cx="100" cy="143" r="10"/><path class="sa" stroke-width="2" d="M100 137v6l5 3"/>' +
       rep(5, function (i) { return '<path class="g" d="M' + (37 + i * 26) + ' 204v-24c0-13 22-13 22 0v24z"/>'; }) +
-      '<rect class="b" y="204" width="200" height="40"/><path class="g" d="M82 244l10-40h16l10 40z"/><path class="a" d="M12 244v-52h16v52zM172 244v-52h16v52zM9 192h22v-6H9zM169 192h22v-6h-22z"/><circle class="b" cx="20" cy="179" r="5"/><circle class="b" cx="180" cy="179" r="5"/>',
+      '<rect class="b" y="204" width="200" height="40"/><path class="g" d="M48 244l42-40h20l42 40z"/><path class="a" d="M12 244v-52h16v52zM172 244v-52h16v52zM9 192h22v-6H9zM169 192h22v-6h-22z"/><circle class="b" cx="20" cy="179" r="5"/><circle class="b" cx="180" cy="179" r="5"/>',
     bike: '<circle class="a" cx="130" cy="92" r="36"/><circle class="a" cx="98" cy="112" r="24"/><circle class="a" cx="164" cy="112" r="24"/><circle class="a" cx="144" cy="64" r="22"/>' +
       '<circle class="g" cx="122" cy="84" r="3"/><circle class="g" cx="142" cy="100" r="3"/><circle class="g" cx="106" cy="110" r="3"/><circle class="g" cx="158" cy="108" r="3"/><circle class="g" cx="140" cy="62" r="3"/>' +
       '<path class="b" d="M122 204c3-30-3-50-1-74h14c2 24-4 44-1 74zM102 204h66v-12h-66zM0 148h96v-6H0z"/><path class="a" d="M0 204v-56h92v56z"/><rect class="b" y="204" width="200" height="40"/>' +
@@ -933,28 +1070,46 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
     yard: '<circle class="b" cx="100" cy="76" r="14"/><path class="sa" stroke-width="4" d="M0 118h200M18 204v-48c0-22 44-22 44 0v48M78 204v-48c0-22 44-22 44 0v48M138 204v-48c0-22 44-22 44 0v48"/><rect class="b" y="204" width="200" height="40"/>' + fig(64, 0) + fig(106, 1) + fig(142, 0)
   };
   function sunrise(ph) {
-    return '<svg class="ill" viewBox="' + (ph ? '150 0 440 88' : '0 0 720 88') + '" aria-hidden="true"><path class="b" d="M472 88a46 46 0 0 1 92 0z"/><path class="sb" stroke-width="3" d="M518 32V20M480 50l-9-9M556 50l9-9M462 74l-12-3M574 74l12-3"/>' +
+    return '<svg class="ill" viewBox="' + (ph ? '150 0 440 88' : '0 0 720 88') + '" aria-hidden="true"><path class="a" opacity=".16" d="M0 78Q91 14 153 47T276 59Q384 1 473 53T639 44Q698 28 720 60V88H0Z"/><path class="b" d="M472 88a46 46 0 0 1 92 0z"/><path class="sb" stroke-width="3" d="M518 32V20M480 50l-9-9M556 50l9-9M462 74l-12-3M574 74l12-3"/>' +
       '<path class="a" d="M236 88V46h168v42zM290 46c0-34 60-34 60 0zM244 46v-7c0-12 20-12 20 0v7zM376 46v-7c0-12 20-12 20 0v7zM96 88V62h140v26z"/><path class="sa" stroke-width="2.5" d="M320 21V5"/><path class="b" d="M321 5l14 5-14 5z"/>' +
       rep(7, function (i) { return '<path class="g" d="M' + (247 + i * 22) + ' 88V68c0-11 14-11 14 0v20z"/>'; }) + rep(6, function (i) { return '<path class="g" d="M' + (106 + i * 22) + ' 88V77c0-9 12-9 12 0v11z"/>'; }) +
       '<circle class="a" cx="56" cy="54" r="20"/><circle class="a" cx="436" cy="60" r="15"/><circle class="a" cx="694" cy="60" r="16"/><path class="sa" stroke-width="4" d="M56 88V64M436 88V66M694 88V66"/>' +
-      '<path class="a" d="M616 28h46v18h-46z"/><path class="sa" stroke-width="3" d="M623 46v42M655 46v42M623 66h32"/><path class="sb" stroke-width="2" d="M150 22l5 4 5-4M172 33l4 3 4-3"/></svg>';
+      '<path class="a" d="M597 88V62h85v26z"/><path class="sl" stroke-width="9" d="M610 72v17M630 72v17M650 72v17M670 72v17"/><path class="sb" stroke-width="2" d="M154 22l5 4 5-4M176 33l4 3 4-3M196 13l6 5 6-5"/></svg>';
   }
   function ac(st, n) { return '<svg class="ill pa ' + st + '" viewBox="0 0 40 48" aria-hidden="true"><path class="p" d="M3 46V22C3 12 13 8 20 2c7 6 17 10 17 20v24z"/>' + (st === 'd' ? '<path class="k" d="M13 28l5 5 9-10"/>' : '<text x="20" y="35" text-anchor="middle">' + n + '</text>') + '</svg>'; }
-  function acts5() { return '<div class="ra"><button class="ib call" aria-label="Call">' + I('phone') + '</button><button class="ib" aria-label="WhatsApp">' + I('chat') + '</button></div>'; }
+  function contact5(q, mobile) {
+    var reply = q.v === 'Reply';
+    function action(chat, primary) {
+      return '<button class="ib' + (primary ? ' call' : '') + '" aria-label="' + (chat ? 'WhatsApp ' : 'Call ') + q.n + '">' + I(chat ? 'chat' : 'phone') + '</button>';
+    }
+    return '<div class="ra">' + (mobile ? action(reply, true) : action(false, !reply) + action(true, reply)) + '</div>';
+  }
+  function campusRow(q, mobile) {
+    var time = '<span class="' + (q.late ? 'late' : 'mut') + '">' + (q.late || q.due) + '</span>';
+    var detail = '<div class="who"><b>' + q.n + '</b><span>' + q.p + ' · ' + q.c.split(/, | · /)[0] + '</span></div>';
+    var i = Q.indexOf(q);
+    var reason = i === 3 ? 'Call her mother. The draft has sat for 3 days.' : REMINDERS[i];
+    return '<div class="' + (mobile ? 'mrow' : 'cr') + '">' + detail +
+      (mobile ? '<div class="ma">' + time + ' · ' + reason + '</div>' : '<div>' + reason + '</div>' + time) + contact5(q, mobile) + '</div>';
+  }
   S.d5 = {
     myday: function () {
-      var h = nav('d5', 'My Day') + '<div class="main">' + topbar() + '<div class="body" style="padding-top:0"><div class="dawn">' + sunrise(0) + '</div><div class="gm"><div><div class="h1">Good morning, Meera.</div><div class="sub">Friday 18 December, 10:40 am</div></div><div class="gk">' +
-        K.map(function (k) { return '<span' + (k.hot ? ' class="hot"' : '') + '><b>' + k.v + '</b>' + k.l + '</span>'; }).join('') + '</div></div><div class="cols"><div class="card" style="overflow:hidden">';
+      var h = staffNav('d5', 'My Day') + '<div class="main">' + topbar() + '<div class="body" style="padding-top:0">' +
+        '<div class="dawn"><div><div class="h1">Good morning, Meera.</div>Friday 18 December, 10:40 am</div>' + sunrise(0) + '</div>' +
+        '<div class="cols"><div class="card" style="overflow:hidden">';
       G.forEach(function (g, gi) {
-        h += '<div class="lg"' + (gi ? '' : ' style="border-top:0"') + '>' + g[0] + ' <span>' + g[1] + (gi === 1 ? ' · ' + MORE : '') + '</span></div>';
-        Q.forEach(function (q) { if (q.g === gi) h += '<div class="cr">' + who(q) + '<div class="lact"><b>' + q.v + '</b> ' + q.w + '</div><span class="' + (q.late ? 'late' : 'mut') + '">' + (q.late || q.due) + '</span>' + acts5() + '</div>'; });
+        h += '<div class="lg">' + g[0] + ' <b>' + g[1] + '</b>' + (gi === 1 ? '<span>' + MORE + '</span>' : '') + '</div>';
+        Q.forEach(function (q) { if (q.g === gi) h += campusRow(q, false); });
       });
-      return h + '</div><div class="rail"><div class="card"><h3>Up next</h3><div class="who"><b>Aarav Sharma</b><span>B.Tech Computer Science · Jaipur</span></div><p style="margin:8px 0 12px!important">Father wants the full fee break-up before they apply. Fee sheet sent Wed 4:44 pm.</p><div style="display:flex;gap:8px"><button class="btn pri">' + I('phone') + 'Call now</button><button class="btn">Snooze</button></div></div>' +
-        '<div class="card clr"><div>' + arch(IL.yard) + '</div><div><h3>New enquiries, all answered</h3><p class="mut">6 replies sent by 10:15 am. The courtyard is quiet until the next batch.</p></div></div>' +
-        '<div class="card"><h3>Ask New Age</h3><a class="lnk" href="#">Summarise Aarav Sharma</a><a class="lnk" href="#">Draft a follow-up for Aarav in Hindi</a><a class="lnk" href="#">Who is waiting longest today?</a></div></div></div></div></div>';
+      return h + '</div><aside class="rail">' +
+        '<div class="card"><h3>Today at Horizon</h3>' + K.slice(2).map(function (k) {
+          return '<div class="metric"><b>' + k.v + '</b><div>' + k.l + '<small>' + k.c + '</small></div></div>';
+        }).join('') + '</div>' +
+        '<div class="clr"><div>' + arch(IL.yard) + '</div><div><h3>Inbox clear</h3><p>All six new enquiries answered by 10:15 am.</p></div></div>' +
+        '<div class="card"><h3>Ask New Age</h3><a class="lnk" href="#">Summarise Aarav Sharma</a><a class="lnk" href="#">Draft a follow-up for Aarav in Hindi</a><a class="lnk" href="#">Who is waiting longest today?</a></div></aside></div></div></div>';
     },
     lead: function () {
-      var h = nav('d5', 'Leads') + '<div class="main">' + topbar() + '<div class="body" style="padding:14px 28px 12px"><div class="card hd"><div>' + arch(IL.lib) + '</div><div><div class="h1" style="margin-bottom:6px">Aarav Sharma <span style="font:500 15px var(--f);color:var(--mut)">B.Tech Computer Science, 2027 intake</span></div>' + leadFacts() + '</div><div style="max-width:330px;display:flex;justify-content:flex-end">' + leadActs() + '</div></div><div class="card colon">';
+      var h = staffNav('d5', 'Leads') + '<div class="main">' + topbar() + '<div class="body" style="padding:14px 28px 12px"><div class="card hd"><div>' + arch(IL.lib) + '</div><div><div class="h1" style="margin-bottom:6px">Aarav Sharma <span style="font:500 15px var(--f);color:var(--mut)">B.Tech Computer Science, 2027 intake</span></div>' + leadFacts() + '</div><div style="max-width:330px;display:flex;justify-content:flex-end">' + leadActs() + '</div></div><div class="card colon">';
       ST.forEach(function (s, i) {
         var c = i < 2 ? 'd' : i === 2 ? 'c' : 'f';
         h += '<div class="ar ' + c + '">' + ac(c, i + 1) + '<b>' + s + '</b><small>' + (i < 2 ? '14 Dec' : i === 2 ? 'Section 2 of 5' : i === 3 ? '₹1,200 to pay' : '') + '</small></div>';
@@ -964,7 +1119,7 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
     seats: function () {
       var cols = seatCols(), all = sum3(cols);
       var bar = function (t) { return '<div class="bc"><div class="bar"><i style="width:' + (t[2] / t[0] * 100) + '%"></i><i class="h" style="width:' + (t[1] / t[0] * 100) + '%"></i></div><span' + (t[0] - t[1] - t[2] <= 5 ? ' class="late"' : '') + '>' + (t[0] - t[1] - t[2]) + ' open</span></div>'; };
-      var h = nav('d5', 'Applications') + '<div class="main">' + topbar() + '<div class="body" style="padding-top:18px"><div class="gm" style="padding-top:0"><div><div class="h1 sh1">' + I('arch') + 'Seat matrix</div><div class="sub">' + SEATSUB + '</div></div><div class="gk"><span><b>' + all[0] + '</b>sanctioned</span><span><b>' + all[2] + '</b>allocated</span><span><b>' + all[1] + '</b>held</span><span><b>' + (all[0] - all[1] - all[2]) + '</b>open</span></div></div><div class="card st5">' +
+      var h = staffNav('d5', 'seats') + '<div class="main">' + topbar() + '<div class="body" style="padding-top:18px"><div class="gm" style="padding-top:0"><div><div class="h1 sh1">' + I('arch') + 'Seat matrix</div><div class="sub">' + SEATSUB + '</div></div><div class="gk"><span><b>' + all[0] + '</b>sanctioned</span><span><b>' + all[2] + '</b>allocated</span><span><b>' + all[1] + '</b>held</span><span><b>' + (all[0] - all[1] - all[2]) + '</b>open</span></div></div><div class="card st5">' +
         seatHead('<span class="sgn">Filled</span>', '<span>allocated, held</span>');
       SEAT.forEach(function (r, i) {
         var t = sum3(r[1]);
@@ -974,16 +1129,18 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
         SEAT.filter(function (r) { return r[2]; }).map(function (r) { return '<div class="card"><b>' + r[0] + '</b><span class="mut">' + r[2] + '</span></div>'; }).join('') + '</div><p class="mut" style="font-size:13px;margin-top:12px!important">' + SEATKEY + ' Terracotta figures mark a category with no seat left.</p></div></div>';
     },
     mday: function () {
-      var row = function (q) { return '<div class="mrow"><div class="who"><b>' + q.n + '</b><span>' + q.p + ' · ' + q.c.split(/, | · /)[0] + '</span></div>' + '<div class="ma">' + (q.late ? '<span class="late">' + q.late + '.</span> ' : '<span class="mut">' + q.due + '.</span> ') + '<b>' + q.v + '</b> ' + q.w + '</div><div class="ra"><button class="ib call" aria-label="Call">' + I('phone') + '</button></div></div>'; };
-      return '<div class="dawn">' + sunrise(1) + '</div><header class="phead" style="height:68px"><div><div class="h1" style="font-size:24px">Good morning, Meera.</div><div class="sub" style="font-size:13.5px">Fri 18 Dec, 10:40 am. 4 overdue, 11 due today.</div></div><div class="sp"></div><button class="ib" aria-label="Add lead">' + I('plus') + '</button></header><div class="scr"><div class="mgh" style="padding-top:4px">Overdue <span>4</span></div><div class="mcard5">' +
-        Q.slice(0, 4).map(row).join('') + '</div><div class="mgh">Due today <span>11</span></div><div class="mcard5">' + Q.slice(4, 5).map(row).join('') + '</div></div>' + bn(BN_CNS, 'My Day');
+      return '<div class="dawn">' + sunrise(1) + '</div><header class="phead" style="height:74px"><div><div class="h1" style="font-size:24px">Good morning, Meera.</div><div class="sub">Fri 18 Dec, 10:40 am</div></div><div class="sp"></div><button class="ib" aria-label="Add lead">' + I('plus') + '</button></header><div class="scr">' +
+        G.map(function (g, i) {
+          return '<div class="mgh">' + g[0] + '<span>' + g[1] + '</span></div><div class="mcard5">' +
+            Q.filter(function (q) { return q.g === i; }).map(function (q) { return campusRow(q, true); }).join('') + '</div>' + (i === 1 ? '<p class="mut">' + MORE + '</p>' : '');
+        }).join('') + '</div>' + bn(BN_CNS, 'My Day');
     },
     portal: function (l) {
       var H = l === 'hi';
       var tk = H ? [['आवेदन शुल्क भरें', '₹1,200, 31 दिसंबर तक, UPI या कार्ड से', 'भुगतान'], ['फ़ोटो पहचान पत्र अपलोड करें', 'या DigiLocker से लाएँ', 'अपलोड']] : TASKS.slice(1);
-      return phead('d5', lang(l)) + '<div class="scr"><div class="hero5"><div>' + arch(IL.gate) + '</div><div><div class="sm">' + (H ? 'होराइज़न यूनिवर्सिटी, पुणे' : 'Horizon University, Pune') + '</div><div class="big">' + (H ? 'स्वागत है, आरव' : 'Welcome, Aarav') + '</div><div>' + (H ? 'बी.टेक कंप्यूटर साइंस, 2027' : 'B.Tech Computer Science, 2027') + '</div></div></div>' +
-        '<div class="note5"><div class="av">MN</div><div><p>' + (H ? 'नमस्ते आरव, मैं मीरा हूँ, आपकी काउंसलर। इस हफ़्ते आवेदन पूरा कर लीजिए, आगे का काम मैं सँभाल लूँगी। शाम 6 बजे तक कभी भी कॉल या WhatsApp कीजिए।' : 'Hi Aarav, I am Meera, your counsellor. Finish the application this week and I will take it from there. Call or WhatsApp me any day till 6:00 pm.') + '</p><small>' + (H ? 'मीरा नायर, होराइज़न यूनिवर्सिटी' : 'Meera Nair, Horizon University') + '</small></div></div>' +
-        '<div class="duo"><div class="l"><b>' + (H ? 'अपना आवेदन पूरा करें' : 'Finish your application') + '</b><span>' + (H ? '3 भाग बाकी, करीब 10 मिनट' : '3 sections left, about 10 minutes') + '</span><button class="btn pri">' + (H ? 'जारी रखें' : 'Continue') + '</button></div><div class="n"><b>' + (H ? 'इसके बाद हम' : 'Then we') + '</b><span>' + (H ? '2 कार्य दिवसों में जाँच करेंगे और WhatsApp पर बताएँगे।' : 'check it within 2 working days and tell you on WhatsApp.') + '</span></div></div>' +
+      return phead('d5', lang(l)) + '<div class="scr"><div class="hero5"><div>' + arch(IL.gate) + '</div><div><div class="sm">' + (H ? 'प्रवेश 2027 · पुणे' : 'Admissions 2027 · Pune') + '</div><div class="big">' + (H ? 'स्वागत है, आरव' : 'Welcome, Aarav') + '</div><div>' + (H ? 'बी.टेक कंप्यूटर साइंस' : 'B.Tech Computer Science') + '</div></div></div>' +
+        '<div class="note5"><div class="av">MN</div><div><p>' + (H ? '“अंक या परीक्षा की जानकारी भरने में मदद चाहिए? शाम 6 बजे तक मुझे कॉल या WhatsApp करें।”' : '“Need help with your marks or exam details? Call or WhatsApp me before 6 pm.”') + '</p><small>' + (H ? 'मीरा नायर · आपकी काउंसलर' : 'Meera Nair · Your counsellor') + '</small></div></div>' +
+        '<div class="duo"><div class="l"><b>' + (H ? 'शैक्षणिक विवरण' : 'Academic details') + '</b><span>' + (H ? '3 भाग बाकी, करीब 10 मिनट' : '3 sections left · 10 min') + '</span><button class="btn pri">' + (H ? 'जारी रखें' : 'Continue') + '</button></div><div class="n"><b>' + (H ? 'इसके बाद' : 'After you submit') + '</b><span>' + (H ? 'हम 2 कार्य दिवसों में जाँच कर WhatsApp पर बताएँगे।' : 'We’ll review your form and reply on WhatsApp within 2 working days.') + '</span></div></div>' +
         tk.map(function (t) { return '<a class="task" href="#"><b>' + t[0] + '</b><span>' + t[1] + '</span><em class="go" style="font-style:normal">' + t[2] + I('chev') + '</em></a>'; }).join('').replace('class="task"', 'class="task" style="border-top:0"') + '</div>' + bn(H ? BN_HI : BN_APL, H ? 'होम' : 'Home');
     },
     parent: function (l) {
@@ -994,8 +1151,230 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
     }
   };
 
+  // Shared staff templates also feed d1 to d3. Translate complete text labels
+  // only for the two bilingual directions, leaving course names and times intact.
+  var staffHindi = {
+    "Home": "होम",
+    "My Day": "मेरा दिन",
+    "Leads": "लीड्स",
+    "Follow-ups": "फ़ॉलो-अप",
+    "Applications": "आवेदन",
+    "Engage": "संपर्क",
+    "Inbox": "इनबॉक्स",
+    "Events": "कार्यक्रम",
+    "Meera Nair": "मीरा नायर",
+    "Counsellor, Horizon University": "काउंसलर, होराइज़न यूनिवर्सिटी",
+    "Fri 18 Dec": "शुक्र 18 दिसं",
+    "Search leads, phones, applications": "लीड, फ़ोन या आवेदन खोजें",
+    "Ask New Age": "New Age से पूछें",
+    "Add lead": "लीड जोड़ें",
+    "Overdue": "लंबित",
+    "Thu 5:00 pm": "गुरु 5:00 pm",
+    "17 h late": "17 घंटे देर",
+    "Aarav Sharma": "आरव शर्मा",
+    "Explain the fee breakdown to his father.": "पिता को फ़ीस का हिसाब समझाएँ।",
+    "Fee sheet sent on Wednesday at 4:44 pm. Tuition ₹1,85,000 and hostel ₹95,000 a year.": "बुधवार 4:44 pm पर फ़ीस सूची भेजी। सालाना ट्यूशन ₹1,85,000 और हॉस्टल ₹95,000।",
+    "Call now": "कॉल करें",
+    "Log outcome": "नतीजा लिखें",
+    "Snooze": "टालें",
+    "2 h late": "2 घंटे देर",
+    "Sneha Reddy": "स्नेहा रेड्डी",
+    "Reply on WhatsApp within 40 minutes.": "40 मिनट में WhatsApp पर जवाब दें।",
+    "The WhatsApp reply window closes at 11:20 am.": "WhatsApp पर जवाब देने का समय 11:20 am तक है।",
+    "1 h late": "1 घंटा देर",
+    "Mohammed Faizan": "मोहम्मद फ़ैज़ान",
+    "Remind him about tomorrow’s ₹1,200 fee.": "कल तक ₹1,200 भरने की याद दिलाएँ।",
+    "The application fee is due on 19 December.": "आवेदन शुल्क की अंतिम तारीख 19 दिसंबर है।",
+    "40 min late": "40 मिनट देर",
+    "Kavya Iyer": "काव्या अय्यर",
+    "Call her mother about the draft.": "माँ से अधूरे आवेदन पर बात करें।",
+    "Call her mother. The draft has sat for 3 days.": "उनकी माँ को कॉल करें। तीन दिन से आवेदन अधूरा है।",
+    "Lakshmi Iyer requested a call. The draft has been idle for three days.": "लक्ष्मी अय्यर ने कॉल करने को कहा था। तीन दिन से आवेदन अधूरा है।",
+    "Due today": "आज के काम",
+    "Priya Verma": "प्रिया वर्मा",
+    "Make the first call.": "पहली कॉल करें।",
+    "Phone verified two hours ago. No calls yet.": "दो घंटे पहले नंबर सत्यापित हुआ। अभी तक कॉल नहीं हुआ।",
+    "Rohan Deshmukh": "रोहन देशमुख",
+    "Share last year’s JEE Main cut-off.": "पिछले साल का JEE Main कटऑफ़ बताएँ।",
+    "He asked about the Computer Science intake.": "कंप्यूटर साइंस में दाखिले की जानकारी चाहिए।",
+    "Ananya Banerjee": "अनन्या बनर्जी",
+    "Confirm the hostel fees.": "हॉस्टल की फ़ीस बताएँ।",
+    "She wants to know the cost before applying.": "आवेदन से पहले खर्च जानना चाहती हैं।",
+    "Harpreet Singh": "हरप्रीत सिंह",
+    "Ask for a photo ID.": "फ़ोटो पहचान पत्र माँगें।",
+    "The photo ID is missing from his documents.": "दस्तावेज़ों में फ़ोटो पहचान पत्र नहीं है।",
+    "Tanvi Patel": "तन्वी पटेल",
+    "Confirm Saturday’s campus visit.": "शनिवार के कैंपस दौरे की पुष्टि करें।",
+    "The visit is tomorrow, 19 December.": "दौरा कल 19 दिसंबर को है।",
+    "onwards": "से",
+    "6 more due today, from 4:00 pm": "शाम 4 बजे से 6 और काम",
+    "No contact in 3 days": "3 दिन से संपर्क नहीं",
+    "14 Dec": "14 दिसं",
+    "last contact": "अंतिम संपर्क",
+    "Nikhil Joseph": "निखिल जोसेफ़",
+    "Follow up after four days.": "चार दिन बाद फिर बात करें।",
+    "Last contact on 14 December.": "अंतिम संपर्क 14 दिसंबर को हुआ।",
+    "15 Dec": "15 दिसं",
+    "Ishita Gupta": "इशिता गुप्ता",
+    "Follow up after three days.": "तीन दिन बाद फिर बात करें।",
+    "Last contact on 15 December.": "अंतिम संपर्क 15 दिसंबर को हुआ।",
+    "In brief": "एक नज़र में",
+    "Overdue follow-ups": "लंबित फ़ॉलो-अप",
+    "2 fewer than yesterday": "कल से 2 कम",
+    "9 min": "9 मिनट",
+    "First response today": "आज का पहला जवाब",
+    "median, 3 min faster than Thursday": "मध्य समय, कल से 3 मिनट कम",
+    "Applications in progress": "अधूरे आवेदन",
+    "4 started this week": "इस हफ़्ते 4 नए",
+    "Summarise Aarav Sharma": "आरव शर्मा का सारांश दें",
+    "Draft a follow-up for Aarav in Hindi": "आरव के लिए हिन्दी में संदेश लिखें",
+    "Who is waiting longest today?": "सबसे लंबा इंतज़ार किसका है?",
+    "opened 14 Dec": "14 दिसं को खुला",
+    "B.Tech Computer Science, 2027 intake": "बी.टेक कंप्यूटर साइंस, प्रवेश 2027",
+    "Call": "कॉल",
+    "Email": "ईमेल",
+    "Schedule follow-up": "अगली कॉल तय करें",
+    "Reveal": "दिखाएँ",
+    "Stage": "स्थिति",
+    "Warm, comparing fees": "दिलचस्पी है, फ़ीस की तुलना जारी",
+    "Owner": "ज़िम्मेदारी",
+    "Source": "स्रोत",
+    "Age": "आयु",
+    "18, adult": "18 वर्ष, वयस्क",
+    "Class 12": "कक्षा 12",
+    "CBSE, appearing 2027": "CBSE, परीक्षा 2027",
+    "Class 10": "कक्षा 10",
+    "registered, session 1": "सत्र 1 में पंजीकृत",
+    "Consent": "सहमति",
+    "calls yes, WhatsApp yes, marketing no": "कॉल और WhatsApp की अनुमति, प्रचार की नहीं",
+    "Stage 3 of 11": "चरण 3 / 11",
+    "since Wed 16 Dec": "बुध 16 दिसं से",
+    "Enquiry": "पूछताछ",
+    "Verified": "सत्यापित",
+    "Application": "आवेदन",
+    "Section 2 of 5": "भाग 2 / 5",
+    "Fee paid": "शुल्क जमा",
+    "₹1,200 to pay": "₹1,200 बाकी",
+    "Documents": "दस्तावेज़",
+    "Review": "समीक्षा",
+    "Offer": "प्रस्ताव",
+    "Accepted": "स्वीकृत",
+    "Fee received": "फ़ीस मिली",
+    "Checks complete": "जाँच पूरी",
+    "Admission confirmed": "प्रवेश पक्का",
+    "Register": "रजिस्टर",
+    "calls, messages, changes": "कॉल, संदेश और बदलाव",
+    "Today": "आज",
+    "Follow-up is overdue": "कॉल का समय बीता",
+    "Call back was promised for Thu 17 Dec, 5:00 pm.": "गुरुवार 17 दिसंबर शाम 5 बजे कॉल करना था।",
+    "Wed 16 Dec": "बुध 16 दिसं",
+    "WhatsApp sent by Meera": "मीरा ने WhatsApp संदेश भेजा",
+    "Shared the 2027 fee sheet: tuition ₹1,85,000 a year, hostel ₹95,000 a year.": "2027 की फ़ीस सूची भेजी। सालाना ट्यूशन ₹1,85,000 और हॉस्टल ₹95,000।",
+    "WhatsApp from Aarav": "आरव का WhatsApp संदेश",
+    "\"What is the hostel fee for first year? Papa is asking.\"": "“पहले साल की हॉस्टल फ़ीस कितनी है? पापा पूछ रहे हैं।”",
+    "Call, 6 minutes": "कॉल, 6 मिनट",
+    "Keen on Computer Science. Father wants the full fee break-up before they apply. Call back Thursday 5:00 pm.": "कंप्यूटर साइंस में रुचि है। पिता पूरी फ़ीस जानना चाहते हैं। गुरुवार शाम 5 बजे कॉल करें।",
+    "Application started": "आवेदन शुरू हुआ",
+    "Personal details complete. Stopped at Academic details.": "व्यक्तिगत विवरण पूरे। शैक्षणिक विवरण बाकी।",
+    "Mon 14 Dec": "सोम 14 दिसं",
+    "Phone verified by OTP": "OTP से नंबर सत्यापित",
+    "Enquiry from Google Ads": "Google Ads से पूछताछ",
+    "Campaign \"B.Tech 2027 Rajasthan\". Interested in B.Tech Computer Science.": "बी.टेक 2027 राजस्थान अभियान। कंप्यूटर साइंस में रुचि है।",
+    "Follow-up": "फ़ॉलो-अप",
+    "Reschedule": "समय बदलें",
+    "Call back about the fee break-up": "फ़ीस के बारे में कॉल करें",
+    "Due Thu 17 Dec, 5:00 pm. 17 hours late.": "गुरु 17 दिसं, शाम 5 बजे। 17 घंटे देर।",
+    "Open draft": "ड्राफ़्ट खोलें",
+    "Draft": "ड्राफ़्ट",
+    "Personal details": "व्यक्तिगत विवरण",
+    "Done": "पूरा",
+    "Academic details": "शैक्षणिक विवरण",
+    "In progress": "जारी है",
+    "Entrance exams, documents, declaration": "प्रवेश परीक्षा, दस्तावेज़, घोषणा",
+    "Not started": "शुरू नहीं हुआ",
+    "Checklist": "सूची",
+    "Class 10 marksheet, CBSE": "कक्षा 10 अंकतालिका, CBSE",
+    "Verified, DigiLocker": "DigiLocker से सत्यापित",
+    "Passport photo": "पासपोर्ट फ़ोटो",
+    "Uploaded": "अपलोड हुआ",
+    "Photo ID": "फ़ोटो पहचान पत्र",
+    "To upload": "अपलोड बाकी",
+    "Class 12 marksheet, CBSE": "कक्षा 12 अंकतालिका, CBSE",
+    "After results, May 2027": "परिणाम के बाद, मई 2027",
+    "JEE Main scorecard": "JEE Main स्कोरकार्ड",
+    "After session 1": "सत्र 1 के बाद",
+    "Guardian": "अभिभावक",
+    "Rajesh Sharma, father": "राजेश शर्मा, पिता",
+    "Sees payments only": "सिर्फ़ भुगतान देख सकते हैं",
+    "Related": "संबंधित",
+    "Compare": "तुलना करें",
+    "Possible duplicate: Aarav Sharma, Jaipur education fair": "संभावित दोहरा रिकॉर्ड, आरव शर्मा, जयपुर शिक्षा मेला",
+    "6 Dec": "6 दिसं",
+    "Notes": "नोट्स",
+    "Prefers calls after 4:00 pm, school runs till 3:00. Hindi or English.": "स्कूल 3 बजे तक है। शाम 4 बजे के बाद कॉल करें। हिन्दी या अंग्रेज़ी।",
+    "Seat matrix": "सीट तालिका",
+    "2027 intake, round 1. As of Friday 18 December, 10:40 am.": "प्रवेश 2027, पहला दौर। शुक्रवार 18 दिसंबर, सुबह 10:40 तक।",
+    "Compare with last round": "पिछले दौर से तुलना",
+    "Export": "निर्यात",
+    "What changed": "क्या बदला",
+    "All seats": "कुल सीटें",
+    "Programme": "कोर्स",
+    "Sanc": "कुल",
+    "Held": "रोक",
+    "Alloc": "आवंटित",
+    "Gen is full. 3 holds lapse today, 6:00 pm.": "Gen पूरा। 3 सीटों पर रोक शाम 6 बजे हटेगी।",
+    "Slowest to fill. 17 of 60 allocated.": "सबसे धीमा। 60 में से 17 आवंटित।",
+    "12 fewer offers accepted than last round.": "पिछले दौर से 12 कम प्रस्ताव स्वीकार हुए।",
+    "EWS and OBC-NCL are full. 5 seats open.": "EWS और OBC-NCL पूरे। 5 सीटें खाली।",
+    "253 open of 660": "660 में से 253 खाली",
+    "All programmes": "सभी कोर्स",
+    "Sanc is the sanctioned intake. Held seats have an offer out and lapse at the offer deadline. Alloc is allocated. A shaded cell has no seat left to offer.": "कुल स्वीकृत सीटों में से कुछ पर प्रस्ताव की समय सीमा तक रोक है। रंगीन खाने में कोई सीट खाली नहीं है।",
+    "Fri 18": "शुक्र 18",
+    "Start with Aarav’s fee breakdown.": "पहले आरव की फ़ीस समझाएँ।",
+    "Ask": "पूछें",
+    "Good morning, Meera.": "सुप्रभात, मीरा।",
+    "Friday 18 December, 10:40 am": "शुक्रवार 18 दिसंबर, सुबह 10:40 बजे",
+    "Since 14 Dec": "14 दिसं से",
+    "Since 15 Dec": "15 दिसं से",
+    "Today at Horizon": "होराइज़न में आज",
+    "Inbox clear": "सभी जवाब भेजे",
+    "All six new enquiries answered by 10:15 am.": "सुबह 10:15 तक सभी छह पूछताछ के जवाब भेजे।",
+    "Timeline": "गतिविधि",
+    "sanctioned": "स्वीकृत",
+    "allocated": "आवंटित",
+    "held": "रोक",
+    "open": "खाली",
+    "Filled": "भरी सीटें",
+    "allocated, held": "आवंटित, रोक",
+    "Sanc is the sanctioned intake. Held seats have an offer out and lapse at the offer deadline. Alloc is allocated. Terracotta figures mark a category with no seat left.": "कुल स्वीकृत सीटों में से कुछ पर प्रस्ताव की समय सीमा तक रोक है। लाल आँकड़ों वाली श्रेणी में कोई सीट खाली नहीं है।",
+    "Fri 18 Dec, 10:40 am": "शुक्र 18 दिसं, सुबह 10:40 बजे",
+    "17 h 40 min late": "17 घंटे 40 मिनट देर",
+    "3 by 12:15 pm": "दोपहर 12:15 तक 3",
+    "Counsellor, Horizon University, Pune": "काउंसलर, होराइज़न यूनिवर्सिटी, पुणे",
+    "Horizon University": "होराइज़न यूनिवर्सिटी",
+    "Notifications": "सूचनाएँ",
+    "More actions": "अन्य विकल्प"
+  };
+  function translateStaff(html) {
+    return html.replace(/>([^<>]+)</g, function (match, text) {
+      var label = text.trim().replace(/^· /, '');
+      var value = staffHindi[label];
+      if (/^\d+ open$/.test(label)) value = label.replace('open', 'खाली');
+      return value ? '>' + text.replace(label, value) + '<' : match;
+    }).replace(/aria-label="([^"]+)"/g, function (match, label) {
+      return 'aria-label="' + (staffHindi[label] || label.replace(/^Call /, 'कॉल करें ')) + '"';
+    });
+  }
   var DESK = { myday: 1, lead: 1, seats: 1 };
-  function frame(d, s, t, l) { return '<div class="fr ' + (DESK[s] ? 'desk' : 'ph') + ' ' + d + ' ' + t + '"' + (l === 'hi' ? ' lang="hi"' : '') + '>' + S[d][s](l) + '</div>'; }
+  function frame(d, s, t, l) {
+    var content = S[d][s](l);
+    if (d === 'd4' || d === 'd5') {
+      content = content.replace('>Counsellor, Horizon University<', '>Counsellor, Horizon University, Pune<')
+        .replace('5 before lunch', '3 by 12:15 pm');
+      if (l === 'hi') content = translateStaff(content);
+    }
+    return '<div class="fr ' + (DESK[s] ? 'desk' : 'ph') + ' ' + d + ' ' + t + '"' + (l === 'hi' ? ' lang="hi"' : '') + '>' + content + '</div>';
+  }
 
   var DIRS = [
     ['d4', 'The Margin', 'New, from an outside reviewer. A mulberry margin holds every time, date and change.', 'Mulberry margin: when to act and what changed. Reading column: who and why. Shaded cell: no seat left.'],
@@ -1026,7 +1405,7 @@ body{background:#FBFAF7;color:#1E2230;font:400 16px/1.5 'Mukta',system-ui,sans-s
       }).join('') + '</div>';
     Array.prototype.forEach.call(document.querySelectorAll('.s-tab'), function (b) { b.setAttribute('aria-pressed', b.dataset.d === d); });
     Array.prototype.forEach.call(document.querySelectorAll('#seg button'), function (b) { b.setAttribute('aria-pressed', b.dataset.t === t); });
-    document.getElementById('leg').textContent = DIRS.filter(function (x) { return x[0] === d; })[0][3] + (l === 'hi' ? ' Hindi shows on the portal and parent screens of The Margin and Courtyard.' : '');
+    document.getElementById('leg').textContent = DIRS.filter(function (x) { return x[0] === d; })[0][3] + (l === 'hi' ? ' The Margin and Courtyard are available in Hindi.' : '');
     fit();
   }
   document.getElementById('tabs').innerHTML = DIRS.map(function (x, i) { return '<button class="s-tab" data-d="' + x[0] + '"><b>' + x[0].slice(1) + '. ' + x[1] + '</b><span>' + x[2] + '</span></button>'; }).join('');
