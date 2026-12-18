@@ -74,7 +74,7 @@ test("asking again at once is refused, and five wrong codes lock the number", as
   await expect(page.getByText("Too many wrong codes.")).toBeVisible();
 });
 
-test("a signed-in applicant can log out on this device", async ({ page, context }) => {
+test("a signed-in applicant can sign out on this device", async ({ page, context }) => {
   await page.goto("/sign-in");
   await page.getByRole("link", { name: "Use email instead" }).click();
   await page.getByLabel("Your email address").fill("asha@example.com");
@@ -82,8 +82,9 @@ test("a signed-in applicant can log out on this device", async ({ page, context 
   const [mail] = (await backendState()).outbox;
   await page.getByLabel("Code", { exact: true }).fill(mail?.code ?? "");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.getByRole("button", { name: "Log out on this device" }).click();
+  await page.getByRole("button", { name: "Sign out on this device" }).click();
   await expect(page).toHaveURL(/\/sign-in\?error=signed_out$/);
+  await expect(page.getByRole("status")).toContainText("You are signed out on this device.");
   expect((await context.cookies()).find((c) => c.name === "na_session")).toBeUndefined();
   await page.goto("/account");
   await expect(page).toHaveURL(/\/sign-in$/);
@@ -101,4 +102,55 @@ test("the sign-in page speaks Hindi on request and reports a bad number in Hindi
   expect((await backendState()).outbox).toEqual([]);
   await page.getByRole("link", { name: "English" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+});
+
+test("the sign-in page makes no promise about where a number is used, only that a code is sent to it", async ({ page }) => {
+  await page.goto("/sign-in");
+  await expect(page.getByText("We send a one-time code to this number.")).toBeVisible();
+  await expect(page.getByText(/used only to sign you in|only to send you/)).toHaveCount(0);
+  await page.getByRole("link", { name: "Use email instead" }).click();
+  await expect(page.getByText("We send a one-time code to this address.")).toBeVisible();
+  await page.goto("/sign-in?lang=hi");
+  await expect(page.getByText("हम इस नंबर पर एक बार का कोड भेजेंगे।")).toBeVisible();
+  await expect(page.getByText(/सिर्फ़ साइन इन के लिए|सिर्फ़ एक बार का कोड भेजने/)).toHaveCount(0);
+});
+
+test("a number that is refused stays in the field, in either language, and never rides in the address", async ({ page }) => {
+  await page.goto("/sign-in");
+  await page.getByLabel("Your mobile number").fill("987654321");
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page).toHaveURL(/\/sign-in\?error=invalid_identifier$/);
+  await expect(page.getByText("Enter a 10 digit Indian mobile number.")).toBeVisible();
+  await expect(page.getByLabel("Your mobile number")).toHaveValue("987654321");
+  expect(page.url()).not.toContain("987654321");
+  await page.getByLabel("Your mobile number").fill("9876543210");
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page).toHaveURL(/\/sign-in\/verify$/);
+
+  await page.goto("/sign-in?lang=hi");
+  await expect(page.getByLabel("आपका मोबाइल नंबर")).toHaveValue("");
+  await page.getByLabel("आपका मोबाइल नंबर").fill("987654321");
+  await page.getByRole("button", { name: "कोड भेजें" }).click();
+  await expect(page.getByText("10 अंकों का भारतीय मोबाइल नंबर लिखें।")).toBeVisible();
+  await expect(page.getByLabel("आपका मोबाइल नंबर")).toHaveValue("987654321");
+});
+
+test("the code page can ask for the code again, and the same cooldown holds", async ({ page }) => {
+  await page.goto("/sign-in");
+  await page.getByLabel("Your mobile number").fill("9876543210");
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page).toHaveURL(/\/sign-in\/verify$/);
+  await expectAccessible(page);
+  await page.getByRole("button", { name: "Send the code again" }).click();
+  await expect(page).toHaveURL(/\/sign-in\/verify\?resend=rate_limited&wait=\d+$/);
+  await expect(page.getByRole("status")).toContainText("Too many codes were asked for.");
+  expect((await backendState()).sms).toHaveLength(1);
+  await page.getByLabel("Code", { exact: true }).fill("000000");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText("That code is not right")).toBeVisible();
+
+  await page.goto("/sign-in/verify?lang=hi");
+  await expect(page.getByRole("button", { name: "कोड दोबारा भेजें" })).toBeVisible();
+  await page.getByRole("button", { name: "कोड दोबारा भेजें" }).click();
+  await expect(page.getByRole("status")).toContainText("बहुत ज़्यादा कोड माँगे गए हैं।");
 });

@@ -192,21 +192,22 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
       <ul>
         {staff.map((s) => (
           <li key={s.id}>
-            <MarginRow margin={<MarginNote strong={s.mfa_enrolled ? c.authOn : c.authOff} />} marginClassName="pt-[9px]" columnClassName="border-t border-rule py-2">
-              <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] lg:items-start lg:gap-x-8">
+            <MarginRow margin={<span className="hidden md:inline"><MarginNote strong={s.mfa_enrolled ? c.authOn : c.authOff} /></span>} marginClassName="pt-[9px]" columnClassName="border-t border-rule py-2">
+              <div className="lg:grid lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_7.5rem] lg:items-start lg:gap-x-8">
                 <div>
                   <p className="text-lead font-semibold">{s.name}</p>
                   <p className="text-small text-mut">
                     {s.work_email}
                     {s.deleted_at ? c.removed : s.status === "active" ? "" : `, ${c.status[s.status] ?? s.status}`}
                   </p>
+                  <p className="text-small text-mut md:hidden">{s.mfa_enrolled ? c.authOn : c.authOff}</p>
                 </div>
                 <p className="text-small lg:pt-0.5">
                   {s.roles.length === 0
                     ? c.noRole
                     : s.roles.map((r) => (
                         <span key={r.membership_id} className="mr-3 inline-block">
-                          <b className="font-semibold">{roleName(r.role)}</b>
+                          <b className="mr-2 font-semibold">{roleName(r.role)}</b>
                           {full ? <One action="revoke" label={c.endFor(roleName(r.role), s.name)} text={c.end} fields={{ membership_id: r.membership_id }} /> : null}
                         </span>
                       ))}
