@@ -1,4 +1,5 @@
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { fixtureSql } from "../../packages/core/src/rbac/fixture";
 import { checkOutputs, planOutputs, writeOutputs } from "../../packages/core/src/rbac/generate";
 import { generateMatrix } from "../../packages/core/src/rbac/matrix";
 import { loadModel } from "../../packages/core/src/rbac/model";
@@ -7,6 +8,7 @@ import { join } from "node:path";
 
 // `rbac-generate write` regenerates the SQL seed, the pgTAP matrix and the nav config from rbac.yaml.
 // `rbac-generate check` is the rbac-drift CI job: it fails when any of them is stale or missing.
+// `rbac-generate fixture` prints the SQL of the matrix's test world; the postgrest-probe job loads it.
 // --root <dir> points both at another tree (the ci-selftest uses it). --new-migration writes the
 // seed as a new migration instead of rewriting the newest one (use it once a deploy has applied it).
 
@@ -16,9 +18,13 @@ export function main(argv: string[]): number {
   const cmd = argv[0];
   const rootIdx = argv.indexOf("--root");
   const root = rootIdx >= 0 ? (argv[rootIdx + 1] ?? "") : repoRoot;
-  if ((cmd !== "write" && cmd !== "check") || root === "") {
-    console.error("usage: rbac-generate <write|check> [--root <dir>] [--new-migration]");
+  if ((cmd !== "write" && cmd !== "check" && cmd !== "fixture") || root === "") {
+    console.error("usage: rbac-generate <write|check|fixture> [--root <dir>] [--new-migration]");
     return 2;
+  }
+  if (cmd === "fixture") {
+    console.log(fixtureSql());
+    return 0;
   }
   if (cmd === "check") {
     const problems = checkOutputs(root);

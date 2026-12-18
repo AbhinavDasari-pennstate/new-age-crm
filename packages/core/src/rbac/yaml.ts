@@ -48,7 +48,7 @@ function tokenise(src: string): Line[] {
 
 // Index of the `:` that ends a map key: followed by a space or the end of the line.
 function keyColon(text: string): number {
-  if (/^['"\[{]/.test(text)) return -1;
+  if (/^['"[{]/.test(text)) return -1;
   for (let i = 0; i < text.length; i++) {
     if (text[i] === ":" && (i === text.length - 1 || text[i + 1] === " ")) return i;
   }

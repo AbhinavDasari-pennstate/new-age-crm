@@ -305,12 +305,22 @@ export function expectation(model: Model, p: Principal, table: TableSpec, op: Op
       const selected = passingRows(model, p, table, table.ops.select);
       const deleted = passingRows(model, p, table, rule);
       const target = (fixtureRows()[table.name] ?? []).find((r) => r.id === tpl.deleteRowId);
-      let n = 0;
-      if (target) n = selected.some((r) => r.id === target.id) && deleted.some((r) => r.id === target.id) ? 1 : 0;
-      else n = 0; // seeded definition tables have no delete rule that passes for anyone
+      // Seeded definition tables have no target row: no delete rule passes for anyone.
+      const n = target && selected.some((r) => r.id === target.id) && deleted.some((r) => r.id === target.id) ? 1 : 0;
       return { mode: "rows", sql: tpl.deleteSql, expected: `rows:${n}` };
     }
   }
+}
+
+// What the exposed api functions return for a principal: api.whoami() names the kind of caller,
+// api.list_leads() returns the same lead ids the table policy lets that caller select.
+// An anonymous caller may call neither.
+export type ApiExpectation = { whoami: string; listLeads: string };
+export function apiExpectation(model: Model, p: Principal): ApiExpectation {
+  if (p.kind === "anon") return { whoami: "denied", listLeads: "denied" };
+  const leads = model.tables.find((t) => t.name === "leads") as TableSpec;
+  const whoami = p.kind === "staff" ? "staff" : p.kind === "holder" ? "account_holder" : "none";
+  return { whoami, listLeads: expectation(model, p, leads, "select").expected };
 }
 
 // Sort the way the database does with collate "C": by code unit.

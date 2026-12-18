@@ -4,8 +4,8 @@
 -- Each statement runs as app_owner (the role api functions run as, RLS forced) with the principal's
 -- JWT claims. Insert, update and delete are rolled back inside matrix_run, so assertions do not interfere.
 begin;
-select plan(1395);
-select diag('rls_matrix_r1: 1392 matrix assertions, 16 tables, 24 principals');
+select plan(1443);
+select diag('rls_matrix_r1: 1440 matrix assertions, 16 tables, 24 principals');
 
 -- The world the matrix runs in: two colleges, two teams, seven leads and the people around them.
 insert into auth.users (id, email) values
@@ -327,6 +327,41 @@ begin
     return case when v_n = 1 then 'allowed' else 'rows:' || v_n end;
   end if;
   return 'rows:' || v_n;
+end
+$fn$;
+
+-- The same, through the exposed schema: the client role (authenticated, or anon without a token) calls an api function.
+create function pg_temp.matrix_api(p_principal text, p_fn text) returns text
+language plpgsql as $fn$
+declare
+  v_sub uuid; v_aal text; v_role text; v_claims jsonb; v_ids uuid[] := '{}'; v_kind text; v_state text; v_msg text; v_out text;
+begin
+  select sub, aal into v_sub, v_aal from pg_temp.matrix_principal where label = p_principal;
+  v_role := case when v_sub is null then 'anon' else 'authenticated' end;
+  v_claims := jsonb_build_object('role', v_role);
+  if v_sub is not null then v_claims := v_claims || jsonb_build_object('sub', v_sub); end if;
+  if v_aal is not null then v_claims := v_claims || jsonb_build_object('aal', v_aal); end if;
+  perform set_config('request.jwt.claims', v_claims::text, true);
+  begin
+    execute format('set local role %I', v_role);
+    if p_fn = 'list_leads' then
+      select coalesce(array_agg(x.id), '{}'::uuid[]) into v_ids from api.list_leads(500, 0) x;
+    else
+      -- a query, not an assignment: plpgsql reuses a cached simple expression without checking EXECUTE again
+      select api.whoami() ->> 'kind' into v_kind;
+    end if;
+    raise exception '__matrix_rollback__' using errcode = 'P0001';
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate, v_msg = message_text;
+    if not (v_state = 'P0001' and v_msg = '__matrix_rollback__') then
+      v_out := case when v_state = '42501' then 'denied' else 'error:' || v_state || ':' || v_msg end;
+    end if;
+  end;
+  perform set_config('request.jwt.claims', '', true);
+  if v_out is not null then return v_out; end if;
+  if p_fn = 'whoami' then return v_kind; end if;
+  return coalesce((select string_agg(coalesce(n.label, i::text), ',' order by coalesce(n.label, i::text) collate "C")
+                   from unnest(v_ids) as i left join pg_temp.matrix_names n on n.id = i), '');
 end
 $fn$;
 
@@ -1727,6 +1762,54 @@ select is(pg_temp.matrix_run('ANON', 'lead_sensitive', 'select'), '', 'ANON: sel
 select is(pg_temp.matrix_run('ANON', 'lead_sensitive', 'insert'), 'denied', 'ANON: insert lead_sensitive');
 select is(pg_temp.matrix_run('ANON', 'lead_sensitive', 'update'), 'rows:0', 'ANON: update lead_sensitive');
 select is(pg_temp.matrix_run('ANON', 'lead_sensitive', 'delete'), 'rows:0', 'ANON: delete lead_sensitive');
+select is(pg_temp.matrix_api('DIR aal2', 'whoami'), 'staff', 'DIR aal2: api.whoami');
+select is(pg_temp.matrix_api('DIR aal2', 'list_leads'), 'L1,L2,L3,L4,L5,L6', 'DIR aal2: api.list_leads');
+select is(pg_temp.matrix_api('DIR aal1', 'whoami'), 'staff', 'DIR aal1: api.whoami');
+select is(pg_temp.matrix_api('DIR aal1', 'list_leads'), 'L1,L2,L3,L4,L5,L6', 'DIR aal1: api.list_leads');
+select is(pg_temp.matrix_api('LDR aal2', 'whoami'), 'staff', 'LDR aal2: api.whoami');
+select is(pg_temp.matrix_api('LDR aal2', 'list_leads'), '', 'LDR aal2: api.list_leads');
+select is(pg_temp.matrix_api('LDR aal1', 'whoami'), 'staff', 'LDR aal1: api.whoami');
+select is(pg_temp.matrix_api('LDR aal1', 'list_leads'), '', 'LDR aal1: api.list_leads');
+select is(pg_temp.matrix_api('ADM aal2', 'whoami'), 'staff', 'ADM aal2: api.whoami');
+select is(pg_temp.matrix_api('ADM aal2', 'list_leads'), 'L1,L2,L3,L4,L5,L6', 'ADM aal2: api.list_leads');
+select is(pg_temp.matrix_api('ADM aal1', 'whoami'), 'staff', 'ADM aal1: api.whoami');
+select is(pg_temp.matrix_api('ADM aal1', 'list_leads'), 'L1,L2,L3,L4,L5,L6', 'ADM aal1: api.list_leads');
+select is(pg_temp.matrix_api('DPO aal2', 'whoami'), 'staff', 'DPO aal2: api.whoami');
+select is(pg_temp.matrix_api('DPO aal2', 'list_leads'), 'L1,L2,L3,L4,L5,L6', 'DPO aal2: api.list_leads');
+select is(pg_temp.matrix_api('DPO aal1', 'whoami'), 'staff', 'DPO aal1: api.whoami');
+select is(pg_temp.matrix_api('DPO aal1', 'list_leads'), 'L1,L2,L3,L4,L5,L6', 'DPO aal1: api.list_leads');
+select is(pg_temp.matrix_api('TL_A aal2', 'whoami'), 'staff', 'TL_A aal2: api.whoami');
+select is(pg_temp.matrix_api('TL_A aal2', 'list_leads'), 'L1,L2,L4,L6', 'TL_A aal2: api.list_leads');
+select is(pg_temp.matrix_api('TL_A aal1', 'whoami'), 'staff', 'TL_A aal1: api.whoami');
+select is(pg_temp.matrix_api('TL_A aal1', 'list_leads'), 'L1,L2,L4,L6', 'TL_A aal1: api.list_leads');
+select is(pg_temp.matrix_api('TL_B aal2', 'whoami'), 'staff', 'TL_B aal2: api.whoami');
+select is(pg_temp.matrix_api('TL_B aal2', 'list_leads'), 'L3,L5', 'TL_B aal2: api.list_leads');
+select is(pg_temp.matrix_api('TL_B aal1', 'whoami'), 'staff', 'TL_B aal1: api.whoami');
+select is(pg_temp.matrix_api('TL_B aal1', 'list_leads'), 'L3,L5', 'TL_B aal1: api.list_leads');
+select is(pg_temp.matrix_api('CNS_A aal2', 'whoami'), 'staff', 'CNS_A aal2: api.whoami');
+select is(pg_temp.matrix_api('CNS_A aal2', 'list_leads'), 'L1,L4', 'CNS_A aal2: api.list_leads');
+select is(pg_temp.matrix_api('CNS_A aal1', 'whoami'), 'staff', 'CNS_A aal1: api.whoami');
+select is(pg_temp.matrix_api('CNS_A aal1', 'list_leads'), 'L1,L4', 'CNS_A aal1: api.list_leads');
+select is(pg_temp.matrix_api('CNS_B aal2', 'whoami'), 'staff', 'CNS_B aal2: api.whoami');
+select is(pg_temp.matrix_api('CNS_B aal2', 'list_leads'), 'L3', 'CNS_B aal2: api.list_leads');
+select is(pg_temp.matrix_api('CNS_B aal1', 'whoami'), 'staff', 'CNS_B aal1: api.whoami');
+select is(pg_temp.matrix_api('CNS_B aal1', 'list_leads'), 'L3', 'CNS_B aal1: api.list_leads');
+select is(pg_temp.matrix_api('TC aal2', 'whoami'), 'staff', 'TC aal2: api.whoami');
+select is(pg_temp.matrix_api('TC aal2', 'list_leads'), 'L1,L5,L6', 'TC aal2: api.list_leads');
+select is(pg_temp.matrix_api('TC aal1', 'whoami'), 'staff', 'TC aal1: api.whoami');
+select is(pg_temp.matrix_api('TC aal1', 'list_leads'), 'L1,L5,L6', 'TC aal1: api.list_leads');
+select is(pg_temp.matrix_api('STAFF_X aal2', 'whoami'), 'none', 'STAFF_X aal2: api.whoami');
+select is(pg_temp.matrix_api('STAFF_X aal2', 'list_leads'), '', 'STAFF_X aal2: api.list_leads');
+select is(pg_temp.matrix_api('APL', 'whoami'), 'account_holder', 'APL: api.whoami');
+select is(pg_temp.matrix_api('APL', 'list_leads'), 'L1', 'APL: api.list_leads');
+select is(pg_temp.matrix_api('GRD', 'whoami'), 'account_holder', 'GRD: api.whoami');
+select is(pg_temp.matrix_api('GRD', 'list_leads'), 'L4', 'GRD: api.list_leads');
+select is(pg_temp.matrix_api('PAR_ADULT', 'whoami'), 'account_holder', 'PAR_ADULT: api.whoami');
+select is(pg_temp.matrix_api('PAR_ADULT', 'list_leads'), '', 'PAR_ADULT: api.list_leads');
+select is(pg_temp.matrix_api('NOBODY', 'whoami'), 'none', 'NOBODY: api.whoami');
+select is(pg_temp.matrix_api('NOBODY', 'list_leads'), '', 'NOBODY: api.list_leads');
+select is(pg_temp.matrix_api('ANON', 'whoami'), 'denied', 'ANON: api.whoami');
+select is(pg_temp.matrix_api('ANON', 'list_leads'), 'denied', 'ANON: api.list_leads');
 
 select * from finish();
 rollback;

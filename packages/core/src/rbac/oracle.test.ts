@@ -66,7 +66,7 @@ describe("the matrix covers the whole model", () => {
     expect(m.assertions).toBeGreaterThan(1000);
     expect(m.sql).toContain(`select plan(${m.assertions});`);
     expect(m.sql).toContain("rls_matrix_r1:");
-    const asserts = m.sql.split("\n").filter((l) => l.startsWith("select is(pg_temp.matrix_run("));
+    const asserts = m.sql.split("\n").filter((l) => l.startsWith("select is(pg_temp.matrix_"));
     expect(asserts.length).toBe(m.assertions - 3);
   });
 });

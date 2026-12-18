@@ -1,7 +1,7 @@
 import { fixtureSql, namedIds } from "./fixture";
 import type { Model } from "./model";
 import { OPS } from "./model";
-import { TEMPLATES, expectation, hasMfaRule, principals } from "./oracle";
+import { TEMPLATES, apiExpectation, expectation, hasMfaRule, principals } from "./oracle";
 import { GENERATED_SQL_BANNER, modelHash, sqlString } from "./sql-seed";
 
 export type Matrix = { sql: string; assertions: number };
@@ -24,7 +24,13 @@ export function generateMatrix(model: Model): Matrix {
       }
     }
   }
-  // Two structural assertions before the matrix proper.
+  // The same principals through the exposed surface: the authenticated (or anon) role calling the api functions.
+  for (const p of principals()) {
+    const e = apiExpectation(model, p);
+    asserts.push(`select is(pg_temp.matrix_api(${sqlString(p.label)}, 'whoami'), ${sqlString(e.whoami)}, ${sqlString(`${p.label}: api.whoami`)});`);
+    asserts.push(`select is(pg_temp.matrix_api(${sqlString(p.label)}, 'list_leads'), ${sqlString(e.listLeads)}, ${sqlString(`${p.label}: api.list_leads`)});`);
+  }
+  // Structural assertions before the matrix proper.
   const structural = 3;
   const total = asserts.length + structural;
 
@@ -110,6 +116,44 @@ export function generateMatrix(model: Model): Matrix {
     "    return case when v_n = 1 then 'allowed' else 'rows:' || v_n end;",
     "  end if;",
     "  return 'rows:' || v_n;",
+    "end",
+    "$fn$;",
+    ""
+  );
+
+  lines.push(
+    "-- The same, through the exposed schema: the client role (authenticated, or anon without a token) calls an api function.",
+    "create function pg_temp.matrix_api(p_principal text, p_fn text) returns text",
+    "language plpgsql as $fn$",
+    "declare",
+    "  v_sub uuid; v_aal text; v_role text; v_claims jsonb; v_ids uuid[] := '{}'; v_kind text; v_state text; v_msg text; v_out text;",
+    "begin",
+    "  select sub, aal into v_sub, v_aal from pg_temp.matrix_principal where label = p_principal;",
+    "  v_role := case when v_sub is null then 'anon' else 'authenticated' end;",
+    "  v_claims := jsonb_build_object('role', v_role);",
+    "  if v_sub is not null then v_claims := v_claims || jsonb_build_object('sub', v_sub); end if;",
+    "  if v_aal is not null then v_claims := v_claims || jsonb_build_object('aal', v_aal); end if;",
+    "  perform set_config('request.jwt.claims', v_claims::text, true);",
+    "  begin",
+    "    execute format('set local role %I', v_role);",
+    "    if p_fn = 'list_leads' then",
+    "      select coalesce(array_agg(x.id), '{}'::uuid[]) into v_ids from api.list_leads(500, 0) x;",
+    "    else",
+    "      -- a query, not an assignment: plpgsql reuses a cached simple expression without checking EXECUTE again",
+    "      select api.whoami() ->> 'kind' into v_kind;",
+    "    end if;",
+    "    raise exception '__matrix_rollback__' using errcode = 'P0001';",
+    "  exception when others then",
+    "    get stacked diagnostics v_state = returned_sqlstate, v_msg = message_text;",
+    "    if not (v_state = 'P0001' and v_msg = '__matrix_rollback__') then",
+    "      v_out := case when v_state = '42501' then 'denied' else 'error:' || v_state || ':' || v_msg end;",
+    "    end if;",
+    "  end;",
+    "  perform set_config('request.jwt.claims', '', true);",
+    "  if v_out is not null then return v_out; end if;",
+    "  if p_fn = 'whoami' then return v_kind; end if;",
+    "  return coalesce((select string_agg(coalesce(n.label, i::text), ',' order by coalesce(n.label, i::text) collate \"C\")",
+    "                   from unnest(v_ids) as i left join pg_temp.matrix_names n on n.id = i), '');",
     "end",
     "$fn$;",
     ""
