@@ -155,6 +155,13 @@ export const cases: Case[] = [
     run: () => tsx("ci/src/probe-compare.ts", "ci/fixtures/bad/postgrest-probe/observed.json"),
   },
   {
+    job: "dump-scan",
+    name: "database dump with a phone number stored in the clear",
+    fixture: "ci/fixtures/bad/plaintext-dump",
+    expect: /\[plaintext-in-dump\] needle \d+ \(text\)[\s\S]*\[plaintext-in-dump\] needle \d+ \(hex\)/,
+    run: () => sh("bash", ["ci/scan-dump.sh", "ci/fixtures/bad/plaintext-dump/dump.sql", "ci/fixtures/bad/plaintext-dump/needles.txt"]),
+  },
+  {
     job: "bundle-budget",
     name: "applicant route over 170 KB gzipped",
     fixture: "ci/fixtures/bad/bundle-over-budget",
