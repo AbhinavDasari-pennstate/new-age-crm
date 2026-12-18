@@ -14,6 +14,7 @@ import { REGION } from "./college-config";
 export const TRAIL_RETENTION_DAYS = 365;
 export const BREAK_GLASS_ROLE_NAME = "newage-break-glass";
 export const BREAK_GLASS_LOG_GROUP = "/newage/break-glass";
+export const TRAIL_LOG_GROUP = "/newage/cloudtrail";
 export const BREAK_GLASS_SESSION_PREFIX = "BG-";
 /** The sealed IAM Identity Center permission set the break-glass person signs in with. Created by hand once (runbook). */
 export const BREAK_GLASS_PERMISSION_SET = "NewAgeBreakGlass";
@@ -48,7 +49,7 @@ export class BaselineStack extends Stack {
       removalPolicy: RemovalPolicy.RETAIN,
       lifecycleRules: [{ id: "expire-after-365-days", expiration: Duration.days(TRAIL_RETENTION_DAYS) }],
     });
-    const trailLogs = new logs.LogGroup(this, "TrailLogs", { retention: logs.RetentionDays.ONE_YEAR, removalPolicy: RemovalPolicy.RETAIN });
+    const trailLogs = new logs.LogGroup(this, "TrailLogs", { logGroupName: TRAIL_LOG_GROUP, retention: logs.RetentionDays.ONE_YEAR, removalPolicy: RemovalPolicy.RETAIN });
     new cloudtrail.Trail(this, "Trail", {
       bucket: trailBucket,
       encryptionKey: trailKey,

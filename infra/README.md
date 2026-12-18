@@ -1,6 +1,6 @@
 # Infrastructure (R1-M1)
 
-One AWS CDK module stands up a college in Mumbai (ap-south-1) and locks down production access. Plans: `plan/blueprint.md` 1.1, 1.3, 2.1, risk 10.6; `plan/roadmap.md` R1-M1.
+One AWS CDK module stands up a college in Mumbai (ap-south-1) and locks down production access. Runbooks: `infra/runbooks/` (break-glass and the drill, production deploys, Supabase). Plans: `plan/blueprint.md` 1.1, 1.3, 2.1, risk 10.6; `plan/roadmap.md` R1-M1.
 
 Nothing here has touched AWS. There is no AWS account yet, so every check that needs one is listed under "Runs only after AWS access exists" below, and each of those is skipped, never passed, until then.
 
@@ -48,7 +48,7 @@ In words: web and worker on ECS Fargate from one image; an internet-facing ALB t
 ## Adding a college
 
 1. Copy `infra/colleges/_example.json` to `infra/colleges/<id>.json` and fill it in. The file name is the college id.
-2. Put `ORIGIN_VERIFY_SECRET_<ID>` (32 or more random characters) in the GitHub environment.
+2. Add the college's origin secret (32 or more random characters) to `ORIGIN_VERIFY_SECRETS` and its Supabase values to `APP_SECRETS_JSON`, in each GitHub environment it deploys to (shapes in `infra/runbooks/production-deploy.md`).
 3. Merge. CI plans it, the staging deploy applies it.
 
 Inputs a person supplies once per college, because they depend on the college's own domain: an ACM certificate in ap-south-1 for the origin hostname, optionally one in us-east-1 for the public hostname (CloudFront only reads certificates there), and the DNS records the stack prints as outputs (CloudFront name, ALB name, three SES DKIM records).

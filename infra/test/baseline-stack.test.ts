@@ -19,9 +19,7 @@ describe("CloudTrail", () => {
   it("is on in every region with file validation, and keeps logs 365 days in the bucket and in CloudWatch", () => {
     t.hasResourceProperties("AWS::CloudTrail::Trail", { IsLogging: true, IsMultiRegionTrail: true, IncludeGlobalServiceEvents: true, EnableLogFileValidation: true, KMSKeyId: Match.anyValue() });
     t.hasResourceProperties("AWS::S3::Bucket", { LifecycleConfiguration: { Rules: [Match.objectLike({ ExpirationInDays: 365, Status: "Enabled" })] } });
-    const trailLogs = (Object.values(t.findResources("AWS::Logs::LogGroup")) as Json[]).filter((g) => g.Properties.LogGroupName === undefined);
-    expect(trailLogs).toHaveLength(1);
-    expect(trailLogs[0]?.Properties.RetentionInDays).toBe(365);
+    t.hasResourceProperties("AWS::Logs::LogGroup", { LogGroupName: "/newage/cloudtrail", RetentionInDays: 365 });
   });
 });
 
