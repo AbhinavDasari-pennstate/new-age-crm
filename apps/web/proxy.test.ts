@@ -59,6 +59,19 @@ describe("the session guard", () => {
     expect(data).toMatchObject({ refreshToken: "r1", issuedAt: now() - 60, lang: "hi" });
   });
 
+  it("keeps the language the person picks with ?lang in the session, and ignores any other value", async () => {
+    vi.stubGlobal("fetch", fakeFetch({}).fetch);
+    const lang = (res: Response): string | undefined => {
+      const set = res.headers.getSetCookie().find((c) => c.startsWith("na_session=")) ?? "";
+      return (JSON.parse(Buffer.from(set.slice("na_session=".length).split(".")[0] ?? "", "base64url").toString()) as SessionData).lang;
+    };
+    expect(lang(await proxy(req("/staff/users?lang=hi", session())))).toBe("hi");
+    expect(lang(await proxy(req("/staff?lang=en", session({ lang: "hi" }))))).toBe("en");
+    expect(lang(await proxy(req("/staff", session({ lang: "hi" }))))).toBe("hi");
+    expect(lang(await proxy(req("/staff?lang=fr", session({ lang: "hi" }))))).toBe("hi");
+    expect(lang(await proxy(req("/staff?lang=%3Cb%3E", session())))).toBeUndefined();
+  });
+
   it("signs out a session whose tokens cannot be renewed", async () => {
     vi.stubGlobal("fetch", fakeFetch({ "grant_type=refresh_token": { status: 400, json: {} } }).fetch);
     const res = await proxy(req("/staff", session({ accessExp: now() + 5 })));

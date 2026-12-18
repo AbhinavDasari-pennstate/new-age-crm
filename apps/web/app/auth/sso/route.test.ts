@@ -22,6 +22,14 @@ describe("GET /auth/sso", () => {
     expect(set).toMatch(/HttpOnly/i);
     expect(set).toMatch(/Path=\/auth/);
   });
+  it("remembers a Hindi choice for the way back, and only a language it knows", () => {
+    const lang = (url: string) => (GET(new NextRequest(url)).headers.getSetCookie().find((c) => c.startsWith("na_lang=")) ?? "").split(";")[0];
+    expect(lang("https://app.test/auth/sso?provider=google&lang=hi")).toBe("na_lang=hi");
+    expect(lang("https://app.test/auth/sso?provider=google")).toBe("na_lang=en");
+    expect(lang("https://app.test/auth/sso?provider=google&lang=%3Cb%3E")).toBe("na_lang=en");
+    expect(GET(new NextRequest("https://app.test/auth/sso?provider=google&lang=hi")).headers.getSetCookie().find((c) => c.startsWith("na_lang="))).toMatch(/Path=\/auth/);
+    expect(GET(new NextRequest("https://app.test/auth/sso?provider=github&lang=hi")).headers.get("location")).toBe("https://app.test/staff/sign-in?error=sso_failed&lang=hi");
+  });
   it("uses a fresh verifier every time and refuses a provider that is not Google or Microsoft", () => {
     const a = GET(new NextRequest("https://app.test/auth/sso?provider=azure")).headers.getSetCookie()[0];
     const b = GET(new NextRequest("https://app.test/auth/sso?provider=azure")).headers.getSetCookie()[0];

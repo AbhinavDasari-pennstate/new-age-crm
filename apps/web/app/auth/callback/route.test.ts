@@ -20,6 +20,19 @@ describe("GET /auth/callback", () => {
     expect(sessionCookie(res)).toMatch(/HttpOnly/i);
   });
 
+  it("carries the language chosen before sign-in into the session, and into a refusal", async () => {
+    const f = fakeFetch({ "grant_type=pkce": { json: tokenResponse() }, claim_staff_access: { json: { roles: ["ADM"] } }, "/auth/v1/user": { json: { factors: [] } } });
+    vi.stubGlobal("fetch", f.fetch);
+    const res = await GET(req("?code=abc", "na_pkce=v; na_lang=hi"));
+    const sealed = sessionCookie(res).split(";")[0]?.slice("na_session=".length) ?? "";
+    expect((JSON.parse(Buffer.from(sealed.split(".")[0] ?? "", "base64url").toString()) as { lang?: string }).lang).toBe("hi");
+    const g = fakeFetch({ "grant_type=pkce": { json: tokenResponse() }, claim_staff_access: { status: 403, json: { code: "42501", message: "no_invitation" } }, "/auth/v1/logout": { json: {} } });
+    vi.stubGlobal("fetch", g.fetch);
+    expect((await GET(req("?code=abc", "na_pkce=v; na_lang=hi"))).headers.get("location")).toBe("https://app.test/staff/sign-in?error=no_invitation&lang=hi");
+    expect((await GET(req("", "na_lang=hi"))).headers.get("location")).toBe("https://app.test/staff/sign-in?error=sso_failed&lang=hi");
+    expect((await GET(req("?code=abc", "na_pkce=v; na_lang=<b>"))).headers.get("location")).toBe("https://app.test/staff/sign-in?error=no_invitation");
+  });
+
   it("goes straight to the staff home when the session already carries the second factor", async () => {
     const f = fakeFetch({ "grant_type=pkce": { json: tokenResponse({ aal: "aal2", exp: 9999999999 }) }, claim_staff_access: { json: {} }, "/auth/v1/user": { json: { factors: [] } } });
     vi.stubGlobal("fetch", f.fetch);

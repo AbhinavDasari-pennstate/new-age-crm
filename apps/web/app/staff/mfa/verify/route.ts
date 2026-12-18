@@ -30,7 +30,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const r = await gt.verifyFactor(opened.session.accessToken, factorId, challengeId, code);
     if (!r.ok) return to(cfg.appUrl, "/staff/mfa?error=invalid");
     const res = to(cfg.appUrl, "/staff");
-    setSession(res, newSessionData("staff", r.session, now, { issuedAt: opened.session.issuedAt }), cfg);
+    setSession(res, newSessionData("staff", r.session, now, { issuedAt: opened.session.issuedAt, ...(opened.session.lang ? { lang: opened.session.lang } : {}) }), cfg);
     return res;
   } catch {
     return to(cfg.appUrl, "/staff/mfa?error=unavailable");

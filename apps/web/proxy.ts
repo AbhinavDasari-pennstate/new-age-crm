@@ -43,6 +43,9 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
   }
   let session: SessionData = touchSession(opened.session, now);
   if (session.kind !== kind) return go();
+  // The language switch is a link with ?lang=hi or ?lang=en; the choice then stays with the session on every screen.
+  const asked = req.nextUrl.searchParams.get("lang");
+  if (asked === "hi" || asked === "en") session = { ...session, lang: asked };
 
   if (session.accessExp - now < REFRESH_WITHIN_SECONDS) {
     try {

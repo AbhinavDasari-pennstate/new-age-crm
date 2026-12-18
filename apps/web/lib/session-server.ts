@@ -8,6 +8,8 @@ import type { Lang } from "./messages";
 export const SESSION_COOKIE = "na_session";
 export const PKCE_COOKIE = "na_pkce";
 export const OTP_COOKIE = "na_otp";
+// The language picked on the staff sign-in page, kept for the round trip to Google or Microsoft and back.
+export const LANG_COOKIE = "na_lang";
 
 export const nowSeconds = (): number => Math.floor(Date.now() / 1000);
 

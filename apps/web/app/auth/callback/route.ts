@@ -1,8 +1,9 @@
 import { ApiError, decodeClaims, nextStaffStep, rpc, staffClaimCodes, type Session } from "@newage/core/auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { baseConfig } from "../../../lib/config";
-import { to } from "../../../lib/http";
-import { gotrue, newSessionData, nowSeconds, PKCE_COOKIE, setSession, setShortCookie } from "../../../lib/session-server";
+import { to, withQuery } from "../../../lib/http";
+import { parseLang } from "../../../lib/messages";
+import { gotrue, LANG_COOKIE, newSessionData, nowSeconds, PKCE_COOKIE, setSession, setShortCookie } from "../../../lib/session-server";
 
 // Where Supabase Auth sends the staff member back after the college account said yes. Three things happen in
 // order: the code becomes a session, the database decides whether this account is an invited staff member
@@ -14,9 +15,11 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   } catch {
     return new NextResponse("Sign-in is not set up on this server.", { status: 503 });
   }
+  const lang = parseLang(req.cookies.get(LANG_COOKIE)?.value);
   const fail = (code: string): NextResponse => {
-    const res = to(cfg.appUrl, `/staff/sign-in?error=${code}`);
+    const res = to(cfg.appUrl, withQuery("/staff/sign-in", { error: code, lang }));
     setShortCookie(res, PKCE_COOKIE, "", 0, "/auth", cfg);
+    setShortCookie(res, LANG_COOKIE, "", 0, "/auth", cfg);
     return res;
   };
   const code = req.nextUrl.searchParams.get("code");
@@ -45,7 +48,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return fail("sso_failed");
   }
   const res = to(cfg.appUrl, step.step === "done" ? "/staff" : "/staff/mfa");
-  setSession(res, newSessionData("staff", session, nowSeconds()), cfg);
+  setSession(res, newSessionData("staff", session, nowSeconds(), { lang }), cfg);
   setShortCookie(res, PKCE_COOKIE, "", 0, "/auth", cfg);
+  setShortCookie(res, LANG_COOKIE, "", 0, "/auth", cfg);
   return res;
 }

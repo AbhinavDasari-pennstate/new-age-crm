@@ -28,6 +28,12 @@ describe("POST /staff/mfa/verify", () => {
     const data = JSON.parse(Buffer.from(sealed.split(".")[0] ?? "", "base64url").toString()) as { issuedAt: number };
     expect(data.issuedAt).toBe(now() - 60);
   });
+  it("keeps the language of the session it replaces", async () => {
+    vi.stubGlobal("fetch", fakeFetch({ "/challenge": { json: { id: "ch1" } }, "/verify": { json: tokenResponse({ aal: "aal2", exp: 9999999999 }) } }).fetch);
+    const res = await POST(post({ factor_id: FACTOR, code: "654321" }, { origin: "https://app.test", cookie: staffCookie({ lang: "hi" }) }));
+    const sealed = (res.headers.getSetCookie().find((c) => c.startsWith("na_session=")) ?? "").split(";")[0]?.slice("na_session=".length) ?? "";
+    expect((JSON.parse(Buffer.from(sealed.split(".")[0] ?? "", "base64url").toString()) as { lang?: string }).lang).toBe("hi");
+  });
   it("keeps the old session and says so when the code is wrong", async () => {
     const f = fakeFetch({ "/challenge": { json: { id: "ch1" } }, "/verify": { status: 400, json: {} } });
     vi.stubGlobal("fetch", f.fetch);
