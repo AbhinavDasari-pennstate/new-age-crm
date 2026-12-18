@@ -180,3 +180,46 @@ SUBJECT: College_admission_CRM@main (dirty: plan/design untracked), plan/design/
 CHECKED: 68 frames via 12 contact sheets and 1 zoom sheet; Playwright DOM pass over 84 states; source scans for dashes and banned words; matrix() and enquiry form code in codex/index.html; codex-ideas.md brief
 NOT CHECKED: real Android device and performance; d1 to d3 (out of scope); dark-mode surface step ratios (judged by eye, not measured)
 UNRESOLVED: d6 and d7 parent flow steps 2 and 3 (only step 1 is drawn; settle by drawing them)
+
+## Re-check 1 (after the Codex revision, commit 9b3544c)
+
+1. d4 The Margin: PASS (0 points). d5 Courtyard: PASS (1 low point). d6 Loud Type: PASS (0 points). d7 Switchboard: PASS (1 low point).
+2. Every prior fix landed. Must-fix: none.
+3. No new real problem: 0 clipped text, 0 horizontal scroll, 0 tap targets under 44 px (desktop included), 0 text under 12 px, 0 em or en dashes, 0 demo or sample words.
+
+Checker: master-auditor, oversight mode, independent (I did not make or edit this work). Same rules as round 0: owner-list items are listed for Abhinav and fail nothing.
+
+### Prior fixes
+- **d6, d7 seat matrix Sanctioned column: FIXED.** DOM: each of the 4 number columns forms one right edge of 21 cells, flush with its header, in all 8 d6/d7 seat states (EN, HI, light, dark). Seen in `d6-loud-type_seats_1440_light.png` and `d7-switchboard_seats_1440_dark.png`. `cells()` now gives each number `td` the class `numeric` (right-aligned, tabular figures).
+- **Empty tel input on the parent enquiry (d6, d7): FIXED.** `<input type="tel" inputmode="numeric">`, empty, 48 px tall, in all 8 states. The masked 99XXX number now appears only in staff views.
+- **Hindi Held: FIXED.** होल्ड पर (`codex/index.html` lines 522 and 638); आरक्षित appears 0 times in either file.
+- **Android status bar (d6, d7): FIXED.** Time on the left, signal, wifi and battery on the right, no Dynamic Island.
+- **Desktop targets: FIXED.** d6 top tabs, the d6 lead key and the d4/d5 sidebar links all measure 44 px or more (0 under 44 across 96 states).
+- **d4 overdue label: FIXED.** The phone margin reads "17 h late", "2 h late", "1 h late", "40 min late".
+- **d4 MBA note: addressed by layout.** The note now sits on the MBA row. Wording unchanged; fine as is.
+- **d5 Kavya wording: FIXED.** "Call her mother. The draft has sat for 3 days." on desktop and phone.
+- **d5 8.5 px arch lettering: FIXED.** Removed; 0 text under 12 px on every d5 portal state.
+- **d5 header in Hindi:** now होराइज़न यूनिवर्सिटी, matching d4. The round 0 note is settled.
+- **d7 decoration: partly.** The waveform now shows only during a call, so it marks a state. The dotted speaker grille on the lead card and the barcode on the fee receipt still encode nothing. L, optional.
+
+### New this round
+- **L, d5 Hindi parent headline.** "शुरुआत माता-पिता या अभिभावक करें" reads inverted and breaks after "माता-" (`d5-courtyard_parent-hi_dark_390.png`). Suggest "माता-पिता या अभिभावक यहाँ से शुरू करें", checked by a native reader. Owner master-designer, `index.html` d5. It may predate the revision.
+- **Checked and dropped:** my script flagged 6 low-contrast lines on the d4 dark portal (ratio 1.16). The new highlight band uses a `color(srgb ...)` gradient stop my parser could not read, so it assumed white. The frame (`d4-the-margin_portal_dark_390.png`) shows light text on a dark band, clearly readable. Not a finding.
+- **The data still adds up.** d4/d5: 660 / 45 / 362 / 253, recomputed from the source arrays, and every margin note matches its row (CSE Gen full with 3 holds, Mechanical 17 of 60, Nursing EWS and OBC-NCL full with 5 open). d6/d7: 330 / 30 / 233 / 67, and d6's "CSE last seats" list (EWS 1, OBC-NCL 1, Gen 2, SC 2, ST 2) matches the CSE Available column.
+- **Parent flows are not misleading.** d4 and d5 keep 4 steps with the child's details last. d6 and d7 step 1 says nothing about the child is saved until the parent is verified. d7's portal shows 2 of 3 steps and a separate ₹1,000 receipt. Steps 2 and 3 of the d6/d7 enquiry are still not drawn (UNRESOLVED, as before).
+
+### Owner-list items for Abhinav (unchanged; none fail a direction)
+- d4: large "In brief" figures with a red 4; the full-height mulberry band.
+- d5: Baloo 2 display figures; terracotta for full categories and late times.
+- d6: tracked caps (MY DAY, DUE AT, PARENT VERIFICATION); Rozha One numerals (04, 67, 01, 02); vermilion.
+- d7: tracked caps (OVERDUE, CALLBACK REASON, APPLICATION 0431, FEE RECEIPT); Teko numerals; four KPI boxes on the seat matrix.
+
+### Notes
+- My ranking stands (opinion): d4, then d7, then d5 and d6. Codex ranks d5 first; the revision made d5 warmer and cleaner but did not change its density on the seat matrix.
+- d6/d7 frames are still captured at 1263 and 382 px wide though named 1440 and 390. The DOM pass ran at full scale.
+
+CHECKED_AT: Fri Dec 18 16:58:22 AST 2026
+SUBJECT: College_admission_CRM@9b3544c, plan/design/index.html, plan/design/codex/index.html, 68 frames
+CHECKED: Playwright DOM pass over 96 states (24 per direction: 6 screens, light and dark, EN and HI); seat matrix column right edges; input value and height; rendered-text search for आरक्षित, 99XXX, +17, "draft untouched", HORIZON UNIVERSITY; source scan for dashes and banned words; d4/d5 seat data recomputed from source; 28 frames opened by eye in 4 contact sheets
+NOT CHECKED: the other 40 frames by eye (covered by the DOM pass only); a real low-end Android device
+UNRESOLVED: d6 and d7 enquiry steps 2 and 3 (not drawn)
