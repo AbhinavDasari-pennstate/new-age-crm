@@ -4,8 +4,9 @@ import { Button } from "../components/ui/button";
 import type { Lang } from "./messages";
 
 // The college the person is signing in to. One deployment serves one college, so these are settings, not data.
-export function college(env: Record<string, string | undefined> = process.env): { name: string; seal: string } {
-  return { name: env.COLLEGE_NAME?.trim() || "New Age", seal: env.COLLEGE_SEAL?.trim() || "NA" };
+export function college(env: Record<string, string | undefined> = process.env, lang: Lang = "en"): { name: string; seal: string } {
+  const name = env.COLLEGE_NAME?.trim() || "New Age";
+  return { name: (lang === "hi" && env.COLLEGE_NAME_HI?.trim()) || name, seal: env.COLLEGE_SEAL?.trim() || "NA" };
 }
 
 const LABELS: Record<Lang, { skip: string; language: string }> = {
@@ -17,7 +18,7 @@ const LABELS: Record<Lang, { skip: string; language: string }> = {
 // error) and change only the language. A page of a signed-in person sets explicitLang, so the link back to English
 // is written out (the session remembers the last choice).
 export function SignInFrame({ lang, path, query = {}, only, explicitLang, children }: { lang: Lang; path: string; query?: Record<string, string | undefined>; only?: Lang[]; explicitLang?: boolean; children: ReactNode }) {
-  const c = college();
+  const c = college(process.env, lang);
   const href = (l: Lang): string => {
     const q = new URLSearchParams(Object.entries(query).filter((e): e is [string, string] => Boolean(e[1])));
     if (explicitLang || l !== "en") q.set("lang", l);

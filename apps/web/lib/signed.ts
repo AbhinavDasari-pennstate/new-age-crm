@@ -1,20 +1,30 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
-// A small signed value for a short-lived cookie (who a code was sent to). Not a session: no tokens, one purpose.
+// A small sealed value for a short-lived cookie (who a code was sent to, what an enquiry form held). Encrypted and
+// authenticated with AES-256-GCM under a key derived from the server secret and the purpose, so the browser that holds
+// the cookie cannot read it or change it, and a value made for one purpose never opens for another. Not a session: no
+// tokens, one purpose.
+const key = (secret: string, purpose: string): Buffer => createHmac("sha256", secret).update(`seal-key|${purpose}`).digest();
+
 export function sealValue(value: unknown, secret: string, purpose: string, expiresAtSeconds: number): string {
-  const payload = Buffer.from(JSON.stringify({ v: value, e: expiresAtSeconds })).toString("base64url");
-  return `${payload}.${createHmac("sha256", secret).update(`${purpose}.${payload}`).digest("base64url")}`;
+  const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", key(secret, purpose), iv);
+  c.setAAD(Buffer.from(purpose));
+  const body = Buffer.concat([c.update(JSON.stringify({ v: value, e: expiresAtSeconds }), "utf8"), c.final()]);
+  return [iv, body, c.getAuthTag()].map((b) => b.toString("base64url")).join(".");
 }
 
 export function openValue<T>(sealed: string | undefined, secret: string, purpose: string, nowSeconds: number): T | null {
-  const [payload = "", sig = "", ...extra] = (sealed ?? "").split(".");
-  if (!secret || !sealed || extra.length > 0) return null;
-  const expected = createHmac("sha256", secret).update(`${purpose}.${payload}`).digest();
-  const got = Buffer.from(sig, "base64url");
-  if (got.length !== expected.length || !timingSafeEqual(got, expected)) return null;
+  const parts = (sealed ?? "").split(".");
+  if (!secret || !sealed || parts.length !== 3) return null;
   try {
-    const d = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { v: T; e: number };
-    return typeof d.e === "number" && d.e > nowSeconds ? d.v : null; // the purpose is inside the signature, so a value for another purpose never opens here
+    const [iv, body, tag] = parts.map((p) => Buffer.from(p, "base64url")) as [Buffer, Buffer, Buffer];
+    const d = createDecipheriv("aes-256-gcm", key(secret, purpose), iv);
+    d.setAAD(Buffer.from(purpose));
+    d.setAuthTag(tag);
+    const text = Buffer.concat([d.update(body), d.final()]).toString("utf8");
+    const parsed = JSON.parse(text) as { v: T; e: number };
+    return typeof parsed.e === "number" && parsed.e > nowSeconds ? parsed.v : null;
   } catch {
     return null;
   }

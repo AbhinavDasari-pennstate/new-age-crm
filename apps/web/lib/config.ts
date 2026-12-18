@@ -1,4 +1,5 @@
 import { clientIp } from "@newage/core/auth";
+import type { AppEnv } from "@newage/core/crypto";
 
 // Server configuration, read when a request needs it. A missing name is reported by name, never by value, and
 // the pages then say sign-in is not set up. No default stands in for a secret.
@@ -62,3 +63,36 @@ export function smsHookConfig(env: Env = process.env): SmsHookConfig {
 }
 
 export const requestIp = (headers: Headers, hops: number): string | null => clientIp(headers.get("x-forwarded-for"), hops);
+
+// The college's Data Protection Officer, shown in the footer of every public page and on the privacy page. A notice that
+// names no one to ask is not a notice, so the enquiry refuses to run without it (enquiryConfig). A phone or an email is enough.
+export type Dpo = { name: string; email: string | undefined; phone: string | undefined };
+
+export function dpoContact(env: Env = process.env): Dpo | null {
+  const name = env.DPO_NAME?.trim();
+  const email = env.DPO_EMAIL?.trim();
+  const phone = env.DPO_PHONE?.trim();
+  if (!name || (!email && !phone)) return null;
+  return { name, email: email || undefined, phone: phone || undefined };
+}
+
+export type EnquiryConfig = OtpConfig & { appEnv: AppEnv; collegeSlug: string; blindIndexWrapped: string | undefined; dpo: Dpo };
+
+const APP_ENVS: readonly string[] = ["dev", "test", "staging", "production"];
+
+// What the adult enquiry needs on top of sign-in. APP_ENV has no default: a server that forgot to say which environment it
+// is must not fall back to the one that allows a local key (blueprint 2.4).
+export function enquiryConfig(env: Env = process.env): EnquiryConfig {
+  const base = otpConfig(env);
+  const r = reader(env);
+  const appEnv = r.need("APP_ENV");
+  r.done();
+  if (!APP_ENVS.includes(appEnv)) throw new ConfigError("APP_ENV must be dev, test, staging or production");
+  const local = appEnv === "dev" || appEnv === "test";
+  const slug = r.opt("COLLEGE_SLUG") || (local ? "dev" : "");
+  const wrapped = r.opt("BLIND_INDEX_KEY_WRAPPED") || undefined;
+  if (!local && (!slug || !wrapped)) throw new ConfigError("Missing configuration: COLLEGE_SLUG, BLIND_INDEX_KEY_WRAPPED");
+  const dpo = dpoContact(env);
+  if (!dpo) throw new ConfigError("Missing configuration: DPO_NAME and DPO_EMAIL or DPO_PHONE");
+  return { ...base, appEnv: appEnv as AppEnv, collegeSlug: slug, blindIndexWrapped: wrapped, dpo };
+}

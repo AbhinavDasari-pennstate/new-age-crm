@@ -42,3 +42,6 @@ export function fakeFetch(routes: Record<string, Answer | ((c: Call) => Answer)>
 
 export const jwt = (claims: object): string => `h.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.s`;
 export const tokenResponse = (claims: object = { aal: "aal1", exp: 9999999999 }, id = "u1") => ({ access_token: jwt(claims), refresh_token: "r1", expires_in: 3600, user: { id } });
+
+// The enquiry needs three more settings than sign-in: which environment this is, and the Data Protection Officer's contact.
+export const ENQUIRY_ENV: Record<string, string> = { ...ENV, APP_ENV: "test", DPO_NAME: "Dr Rao", DPO_EMAIL: "dpo@college.test" };
