@@ -5,7 +5,17 @@ import { FAKE } from "./env";
 export const resetBackend = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/reset`);
 };
-export const backendState = async (): Promise<{ outbox: { to: string; code: string }[]; sms: { to: string; senderId: string; templateId: string; text: string }[]; logouts: string[]; invites: unknown[]; factors: unknown[] }> =>
+// Moves the sign-in gate's clock on, so a spec does not wait out the 30 second resend cooldown.
+export const advanceClock = async (ms: number): Promise<void> => {
+  await fetch(`${FAKE}/__test/advance?ms=${ms}`);
+};
+export type BackendState = {
+  outbox: { to: string; code: string }[]; sms: { to: string; senderId: string; templateId: string; text: string }[]; logouts: string[]; invites: unknown[]; factors: unknown[];
+  enquiries: { userId: string; leadId: string; ref: string; firstName: string; dob: string; source: string; noticeId: string; bidx: string; programmeIds: string[] }[];
+  consents: { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string }[];
+  enquiryCalls: Record<string, unknown>[]; saves: { name: string; p: Record<string, unknown> }[]; programmes: { slug: string | null; name: string; listed: boolean }[];
+};
+export const backendState = async (): Promise<BackendState> =>
   (await fetch(`${FAKE}/__test/state`)).json() as never;
 export const seedAuthenticator = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/seed-factor`);
