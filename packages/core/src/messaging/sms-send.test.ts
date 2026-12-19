@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseWithdrawLink } from "../privacy/withdraw-link";
 import { LocalProvider } from "./local-provider";
 import { ProviderError } from "./provider";
 import { MessageSender } from "./send";
@@ -159,6 +160,63 @@ describe("the other channels", () => {
     // The timeline keeps what was sent, footer included.
     const kept = await Promise.all(s.api.markedSent.map((m, i) => s.c.env.decrypt(m.bodyEnc, { field: "message_body", subjectId: jobs[i]!.subject_id })));
     expect(kept[1]).toBe("Hi Asha. Ref NA-27-000123");
+  });
+
+  describe("the withdraw link in the footer of a marketing message (R1-M12)", () => {
+    const REF = "NA-27-000123";
+    const BASE = "https://college.example";
+    const MARKETING = { category: "marketing" as const, consent_purpose: "marketing_whatsapp" };
+    const linkOf = (text: string): string => /https?:\/\/\S+/.exec(text)?.[0] ?? "";
+    const withLink = async () => {
+      const s = await setup();
+      const secret = testSecret();
+      return { ...s, secret, sender: () => new MessageSender({ api: s.api, env: s.c.env, providers: s.providers, withdraw: { baseUrl: BASE, secret } }) };
+    };
+
+    it("puts a signed link for the purpose of the send in the text, whatever the channel, in the language of the template", async () => {
+      const s = await withLink();
+      s.api.sends = [
+        await claimed(s.c.env, { template: template({ ...PROMO, body: "Open day {#var#}. Ref {{ref}} Stop: {{withdraw}}" }), values: ["Sunday"], ref: REF, purpose: "marketing_sms" }),
+        await claimed(s.c.env, { template: template({ channel: "email", language: "hi", subject: "Offers", wa_template_name: null, wa_approval_status: null, body: "Hi {{1}}.\nStop: {{withdraw}}" }), values: ["Asha"], ref: REF, to: "asha@example.org", purpose: "marketing_email" }),
+      ];
+      expect(await s.sender().run(10)).toMatchObject({ sent: 2, failed: 0 });
+      const [sms, mail] = s.local.sent.map((m) => (m.channel === "whatsapp" ? "" : m.text));
+      expect(parseWithdrawLink(s.secret, linkOf(sms!))).toEqual({ enquiryRef: REF, purpose: "marketing_sms", lang: "en" });
+      expect(parseWithdrawLink(s.secret, linkOf(mail!))).toEqual({ enquiryRef: REF, purpose: "marketing_email", lang: "hi" });
+      expect(sms).toContain(`${BASE}/privacy/withdraw?`);
+    });
+
+    it("sends it to WhatsApp as the variable after the reference, which is the variable after the ones staff type", async () => {
+      const s = await withLink();
+      s.api.sends = [await claimed(s.c.env, { template: template({ ...MARKETING, body: "Hi {{1}}. Ref {{ref}} Stop: {{withdraw}}" }), values: ["Asha"], ref: REF, purpose: "marketing_whatsapp" })];
+      await s.sender().run(10);
+      const v = s.local.sent.map((m) => (m.channel === "whatsapp" ? m.variables : []))[0]!;
+      expect(v.slice(0, 2)).toEqual(["Asha", REF]);
+      expect(v).toHaveLength(3);
+      expect(parseWithdrawLink(s.secret, v[2]!)).toEqual({ enquiryRef: REF, purpose: "marketing_whatsapp", lang: "en" });
+    });
+
+    it("sends nothing when the sender has no way to make the link, or the send is not on a purpose a link can withdraw, or has no reference", async () => {
+      const s = await withLink();
+      const text = { ...MARKETING, body: "Hi {{1}}. Stop: {{withdraw}}" };
+      s.api.sends = [await claimed(s.c.env, { template: template(text), values: ["Asha"], ref: REF, purpose: "marketing_whatsapp" })];
+      await new MessageSender({ api: s.api, env: s.c.env, providers: s.providers }).run(10);
+      s.api.sends = [await claimed(s.c.env, { template: template(text), values: ["Asha"], ref: REF, purpose: "counselling_contact" })];
+      await s.sender().run(10);
+      s.api.sends = [await claimed(s.c.env, { template: template(text), values: ["Asha"], ref: null, purpose: "marketing_whatsapp" })];
+      await s.sender().run(10);
+      expect(s.local.sent).toEqual([]);
+      expect(s.api.markedFailed.map((f) => f.code)).toEqual(["no_withdraw_link", "no_withdraw_link", "no_withdraw_link"]);
+    });
+
+    it("leaves a text without the slot as it was, with or without the means to make a link", async () => {
+      const s = await withLink();
+      s.api.sends = [await claimed(s.c.env, { template: template({ body: "Hi {{1}}. Ref {{ref}}" }), values: ["Asha"], ref: REF })];
+      await s.sender().run(10);
+      s.api.sends = [await claimed(s.c.env, { template: template({ body: "Hi {{1}}." }), values: ["Asha"] })];
+      await new MessageSender({ api: s.api, env: s.c.env, providers: s.providers }).run(10);
+      expect(s.local.sent.map((m) => (m.channel === "whatsapp" ? m.variables : []))).toEqual([["Asha", REF], ["Asha"]]);
+    });
   });
 
   it("does not send a text with the slot when the send has no profile to take a reference from", async () => {

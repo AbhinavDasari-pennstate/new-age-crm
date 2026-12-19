@@ -23,13 +23,15 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
   icon?: IconName;
   wide?: boolean;
+  // A long label wraps onto a second line instead of running out of its column (the widest fallback font on a phone).
+  wrap?: boolean;
   // Render the child element (a link, for example) with the button look.
   asChild?: boolean;
   children: ReactNode;
 };
 
-export function Button({ variant = "secondary", icon, wide, asChild, className, children, ...rest }: ButtonProps) {
-  const classes = cn(base, variants[variant], wide && "w-full", className);
+export function Button({ variant = "secondary", icon, wide, wrap, asChild, className, children, ...rest }: ButtonProps) {
+  const classes = cn(base, variants[variant], wide && "w-full", wrap && (variant === "quiet" ? "whitespace-normal!" : "h-auto! min-h-12 whitespace-normal! py-2 text-center md:min-h-11"), className);
   if (asChild) {
     return (
       <Slot className={classes} {...rest}>

@@ -139,9 +139,9 @@ select is(pg_temp.guard('1', '8'), 'withdrawn', 'and the registered service SMS'
 select pg_temp.grant_consent('77777777-7777-4777-8777-000000000001', 'counselling_contact');
 
 -- The profile itself.
-update app.leads set erasure_state = 'restricted' where id = '77777777-7777-4777-8777-000000000001';
+update app.leads set erasure_state = 'restricted', restricted_at = now() where id = '77777777-7777-4777-8777-000000000001';
 select is(pg_temp.guard('1', '1'), 'lead_unavailable', 'a profile pending erasure is not messaged');
-update app.leads set erasure_state = 'none', deleted_at = now() where id = '77777777-7777-4777-8777-000000000001';
+update app.leads set erasure_state = 'none', restricted_at = null, deleted_at = now() where id = '77777777-7777-4777-8777-000000000001';
 select is(pg_temp.guard('1', '1'), 'lead_unavailable', 'nor a deleted one');
 update app.leads set deleted_at = null, duplicate_of = '77777777-7777-4777-8777-000000000005' where id = '77777777-7777-4777-8777-000000000001';
 select is(pg_temp.guard('1', '1'), 'lead_unavailable', 'nor one merged into another (its survivor is the one to message)');

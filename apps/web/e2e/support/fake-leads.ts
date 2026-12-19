@@ -10,11 +10,12 @@ export type Who = { id: string; name: string; roles: string[]; aal: string };
 export type Lead = {
   id: string; enquiry_ref: string; first_name: string; last_name: string | null; phone_masked: string; email_masked: string | null; state: string | null; city: string | null;
   source: string; stage: string; sub_reason: string | null; owner_id: string | null; team_id: string | null; programme_ids: string[]; verified: boolean;
-  created_at: string; last_activity_at: string | null; duplicate_of: string | null; merged_at: string | null; phone_bidx: string; not_duplicates: string[]; phone_enc: string | null;
+  created_at: string; last_activity_at: string | null; duplicate_of: string | null; merged_at: string | null; phone_bidx: string; not_duplicates: string[]; phone_enc: string | null; email_enc?: string | null;
+  // R1-M12: an erasure the director approved restricts the profile at once (so does the freeze of a profile under 18); a restricted profile is in no
+  // list and no search, and no thread of its number is anyone's (R1-M11).
+  restricted?: boolean;
   // Channels (and marketing_<channel>) this person agreed to be contacted on; the real check reads the consent ledger per number.
   optIn: string[];
-  // Held under 18 or approved for erasure: no thread of its number is anyone's.
-  restricted?: boolean;
 };
 type Line = { id: string; lead_id: string; kind: string; direction: string | null; outcome: string | null; duration_seconds: number | null; body_enc: string | null; detail: Record<string, unknown> | null; actor_id: string | null; actor_kind: string; occurred_at: string; delivery_status?: string | null; failure_code?: string | null; template_name?: string | null };
 export type Task = { id: string; lead_id: string; due_at: string; status: "open" | "done" | "cancelled"; assignee_id: string | null; note_enc: string | null; completed_at: string | null };
@@ -76,7 +77,7 @@ export function freshLeads(): LeadsState {
   const templates = [
     tpl("application_update", { name: "Application update", channel: "whatsapp", body: "Hi {{1}}, your application is {{2}}. Ref {{ref}}", variable_count: 2, wa_template_name: "application_update", wa_approval_status: "approved" }),
     tpl("fee_reminder", { name: "Fee reminder", channel: "sms", body: "Dear {#var#}, your fee is due on {#var#}. Ref {{ref}}", variable_count: 2, dlt_template_id: "1107170000000000002", dlt_header: "NEWAGE", dlt_category: "service_implicit" }),
-    tpl("open_day", { name: "Open day invitation", channel: "sms", category: "marketing", body: "Open day on {#var#}. Ref {{ref}}", variable_count: 1, consent_purpose: "marketing_sms" }),
+    tpl("open_day", { name: "Open day invitation", channel: "sms", category: "marketing", body: "Open day on {#var#}. Ref {{ref}} Stop: {{withdraw}}", variable_count: 1, consent_purpose: "marketing_sms" }),
   ];
   return { leads, lines: [], tasks: [], stages: DEFAULT_STAGES.map((s) => ({ ...s, id: randomUUID() })), rules: [], views: [], audit: [], ref: 100, templates, sends: [], inbound: [], myday: { nba: [], dismissals: [], pushes: [], imports: [] }, inbox: { conversations: [] } };
 }
@@ -87,8 +88,8 @@ export const has = (who: Who, ...r: string[]): boolean => who.roles.some((x) => 
 export const aal2 = (who: Who): boolean => who.aal === "aal2";
 export const nameOf = (id: string | null): string | null => (id ? (NAMES[id] ?? null) : null);
 const leadName = (l: Lead): string => [l.first_name, l.last_name].filter(Boolean).join(" ");
-const visible = (st: LeadsState, who: Who): Lead[] => st.leads.filter((l) => !l.duplicate_of && (has(who, "DIR", "ADM", "TL") || (has(who, "CNS") && l.owner_id === who.id)));
-export const canSee = (st: LeadsState, who: Who, id: string): Lead | undefined => st.leads.find((l) => l.id === id && (has(who, "DIR", "ADM", "TL") || (has(who, "CNS") && l.owner_id === who.id)));
+const visible = (st: LeadsState, who: Who): Lead[] => st.leads.filter((l) => !l.duplicate_of && !l.restricted && (has(who, "DIR", "ADM", "TL") || (has(who, "CNS") && l.owner_id === who.id)));
+export const canSee = (st: LeadsState, who: Who, id: string): Lead | undefined => st.leads.find((l) => l.id === id && !l.restricted && (has(who, "DIR", "ADM", "TL") || (has(who, "CNS") && l.owner_id === who.id)));
 export const survivor = (st: LeadsState, id: string): string => st.leads.find((l) => l.id === id)?.duplicate_of ?? id;
 const touch = (st: LeadsState, lead: Lead, who: Who, kind: string, extra: Partial<Line> = {}): Line => {
   const line: Line = { id: randomUUID(), lead_id: lead.id, kind, direction: null, outcome: null, duration_seconds: null, body_enc: null, detail: null, actor_id: who.id, actor_kind: "staff", occurred_at: new Date().toISOString(), ...extra };
@@ -202,7 +203,7 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
     case "list_saved_views": return ok(st.views.map((v) => ({ ...v, mine: v.owner_id === who.id })));
     case "list_duplicate_pairs": {
       if (!has(who, "DIR", "ADM", "TL")) return ok([]);
-      const live = st.leads.filter((l) => !l.duplicate_of);
+      const live = st.leads.filter((l) => !l.duplicate_of && !l.restricted);
       const pairs = [];
       for (const x of live) for (const y of live) {
         if (x.id < y.id && x.phone_bidx === y.phone_bidx && !x.not_duplicates.includes(y.id) && !y.not_duplicates.includes(x.id)) {
@@ -416,6 +417,8 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       const nz = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
       const body = String(f.body ?? "");
       if (!nz(f.system_use) && !body.includes("{{ref}}")) return ok({ saved: false, code: "needs_reference" });
+      if (f.category === "marketing" && !body.includes("{{withdraw}}")) return ok({ saved: false, code: "needs_withdraw_link" });
+      if (f.category !== "marketing" && body.includes("{{withdraw}}")) return ok({ saved: false, code: "withdraw_link_not_allowed" });
       const count = f.channel === "sms" ? body.split("{#var#}").length - 1 : new Set(body.match(/\{\{\d+\}\}/g) ?? []).size;
       const bad = (body.match(/\{\{(\d+)\}\}/g) ?? []).some((x) => Number(x.slice(2, -2)) > count);
       if (bad) return ok({ saved: false, code: "bad_variables" });

@@ -16,7 +16,7 @@ export class MessagingConfigError extends Error {}
 type Env = Record<string, string | undefined>;
 
 /** `local` is the one provider there is (dev and test): the messages it was asked to send are on it, for a test to read. */
-export type MessagingRuntime = { name: string; api: MessagingApi; env: Envelope; bidx: BlindIndexer; providers: MessagingProviders; local: LocalProvider };
+export type MessagingRuntime = { name: string; api: MessagingApi; env: Envelope; bidx: BlindIndexer; providers: MessagingProviders; local: LocalProvider; withdraw?: { baseUrl: string; secret: string } };
 
 /** "none" when messaging is off; "local" in dev and test; an error for anything else. */
 export function messagingMode(e: Env): "none" | "local" {
@@ -51,7 +51,7 @@ let cached: { key: string; value: Promise<MessagingRuntime | null> } | null = nu
 
 /** The runtime for this process, or null when messaging is off. Cached for the life of the process. */
 export function messagingRuntime(e: Env, deps: { fetch?: typeof fetch } = {}): Promise<MessagingRuntime | null> {
-  const key = [e.MESSAGING_PROVIDER, e.APP_ENV, e.COLLEGE_SLUG, e.BLIND_INDEX_KEY_WRAPPED, e.SUPABASE_URL, e.MESSAGING_WEBHOOK_SECRET].join("|");
+  const key = [e.MESSAGING_PROVIDER, e.APP_ENV, e.COLLEGE_SLUG, e.BLIND_INDEX_KEY_WRAPPED, e.SUPABASE_URL, e.MESSAGING_WEBHOOK_SECRET, e.APP_URL].join("|");
   if (cached?.key === key) return cached.value;
   const value = build(e, deps);
   cached = { key, value };
@@ -78,7 +78,11 @@ async function build(e: Env, deps: { fetch?: typeof fetch }): Promise<MessagingR
   }
   const bidx = await BlindIndexer.fromWrapped(provider, cfg.college, Buffer.from(cfg.wrapped, "base64"));
   const local = new LocalProvider({ webhookSecret: cfg.secret });
+  // The one-tap withdraw link in a marketing footer is signed with the session secret and opens on the public address of the web app. Without the
+  // address no link can be made, so a text with the slot is failed (never sent without it); the worker's settings list APP_URL for that reason.
+  const appUrl = e.APP_URL?.trim().replace(/\/+$/, "");
   return {
+    ...(appUrl ? { withdraw: { baseUrl: appUrl, secret: cfg.session } } : {}),
     name: "local",
     api: new PostgrestMessagingApi({ baseUrl: cfg.url, serviceKey: cfg.key, ...(deps.fetch ? { fetch: deps.fetch } : {}) }),
     env: new Envelope(provider, cfg.college),

@@ -84,13 +84,14 @@ describe("assignment under load", () => {
     const started = Date.now();
     const lap = (() => { let t = performance.now(); return (label: string): void => { const now = performance.now(); console.log(`[timing] ${label}: ${Math.round(now - t)} ms`); t = now; }; })();
     const each: number[] = [];
-    const made = await inParallel(COUNT, 100, async (i) => {
+    // 25, not 100: every create_lead waits on the one audit-chain lock, so 100 in flight overran PostgREST's pool wait (PGRST003) on slow runners.
+    const made = await inParallel(COUNT, 25, async (i) => {
       const t0 = performance.now();
       const r = await rpc<Created>(director, "create_lead", enquiry(i));
       each.push(performance.now() - t0);
       return r;
     });
-    lap(`${COUNT} create_lead calls, 100 in flight`);
+    lap(`${COUNT} create_lead calls, 25 in flight`);
     const sorted = [...each].sort((a, b) => a - b);
     const at = (q: number): number => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] ?? 0);
     const answers = new Map<string, number>();

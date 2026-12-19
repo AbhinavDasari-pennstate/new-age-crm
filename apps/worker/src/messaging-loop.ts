@@ -5,7 +5,7 @@ import type { Logger } from "@newage/core/observability";
 // after each one ends. The next cycle is timed from the end of the last, so two never overlap. A line is written only for what
 // happened, as counts; a failed step is written as its error class and code, never its message (the logger has no free text).
 
-export type LoopRuntime = Pick<MessagingRuntime, "api" | "env" | "bidx" | "providers">;
+export type LoopRuntime = Pick<MessagingRuntime, "api" | "env" | "bidx" | "providers" | "withdraw">;
 
 function report(log: Logger, r: CycleSummary): void {
   if (r.cancelled > 0) log.info("messaging.cancelled", { count: r.cancelled });

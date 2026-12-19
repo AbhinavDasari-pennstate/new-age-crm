@@ -12,6 +12,7 @@
     "./auth-fakes": "./src/auth/fakes.ts",
     "./crypto": "./src/crypto/index.ts",
     "./leads": "./src/leads/index.ts",
+    "./privacy": "./src/privacy/index.ts",
     "./imports": "./src/imports/index.ts",
     "./nba": "./src/nba/index.ts",
     "./push": "./src/push/index.ts",

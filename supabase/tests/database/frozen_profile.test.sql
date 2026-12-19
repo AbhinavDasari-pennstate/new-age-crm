@@ -145,8 +145,8 @@ insert into tt (name, dob, flags, consent) values
   ('adult_case', (current_date - interval '30 years')::date, 'k', 'mc'),
   ('minor_with_row', (current_date - interval '12 years')::date, '', 'mc'),
   ('turns_in_5', (current_date - interval '18 years' + interval '5 days')::date, '', 'mc');
-insert into app.leads (id, tenant_id, first_name, dob_declared, source, marketing_blocked, deleted_at, erasure_state, frozen_at)
-  select id, '11111111-1111-4111-8111-000000000001', name, dob, 'staff', flags like '%b%', case when flags like '%d%' then now() end, case when flags like '%r%' then 'restricted' else 'none' end, case when flags like '%f%' then now() end from tt;
+insert into app.leads (id, tenant_id, first_name, dob_declared, source, marketing_blocked, deleted_at, erasure_state, frozen_at, restricted_at)
+  select id, '11111111-1111-4111-8111-000000000001', name, dob, 'staff', flags like '%b%', case when flags like '%d%' then now() end, case when flags like '%r%' then 'restricted' else 'none' end, case when flags like '%f%' then now() end, case when flags like '%r%' then now() end from tt;
 insert into app.consents (tenant_id, lead_id, purpose, given_at, notice_id, channel)
   select '11111111-1111-4111-8111-000000000001', t.id, p.purpose, now(), (select id from notices where language = 'en' order by version limit 1), 'staff'
   from tt t cross join (values ('marketing_email', 'm'), ('counselling_contact', 'c')) p (purpose, flag) where t.consent like '%' || p.flag || '%';

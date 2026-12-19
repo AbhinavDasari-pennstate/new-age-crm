@@ -32,6 +32,20 @@ describe("renderBody", () => {
   it("does not let a value put the slot into the text: only the template's own slot is filled", () => {
     expect(renderBody({ channel: "whatsapp", body: "Hi {{1}}. Ref {{ref}}", variable_count: 1 }, ["{{ref}}"], "NA-27-000123")).toBe("Hi {{ref}}. Ref NA-27-000123");
   });
+  it("fills the withdraw link slot of a marketing text with the link, in every channel, and does not count it as a value", () => {
+    const link = "https://college.example/privacy/withdraw?ref=NA-27-000123&purpose=marketing_sms&t=abc";
+    expect(renderBody({ channel: "sms", body: "Offer {#var#}. Ref {{ref}} Stop: {{withdraw}}", variable_count: 1 }, ["Asha"], "NA-27-000123", link)).toBe(`Offer Asha. Ref NA-27-000123 Stop: ${link}`);
+    expect(renderBody({ channel: "whatsapp", body: "Hi {{1}}. Stop: {{withdraw}}", variable_count: 1 }, ["Asha"], null, link)).toBe(`Hi Asha. Stop: ${link}`);
+    expect(renderBody({ channel: "email", body: "Ref {{ref}}\n{{withdraw}}", variable_count: 0 }, [], "NA-27-000123", link)).toBe(`Ref NA-27-000123\n${link}`);
+  });
+  it("refuses a text with the withdraw slot when there is no link to put in it, or one that is not an address", () => {
+    expect(() => renderBody({ channel: "email", body: "Stop: {{withdraw}}", variable_count: 0 }, [])).toThrow(expect.objectContaining({ code: "no_withdraw_link" }));
+    expect(() => renderBody({ channel: "email", body: "Stop: {{withdraw}}", variable_count: 0 }, [], null, "javascript:alert(1)")).toThrow(expect.objectContaining({ code: "no_withdraw_link" }));
+    expect(() => renderBody({ channel: "email", body: "Stop: {{withdraw}}", variable_count: 0 }, [], null, "https://x.example/a b")).toThrow(expect.objectContaining({ code: "no_withdraw_link" }));
+  });
+  it("does not let a value put the withdraw slot into the text", () => {
+    expect(renderBody({ channel: "whatsapp", body: "Hi {{1}}. Stop: {{withdraw}}", variable_count: 1 }, ["{{withdraw}}"], null, "https://x.example/w")).toBe("Hi {{withdraw}}. Stop: https://x.example/w");
+  });
   it("accepts a Hindi value", () => {
     expect(renderBody({ channel: "whatsapp", body: "नमस्ते {{1}}", variable_count: 1 }, ["आशा"])).toBe("नमस्ते आशा");
   });
@@ -42,6 +56,9 @@ describe("previewBody", () => {
     expect(previewBody({ channel: "sms", body: "Dear {#var#}, your fee is due on {#var#}. Ref {{ref}}" }, "NA-27-000123")).toBe("Dear [1], your fee is due on [2]. Ref NA-27-000123");
     expect(previewBody({ channel: "whatsapp", body: "{{2}} for {{1}}. Ref {{ref}}" }, "NA-27-000123")).toBe("[2] for [1]. Ref NA-27-000123");
     expect(previewBody({ channel: "email", body: "Hi {{1}}" }, null)).toBe("Hi [1]");
+  });
+  it("shows the withdraw link slot as a placeholder, since the link is made for the person at send time", () => {
+    expect(previewBody({ channel: "email", body: "Hi {{1}}. Stop: {{withdraw}}" }, null)).toBe("Hi [1]. Stop: [withdraw link]");
   });
   it("leaves the reference slot as it is when the person has no reference to show", () => {
     expect(previewBody({ channel: "whatsapp", body: "Hi {{1}}. Ref {{ref}}" }, null)).toBe("Hi [1]. Ref {{ref}}");

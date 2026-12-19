@@ -602,6 +602,31 @@ tables:
     insert: none
     update: none
     delete: none
+  # Requests under the data-subject rights (R1-M12, blueprint 2.3, 7.30): access, correction, erasure, grievance, nomination. Rows arrive
+  # and change only through definer functions (api.create_privacy_request, the erasure approvals, the purge), never through a
+  # policy, so insert, update and delete are none for every role. The person who asked reads their own; the DPO reads all, with a
+  # second factor. The Director sees erasure requests awaiting approval through api.list_erasure_approvals, which names no content.
+  privacy_requests:
+    class: P2
+    select: self:requester_id or perm_wide:privacy.requests + mfa
+    insert: none
+    update: none
+    delete: none
+  # Retention periods per rule (R1-M12, C-6). Blank until the college sets one, never under one year. Read by the DPO; changed only
+  # through api.set_retention_period, which the DPO alone may call, with a second factor.
+  retention_policies:
+    class: P1
+    select: perm_wide:privacy.requests + mfa
+    insert: none
+    update: none
+    delete: none
+  # The 48 hour notice queued before a retention purge (R1-M12). A job's table: the DPO may see it, nobody writes it through a policy.
+  privacy_notices:
+    class: P2
+    select: perm_wide:privacy.requests + mfa
+    insert: none
+    update: none
+    delete: none
   # R1-M10, messaging. The college's message templates: every staff member reads them (the send form lists them),
   # template.manage (the administrator) writes them. A template is switched off, never deleted: sends and the
   # timeline point at it.
@@ -669,6 +694,12 @@ nav_items:
   - id: consent_requests
     label: Consent and Requests
     permission: privacy.requests
+  - id: retention_periods
+    label: Retention Periods
+    permission: privacy.requests
+  - id: erasure_approvals
+    label: Erasure Approvals
+    permission: privacy.erase_approve
   - id: breach_register
     label: Breach Register
     permission: breach.register
@@ -711,7 +742,7 @@ nav_items:
 nav:
   DIR:
     home: overview
-    items: [my_day, overview, leads, follow_ups, imports, inbox, identity_checks, audit_log]
+    items: [my_day, overview, leads, follow_ups, imports, inbox, identity_checks, erasure_approvals, audit_log]
     mobile: [overview, leads]
   LDR:
     home: overview
@@ -723,7 +754,7 @@ nav:
     mobile: [setup_home, integrations, users_roles, audit_log]
   DPO:
     home: consent_requests
-    items: [consent_requests, breach_register, audit_log]
+    items: [consent_requests, retention_periods, breach_register, audit_log]
     mobile: [consent_requests, breach_register, audit_log]
   TL:
     home: my_day

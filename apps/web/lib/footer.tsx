@@ -18,7 +18,7 @@ export function PublicFooter({ lang }: { lang: Lang }) {
     <div className="mt-6">
       <MarginRow margin={<b className="block pt-[9px] font-semibold text-mar-ink">DPO</b>} columnClassName="border-t border-line pt-3">
         {dpo ? (
-          <p className="text-body">
+          <p className="text-body" data-testid="dpo-contact">
             <b className="font-semibold">{t.dpoOf(dpo.name)}</b>
             {dpo.email ? (
               <>

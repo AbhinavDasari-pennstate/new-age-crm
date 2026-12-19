@@ -1,7 +1,8 @@
 import type { Envelope } from "../crypto/envelope";
 import type { MessagingApi } from "./api";
 import { ProviderError, type MessagingProviders } from "./provider";
-import { hasReferenceSlot, RenderError, renderBody } from "./render";
+import { isWithdrawPurpose, withdrawLink } from "../privacy/withdraw-link";
+import { hasReferenceSlot, hasWithdrawSlot, RenderError, renderBody } from "./render";
 import { fieldNames, type ClaimedSend } from "./types";
 
 // The last gate before a message leaves. The database has already said the send is lawful (an opt-in for this number, no
@@ -20,7 +21,8 @@ const hex = (s: string): Buffer => Buffer.from(s, "hex");
 export type SendSummary = { sent: number; failed: number; retried: number; unrecorded: number };
 
 export class MessageSender {
-  constructor(private readonly d: { api: MessagingApi; env: Envelope; providers: MessagingProviders }) {}
+  /** `withdraw` is what makes the link in a marketing footer: the web app's public address and the secret that signs it. Without it a text with the slot is not sent. */
+  constructor(private readonly d: { api: MessagingApi; env: Envelope; providers: MessagingProviders; withdraw?: { baseUrl: string; secret: string } }) {}
 
   /** What goes out for one claimed send. Throws SendRefused or ProviderError; returns the provider's id and the text that was sent. */
   async deliver(job: ClaimedSend): Promise<{ providerMessageId: string; text: string }> {
@@ -42,9 +44,18 @@ export class MessageSender {
       if (!Array.isArray(parsed) || !parsed.every((v) => typeof v === "string")) throw new SendRefused("bad_variables");
       values = parsed as string[];
     }
+    // The link carries the person's reference and the purpose the message relied on, so it can withdraw exactly that consent.
+    let withdrawUrl: string | null = null;
+    if (hasWithdrawSlot(t.body) && this.d.withdraw && job.enquiry_ref && isWithdrawPurpose(job.purpose)) {
+      try {
+        withdrawUrl = withdrawLink({ ...this.d.withdraw, enquiryRef: job.enquiry_ref, purpose: job.purpose, lang: t.language });
+      } catch {
+        withdrawUrl = null;
+      }
+    }
     let text: string;
     try {
-      text = renderBody(t, values, job.enquiry_ref);
+      text = renderBody(t, values, job.enquiry_ref, withdrawUrl);
     } catch (e) {
       throw new SendRefused(e instanceof RenderError ? e.code : "bad_variables");
     }
@@ -69,7 +80,7 @@ export class MessageSender {
     if (t.channel === "whatsapp") {
       if (!t.wa_template_name || t.wa_approval_status !== "approved") throw new SendRefused("template_unregistered");
       if (!providers.whatsapp) throw new SendRefused("no_provider");
-      return { providerMessageId: (await providers.whatsapp.sendTemplate({ to: dest, templateName: t.wa_template_name, language: t.language, variables: hasReferenceSlot(t.body) ? [...values, job.enquiry_ref as string] : values })).id, text };
+      return { providerMessageId: (await providers.whatsapp.sendTemplate({ to: dest, templateName: t.wa_template_name, language: t.language, variables: [...values, ...(hasReferenceSlot(t.body) ? [job.enquiry_ref as string] : []), ...(withdrawUrl ? [withdrawUrl] : [])] })).id, text };
     }
     if (!providers.email) throw new SendRefused("no_provider");
     return { providerMessageId: (await providers.email.send({ to: dest, subject: t.subject ?? t.name, text })).id, text };

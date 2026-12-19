@@ -49,6 +49,10 @@ export const ID = {
   conversation: { c1: uuid("b", 111), x: uuid("b", 112) },
   send: { s1: uuid("b", 121), x: uuid("b", 122) },
   event: { e1: uuid("b", 131), x: uuid("b", 132) },
+  // R1-M12: privacy requests, retention rules and queued notices (ids kept apart from the other milestones').
+  request: { r1: uuid("b", 141), r2: uuid("b", 142), rX: uuid("b", 143) },
+  retention: { rp1: uuid("b", 144), rp2: uuid("b", 145), rpX: uuid("b", 146) },
+  privNotice: { pn1: uuid("b", 147), pnX: uuid("b", 148) },
 };
 
 // A valid Next best action rule set and its settings (the database refuses one without every rule once), as SQL literals.
@@ -353,10 +357,36 @@ export function fixtureRows(): Record<string, Row[]> {
     label, id, tenant, cols: { id, tenant_id: t(tenant), provider: "whatsapp", event_id: `fixture-event-${n}`, kind: "message", payload_enc: raw("decode('0708', 'hex')") },
   });
   rows.inbound_events = [event("EV1", ID.event.e1, "T1", 1), event("EVX", ID.event.x, "T2", 2)];
+  // R1-M12: a request by the applicant on L1 and one by the parent on L4, one in the other college; the retention rules, one college
+  // with a period set and one blank; a queued notice in each college.
+  const request = (label: string, id: string, tenant: TenantKey, lead: LeadKey, ref: string, requester: string): Row => ({
+    label, id, tenant,
+    cols: {
+      id, tenant_id: t(tenant), kind: "access", lead_id: ID.lead[lead], enquiry_ref: ref, requester_id: requester, raised_by: "portal", verification_method: "portal_session",
+      due_at: raw("now() + interval '90 days'"),
+    },
+  });
+  rows.privacy_requests = [
+    request("r1", ID.request.r1, "T1", "L1", "NA-27-RQ0001", ID.holder.APL),
+    request("r2", ID.request.r2, "T1", "L4", "NA-27-RQ0002", ID.holder.GRD),
+    request("rX", ID.request.rX, "T2", "LX", "NA-27-RQ0003", ID.holder.HOLDER_X),
+  ];
+  rows.retention_policies = [
+    { label: "rp1", id: ID.retention.rp1, tenant: "T1", cols: { id: ID.retention.rp1, tenant_id: t("T1"), rule_key: "non_converted_lead", period_days: 730 } },
+    { label: "rp2", id: ID.retention.rp2, tenant: "T1", cols: { id: ID.retention.rp2, tenant_id: t("T1"), rule_key: "rejected_application" } },
+    { label: "rpX", id: ID.retention.rpX, tenant: "T2", cols: { id: ID.retention.rpX, tenant_id: t("T2"), rule_key: "non_converted_lead" } },
+  ];
+  const notice = (label: string, id: string, tenant: TenantKey, lead: LeadKey, ref: string): Row => ({
+    label, id, tenant, cols: { id, tenant_id: t(tenant), lead_id: ID.lead[lead], enquiry_ref: ref, erase_on: raw("current_date + 2"), queued_at: raw("now()") },
+  });
+  rows.privacy_notices = [
+    notice("pn1", ID.privNotice.pn1, "T1", "L1", "NA-27-RQ0001"),
+    notice("pnX", ID.privNotice.pnX, "T2", "LX", "NA-27-RQ0003"),
+  ];
   return rows;
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions"];
+export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";

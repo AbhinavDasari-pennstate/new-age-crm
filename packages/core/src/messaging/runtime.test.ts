@@ -60,6 +60,10 @@ describe("the runtime", () => {
   it("refuses a short webhook secret", async () => {
     await expect(messagingRuntime(await good({ MESSAGING_WEBHOOK_SECRET: "short" }))).rejects.toThrow(/at least 32/);
   });
+  it("can make the withdraw link of a marketing footer when the public address is set, and only then", async () => {
+    expect((await messagingRuntime(await good({ APP_URL: "https://college.example/", COLLEGE_SLUG: "demo" })))?.withdraw).toEqual({ baseUrl: "https://college.example", secret: session });
+    expect((await messagingRuntime(await good({ COLLEGE_SLUG: "demo", MESSAGING_PROVIDER: "local" })))?.withdraw).toBeUndefined();
+  });
   it("builds a working local runtime in test, and its blind index is the one the web app derives", async () => {
     const e = await good();
     const rt = await messagingRuntime(e);
