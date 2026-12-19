@@ -1,5 +1,5 @@
 import { ApiError } from "@newage/core/auth";
-import { checkImport, finishImport, mappingProblem, parseMapping, purgeImports, sourceHeaders, type ConsentBasis } from "@newage/core/imports";
+import { checkImport, finishImport, IMPORT_FIELDS, mappingProblem, parseMapping, purgeImports, sourceHeaders, type ConsentBasis } from "@newage/core/imports";
 import type { NextRequest, NextResponse } from "next/server";
 import { ConfigError } from "../../../../lib/config";
 import { checkDeps, createOne } from "../../../../lib/import-flow";
@@ -22,8 +22,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
       if (intent === "cancel") {
         const r = await c.call<{ cancelled: boolean; code?: string }>("import_cancel", { p_id: id });
+        if (!r.cancelled) return c.go(here, { error: r.code ?? "not_ready" });
         await purgeImports(store, [id]);
-        return r.cancelled ? c.go(HOME, { done: "import_cancelled" }) : c.go(here, { error: r.code ?? "not_ready" });
+        return c.go(HOME, { done: "import_cancelled" });
       }
 
       const run = await c.call<ImportDetail | null>("get_import", { p_id: id });
@@ -35,11 +36,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         if ("error" in head) return c.go(here, { error: head.error });
         const mapping = parseMapping((k) => c.get(k), head.headers.length);
         const problem = mappingProblem(mapping);
-        if (problem) return c.go(here, { error: problem });
+        // The page gets the person's column choices back ("-" is "not in the sheet"), so a refusal does not undo what they picked.
+        if (problem) return c.go(here, { error: problem, keep: Object.fromEntries(IMPORT_FIELDS.map((f) => [`col_${f}`, /^\d{1,3}$/.test(c.get(`col_${f}`)) ? c.get(`col_${f}`) : "-"])) });
         const checked = await checkImport(store, id, mapping, run.source, await checkDeps(c, run.consent_basis as ConsentBasis));
         if ("error" in checked) return c.go(here, { error: checked.error });
         const saved = await c.call<{ checked: boolean; code?: string }>("import_checked", { p_id: id, p_counts: checked.counts, p_errors: checked.errors });
         if (!saved.checked) {
+          // A second tap on Check: the first post already checked this run, and its kept file is what the import will read.
+          if (saved.code === "not_ready") return c.go(here, { error: "not_ready" });
           await c.call("import_fail", { p_id: id });
           await purgeImports(store, [id]);
           return c.go(HOME, { error: saved.code ?? "failed" });

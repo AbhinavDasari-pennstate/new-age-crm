@@ -35,11 +35,11 @@ describe("POST /staff/my-day/action", () => {
     expect(Date.parse(sent.p_due_at) - before).toBeGreaterThanOrEqual(24 * 3600_000 - 5000);
   });
 
-  it("snooze with no follow-up to move sets the suggestion aside as the wrong time", async () => {
+  it("snooze with no follow-up to move is refused and sets nothing aside: a lead is never hidden under the words 'snoozed'", async () => {
     const f = fakeFetch({ dismiss_suggestion: { json: { dismissed: true, version: 1 } } });
     vi.stubGlobal("fetch", f.fetch);
-    expect(location(await POST(post({ intent: "snooze", lead: LEAD, rule: "quiet" })))).toBe("https://app.test/staff/my-day?done=snoozed");
-    expect(body(f.calls[0])).toEqual({ p_lead_id: LEAD, p_rule: "quiet", p_reason: "wrong_time" });
+    expect(location(await POST(post({ intent: "snooze", lead: LEAD, rule: "quiet" })))).toBe("https://app.test/staff/my-day?error=bad_input");
+    expect(f.calls).toEqual([]);
   });
 
   it("shows a refusal as a code and calls nothing for input it does not know", async () => {

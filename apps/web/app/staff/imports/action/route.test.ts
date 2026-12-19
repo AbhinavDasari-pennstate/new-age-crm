@@ -61,10 +61,13 @@ describe("POST /staff/imports/action", () => {
     for (const secret of ["Minor", "Blank", "9876543213", "9876543214", "2013-05-05"]) expect(text).not.toContain(secret);
   });
 
-  it("check: a sheet with no date of birth column is refused before anything is read", async () => {
+  it("check: a sheet with no date of birth column is refused before anything is read, and the page gets the person's column choices back", async () => {
     const f = fakeFetch({ get_import: { json: run("uploaded") } });
     vi.stubGlobal("fetch", f.fetch);
-    expect(location(await POST(post({ run: RUN, intent: "check", col_full_name: "0", col_phone: "1" })))).toBe(`https://app.test/staff/imports?run=${RUN}&error=dob_required`);
+    const to = new URL(location(await POST(post({ run: RUN, intent: "check", col_full_name: "0", col_phone: "1", col_email: "" }))));
+    expect(to.pathname).toBe("/staff/imports");
+    expect([...to.searchParams.keys()].sort()).toEqual(["col_city", "col_consent", "col_dob", "col_email", "col_first_name", "col_full_name", "col_last_name", "col_phone", "col_programme", "col_state", "error", "run"]);
+    expect(Object.fromEntries(to.searchParams)).toMatchObject({ run: RUN, error: "dob_required", col_full_name: "0", col_phone: "1", col_email: "-", col_dob: "-" });
     expect(names(f.calls)).toEqual(["get_import"]);
   });
 
@@ -98,6 +101,32 @@ describe("POST /staff/imports/action", () => {
     vi.stubGlobal("fetch", f.fetch);
     expect(location(await POST(post({ run: RUN, intent: "cancel" })))).toBe("https://app.test/staff/imports?done=import_cancelled");
     expect(await left()).toEqual([]);
+  });
+
+  it("check: a second tap on Check that finds the run already checked leaves the run and its kept file alone", async () => {
+    // Both posts read the run as uploaded; the first one wins, so the database answers the second with not_ready.
+    const f = fakeFetch({ get_import: { json: run("uploaded") }, list_programmes: { json: [] }, existing_contacts: { json: { phone: [], email: [] } }, import_checked: { json: { checked: false, code: "not_ready" } } });
+    vi.stubGlobal("fetch", f.fetch);
+    const res = await POST(post({ run: RUN, intent: "check", col_full_name: "0", col_phone: "1", col_dob: "2" }));
+    expect(location(res)).toBe(`https://app.test/staff/imports?run=${RUN}&error=not_ready`);
+    expect(names(f.calls)).not.toContain("import_fail");
+    // Nothing was purged: the kept file the first post wrote is still there for the import.
+    expect(await left()).toContain("kept.json");
+  });
+
+  it("check: a run the database cannot take the counts for is failed and its files are deleted", async () => {
+    const f = fakeFetch({ get_import: { json: run("uploaded") }, list_programmes: { json: [] }, existing_contacts: { json: { phone: [], email: [] } }, import_checked: { json: { checked: false, code: "invalid" } }, import_fail: { json: { failed: true } } });
+    vi.stubGlobal("fetch", f.fetch);
+    expect(location(await POST(post({ run: RUN, intent: "check", col_full_name: "0", col_phone: "1", col_dob: "2" })))).toBe("https://app.test/staff/imports?error=invalid");
+    expect(names(f.calls)).toContain("import_fail");
+    expect(await left()).toEqual([]);
+  });
+
+  it("cancel: a run that cannot be cancelled keeps its file, and the person is sent back to the run", async () => {
+    const f = fakeFetch({ import_cancel: { json: { cancelled: false, code: "not_ready" } } });
+    vi.stubGlobal("fetch", f.fetch);
+    expect(location(await POST(post({ run: RUN, intent: "cancel" })))).toBe(`https://app.test/staff/imports?run=${RUN}&error=not_ready`);
+    expect(await left()).toEqual(["source"]);
   });
 
   it("refuses a bad run id or an intent it does not know without calling the database", async () => {

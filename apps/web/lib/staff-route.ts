@@ -25,8 +25,8 @@ export type StaffPost = {
   call: <T>(fn: string, args?: Record<string, unknown>) => Promise<T>;
   /** Back to the page the form came from (its `back` field), or the fallback, with a done or error code. */
   back: (fallback: string, q: { done?: string; error?: string }) => NextResponse;
-  /** To a path of our own choosing, with codes. */
-  go: (path: string, q?: { done?: string; error?: string }) => NextResponse;
+  /** To a path of our own choosing, with codes, and any plain values the page should get back (what the person had chosen). */
+  go: (path: string, q?: { done?: string; error?: string; keep?: Record<string, string> }) => NextResponse;
 };
 
 /** The short error code for a failure that was raised (a refusal that was returned arrives as its own code). */
@@ -68,7 +68,7 @@ export async function staffPost(req: NextRequest, run: (c: StaffPost) => Promise
     const v = form.get(k);
     return typeof v === "string" ? v.trim() : "";
   };
-  const go = (path: string, q: { done?: string; error?: string } = {}): NextResponse => to(cfg.appUrl, addQuery(path, { done: q.done, error: q.error }));
+  const go = (path: string, q: { done?: string; error?: string; keep?: Record<string, string> } = {}): NextResponse => to(cfg.appUrl, addQuery(path, { ...q.keep, done: q.done, error: q.error }));
   return run({
     cfg,
     session,
