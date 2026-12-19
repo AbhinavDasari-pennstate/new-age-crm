@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
 import { BlindIndexer } from "../crypto/contact";
 import { LocalKeyProvider } from "../crypto/keys";
-import { messagingMode, messagingRuntime, MessagingConfigError } from "./runtime";
+import { messagingMode, messagingOn, messagingRuntime, MessagingConfigError } from "./runtime";
 
 const session = randomBytes(24).toString("hex");
 async function good(over: Record<string, string> = {}): Promise<Record<string, string>> {
@@ -30,6 +30,20 @@ describe("which provider a process uses", () => {
     for (const name of ["twilio", "gupshup", "meta", "msg91", "Local2", "off"]) {
       for (const env of ["dev", "test", "staging", "production"]) expect(() => messagingMode({ MESSAGING_PROVIDER: name, APP_ENV: env })).toThrow(/not supported/);
     }
+  });
+});
+
+describe("whether sending is on, for a screen that offers it", () => {
+  it("is on only for a provider that works here, and never throws", () => {
+    expect(messagingOn({ MESSAGING_PROVIDER: "local", APP_ENV: "test" })).toBe(true);
+    expect(messagingOn({ MESSAGING_PROVIDER: "local", APP_ENV: "dev" })).toBe(true);
+  });
+  it("is off when nothing is named, when local is named outside dev and test, and for a name no provider answers to", () => {
+    expect(messagingOn({})).toBe(false);
+    expect(messagingOn({ MESSAGING_PROVIDER: "none", APP_ENV: "dev" })).toBe(false);
+    expect(messagingOn({ MESSAGING_PROVIDER: "local", APP_ENV: "production" })).toBe(false);
+    expect(messagingOn({ MESSAGING_PROVIDER: "local" })).toBe(false);
+    expect(messagingOn({ MESSAGING_PROVIDER: "twilio", APP_ENV: "dev" })).toBe(false);
   });
 });
 

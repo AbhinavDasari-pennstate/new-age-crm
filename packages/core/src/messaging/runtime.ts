@@ -29,6 +29,15 @@ export function messagingMode(e: Env): "none" | "local" {
   throw new MessagingConfigError(`MESSAGING_PROVIDER "${raw}" is not supported: no provider has been chosen yet`);
 }
 
+/** Whether this process can send at all: the question a screen asks before it offers sending. A misconfiguration is off here, never an error on a page. */
+export function messagingOn(e: Env): boolean {
+  try {
+    return messagingMode(e) !== "none";
+  } catch {
+    return false;
+  }
+}
+
 const need = (e: Env, name: string, missing: string[]): string => {
   const v = e[name]?.trim();
   if (!v) missing.push(name);

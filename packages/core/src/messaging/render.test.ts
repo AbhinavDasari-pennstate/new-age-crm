@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderBody } from "./render";
+import { previewBody, renderBody } from "./render";
 
 describe("renderBody", () => {
   it("fills {#var#} in order for an SMS", () => {
@@ -34,5 +34,16 @@ describe("renderBody", () => {
   });
   it("accepts a Hindi value", () => {
     expect(renderBody({ channel: "whatsapp", body: "नमस्ते {{1}}", variable_count: 1 }, ["आशा"])).toBe("नमस्ते आशा");
+  });
+});
+
+describe("previewBody", () => {
+  it("shows each place a value goes as [1], [2] in order, for an SMS and for the numbered channels", () => {
+    expect(previewBody({ channel: "sms", body: "Dear {#var#}, your fee is due on {#var#}. Ref {{ref}}" }, "NA-27-000123")).toBe("Dear [1], your fee is due on [2]. Ref NA-27-000123");
+    expect(previewBody({ channel: "whatsapp", body: "{{2}} for {{1}}. Ref {{ref}}" }, "NA-27-000123")).toBe("[2] for [1]. Ref NA-27-000123");
+    expect(previewBody({ channel: "email", body: "Hi {{1}}" }, null)).toBe("Hi [1]");
+  });
+  it("leaves the reference slot as it is when the person has no reference to show", () => {
+    expect(previewBody({ channel: "whatsapp", body: "Hi {{1}}. Ref {{ref}}" }, null)).toBe("Hi [1]. Ref {{ref}}");
   });
 });

@@ -43,3 +43,10 @@ export function renderBody(t: Pick<TemplateView, "channel" | "body" | "variable_
     return v;
   });
 }
+
+/** The text as a person reads it before sending: each place a value goes shows as [1], [2], and the reference slot shows the person's reference. */
+export function previewBody(t: Pick<TemplateView, "channel" | "body">, reference: string | null): string {
+  let n = 0;
+  const body = t.channel === "sms" ? t.body.replace(/\{#var#\}/g, () => `[${(n += 1)}]`) : t.body.replace(/\{\{(\d{1,2})\}\}/g, (_m, i: string) => `[${i}]`);
+  return reference ? body.split(REFERENCE_SLOT).join(reference) : body;
+}
