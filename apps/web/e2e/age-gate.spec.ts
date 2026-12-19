@@ -85,6 +85,23 @@ test("a parent who follows the link is given the admissions office to call or wr
   await expect(page.getByText("प्रवेश कार्यालय को +91 98765 11111 पर फ़ोन करें या admissions@newage.test पर लिखें, वे आपकी मदद करेंगे।")).toBeVisible();
 });
 
+test("the admissions number in the sentence is never split across two lines", async ({ page }) => {
+  for (const url of ["/parent/start?r=0123456789abcdef", "/parent/start?lang=hi"]) {
+    await page.goto(url);
+    const rows = await page.evaluate(() => {
+      const p = [...document.querySelectorAll("p")].find((e) => e.textContent?.includes("98765"));
+      const node = [...(p?.childNodes ?? [])].find((n) => n.nodeType === 3 && n.textContent?.includes("98765"));
+      const text = node?.textContent ?? "";
+      const at = text.indexOf("+91");
+      const range = document.createRange();
+      range.setStart(node as Node, at);
+      range.setEnd(node as Node, at + "+91 98765 11111".length);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    });
+    expect(rows, `${url}: the number is on ${rows} lines`).toBe(1);
+  }
+});
+
 test("someone who turns 18 today is an adult, someone a day short is not", async ({ page }) => {
   await page.goto("/enquire", { waitUntil: "networkidle" });
   const now = new Date();

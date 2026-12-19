@@ -52,7 +52,7 @@ export default async function Programmes({ searchParams }: { searchParams: Searc
               </a>
             </h2>
             {p.summary[lang] ? <p className="text-lead">{p.summary[lang]}</p> : null}
-            <p className="mt-0.5 text-body text-mut">{[levelLabel(p.level, lang), feeHeadline(p, lang)].filter(Boolean).join(". ")}</p>
+            <p className="mt-0.5 text-body text-mut">{[levelLabel(p.level, lang), feeHeadline(p, lang)].filter(Boolean).join(lang === "hi" ? "। " : ". ")}</p>
           </MarginRow>
         ))
       )}

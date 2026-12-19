@@ -29,3 +29,11 @@ test("a Hindi page shows no English where the college wrote Hindi, and ends its 
   await expect(page.getByText("Merit scholarship.")).toBeVisible();
   await expect(page.getByText(/They stay on this device: nothing is sent anywhere\./)).toBeVisible();
 });
+
+test("the programmes list ends its first phrase with the danda in Hindi and a full stop in English", async ({ page }) => {
+  await page.goto("/programmes?lang=hi");
+  await expect(page.getByText(/स्नातक।\s/).first()).toBeVisible();
+  await expect(page.getByText(/स्नातक\.\s/)).toHaveCount(0);
+  await page.goto("/programmes");
+  await expect(page.getByText(/Undergraduate\.\s/).first()).toBeVisible();
+});

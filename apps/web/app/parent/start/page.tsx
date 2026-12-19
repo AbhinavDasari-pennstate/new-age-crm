@@ -10,12 +10,14 @@ export const dynamic = "force-dynamic";
 // Where the link a young person forwards lands. Until the parent-led start exists (R1-M7), it is closed: it reads nothing
 // from the address, stores nothing, and sets no cookie. The random id and the programme hint in the link are for M7.
 // A parent who lands here is given the admissions office to call or write to, so the link is never a dead end.
+// A number with no break in it, so a narrow phone never leaves "+91" at the end of one line and the rest on the next.
+const tight = (number: string): string => number.replace(/ /g, "\u00a0");
 type Copy = { title: string; help: (a: Admissions | null) => string; browse: string };
 const COPY: Record<Lang, Copy> = {
   en: {
     title: "Parent-led enquiries are not open yet",
     help: (a) => {
-      const reach = a?.phone && a.email ? `Call the admissions office on ${a.phone} or write to ${a.email}` : a?.phone ? `Call the admissions office on ${a.phone}` : a?.email ? `Write to the admissions office at ${a.email}` : "Ask the admissions office at the college";
+      const reach = a?.phone && a.email ? `Call the admissions office on ${tight(a.phone)} or write to ${a.email}` : a?.phone ? `Call the admissions office on ${tight(a.phone)}` : a?.email ? `Write to the admissions office at ${a.email}` : "Ask the admissions office at the college";
       return `You can't enquire for your child online yet. ${reach} and they will help you. You can also read about the programmes, fees and scholarships.`;
     },
     browse: "See the programmes",
@@ -23,7 +25,7 @@ const COPY: Record<Lang, Copy> = {
   hi: {
     title: "अभिभावक की ओर से पूछताछ अभी शुरू नहीं हुई है",
     help: (a) => {
-      const reach = a?.phone && a.email ? `प्रवेश कार्यालय को ${a.phone} पर फ़ोन करें या ${a.email} पर लिखें` : a?.phone ? `प्रवेश कार्यालय को ${a.phone} पर फ़ोन करें` : a?.email ? `प्रवेश कार्यालय को ${a.email} पर लिखें` : "कॉलेज के प्रवेश कार्यालय से पूछें";
+      const reach = a?.phone && a.email ? `प्रवेश कार्यालय को ${tight(a.phone)} पर फ़ोन करें या ${a.email} पर लिखें` : a?.phone ? `प्रवेश कार्यालय को ${tight(a.phone)} पर फ़ोन करें` : a?.email ? `प्रवेश कार्यालय को ${a.email} पर लिखें` : "कॉलेज के प्रवेश कार्यालय से पूछें";
       return `अभी आप अपने बच्चे की ओर से ऑनलाइन पूछताछ नहीं कर सकते। ${reach}, वे आपकी मदद करेंगे। आप कार्यक्रम, फ़ीस और छात्रवृत्तियों के बारे में भी पढ़ सकते हैं।`;
     },
     browse: "कार्यक्रम देखें",
