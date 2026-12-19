@@ -30,6 +30,13 @@ alter table app.interactions
   add column picked_by uuid references app.staff_users (id),
   add constraint interactions_pick check ((picked_by is null or picked_at is not null) and (picked_at is null or lead_id is not null));
 
+-- The pick is the first thing to write conversations.selected_lead_id, a reference with no action on delete. A profile that staff picked on a
+-- shared number and that is then frozen would stop the nightly erasure of frozen profiles for the whole tenant (app.svc_erase_frozen_impl
+-- deletes the profile). The thread outlives the profile it was picked on: the pick goes to null, as it is when nobody has picked.
+alter table app.conversations
+  drop constraint conversations_selected_lead_id_fkey,
+  add constraint conversations_selected_lead_id_fkey foreign key (selected_lead_id) references app.leads (id) on delete set null;
+
 create index conversations_inbox_idx on app.conversations (tenant_id, last_inbound_at desc) where text_purged_at is null;
 -- What the numbers on the page and the count in the navigation look at: the threads with something unread, and the replies made today. The
 -- navigation asks on every staff page, so each number is found from its own small set and never by walking every thread.
@@ -114,8 +121,8 @@ as $$
   )
 $$;
 
--- May the caller send on this profile (live, not restricted or frozen, and in the caller's scope)? A restricted profile is not there (R1-M12): a
--- pick never lands on it and its lines are never moved.
+-- May the caller send on this profile (live, and in the caller's scope)? Live includes erasure_state 'none': a restricted or frozen profile is not
+-- there (R1-M12), so a pick never lands on it and its lines are never moved.
 create function app.can_send_on(p_lead_id uuid)
 returns boolean
 language sql
@@ -126,7 +133,7 @@ as $$
   select exists (
     select 1 from app.leads l
     where l.id = p_lead_id and l.tenant_id = app.tenant_id() and l.deleted_at is null and l.duplicate_of is null
-      and l.erasure_state = 'none' and l.restricted_at is null and l.frozen_at is null
+      and l.erasure_state = 'none'
       and app.can('comm.send', app.lead_row_scope(l.id, l.owner_id, l.team_id, l.stage, l.interested_programme_ids))
   )
 $$;

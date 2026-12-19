@@ -13,7 +13,7 @@
 --   H. a pick never takes another person's lines; the lines of a one-profile thread are not marked as picked; the stranger's automatic
 --      reply still goes (a template reply with a profile needs that profile's consent, the automatic one has none)
 begin;
-select plan(158);
+select plan(162);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -375,6 +375,13 @@ select is(pg_temp.inbound(10, 6, 'whatsapp', 'ph-z', now()), 'applied', 'a stran
 select is((select count(*) from app.message_sends where conversation_id = 'cccccccc-cccc-4ccc-8ccc-000000000006' and lead_id is null and template_id = 'bbbbbbbb-bbbb-4bbb-8bbb-000000000005'), 1::bigint, 'the one automatic reply is queued');
 select is((api.svc_cancel_blocked_sends(now())::jsonb ->> 'cancelled'), '0', 'the cancel step leaves it');
 select is((select count(*) from jsonb_array_elements(api.svc_claim_sends(10, now())::jsonb) e where e ->> 'conversation_id' = 'cccccccc-cccc-4ccc-8ccc-000000000006'), 1::bigint, 'and the worker claims it');
+
+-- A pick must not stop the nightly erasure of frozen profiles: the profile staff picked on a shared number is frozen at 16, and the job that erases it
+-- still erases it (the pick on the thread goes to null) instead of failing on the thread's reference and rolling back every frozen profile of the tenant.
+select is((select selected_lead_id::text from app.conversations where id = 'cccccccc-cccc-4ccc-8ccc-000000000005'), '77777777-7777-4777-8777-000000000010', 'staff have picked Manu on the shared number');
+select is(api.svc_record_verified_dob('77777777-7777-4777-8777-000000000010', (current_date - interval '16 years')::date, current_date)::jsonb ->> 'status', 'frozen', 'a verified date of 16 freezes the profile staff picked');
+select is(api.svc_erase_frozen(current_date + 20)::text, '{"erased": 1}', 'the nightly job erases it, and the thread''s pick does not stop it');
+select is((select selected_lead_id::text from app.conversations where id = 'cccccccc-cccc-4ccc-8ccc-000000000005'), null, 'the thread stays, with no profile picked');
 
 select * from finish();
 rollback;
