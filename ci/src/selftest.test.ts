@@ -41,6 +41,16 @@ describe("selftest coverage", () => {
   it("points every case at a fixture that exists", () => {
     for (const c of cases) expect(existsSync(new URL(c.fixture, root)), c.fixture).toBe(true);
   });
+  it("runs every Playwright project in the e2e job, one leg each", () => {
+    // The e2e job is a matrix so the two projects run in parallel; a project left out of it would never run in CI.
+    const config = readFileSync(new URL("apps/web/playwright.config.ts", root), "utf8");
+    const projects = [...config.slice(config.indexOf("projects:")).matchAll(/^\s{6}name: "([^"]+)"/gm)].map((m) => m[1]);
+    const e2e = workflow.slice(workflow.indexOf("\n  e2e:"), workflow.indexOf("\n  infra:"));
+    const legs = /matrix:\s*\n\s*project: \[([^\]]*)\]/.exec(e2e)?.[1]?.split(",").map((s) => s.trim());
+    expect(projects.length).toBeGreaterThan(1);
+    expect(legs).toEqual(projects);
+    expect(e2e).toContain("--project=${{ matrix.project }}");
+  });
   it("leaves no fixture in ci/fixtures/bad unused", () => {
     const used = cases.map((c) => c.fixture);
     for (const entry of readdirSync(new URL("ci/fixtures/bad/", root))) {

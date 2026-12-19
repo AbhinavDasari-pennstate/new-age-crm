@@ -74,6 +74,7 @@ export type TokenClaims = {
   exp?: number;
   sub?: string;
   email?: string;
+  phone?: string;
   amr?: { method?: string }[];
   // Supabase Auth names how the person signed in: "google" or "azure" for college SSO, "email" or "phone" for a one-time code.
   app_metadata?: { provider?: string; providers?: string[] };

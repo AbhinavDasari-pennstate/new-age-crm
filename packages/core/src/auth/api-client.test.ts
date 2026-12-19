@@ -55,4 +55,14 @@ describe("PostgrestOtpGate", () => {
     expect(await g.recordVerify("h", false)).toEqual({ locked: true, retryAfterSeconds: 7 });
     expect(calls.map((c) => c.body)).toEqual([{ p_channel: "sms", p_identifier_hash: "h" }, { p_identifier_hash: "h" }, { p_identifier_hash: "h", p_success: false }]);
   });
+  it("notes that a code went on WhatsApp and reads where the newest one went", async () => {
+    const { calls, fetchFn } = stub((c) => ({ json: c.url.endsWith("svc_otp_mark_whatsapp") ? true : "whatsapp" }));
+    const g = new PostgrestOtpGate(cfg(fetchFn));
+    expect(await g.markWhatsApp("h")).toBe(true);
+    expect(await g.via("h")).toBe("whatsapp");
+    expect(calls.map((c) => [c.url.split("/").pop(), c.body])).toEqual([["svc_otp_mark_whatsapp", { p_identifier_hash: "h" }], ["svc_otp_via", { p_identifier_hash: "h" }]]);
+    // Anything but "whatsapp" reads as SMS, never as an error on the sign-in screen.
+    expect(await new PostgrestOtpGate(cfg(stub(() => ({ json: null })).fetchFn)).via("h")).toBeNull();
+    expect(await new PostgrestOtpGate(cfg(stub(() => ({ json: "carrier-pigeon" })).fetchFn)).via("h")).toBeNull();
+  });
 });

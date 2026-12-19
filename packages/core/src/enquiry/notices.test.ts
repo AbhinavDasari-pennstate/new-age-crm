@@ -55,3 +55,38 @@ describe("publishNoticeSql", () => {
     expect((sql.match(/::jsonb/g) ?? []).length).toBe(2);
   });
 });
+
+describe("the parent section (R1-M7)", () => {
+  const n = defaultNotices({ en: "Test College", hi: "टेस्ट कॉलेज" });
+  const ok = n.en;
+  it("is in both languages with the same purposes, and is valid", () => {
+    expect(n.en.parent).toBeDefined();
+    expect(n.hi.parent).toBeDefined();
+    expect(n.hi.parent!.purposes.map((p) => p.purpose)).toEqual(n.en.parent!.purposes.map((p) => p.purpose));
+    expect(n.hi.parent!.fields.map((f) => f.key)).toEqual(n.en.parent!.fields.map((f) => f.key));
+    expect(noticeProblem(n.en)).toBeNull();
+    expect(noticeProblem(n.hi)).toBeNull();
+  });
+  it("asks a parent for the counselling contact (required) and the child's own number (optional), never marketing", () => {
+    expect(n.en.parent!.purposes.map((p) => [p.purpose, p.required])).toEqual([["counselling_contact", true], ["contact_child_directly", false]]);
+    expect(n.en.parent!.purposes.some((p) => p.purpose.startsWith("marketing_") || p.purpose === "sharing_with_partner")).toBe(false);
+  });
+  it("keeps the Hindi parent wording in Devanagari and the adult section free of the child's number", () => {
+    for (const p of n.hi.parent!.purposes) expect(p.label).toMatch(/[\u0900-\u097F]/);
+    expect(n.en.purposes.map((p) => p.purpose)).not.toContain("contact_child_directly");
+  });
+  it.each([
+    ["a section inside the parent section", { ...ok, parent: { ...ok.parent!, parent: ok.parent } }, /holds no section/],
+    ["a parent section that is not an object", { ...ok, parent: "text" }, /holds no section/],
+    ["marketing offered to a parent", { ...ok, parent: { ...ok.parent!, purposes: [...ok.parent!.purposes, { purpose: "marketing_email", label: "x", detail: "y", required: false }] } }, /no marketing/],
+    ["sharing offered to a parent", { ...ok, parent: { ...ok.parent!, purposes: [...ok.parent!.purposes, { purpose: "sharing_with_partner", label: "x", detail: "y", required: false }] } }, /no marketing and no sharing/],
+    ["a parent section without the required counselling contact", { ...ok, parent: { ...ok.parent!, purposes: [ok.parent!.purposes[1]] } }, /parent section: .*counselling/],
+  ])("refuses %s", (_what, body, re) => {
+    expect(noticeProblem(body)).toMatch(re);
+  });
+  it("is published with the notice, in the one SQL call", () => {
+    const sql = publishNoticeSql({ en: "Test College", hi: "टेस्ट कॉलेज" });
+    expect(sql).toContain("contact_child_directly");
+    expect((sql.match(/::jsonb/g) ?? []).length).toBe(2);
+  });
+});

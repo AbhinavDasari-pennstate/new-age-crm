@@ -2,6 +2,8 @@
 // The SQL here is the same for the pgTAP matrix and the PostgREST probe, so both check the
 // policies against one world: two colleges (tenants), two teams, seven leads and the people around them.
 
+import { defaultNotices } from "../enquiry/notices";
+
 export type TenantKey = "T1" | "T2";
 export type Raw = { raw: string };
 export type Val = string | number | boolean | null | Raw;
@@ -36,14 +38,33 @@ export const ID = {
   view: { cnsA: uuid("b", 41), tlATeam: uuid("b", 42), tlB: uuid("b", 43), x: uuid("b", 44) },
   notice: { n1: uuid("b", 51), nX: uuid("b", 52) },
   consent: { c1: uuid("f", 1), c2: uuid("f", 2), c3: uuid("f", 3), cX: uuid("f", 4) },
-  request: { r1: uuid("b", 61), r2: uuid("b", 62), rX: uuid("b", 63) },
-  retention: { rp1: uuid("b", 64), rp2: uuid("b", 65), rpX: uuid("b", 66) },
-  privNotice: { pn1: uuid("b", 67), pnX: uuid("b", 68) },
+  parentStart: { ps1: uuid("0", 1), psX: uuid("0", 2) },
+  caseL4: uuid("0", 3), noticeL4: uuid("0", 4),
+  importRun: { r1: uuid("b", 61), rX: uuid("b", 62) },
+  nbaSet: { v1: uuid("b", 71), vX: uuid("b", 72) },
+  dismissal: { cnsA: uuid("b", 81), tc: uuid("b", 82), x: uuid("b", 83) },
+  push: { cnsA: uuid("b", 91), tc: uuid("b", 92), x: uuid("b", 93) },
+  // R1-M10: messaging.
+  template: { sms: uuid("b", 101), wa: uuid("b", 102), x: uuid("b", 103) },
+  conversation: { c1: uuid("b", 111), x: uuid("b", 112) },
+  send: { s1: uuid("b", 121), x: uuid("b", 122) },
+  event: { e1: uuid("b", 131), x: uuid("b", 132) },
+  // R1-M12: privacy requests, retention rules and queued notices (ids kept apart from the other milestones').
+  request: { r1: uuid("b", 141), r2: uuid("b", 142), rX: uuid("b", 143) },
+  retention: { rp1: uuid("b", 144), rp2: uuid("b", 145), rpX: uuid("b", 146) },
+  privNotice: { pn1: uuid("b", 147), pnX: uuid("b", 148) },
 };
 
+// A valid Next best action rule set and its settings (the database refuses one without every rule once), as SQL literals.
+export const NBA_RULES_SQL = `'[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]'::jsonb`;
+export const NBA_PARAMS_SQL = `'{"call_after_hours":2,"quiet_days":3,"dismiss_days":3}'::jsonb`;
+
 // A valid notice body (the database refuses one without its fields and purposes), as a SQL literal.
+// It carries the section for parents too (R1-M7), so the flow tests can start a child through the real functions: the parent
+// section is the product's own English one, which the database and the TypeScript rules both accept.
 export const NOTICE_BODY = JSON.stringify({
   title: "Notice", intro: "Why we ask", withdrawal: "Withdraw any time",
+  parent: defaultNotices({ en: "The college", hi: "The college" }).en.parent,
   fields: [{ key: "name", label: "Name" }],
   purposes: [
     { purpose: "counselling_contact", label: "Counselling", detail: "We contact you about your enquiry", required: true },
@@ -175,8 +196,10 @@ export function fixtureRows(): Record<string, Row[]> {
       },
     },
   ];
+  // A parent account is a verified parent: the database refuses a parent link to anyone else (R1-M7).
   rows.account_holders = HOLDERS.map((h) => ({
-    label: h.key, id: ID.holder[h.key], tenant: h.tenant, cols: { id: ID.holder[h.key], tenant_id: t(h.tenant), name: `${h.key} Test`, kind: h.kind },
+    label: h.key, id: ID.holder[h.key], tenant: h.tenant,
+    cols: { id: ID.holder[h.key], tenant_id: t(h.tenant), name: `${h.key} Test`, kind: h.kind, ...(h.kind === "parent" ? { digilocker_ref: "fixture-token", digilocker_verified_at: raw("now()") } : {}) },
   }));
   rows.leads = LEADS.map((l, i) => ({
     label: l.key, id: ID.lead[l.key], tenant: l.tenant,
@@ -254,6 +277,86 @@ export function fixtureRows(): Record<string, Row[]> {
     consent("c3", ID.consent.c3, "T1", "L4", ID.notice.n1, "parent"),
     consent("cX", ID.consent.cX, "T2", "LX", ID.notice.nX, "self"),
   ];
+  rows.parent_starts = [
+    { label: "PS1", id: ID.parentStart.ps1, tenant: "T1", cols: { id: ID.parentStart.ps1, tenant_id: t("T1"), link_ref: "00000000000000a1" } },
+    { label: "PSX", id: ID.parentStart.psX, tenant: "T2", cols: { id: ID.parentStart.psX, tenant_id: t("T2"), link_ref: "00000000000000a2" } },
+  ];
+  // L4 is the minor whose guardian owns the profile. The fixture gives it an open turning-18 case, with one notice waiting,
+  // and the retirement of its parent consent c3, so the three tables of the handover have a row each to be read or refused.
+  rows.handover_cases = [
+    { label: "CaseL4", id: ID.caseL4, tenant: "T1", cols: { id: ID.caseL4, tenant_id: t("T1"), lead_id: ID.lead.L4, parent_account_id: ID.holder.GRD, opened_on: raw("date '2027-01-01'"), window_ends_on: raw("date '2027-01-31'") } },
+  ];
+  rows.handover_notices = [
+    { label: "NoticeL4", id: ID.noticeL4, tenant: "T1", cols: { id: ID.noticeL4, tenant_id: t("T1"), case_id: ID.caseL4, audience: "parent", kind: "first", due_on: raw("date '2027-01-01'") } },
+  ];
+  rows.consent_supersessions = [
+    { label: "c3", id: ID.consent.c3, tenant: "T1", cols: { consent_id: ID.consent.c3, tenant_id: t("T1"), lead_id: ID.lead.L4 } },
+  ];
+  // R1-M9. One import run of the home college and one of the other; the first rule set of each college; a dismissal each by a counsellor
+  // and the tele-caller, and one of the other college; a push subscription for the same three people.
+  rows.import_runs = [
+    { label: "IR1", id: ID.importRun.r1, tenant: "T1", cols: { id: ID.importRun.r1, tenant_id: t("T1"), source: "Kochi fair" } },
+    { label: "IRX", id: ID.importRun.rX, tenant: "T2", cols: { id: ID.importRun.rX, tenant_id: t("T2"), source: "Other college fair" } },
+  ];
+  rows.nba_rule_sets = [
+    { label: "NB1", id: ID.nbaSet.v1, tenant: "T1", cols: { id: ID.nbaSet.v1, tenant_id: t("T1"), version: 1, rules: raw(NBA_RULES_SQL), params: raw(NBA_PARAMS_SQL) } },
+    { label: "NBX", id: ID.nbaSet.vX, tenant: "T2", cols: { id: ID.nbaSet.vX, tenant_id: t("T2"), version: 1, rules: raw(NBA_RULES_SQL), params: raw(NBA_PARAMS_SQL) } },
+  ];
+  const dismissal = (label: string, id: string, tenant: TenantKey, lead: LeadKey, staff: StaffKey): Row => ({
+    label, id, tenant, cols: { id, tenant_id: t(tenant), lead_id: ID.lead[lead], staff_id: ID.staff[staff], rule_code: "quiet", rule_version: 0, reason: "other" },
+  });
+  rows.nba_dismissals = [
+    dismissal("ND_CNS_A", ID.dismissal.cnsA, "T1", "L1", "CNS_A"),
+    dismissal("ND_TC", ID.dismissal.tc, "T1", "L6", "TC"),
+    dismissal("ND_X", ID.dismissal.x, "T2", "LX", "STAFF_X"),
+  ];
+  const push = (label: string, id: string, tenant: TenantKey, staff: StaffKey, slug: string): Row => ({
+    label, id, tenant,
+    cols: { id, tenant_id: t(tenant), staff_id: ID.staff[staff], endpoint: `https://push.example/${slug}`, p256dh: "AAAAAAAAAAAAAAAAAAAAAAAA", auth: "BBBBBBBBBBBBBBBBBBBBBBBB" },
+  });
+  rows.push_subscriptions = [
+    push("PS_CNS_A", ID.push.cnsA, "T1", "CNS_A", "cns-a"),
+    push("PS_TC", ID.push.tc, "T1", "TC", "tc"),
+    push("PS_X", ID.push.x, "T2", "STAFF_X", "x"),
+  ];
+  // R1-M10. Two templates for the home college (an SMS one that needs DND, a WhatsApp one) and one for the other college.
+  const template = (label: string, id: string, tenant: TenantKey, cols: Record<string, Val>): Row => ({
+    label, id, tenant, cols: { id, tenant_id: t(tenant), language: "en", ...cols },
+  });
+  rows.templates = [
+    template("TPL_SMS", ID.template.sms, "T1", {
+      code: "promo_sms", name: "Open day", channel: "sms", category: "marketing", body: "Open day on Sat. {#var#}", variable_count: 1, consent_purpose: "marketing_sms",
+      dlt_template_id: "1107170000000000001", dlt_header: "NEWAGE", dlt_category: "promotional",
+    }),
+    template("TPL_WA", ID.template.wa, "T1", {
+      code: "update_wa", name: "Application update", channel: "whatsapp", category: "utility", body: "Hi {{1}}, your application has moved on.", variable_count: 1,
+      consent_purpose: "counselling_contact", wa_template_name: "application_update", wa_approval_status: "approved",
+    }),
+    template("TPL_X", ID.template.x, "T2", {
+      code: "update_wa", name: "Other college", channel: "whatsapp", category: "utility", body: "Hello", variable_count: 0, consent_purpose: "counselling_contact",
+      wa_template_name: "other_update", wa_approval_status: "draft",
+    }),
+  ];
+  // A number that wrote to us and has no account (an unknown sender, held for seven days), a queued send and an unprocessed event, each with one in the other college.
+  const conversation = (label: string, id: string, tenant: TenantKey, n: number): Row => ({
+    label, id, tenant,
+    cols: {
+      id, tenant_id: t(tenant), channel: "whatsapp", phone_bidx: `fixture-bidx-${n}`, phone_masked: `98xxxxxx5${n}`, phone_enc: raw("decode('0506', 'hex')"),
+      first_inbound_at: raw("now()"), last_inbound_at: raw("now()"), hold_until: raw("now() + interval '7 days'"),
+    },
+  });
+  rows.conversations = [conversation("CV1", ID.conversation.c1, "T1", 1), conversation("CVX", ID.conversation.x, "T2", 2)];
+  const send = (label: string, id: string, tenant: TenantKey, leadKey: LeadKey, templateId: string, n: number): Row => ({
+    label, id, tenant,
+    cols: {
+      id, tenant_id: t(tenant), lead_id: ID.lead[leadKey], channel: "whatsapp", template_id: templateId, var_count: 1, purpose: "counselling_contact", dest_bidx: `fixture-dest-${n}`,
+    },
+  });
+  rows.message_sends = [send("MS1", ID.send.s1, "T1", "L1", ID.template.wa, 1), send("MSX", ID.send.x, "T2", "LX", ID.template.x, 2)];
+  const event = (label: string, id: string, tenant: TenantKey, n: number): Row => ({
+    label, id, tenant, cols: { id, tenant_id: t(tenant), provider: "whatsapp", event_id: `fixture-event-${n}`, kind: "message", payload_enc: raw("decode('0708', 'hex')") },
+  });
+  rows.inbound_events = [event("EV1", ID.event.e1, "T1", 1), event("EVX", ID.event.x, "T2", 2)];
   // R1-M12: a request by the applicant on L1 and one by the parent on L4, one in the other college; the retention rules, one college
   // with a period set and one blank; a queued notice in each college.
   const request = (label: string, id: string, tenant: TenantKey, lead: LeadKey, ref: string, requester: string): Row => ({
@@ -283,7 +386,7 @@ export function fixtureRows(): Record<string, Row[]> {
   return rows;
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "stages", "assignment_rules", "interactions", "tasks", "saved_views"];
+export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";
@@ -322,7 +425,8 @@ export function fixtureSql(): string {
     lines.push(rs.map((r) => `  (${columns.map((c) => (c in r.cols ? lit(r.cols[c] as Val) : "default")).join(", ")})`).join(",\n") + ";");
     lines.push("");
     if (table === "tenants") {
-      lines.push(`insert into app.settings (singleton, tenant_id) values (true, '${TENANT.T1}') on conflict (singleton) do update set tenant_id = excluded.tenant_id;`, "");
+      // The parent path is open in the matrix world, so the parent links of the fixture are allowed (R1-M7).
+      lines.push(`insert into app.settings (singleton, tenant_id, parent_path_signoff_ref) values (true, '${TENANT.T1}', 'matrix-fixture') on conflict (singleton) do update set tenant_id = excluded.tenant_id, parent_path_signoff_ref = excluded.parent_path_signoff_ref;`, "");
     }
   }
   return lines.join("\n");

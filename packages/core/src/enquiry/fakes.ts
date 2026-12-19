@@ -1,16 +1,20 @@
+import { maskEmail, maskPhone } from "../crypto/contact";
 import type { AdultEnquiryOutcome, AdultEnquiryRow, ContactProtector, EnquiryWriter, ProtectedForDb } from "./service";
 
 // For tests and the local run. Production code never imports this file.
 
-/** Deterministic stand-ins for a blind index, a mask and ciphertext: the same contact gives the same index. */
+/**
+ * Deterministic stand-ins for a blind index and ciphertext: the same contact gives the same index. The mask is the real one
+ * (maskPhone, maskEmail), because the database refuses a mask of any other shape.
+ */
 export class FakeContactProtector implements ContactProtector {
   calls: { leadId: string; contact: { phone?: string; email?: string } }[] = [];
   async protect(leadId: string, contact: { phone?: string; email?: string }): Promise<ProtectedForDb> {
     this.calls.push({ leadId, contact });
     const enc = (v: string | undefined): string | null => (v === undefined ? null : `\\x${Buffer.from(`enc:${leadId}:${v}`).toString("hex")}`);
     return {
-      phone_bidx: contact.phone === undefined ? null : `bidx:${contact.phone}`, phone_masked: contact.phone === undefined ? null : "98xxxxxx01", phone_enc: enc(contact.phone),
-      email_bidx: contact.email === undefined ? null : `bidx:${contact.email}`, email_masked: contact.email === undefined ? null : "a***@x.example", email_enc: enc(contact.email),
+      phone_bidx: contact.phone === undefined ? null : `bidx:${contact.phone}`, phone_masked: contact.phone === undefined ? null : maskPhone(contact.phone), phone_enc: enc(contact.phone),
+      email_bidx: contact.email === undefined ? null : `bidx:${contact.email}`, email_masked: contact.email === undefined ? null : maskEmail(contact.email), email_enc: enc(contact.email),
     };
   }
 }

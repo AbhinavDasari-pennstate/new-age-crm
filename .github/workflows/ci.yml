@@ -87,16 +87,22 @@ jobs:
       - run: pnpm build
       - run: pnpm budget:bundle
 
+  # Smoke and axe at 390 px (low-end Android profile) and 1440 px. One leg per Playwright project, each on its own runner
+  # with its own app and fake backend, one worker each (the specs share one fake backend). The two legs run in parallel
+  # so the whole suite fits the job's time cap. ci-pass needs `e2e` as a whole, so it waits for both legs.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [mobile-390, desktop-1440]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: pnpm --filter @newage/web exec playwright install --with-deps chromium
       - run: pnpm build
-      # Smoke and axe at 390 px (low-end Android profile) and 1440 px.
-      - run: pnpm e2e
+      - run: pnpm e2e --project=${{ matrix.project }}
 
   infra:
     runs-on: ubuntu-latest
@@ -143,6 +149,29 @@ jobs:
       - run: pnpm test:int
       # The assignment job under load (a thousand parallel enquiries). It writes leads the probe above would see, so it runs after it.
       - run: pnpm test:int:load
+      # The messaging tests (R1-M10): one webhook event five times, the unknown sender on a fake clock, a withdrawal in one job cycle. They claim queued
+      # work for the whole database and withdraw a consent of the probe's fixture, so they run after everything above, one file at a time.
+      # They run even when the load step above failed (a known runner problem), so a red there does not hide these results.
+      - if: ${{ !cancelled() }}
+        run: pnpm test:int:messaging
+      # The webhook acknowledgement at 50 requests a second; it logs its timings. Last, because it stores a few hundred raw events.
+      - if: ${{ !cancelled() }}
+        run: pnpm test:int:ack
+
+  # Roadmap R1-M7: the parent start, turning 18 and the frozen profile, end to end through PostgREST with the product's own services
+  # and a fake clock. These tests change data (they make people, move ownership, freeze and erase profiles), so they get a stack of
+  # their own with the probe fixture, and never run beside the probe. The run fails if it ran zero tests.
+  postgrest-flows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: pnpm exec supabase start
+      - run: mkdir -p reports && pnpm exec tsx ci/src/rbac-generate.ts fixture > reports/flows-fixture.sql
+      - run: docker exec -i supabase_db_newage psql -U postgres -d postgres -v ON_ERROR_STOP=1 -1 < reports/flows-fixture.sql
+      - run: pnpm exec supabase status -o env --override-name api.url=PROBE_API_URL --override-name auth.anon_key=PROBE_ANON_KEY --override-name auth.jwt_secret=PROBE_JWT_SECRET | grep -E '^PROBE_(API_URL|ANON_KEY|JWT_SECRET)=' | sed 's/"//g' >> "$GITHUB_ENV"
+      - run: pnpm test:flows
 
   # Roadmap R1-M4: no plaintext contact data at rest. The product's own encryption loads leads into a real database, the whole
   # database is dumped, and every seeded phone and email is searched for as text and as hex. Fails if none is looked for.
@@ -171,7 +200,7 @@ jobs:
 
   ci-pass:
     if: always()
-    needs: [typecheck, lint, unit, pgtap, secrets, audit, migration-lint, rbac-drift, postgrest-probe, dump-scan, bundle-budget, e2e, infra, workflow-lint, ci-selftest]
+    needs: [typecheck, lint, unit, pgtap, secrets, audit, migration-lint, rbac-drift, postgrest-probe, postgrest-flows, dump-scan, bundle-budget, e2e, infra, workflow-lint, ci-selftest]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')

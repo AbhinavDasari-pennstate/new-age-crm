@@ -69,7 +69,7 @@ insert into app.programmes (id, tenant_id, name, level) values ('33333333-3333-4
 select is(
   (select string_agg(p.proname::text, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'api' and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('public', p.oid, 'execute'))),
-  'log_access_denied,public_intakes,public_notice,public_programmes', 'anon can execute exactly the three catalogue reads and the refusal logger');
+  'log_access_denied,parent_path_status,public_intakes,public_notice,public_parent_notice,public_programmes', 'anon can execute exactly the public reads (the catalogue, the parent notice, whether the parent path is open) and the refusal logger');
 select is((select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'api' and p.proname like 'svc\_%' and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))), 0::bigint, 'no service function is open to anon or authenticated');
 select is(pg_temp.call('anon', null, null, 'select count(*)::text from app.programmes'), 'error:42501', 'anon cannot read the programmes table');
 select is(pg_temp.call('anon', null, null, 'select count(*)::text from app.leads'), 'error:42501', 'anon cannot read leads');

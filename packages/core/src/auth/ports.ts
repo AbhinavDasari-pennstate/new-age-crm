@@ -23,6 +23,10 @@ export interface OtpGate {
   consume(channel: OtpChannel, identifierHash: string): Promise<boolean>;
   verifyStatus(identifierHash: string): Promise<VerifyStatus>;
   recordVerify(identifierHash: string, success: boolean): Promise<VerifyStatus>;
+  /** The hook sent the code on WhatsApp: note it on the request that send consumed. True when a request was marked. */
+  markWhatsApp(identifierHash: string): Promise<boolean>;
+  /** Where the newest code for this number went (asked for in the last ten minutes): "whatsapp", or null, which means SMS. */
+  via(identifierHash: string): Promise<"whatsapp" | null>;
 }
 
 export type Session = {

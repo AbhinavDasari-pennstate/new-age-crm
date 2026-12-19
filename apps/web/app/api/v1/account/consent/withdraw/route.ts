@@ -29,7 +29,8 @@ export async function POST(req: NextRequest): Promise<Response> {
     const purpose = String(form.get("purpose") ?? "");
     // The Privacy and Consent page withdraws through this same route and asks to come back to itself.
     const home = String(form.get("next") ?? "") === "privacy" ? "/account/privacy" : "/account";
-    const back = (withdraw: string): Response => to(cfg.appUrl, withQuery(home, { withdraw, lang }));
+    const child = String(form.get("child") ?? "");
+    const back = (withdraw: string): Response => to(cfg.appUrl, withQuery(home, { withdraw, lang, child: UUID.test(child) ? child : undefined }));
     if (!UUID.test(leadId) || !/^[a-z_]{3,40}$/.test(purpose)) return back("failed");
     try {
       const r2 = await rpc<{ status?: string } | null>({ baseUrl: cfg.supabaseUrl, apiKey: cfg.anonKey, token: opened.session.accessToken }, "withdraw_consent", { p_lead_id: leadId, p_purpose: purpose });

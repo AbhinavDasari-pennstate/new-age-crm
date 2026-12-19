@@ -37,7 +37,7 @@ insert into auth.users (id, email) values
   ('55555555-5555-4555-8555-000000000001', 'apl-live@sd.invalid'),
   ('55555555-5555-4555-8555-000000000002', 'apl-gone@sd.invalid');
 insert into app.tenants (id, name) values ('11111111-1111-4111-8111-000000000001', 'College One');
-insert into app.settings (singleton, tenant_id) values (true, '11111111-1111-4111-8111-000000000001');
+insert into app.settings (singleton, tenant_id, parent_path_signoff_ref) values (true, '11111111-1111-4111-8111-000000000001', 'fixture');
 insert into app.teams (id, tenant_id, name) values ('22222222-2222-4222-8222-000000000001', '11111111-1111-4111-8111-000000000001', 'Team A');
 insert into app.programmes (id, tenant_id, name, level) values ('33333333-3333-4333-8333-000000000001', '11111111-1111-4111-8111-000000000001', 'BSc', 'UG');
 insert into app.staff_users (id, tenant_id, name, status, deleted_at) values
@@ -54,12 +54,16 @@ insert into app.leads (id, tenant_id, enquiry_ref, team_id, stage, interested_pr
   ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 'NA-27-SD0001', '22222222-2222-4222-8222-000000000001', 'new', array['33333333-3333-4333-8333-000000000001']::uuid[]),
   ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000001', 'NA-27-SD0002', '22222222-2222-4222-8222-000000000001', 'new', array['33333333-3333-4333-8333-000000000001']::uuid[]),
   ('77777777-7777-4777-8777-000000000003', '11111111-1111-4111-8111-000000000001', 'NA-27-SD0003', null, 'new', '{}'::uuid[]);
-insert into app.account_holders (id, tenant_id, kind, deleted_at) values
-  ('55555555-5555-4555-8555-000000000001', '11111111-1111-4111-8111-000000000001', 'self', null),
-  ('55555555-5555-4555-8555-000000000002', '11111111-1111-4111-8111-000000000001', 'self', now());
+-- The second holder is a parent (a parent link belongs to a parent account, R1-M7), verified, then soft-deleted.
+insert into app.account_holders (id, tenant_id, kind, deleted_at, interim_ref, interim_verified_at) values
+  ('55555555-5555-4555-8555-000000000001', '11111111-1111-4111-8111-000000000001', 'self', null, null, null),
+  ('55555555-5555-4555-8555-000000000002', '11111111-1111-4111-8111-000000000001', 'parent', null, 'fixture', now());
 insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view) values
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000001', 'self', true, true),
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000002', '77777777-7777-4777-8777-000000000001', 'parent', false, true);
+
+-- The parent account is deleted after it was linked (a parent link needs a live verified parent account).
+update app.account_holders set deleted_at = now() where id = '55555555-5555-4555-8555-000000000002';
 
 -- Staff: the live person is the control.
 select is(pg_temp.val('app_owner', '44444444-4444-4444-8444-000000000001', 'aal2', 'app.is_staff()'), 'true', 'live staff: is_staff');

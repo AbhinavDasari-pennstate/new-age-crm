@@ -67,4 +67,12 @@ export class PostgrestOtpGate implements OtpGate {
   async recordVerify(identifierHash: string, success: boolean): Promise<VerifyStatus> {
     return this.status(await this.call("record_verify", { p_identifier_hash: identifierHash, p_success: success }));
   }
+
+  async markWhatsApp(identifierHash: string): Promise<boolean> {
+    return (await this.call<unknown>("mark_whatsapp", { p_identifier_hash: identifierHash })) === true;
+  }
+
+  async via(identifierHash: string): Promise<"whatsapp" | null> {
+    return (await this.call<unknown>("via", { p_identifier_hash: identifierHash })) === "whatsapp" ? "whatsapp" : null;
+  }
 }

@@ -291,6 +291,17 @@ permissions:
       DPO: Y
       APL: L
       GRD: L
+  # R1-M7, turning 18: a student who cannot be matched through DigiLocker is checked by a person. One person looks at the identity
+  # and records the method and the type of document (never a number); a different person, a team lead or the director, approves.
+  - code: identity.record
+    grants:
+      DIR: Y
+      TL: Y
+      CNS: Y
+  - code: identity.approve
+    grants:
+      DIR: Y
+      TL: Y
   - code: breach.register
     grants:
       DPO: Y
@@ -448,6 +459,37 @@ tables:
     insert: none
     update: none
     delete: none
+  # R1-M7: one row per share link that was used. A random id and two times, nothing about a child. Written by the
+  # parent-start functions only; read by the aggregate roles for the completion KPI.
+  parent_starts:
+    class: P1
+    select: perm_wide:report.aggregate + mfa
+    insert: none
+    update: none
+    delete: none
+  # R1-M7. A case is seen by the parent account and the student account it concerns, and by staff who may record or approve the check.
+  handover_cases:
+    class: P2
+    scope: lead_child
+    select: self:parent_account_id or self:student_account_id or perm:identity.record or perm:identity.approve + mfa
+    insert: none
+    update: none
+    delete: none
+  # The outbox of notices: read and written by the daily job through service functions only.
+  handover_notices:
+    class: P1
+    select: none
+    insert: none
+    update: none
+    delete: none
+  # A consent the handover retired. Append-only, like the ledger it belongs to; whoever may read the profile may read it.
+  consent_supersessions:
+    class: P1
+    scope: lead_child
+    select: perm:lead.read
+    insert: none
+    update: none
+    delete: none
   leads:
     class: P2
     scope: lead
@@ -513,6 +555,36 @@ tables:
     insert: perm_wide:setup.manage + mfa
     update: perm_wide:setup.manage + mfa
     delete: perm_wide:setup.manage + mfa
+  # R1-M9 (blueprint 7.10, Imports). An import run: one upload, who ran it, the counts and the error rows (row numbers and reason codes, never contents).
+  # The file itself is never stored here. Whoever holds lead.import (the director and the administrator) reads and works the runs.
+  import_runs:
+    class: P2
+    select: perm_wide:lead.import + mfa
+    insert: perm_wide:lead.import + mfa
+    update: perm_wide:lead.import + mfa
+    delete: none
+  # The Next best action rules, versioned (blueprint 7.1, My Day). Every staff member reads them (My Day applies them); setup.manage publishes a new
+  # version. A version is never changed or deleted.
+  nba_rule_sets:
+    class: P1
+    select: staff
+    insert: perm_wide:setup.manage + mfa
+    update: none
+    delete: none
+  # A counsellor turning a suggestion down (blueprint 7.1), with a reason from a fixed list. The signed-in person's own; Setup sees counts only.
+  nba_dismissals:
+    class: P2
+    select: self:staff_id + staff + mfa
+    insert: self:staff_id + staff + mfa
+    update: none
+    delete: none
+  # A staff device that asked for reminders (blueprint section 5, Web Push). The signed-in person's own.
+  push_subscriptions:
+    class: P2
+    select: self:staff_id + staff + mfa
+    insert: self:staff_id + staff + mfa
+    update: self:staff_id + staff + mfa
+    delete: self:staff_id + staff + mfa
   # The consent ledger (R1-M6). Append-only: rows arrive only through the definer functions of the enquiry and the
   # withdrawal, never through a policy, so insert, update and delete are none for every role. Whoever may read the
   # profile may read what was consented to on it.
@@ -552,6 +624,36 @@ tables:
   privacy_notices:
     class: P2
     select: perm_wide:privacy.requests + mfa
+    insert: none
+    update: none
+    delete: none
+  # R1-M10, messaging. The college's message templates: every staff member reads them (the send form lists them),
+  # template.manage (the administrator) writes them. A template is switched off, never deleted: sends and the
+  # timeline point at it.
+  templates:
+    class: P1
+    select: staff
+    insert: perm_wide:template.manage + mfa
+    update: perm_wide:template.manage + mfa
+    delete: none
+  # The queue of messages waiting to go out, the conversations of numbers that wrote to us, and the raw inbound events.
+  # No role reads or writes them through a policy: they are reached only through definer functions (api.queue_message,
+  # api.lead_sends, the service-role functions of the worker), each of which checks the caller itself.
+  message_sends:
+    class: P2
+    select: none
+    insert: none
+    update: none
+    delete: none
+  conversations:
+    class: P2
+    select: none
+    insert: none
+    update: none
+    delete: none
+  inbound_events:
+    class: P2
+    select: none
     insert: none
     update: none
     delete: none
@@ -610,12 +712,18 @@ nav_items:
   - id: stages_rules
     label: Stages and Rules
     permission: setup.manage
+  - id: nba_rules
+    label: Next best action
+    permission: setup.manage
   - id: users_roles
     label: Users and Roles
     permission: user.manage
   - id: integrations
     label: Integrations
     permission: integration.manage
+  - id: templates
+    label: Templates
+    permission: template.manage
   - id: my_application
     label: My Application
     permission: lead.read
@@ -624,6 +732,9 @@ nav_items:
     permission: privacy.consent_manage
   - id: messages
     label: Messages
+  - id: identity_checks
+    label: Identity checks
+    permission: identity.record
   - id: help
     label: Help
 
@@ -631,7 +742,7 @@ nav_items:
 nav:
   DIR:
     home: overview
-    items: [my_day, overview, leads, follow_ups, inbox, erasure_approvals, audit_log]
+    items: [my_day, overview, leads, follow_ups, imports, inbox, identity_checks, erasure_approvals, audit_log]
     mobile: [overview, leads]
   LDR:
     home: overview
@@ -639,7 +750,7 @@ nav:
     mobile: [overview]
   ADM:
     home: setup_home
-    items: [overview, leads, duplicates, imports, setup_home, stages_rules, users_roles, integrations, audit_log]
+    items: [overview, leads, duplicates, imports, setup_home, stages_rules, nba_rules, templates, users_roles, integrations, audit_log]
     mobile: [setup_home, integrations, users_roles, audit_log]
   DPO:
     home: consent_requests
@@ -647,11 +758,11 @@ nav:
     mobile: [consent_requests, breach_register, audit_log]
   TL:
     home: my_day
-    items: [my_day, overview, leads, follow_ups, duplicates, inbox]
+    items: [my_day, overview, leads, follow_ups, duplicates, inbox, identity_checks]
     mobile: [my_day, leads, inbox]
   CNS:
     home: my_day
-    items: [my_day, leads, follow_ups, inbox]
+    items: [my_day, leads, follow_ups, inbox, identity_checks]
     mobile: [my_day, leads, inbox, follow_ups]
   TC:
     home: my_day

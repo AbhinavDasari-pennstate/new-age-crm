@@ -1,4 +1,4 @@
-import { HOLDERS, ID, LINKS, MEMBERSHIPS, NOTICE_BODY_SQL, fixtureRows, raw, type HolderKey, type Membership, type Row, type StaffKey, type TenantKey, type Val } from "./fixture";
+import { HOLDERS, ID, LINKS, MEMBERSHIPS, NBA_PARAMS_SQL, NBA_RULES_SQL, NOTICE_BODY_SQL, fixtureRows, raw, type HolderKey, type Membership, type Row, type StaffKey, type TenantKey, type Val } from "./fixture";
 import type { Grant, Model, Op, Rule, TableSpec, Term } from "./model";
 
 // The expected outcome of every (principal, table, operation), computed from rbac.yaml and the
@@ -277,6 +277,32 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.account_profile_links set updated_at = now()",
     deleteSql: `delete from app.account_profile_links where id = '${LINKS[0]?.id}'`, deleteRowId: LINKS[0]?.id ?? "",
   },
+  parent_starts: {
+    selectMode: "ids", selectSql: "select id from app.parent_starts",
+    insertSql: `insert into app.parent_starts (tenant_id, link_ref) values ('${tid("T1")}', 'aaaaaaaaaaaaaaaa')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.parent_starts set updated_at = now()",
+    deleteSql: `delete from app.parent_starts where id = '${ID.parentStart.ps1}'`, deleteRowId: ID.parentStart.ps1,
+  },
+  handover_cases: {
+    selectMode: "ids", selectSql: "select id from app.handover_cases",
+    insertSql: `insert into app.handover_cases (tenant_id, lead_id, parent_account_id, opened_on, window_ends_on) values ('${tid("T1")}', '${ID.lead.L2}', '${ID.holder.GRD}', date '2027-01-01', date '2027-01-31')`,
+    insertRow: { tenant: T1, cols: { lead_id: ID.lead.L2 } },
+    updateSql: "update app.handover_cases set updated_at = now()",
+    deleteSql: `delete from app.handover_cases where id = '${ID.caseL4}'`, deleteRowId: ID.caseL4,
+  },
+  handover_notices: {
+    selectMode: "ids", selectSql: "select id from app.handover_notices",
+    insertSql: `insert into app.handover_notices (tenant_id, case_id, audience, kind, due_on) values ('${tid("T1")}', '${ID.caseL4}', 'parent', 'first', date '2027-01-01')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.handover_notices set updated_at = now()",
+    deleteSql: `delete from app.handover_notices where id = '${ID.noticeL4}'`, deleteRowId: ID.noticeL4,
+  },
+  consent_supersessions: {
+    selectMode: "ids", selectSql: "select consent_id from app.consent_supersessions",
+    insertSql: `insert into app.consent_supersessions (consent_id, tenant_id, lead_id) values ('${ID.consent.c1}', '${tid("T1")}', '${ID.lead.L1}')`,
+    insertRow: { tenant: T1, cols: { lead_id: ID.lead.L1 } },
+    updateSql: "update app.consent_supersessions set superseded_by = null",
+    deleteSql: `delete from app.consent_supersessions where consent_id = '${ID.consent.c3}'`, deleteRowId: ID.consent.c3,
+  },
   leads: {
     selectMode: "ids", selectSql: "select id from app.leads",
     insertSql: `insert into app.leads (tenant_id, enquiry_ref) values ('${tid("T1")}', 'NA-27-TMP001')`,
@@ -322,6 +348,33 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.saved_views set updated_at = now()",
     deleteSql: `delete from app.saved_views where id = '${ID.view.cnsA}'`, deleteRowId: ID.view.cnsA,
   },
+  import_runs: {
+    selectMode: "ids", selectSql: "select id from app.import_runs",
+    insertSql: `insert into app.import_runs (tenant_id, source) values ('${tid("T1")}', 'Tmp fair')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.import_runs set updated_at = now()",
+    deleteSql: `delete from app.import_runs where id = '${ID.importRun.r1}'`, deleteRowId: ID.importRun.r1,
+  },
+  nba_rule_sets: {
+    selectMode: "ids", selectSql: "select id from app.nba_rule_sets",
+    // The home college's second version: the guard wants the next number, so the fixture's first one stays the newest until this runs.
+    insertSql: `insert into app.nba_rule_sets (tenant_id, version, rules, params) values ('${tid("T1")}', 2, ${NBA_RULES_SQL}, ${NBA_PARAMS_SQL})`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.nba_rule_sets set note = 'x'",
+    deleteSql: `delete from app.nba_rule_sets where id = '${ID.nbaSet.v1}'`, deleteRowId: ID.nbaSet.v1,
+  },
+  nba_dismissals: {
+    selectMode: "ids", selectSql: "select id from app.nba_dismissals",
+    insertSql: `insert into app.nba_dismissals (tenant_id, lead_id, staff_id, rule_code, rule_version, reason) values ('${tid("T1")}', '${ID.lead.L1}', app.uid(), 'quiet', 0, 'other')`,
+    insertRow: { tenant: T1, cols: { staff_id: SELF } },
+    updateSql: "update app.nba_dismissals set reason = 'other'",
+    deleteSql: `delete from app.nba_dismissals where id = '${ID.dismissal.cnsA}'`, deleteRowId: ID.dismissal.cnsA,
+  },
+  push_subscriptions: {
+    selectMode: "ids", selectSql: "select id from app.push_subscriptions",
+    insertSql: `insert into app.push_subscriptions (tenant_id, staff_id, endpoint, p256dh, auth) values ('${tid("T1")}', app.uid(), 'https://push.example/tmp', 'AAAAAAAAAAAAAAAAAAAAAAAA', 'BBBBBBBBBBBBBBBBBBBBBBBB')`,
+    insertRow: { tenant: T1, cols: { staff_id: SELF } },
+    updateSql: "update app.push_subscriptions set updated_at = now()",
+    deleteSql: `delete from app.push_subscriptions where id = '${ID.push.cnsA}'`, deleteRowId: ID.push.cnsA,
+  },
   consent_notices: {
     selectMode: "ids", selectSql: "select id from app.consent_notices",
     insertSql: `insert into app.consent_notices (tenant_id, version, language, body) values ('${tid("T1")}', 9, 'en', ${NOTICE_BODY_SQL})`, insertRow: { tenant: T1, cols: {} },
@@ -353,6 +406,31 @@ export const TEMPLATES: Record<string, Template> = {
     insertSql: `insert into app.privacy_notices (tenant_id, lead_id, enquiry_ref, erase_on, queued_at) values ('${tid("T1")}', '${ID.lead.L2}', 'NA-27-RQ0010', current_date + 2, now())`, insertRow: { tenant: T1, cols: {} },
     updateSql: "update app.privacy_notices set updated_at = now()",
     deleteSql: `delete from app.privacy_notices where id = '${ID.privNotice.pn1}'`, deleteRowId: ID.privNotice.pn1,
+  },
+  // R1-M10. Only the administrator writes templates; the other three tables have no policy at all (definer functions only).
+  templates: {
+    selectMode: "ids", selectSql: "select id from app.templates",
+    insertSql: `insert into app.templates (tenant_id, code, name, channel, language, category, body, consent_purpose, wa_template_name, wa_approval_status) values ('${tid("T1")}', 'tmp', 'Tmp', 'whatsapp', 'en', 'utility', 'Hello', 'counselling_contact', 'tmp_name', 'draft')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.templates set updated_at = now()",
+    deleteSql: `delete from app.templates where id = '${ID.template.wa}'`, deleteRowId: ID.template.wa,
+  },
+  message_sends: {
+    selectMode: "ids", selectSql: "select id from app.message_sends",
+    insertSql: `insert into app.message_sends (tenant_id, lead_id, channel, template_id, purpose, dest_bidx) values ('${tid("T1")}', '${ID.lead.L1}', 'whatsapp', '${ID.template.wa}', 'counselling_contact', 'tmp-dest')`, insertRow: { tenant: T1, cols: { lead_id: ID.lead.L1 } },
+    updateSql: "update app.message_sends set updated_at = now()",
+    deleteSql: `delete from app.message_sends where id = '${ID.send.s1}'`, deleteRowId: ID.send.s1,
+  },
+  conversations: {
+    selectMode: "ids", selectSql: "select id from app.conversations",
+    insertSql: `insert into app.conversations (tenant_id, channel, phone_bidx, phone_masked, phone_enc, first_inbound_at, last_inbound_at, hold_until) values ('${tid("T1")}', 'sms', 'tmp-bidx', '98xxxxxx00', decode('0506', 'hex'), now(), now(), now())`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.conversations set updated_at = now()",
+    deleteSql: `delete from app.conversations where id = '${ID.conversation.c1}'`, deleteRowId: ID.conversation.c1,
+  },
+  inbound_events: {
+    selectMode: "ids", selectSql: "select id from app.inbound_events",
+    insertSql: `insert into app.inbound_events (tenant_id, provider, event_id, kind, payload_enc) values ('${tid("T1")}', 'whatsapp', 'tmp-event', 'message', decode('0708', 'hex'))`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.inbound_events set attempts = attempts",
+    deleteSql: `delete from app.inbound_events where id = '${ID.event.e1}'`, deleteRowId: ID.event.e1,
   },
   audit_log: {
     selectMode: "any", selectSql: "select gen_random_uuid() from app.audit_log",

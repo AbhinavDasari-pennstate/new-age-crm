@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { FAKE } from "./support/env";
 import { backendState, expectAccessible, resetBackend } from "./support/helpers";
 
 test.beforeEach(resetBackend);
@@ -41,6 +42,24 @@ test("a phone code goes through Supabase Auth's SMS hook to the DLT gateway with
   expect(state.sms).toHaveLength(1);
   expect(state.sms[0]).toMatchObject({ to: "+919876543210", senderId: "NWAGEC", templateId: "1107000000000000001" });
   expect(state.sms[0]?.text).toBe(`${state.outbox[0]?.code} is your New Age sign-in code.`);
+});
+
+test("the code screen says when the code went on WhatsApp because the text message did not go through", async ({ page }) => {
+  await page.goto("/sign-in");
+  await page.getByLabel("Your mobile number").fill("98765 43210");
+  await page.getByRole("button", { name: "Send code" }).click();
+  await expect(page).toHaveURL(/\/sign-in\/verify$/);
+  await expect(page.getByText("We sent a code to +91 98••• ••210.")).toBeVisible();
+  // The number is one unbreakable piece: its spaces are non-breaking, so "+91" never ends one line while the rest starts the next.
+  expect(await page.getByText("We sent a code to").textContent()).toContain("+91\u00a098•••\u00a0••210");
+  await expect(page.getByText("on WhatsApp")).toHaveCount(0);
+  // The hook notes it on the request when the fallback takes the code; the screen reads the note.
+  expect(await (await fetch(`${FAKE}/__test/otp-whatsapp?phone=${encodeURIComponent("+919876543210")}`)).json()).toEqual({ ok: true });
+  await page.reload();
+  await expect(page.getByText("The text message did not go through, so we sent the code to +91 98••• ••210 on WhatsApp.")).toBeVisible();
+  await expectAccessible(page);
+  await page.goto("/sign-in/verify?lang=hi");
+  await expect(page.getByText("टेक्स्ट संदेश नहीं पहुँच सका, इसलिए हमने +91 98••• ••210 पर WhatsApp से कोड भेजा है।")).toBeVisible();
 });
 
 test("a request with no Turnstile token is refused and nothing is sent", async ({ page }) => {

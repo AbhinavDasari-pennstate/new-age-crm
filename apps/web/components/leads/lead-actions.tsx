@@ -38,6 +38,14 @@ export function LeadActions({ leadId, canReveal, hasEmail, withReason, labels, p
   // Until the page has its script a press would do nothing, so the controls are off until then.
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
+  // My Day links here with #outcome to log a call: that opens the log form and brings it into view.
+  const hasLog = panels.some((p) => p.id === "log");
+  useEffect(() => {
+    if (window.location.hash === "#outcome" && hasLog) setOpen("log");
+  }, [hasLog]);
+  useEffect(() => {
+    if (open === "log" && window.location.hash === "#outcome") document.getElementById("outcome")?.scrollIntoView({ block: "center" });
+  }, [open]);
   useEffect(() => {
     if (asking) reasonBox.current?.focus();
   }, [asking]);
@@ -73,7 +81,7 @@ export function LeadActions({ leadId, canReveal, hasEmail, withReason, labels, p
   const current = panels.find((p) => p.id === open);
 
   return (
-    <div>
+    <div id="contact" className="scroll-mt-20">
       <div className="flex flex-wrap gap-2">
         {canReveal ? (
           <>

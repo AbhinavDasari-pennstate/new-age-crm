@@ -78,6 +78,8 @@ describe("OTP limits in Postgres, through PostgREST", () => {
         ["svc_otp_consume", { p_channel: "sms", p_identifier_hash: hex() }],
         ["svc_otp_verify_status", { p_identifier_hash: hex() }],
         ["svc_otp_record_verify", { p_identifier_hash: hex(), p_success: false }],
+        ["svc_otp_mark_whatsapp", { p_identifier_hash: hex() }],
+        ["svc_otp_via", { p_identifier_hash: hex() }],
         ["svc_otp_purge", {}],
       ] as const) {
         const status = await rpcAs(token, name, args);
