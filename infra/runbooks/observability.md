@@ -27,7 +27,7 @@ Source IP addresses are dropped by the collector (they are personal data). CERT-
 Set `errorsDomain` in `infra/colleges/<id>.json`, make the ALB certificate cover that name, and point the name at the `ErrorsTarget` output (CNAME). After the first deploy:
 
 1. Open `https://<errorsDomain>`, create the one administrator, turn on MFA for it, create the organisation and a project `web`. Invite the owner and the DPO.
-2. Copy the project's DSN into `errorsDsn` in the college file, and redeploy: the web and worker services get `GLITCHTIP_DSN`, and the browser reads the same address from a `<meta>` tag.
+2. Copy the project's DSN into `errorsDsn` in the college file, and redeploy: the web and worker services get `GLITCHTIP_DSN`, and the browser asks `GET /api/v1/error-tracking` for the public address once, after its first error (the page carries no tag, so it stays static).
 3. Things this plan guessed and the first deploy must confirm: the image tag (`GLITCHTIP_IMAGE` in `infra/src/glitchtip.ts` is a major-version guess), the settings names (`DATABASE_*`, `SERVER_ROLE`, `GLITCHTIP_MAX_EVENT_LIFE_DAYS`, `ENABLE_USER_REGISTRATION`), the health path `/_health/`, and that one container runs web and worker. Docker Hub pulls from the NAT address can be rate limited: mirror the image into the environment's ECR when that happens.
 4. The administrator page is reachable from the internet behind a login, with registration off. Add an IP allow list or SSO when the college wants it.
 
@@ -35,7 +35,13 @@ Demo (roadmap R1-M2): on staging, throw an error from a test route; open it in G
 
 ## Analytics
 
-Choose one of PostHog (self-hosted on ECS) and Umami (self-hosted, on a small Postgres). Both are behind `packages/core/src/observability/analytics.ts`; set `ANALYTICS_PROVIDER`, `ANALYTICS_URL` (https, on the college's own host) and `ANALYTICS_KEY`. The code refuses a vendor cloud address. Nothing is sent from the browser. Only the staff pages in `ALLOWED_STAFF_ROUTES` are tracked, and never anything under `NEVER_TRACK` (the public enquiry, the parent's pages, the account page, lead and profile pages).
+**The pilot runs with no analytics** (decision L21, `plan/decisions.md`). Every task is deployed with `ANALYTICS_PROVIDER=none`, no `ANALYTICS_URL`, no `ANALYTICS_KEY`, and no analytics service exists in `infra`. Nothing is sent from the browser, and no staff page view leaves the server.
+
+**When a college wants visitor numbers, the chosen tool is Umami**, self-hosted in ap-south-1 (one small service and one small Postgres, both inside the college's own account). PostHog was set aside: self-hosting it at our scale is unverified (blueprint 9.4). To turn Umami on:
+
+1. Deploy Umami and its database in ap-south-1 (a new construct beside `glitchtip.ts`; none exists yet), and create a website in it.
+2. Set `ANALYTICS_PROVIDER` to `umami` in `infra/src/service.ts`, and give both services `ANALYTICS_URL` (https, on the college's own host: the code refuses a vendor cloud address) and `ANALYTICS_KEY` (the Umami website id). `infra/test/observability.test.ts` ("analytics for the pilot") then needs its expectation changed in the same commit.
+3. The code path and its tests already exist (`packages/core/src/observability/analytics.ts`, `analytics.test.ts`, `e2e/analytics-guard.spec.ts`). Only the staff pages in `ALLOWED_STAFF_ROUTES` are tracked, and never anything under `NEVER_TRACK` (the public enquiry, the parent's pages, the account page, lead and profile pages).
 
 Public page totals: Logs Insights, `filter event = "public.page_counts" | stats sum(count) by route`. Each web task writes its own counts every five minutes, so a task that stops loses up to five minutes of its count.
 
