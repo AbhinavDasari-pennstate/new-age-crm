@@ -21,6 +21,9 @@ const ERRORS: Record<string, Pair> = {
   unavailable: ["Enquiries are not working right now. Try again in a few minutes.", "अभी पूछताछ नहीं हो पा रही। कुछ मिनट बाद दोबारा कोशिश करें।"],
 };
 
+// The codes that are about one box of the form, so the page shows them under it.
+export const ERROR_FIELD: Record<string, "first_name" | "state" | "identifier"> = { invalid_name: "first_name", invalid_state: "state", invalid_contact: "identifier", invalid_identifier: "identifier" };
+
 export function enquiryError(code: string | undefined, wait: string | undefined, lang: Lang): string | null {
   const p = code ? ERRORS[code] : undefined;
   if (!p) return null;

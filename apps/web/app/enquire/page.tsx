@@ -5,7 +5,7 @@ import { Input } from "../../components/ui/input";
 import { MarginRow } from "../../components/ui/margin";
 import { StatusText } from "../../components/ui/status-text";
 import { enquiryConfig } from "../../lib/config";
-import { enquiryError } from "../../lib/enquiry-copy";
+import { ERROR_FIELD, enquiryError } from "../../lib/enquiry-copy";
 import { ENQUIRY_COOKIE, isDraft } from "../../lib/enquiry-draft";
 import { parseLang, type Lang } from "../../lib/messages";
 import { loadCatalogue, loadNotice, pageTitle, UNAVAILABLE } from "../../lib/public-data";
@@ -19,10 +19,12 @@ export const dynamic = "force-dynamic";
 
 type Search = Promise<{ lang?: string; programme?: string; src?: string; error?: string; wait?: string }>;
 
-type Copy = { title: string; details: string; first: string; last: string; lastHint: string; state: string; stateChoose: string; programme: string; programmeNone: string; contact: string; contactHint: string; send: string; notOpen: string; needed: string; collects: string; gate: AgeGateCopy };
+type Copy = { title: string; heading: string; headingFor: (programme: string) => string; details: string; first: string; last: string; lastHint: string; state: string; stateChoose: string; programme: string; programmeNone: string; contact: string; contactHint: string; send: string; notOpen: string; needed: string; collects: string; gate: AgeGateCopy };
 const COPY: Record<Lang, Copy> = {
   en: {
     title: "Enquire",
+    heading: "Enquire about admission",
+    headingFor: (programme) => `Enquire about ${programme}`,
     details: "Your details",
     first: "First name",
     last: "Last name",
@@ -39,7 +41,7 @@ const COPY: Record<Lang, Copy> = {
     collects: "What we collect",
     gate: {
       title: "Before we start",
-      lede: "We ask your date of birth first, to know who needs to start this. It stays on this phone until you send the form.",
+      lede: "We ask your date of birth first, to know who needs to start this. It stays on this device until you send the form.",
       day: "Day",
       month: "Month",
       year: "Year",
@@ -60,6 +62,8 @@ const COPY: Record<Lang, Copy> = {
   },
   hi: {
     title: "पूछताछ",
+    heading: "प्रवेश के बारे में पूछें",
+    headingFor: (programme) => `${programme} के बारे में पूछें`,
     details: "आपकी जानकारी",
     first: "पहला नाम",
     last: "उपनाम",
@@ -76,7 +80,7 @@ const COPY: Record<Lang, Copy> = {
     collects: "हम क्या लेते हैं",
     gate: {
       title: "शुरू करने से पहले",
-      lede: "हम पहले आपकी जन्मतिथि पूछते हैं, ताकि पता चले कि इसे कौन शुरू करे। आप फ़ॉर्म भेजें तब तक यह इसी फ़ोन पर रहती है।",
+      lede: "हम पहले आपकी जन्मतिथि पूछते हैं, ताकि पता चले कि इसे कौन शुरू करे। आप फ़ॉर्म भेजें तब तक यह इसी डिवाइस पर रहती है।",
       day: "दिन",
       month: "महीना",
       year: "वर्ष",
@@ -138,13 +142,17 @@ export default async function Enquire({ searchParams }: { searchParams: Search }
   const draft = isDraft(kept) ? kept : null;
   const picked = data.programmes.find((p) => p.slug === q.programme)?.id ?? draft?.programmeId ?? "";
   const error = enquiryError(q.error, q.wait, lang);
+  // An error about one box is shown under that box (and the box takes the focus); the rest are about the whole form.
+  const errorField = q.error ? ERROR_FIELD[q.error] : undefined;
+  const programmeName = data.programmes.find((p) => p.id === picked)?.name[lang];
   const source = q.src === "widget" ? "widget" : "web_enquiry";
   const form = (
     <form id="enquiry-form" method="post" action="/api/v1/enquiry/start">
       <input type="hidden" name="notice_id" value={notice.id} />
       <input type="hidden" name="source" value={source} />
       <input type="hidden" name="lang" value={lang} />
-      <h1 className="mt-1.5 font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]">{notice.body.title}</h1>
+      <h1 className="mt-1.5 font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]">{programmeName ? c.headingFor(programmeName) : c.heading}</h1>
+      <h2 className="mt-3 font-serif text-section font-semibold text-pri">{notice.body.title}</h2>
       <p className="mt-2 mb-2 text-lead text-mut">{notice.body.intro}</p>
       <details className="mb-3">
         <summary className="inline-grid min-h-11 cursor-pointer content-center text-lead font-semibold text-pri">{c.collects}</summary>
@@ -154,7 +162,7 @@ export default async function Enquire({ searchParams }: { searchParams: Search }
           ))}
         </ul>
       </details>
-      {error ? (
+      {error && !errorField ? (
         <p role="alert" className="mb-3 text-lead font-semibold text-hot">
           {error}
         </p>
@@ -176,9 +184,9 @@ export default async function Enquire({ searchParams }: { searchParams: Search }
       <p className="mb-4 text-body text-mut">{notice.body.withdrawal}</p>
       <h2 className="mb-2 font-serif text-section font-semibold text-pri">{c.details}</h2>
       <div className="grid gap-3.5">
-        <Input name="first_name" label={c.first} autoComplete="given-name" defaultValue={draft?.firstName} maxLength={100} required />
+        <Input name="first_name" label={c.first} autoComplete="given-name" defaultValue={draft?.firstName} maxLength={100} required error={errorField === "first_name" ? error : undefined} autoFocus={errorField === "first_name"} />
         <Input name="last_name" label={c.last} hint={c.lastHint} autoComplete="family-name" defaultValue={draft?.lastName} maxLength={100} />
-        <SelectField name="state" label={c.state} defaultValue={draft?.state ?? ""} required autoComplete="address-level1">
+        <SelectField name="state" label={c.state} defaultValue={draft?.state ?? ""} required autoComplete="address-level1" error={errorField === "state" ? error : undefined} autoFocus={errorField === "state"}>
           <option value="">{c.stateChoose}</option>
           {STATES.map((s) => (
             <option key={s[0]} value={s[0]}>
@@ -194,7 +202,7 @@ export default async function Enquire({ searchParams }: { searchParams: Search }
             </option>
           ))}
         </SelectField>
-        <Input name="identifier" label={c.contact} hint={c.contactHint} autoComplete="off" defaultValue={draft?.contact} maxLength={254} required />
+        <Input name="identifier" label={c.contact} hint={c.contactHint} autoComplete="off" defaultValue={draft?.contact} maxLength={254} required error={errorField === "identifier" ? error : undefined} autoFocus={errorField === "identifier"} />
       </div>
       <div className="cf-turnstile mt-3.5" data-sitekey={cfg.turnstileSiteKey} dangerouslySetInnerHTML={{ __html: "" }} />
       <Button variant="primary" wide className="mt-3.5" type="submit">

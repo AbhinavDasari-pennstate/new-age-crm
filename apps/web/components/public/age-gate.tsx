@@ -1,7 +1,7 @@
 "use client";
 
 import { isAdultOn, isoToday, parseDob, type Lang } from "@newage/core/enquiry-client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { StatusText } from "../ui/status-text";
@@ -39,6 +39,7 @@ export function AgeGate({ lang, copy, programme, initialDob, scriptSrc, children
   const [stage, setStage] = useState<"ask" | "minor" | "adult">(initialDob && isAdultOn(initialDob, isoToday()) ? "adult" : "ask");
   const [dob, setDob] = useState(initialDob ?? "");
   const [invalid, setInvalid] = useState(false);
+  const boxes = useRef<HTMLFieldSetElement>(null);
   const [link, setLink] = useState("");
   const [copied, setCopied] = useState(false);
   // On a slow phone the page shows before its script has run. Until it has, the date boxes and the button are off, so a typed digit or a tap is never silently lost.
@@ -58,7 +59,11 @@ export function AgeGate({ lang, copy, programme, initialDob, scriptSrc, children
     setInvalid(false);
     if ([day, month, year].every((v) => v.trim() === "")) return minor();
     const iso = parseDob(day, month, year);
-    if (iso === null) return setInvalid(true);
+    if (iso === null) {
+      setInvalid(true);
+      boxes.current?.querySelector("input")?.focus();
+      return;
+    }
     if (!isAdultOn(iso, isoToday())) return minor();
     setDob(iso);
     setStage("adult");
@@ -135,15 +140,15 @@ export function AgeGate({ lang, copy, programme, initialDob, scriptSrc, children
     <div>
       <h1 className="mt-1.5 font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]">{copy.title}</h1>
       <p className="mt-2 mb-3 text-lead text-mut">{copy.lede}</p>
-      <fieldset disabled={!ready}>
+      <fieldset ref={boxes} disabled={!ready}>
         <legend className="sr-only">{copy.title}</legend>
         <div className="grid grid-cols-[1fr_1fr_1.6fr] gap-2">
-          <Input label={copy.day} inputMode="numeric" autoComplete="bday-day" maxLength={2} value={day} onChange={(e) => setDay(e.target.value)} onKeyDown={onEnter} />
-          <Input label={copy.month} inputMode="numeric" autoComplete="bday-month" maxLength={2} value={month} onChange={(e) => setMonth(e.target.value)} onKeyDown={onEnter} />
-          <Input label={copy.year} inputMode="numeric" autoComplete="bday-year" maxLength={4} value={year} onChange={(e) => setYear(e.target.value)} onKeyDown={onEnter} />
+          <Input label={copy.day} inputMode="numeric" autoComplete="bday-day" maxLength={2} value={day} onChange={(e) => setDay(e.target.value)} onKeyDown={onEnter} invalid={invalid} aria-describedby={invalid ? "dob-error" : undefined} />
+          <Input label={copy.month} inputMode="numeric" autoComplete="bday-month" maxLength={2} value={month} onChange={(e) => setMonth(e.target.value)} onKeyDown={onEnter} invalid={invalid} aria-describedby={invalid ? "dob-error" : undefined} />
+          <Input label={copy.year} inputMode="numeric" autoComplete="bday-year" maxLength={4} value={year} onChange={(e) => setYear(e.target.value)} onKeyDown={onEnter} invalid={invalid} aria-describedby={invalid ? "dob-error" : undefined} />
         </div>
       </fieldset>
-      <p role="alert" className="mt-2 text-small font-semibold text-hot">
+      <p id="dob-error" role="alert" className="mt-2 text-small font-semibold text-hot">
         {invalid ? copy.invalid : null}
       </p>
       <Button variant="primary" wide className="mt-3.5" onClick={next} disabled={!ready}>
