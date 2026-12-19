@@ -1,11 +1,12 @@
 import { BlindIndexer, LocalKeyProvider, protectContact } from "@newage/core/crypto";
 import { describe, expect, it } from "vitest";
-import { cryptoConfig } from "./config";
+import { cryptoConfig, localContactRoot } from "./config";
 import { contactCrypto } from "./leads-crypto";
 
-const root = Buffer.alloc(32, 5);
+const SECRET = "leads-test-session-secret-0123456789";
+const root = localContactRoot(SECRET);
 const wrappedFor = async (college: string) => (await new LocalKeyProvider(root).generateDataKey({ college, purpose: "blind-index" })).wrapped.toString("base64");
-const cfg = async (over: Record<string, string> = {}) => cryptoConfig({ APP_ENV: "test", COLLEGE_SLUG: "stjohns", BLIND_INDEX_KEY_WRAPPED: await wrappedFor("stjohns"), LOCAL_KEY_ROOT: root.toString("base64"), ...over });
+const cfg = async (over: Record<string, string> = {}) => cryptoConfig({ APP_ENV: "test", COLLEGE_SLUG: "stjohns", BLIND_INDEX_KEY_WRAPPED: await wrappedFor("stjohns"), SESSION_SECRET: SECRET, ...over });
 
 describe("contactCrypto", () => {
   it("builds the indexer and envelope for the college and protects a number", async () => {
@@ -23,7 +24,7 @@ describe("contactCrypto", () => {
   });
 
   it("refuses to start in staging or production without a KMS client, rather than use a key next to the data", async () => {
-    const c = await cfg({ APP_ENV: "production", LOCAL_KEY_ROOT: "" });
+    const c = await cfg({ APP_ENV: "production" });
     expect(() => contactCrypto(c)).toThrow(/KMS client/);
   });
 

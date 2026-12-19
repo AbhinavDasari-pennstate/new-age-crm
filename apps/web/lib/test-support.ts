@@ -1,5 +1,6 @@
 import { sealSession } from "@newage/core/auth";
 import { LocalKeyProvider } from "@newage/core/crypto";
+import { localContactRoot } from "./config";
 
 // Shared by the route tests: a complete environment and a fetch that answers by address.
 export const ENV: Record<string, string> = {
@@ -56,10 +57,14 @@ export function staffCookie(provider = "google", kind: "staff" | "applicant" = "
   return `na_session=${sealSession({ kind, sub: "u1", accessToken: token, refreshToken: "RT", accessExp: nowS() + 3000, issuedAt: nowS() - 60, lastActive: nowS() - 10 }, ENV.SESSION_SECRET ?? "")}`;
 }
 
-export const TEST_KEY_ROOT = Buffer.alloc(32, 7);
+/** The local root the app derives in dev and test from the session secret above. */
+export const TEST_KEY_ROOT = localContactRoot(ENV.SESSION_SECRET ?? "");
 
-/** APP_ENV, COLLEGE_SLUG and the wrapped blind-index key for a local test key root. */
+/** APP_ENV, COLLEGE_SLUG and the wrapped blind-index key for the local test key root. */
 export async function cryptoEnv(): Promise<Record<string, string>> {
   const wrapped = (await new LocalKeyProvider(TEST_KEY_ROOT).generateDataKey({ college: "stjohns", purpose: "blind-index" })).wrapped.toString("base64");
-  return { APP_ENV: "test", COLLEGE_SLUG: "stjohns", BLIND_INDEX_KEY_WRAPPED: wrapped, LOCAL_KEY_ROOT: TEST_KEY_ROOT.toString("base64") };
+  return { APP_ENV: "test", COLLEGE_SLUG: "stjohns", BLIND_INDEX_KEY_WRAPPED: wrapped };
 }
+
+// The enquiry needs three more settings than sign-in: which environment this is, and the Data Protection Officer's contact.
+export const ENQUIRY_ENV: Record<string, string> = { ...ENV, APP_ENV: "test", DPO_NAME: "Dr Rao", DPO_EMAIL: "dpo@college.test" };

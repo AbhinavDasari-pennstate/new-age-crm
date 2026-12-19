@@ -17,10 +17,20 @@ describe("sealValue and openValue", () => {
   });
   it("refuses a changed payload and rubbish", () => {
     const sealed = sealValue("x", S, "otp", 1000);
-    const [, sig] = sealed.split(".") as [string, string];
-    const forged = Buffer.from(JSON.stringify({ v: "y", e: 9999 })).toString("base64url");
-    expect(openValue(`${forged}.${sig}`, S, "otp", 1)).toBeNull();
-    for (const junk of [undefined, "", "a", "a.b.c", "."]) expect(openValue(junk, S, "otp", 1)).toBeNull();
+    const [iv, body, tag] = sealed.split(".") as [string, string, string];
+    const flipped = Buffer.from(body, "base64url");
+    flipped[0] = (flipped[0] as number) ^ 1;
+    expect(openValue(`${iv}.${flipped.toString("base64url")}.${tag}`, S, "otp", 1)).toBeNull();
+    expect(openValue(`${iv}.${body}`, S, "otp", 1)).toBeNull();
+    for (const junk of [undefined, "", "a", "a.b.c", ".", ".."]) expect(openValue(junk, S, "otp", 1)).toBeNull();
+  });
+  it("hides what it holds: the cookie text shows neither the value nor its shape", () => {
+    const sealed = sealValue({ channel: "sms", identifier: "+919876543210", first: "Asha" }, S, "otp", 1000);
+    const everything = [sealed, ...sealed.split(".").map((p) => Buffer.from(p, "base64url").toString("latin1"))].join("|");
+    expect(everything).not.toMatch(/9876543210|Asha|identifier|channel/);
+  });
+  it("seals the same value differently each time", () => {
+    expect(sealValue("x", S, "otp", 1000)).not.toBe(sealValue("x", S, "otp", 1000));
   });
 });
 

@@ -3,6 +3,8 @@
 import { createCipheriv, createHmac, randomBytes } from "node:crypto";
 
 // Another session on this machine may hold the usual ports; E2E_APP_PORT and E2E_FAKE_PORT move the run.
+import path from "node:path";
+
 export const FAKE_PORT = Number(process.env.E2E_FAKE_PORT ?? 3199);
 export const APP_PORT = Number(process.env.E2E_APP_PORT ?? 3100);
 export const FAKE = `http://127.0.0.1:${FAKE_PORT}`;
@@ -14,14 +16,15 @@ export const ANON_KEY = "e2e-anon-key";
 export const TOTP_CODE = "123456";
 export const TURNSTILE_OK = "e2e-ok-token";
 
-const LOCAL_KEY_ROOT = "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=";
 const COLLEGE_SLUG = "e2e-college";
 
 // The blind-index key, wrapped under the local root the way LocalKeyProvider wraps a data key (a key per college from the
-// root, AES-256-GCM, the college and purpose as associated data). Made fresh when the run starts, so no wrapped key is
-// stored in the repository; env.test.ts opens the result with the real provider.
+// root, AES-256-GCM, the college and purpose as associated data). The root is the one the app derives from the session
+// secret in dev and test (localContactRoot in lib/config.ts). Made fresh when the run starts, so no wrapped key is stored
+// in the repository; env.test.ts opens the result with the real provider and the app's own derivation.
 function wrappedBlindIndexKey(): string {
-  const wrapKey = createHmac("sha256", Buffer.from(LOCAL_KEY_ROOT, "base64")).update(`wrap|${COLLEGE_SLUG}`).digest();
+  const root = createHmac("sha256", SESSION_SECRET).update("local-contact-root").digest();
+  const wrapKey = createHmac("sha256", root).update(`wrap|${COLLEGE_SLUG}`).digest();
   const nonce = randomBytes(12);
   const c = createCipheriv("aes-256-gcm", wrapKey, nonce);
   c.setAAD(Buffer.from(`college=${COLLEGE_SLUG};purpose=blind-index`));
@@ -48,10 +51,16 @@ export const appEnv: Record<string, string> = {
   DLT_TEMPLATE_TEXT: "{#var#} is your New Age sign-in code.",
   SMS_GATEWAY_URL: `${FAKE}/sms/send`,
   SMS_GATEWAY_KEY: "e2e-gateway-key",
-  // Contact data is encrypted for the college. Test values only: a local key root (dev and test builds only) and the
-  // blind-index key wrapped under it for college "e2e-college".
-  APP_ENV: "test",
+  // Contact data is encrypted for the college. Test values only: the blind-index key wrapped for college "e2e-college" under
+  // the local root the app derives from SESSION_SECRET (dev and test builds only).
   COLLEGE_SLUG,
-  LOCAL_KEY_ROOT,
   BLIND_INDEX_KEY_WRAPPED: wrappedBlindIndexKey(),
+  APP_ENV: "test",
+  COLLEGE_NAME_HI: "न्यू एज",
+  DPO_NAME: "Dr Meera Rao",
+  DPO_EMAIL: "dpo@newage.test",
+  DPO_PHONE: "+91 98765 00000",
+  ADMISSIONS_PHONE: "+91 98765 11111",
+  ADMISSIONS_EMAIL: "admissions@newage.test",
+  PROSPECTUS_DIR: path.join(__dirname, "prospectus"),
 };

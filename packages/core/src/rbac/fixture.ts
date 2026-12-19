@@ -33,7 +33,20 @@ export const ID = {
   interaction: { L1: uuid("b", 21), L2: uuid("b", 22), L3: uuid("b", 23), L6: uuid("b", 24), LX: uuid("b", 25) },
   task: { L1: uuid("b", 31), L2: uuid("b", 32), L3: uuid("b", 33), LX: uuid("b", 34) },
   view: { cnsA: uuid("b", 41), tlATeam: uuid("b", 42), tlB: uuid("b", 43), x: uuid("b", 44) },
+  notice: { n1: uuid("b", 51), nX: uuid("b", 52) },
+  consent: { c1: uuid("f", 1), c2: uuid("f", 2), c3: uuid("f", 3), cX: uuid("f", 4) },
 };
+
+// A valid notice body (the database refuses one without its fields and purposes), as a SQL literal.
+export const NOTICE_BODY = JSON.stringify({
+  title: "Notice", intro: "Why we ask", withdrawal: "Withdraw any time",
+  fields: [{ key: "name", label: "Name" }],
+  purposes: [
+    { purpose: "counselling_contact", label: "Counselling", detail: "We contact you about your enquiry", required: true },
+    { purpose: "marketing_email", label: "Email", detail: "News by email", required: false },
+  ],
+});
+export const NOTICE_BODY_SQL = `'${NOTICE_BODY.replace(/'/g, "''")}'::jsonb`;
 
 export type StaffKey = "DIR" | "LDR" | "ADM" | "DPO" | "TL_A" | "TL_B" | "CNS_A" | "CNS_B" | "TC" | "STAFF_X" | "STAFF_DISPOSABLE" | "STAFF_BARE";
 export type Membership = { label: string; id: string; staff: StaffKey; role: string; tenant: TenantKey; teamId: string | null; programmeIds: string[]; queueStages: string[] };
@@ -211,10 +224,27 @@ export function fixtureRows(): Record<string, Row[]> {
     { label: "V_TL_B", id: ID.view.tlB, tenant: "T1", cols: { id: ID.view.tlB, tenant_id: t("T1"), owner_id: ID.staff.TL_B, name: "Mine too" } },
     { label: "V_X", id: ID.view.x, tenant: "T2", cols: { id: ID.view.x, tenant_id: t("T2"), owner_id: ID.staff.STAFF_X, name: "Other college" } },
   ];
+  rows.consent_notices = [
+    { label: "N1", id: ID.notice.n1, tenant: "T1", cols: { id: ID.notice.n1, tenant_id: t("T1"), version: 1, language: "en", body: raw(NOTICE_BODY_SQL) } },
+    { label: "NX", id: ID.notice.nX, tenant: "T2", cols: { id: ID.notice.nX, tenant_id: t("T2"), version: 1, language: "en", body: raw(NOTICE_BODY_SQL) } },
+  ];
+  // One given consent on the owner's profile of L1, L2 and L4 (the parent's), and one in the other college.
+  const consent = (label: string, id: string, tenant: TenantKey, lead: LeadKey, notice: string, relation: string): Row => ({
+    label, id, tenant,
+    cols: {
+      id, tenant_id: t(tenant), lead_id: ID.lead[lead], purpose: "counselling_contact", given_at: raw("now()"), notice_id: notice, channel: "web_enquiry", given_by_relation: relation,
+    },
+  });
+  rows.consents = [
+    consent("c1", ID.consent.c1, "T1", "L1", ID.notice.n1, "self"),
+    consent("c2", ID.consent.c2, "T1", "L2", ID.notice.n1, "self"),
+    consent("c3", ID.consent.c3, "T1", "L4", ID.notice.n1, "parent"),
+    consent("cX", ID.consent.cX, "T2", "LX", ID.notice.nX, "self"),
+  ];
   return rows;
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "stages", "assignment_rules", "interactions", "tasks", "saved_views"];
+export const INSERT_ORDER = ["tenants", "campuses", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "stages", "assignment_rules", "interactions", "tasks", "saved_views"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";

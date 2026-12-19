@@ -7,6 +7,8 @@ type FieldProps = {
   hint?: ReactNode;
   // When set, the field is marked invalid and the message is read with it.
   error?: ReactNode;
+  // Marks the box invalid with no message of its own, for a message that belongs to several boxes (the date of birth).
+  invalid?: boolean;
 };
 
 const labelClass = "mb-1.5 block text-lead font-semibold";
@@ -37,7 +39,7 @@ function describedBy(hintId: string, errorId: string, hint?: ReactNode, error?: 
 
 export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "id"> & FieldProps;
 
-export function Input({ label, hint, error, className, ...rest }: InputProps) {
+export function Input({ label, hint, error, invalid, className, ...rest }: InputProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -48,9 +50,9 @@ export function Input({ label, hint, error, className, ...rest }: InputProps) {
       </label>
       <input
         id={id}
-        aria-invalid={error ? true : undefined}
+        aria-invalid={error || invalid ? true : undefined}
         aria-describedby={describedBy(hintId, errorId, hint, error)}
-        className={cn(boxClass, "px-3", error ? "border-hot" : "border-edge")}
+        className={cn(boxClass, "px-3", error || invalid ? "border-hot" : "border-edge")}
         {...rest}
       />
       <Notes hintId={hintId} errorId={errorId} hint={hint} error={error} />

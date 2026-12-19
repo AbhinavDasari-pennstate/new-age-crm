@@ -7,7 +7,9 @@ const BUDGET_BYTES = 170_000;
 // pnpm budget:bundle reads prerendered HTML, which a page that reads the query string and cookies does not have.
 // So the applicant sign-in pages are measured here, as the browser loads them: every script under /_next/static,
 // gzipped, must stay inside the same 170 KB budget (blueprint section 5).
-for (const path of ["/sign-in", "/sign-in?by=email&lang=hi"]) {
+// The public pages are measured the same way. The enquiry page is measured after the date is given, with the bot check's script
+// left out: that comes from Cloudflare, not from this app's bundle.
+for (const path of ["/sign-in", "/sign-in?by=email&lang=hi", "/", "/programmes", "/programmes/bsc-physics", "/programmes/bsc-physics?lang=hi", "/enquire", "/enquire?lang=hi", "/privacy"]) {
   test(`${path} loads at most ${BUDGET_BYTES} bytes of gzipped JavaScript`, async ({ page }) => {
     const sizes = new Map<string, number>();
     page.on("response", async (res) => {

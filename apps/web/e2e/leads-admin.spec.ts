@@ -86,7 +86,7 @@ test("an administrator sets up the default stages and an assignment rule", async
 
   await page.locator("summary").filter({ hasText: "Add a rule" }).click();
   await page.getByLabel("Name", { exact: true }).last().fill("BBA desk");
-  await page.getByLabel("BBA").check();
+  await page.getByLabel("BSc Physics").check();
   await page.getByRole("button", { name: "Add a rule" }).click();
   await expect(page.getByRole("status")).toContainText("Saved.");
   await expect(page.getByText("BBA desk")).toBeVisible();

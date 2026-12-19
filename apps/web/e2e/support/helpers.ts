@@ -5,7 +5,22 @@ import { FAKE, TOTP_CODE } from "./env";
 export const resetBackend = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/reset`);
 };
-export const backendState = async (): Promise<{ outbox: { to: string; code: string }[]; sms: { to: string; senderId: string; templateId: string; text: string }[]; logouts: string[]; invites: unknown[]; factors: unknown[]; audit: { action: string; table: string; row_id: string | null; detail: Record<string, unknown> }[]; leads: Record<string, unknown>[]; timeline: Record<string, unknown>[]; tasks: Record<string, unknown>[] }> =>
+// Moves the sign-in gate's clock on, so a spec does not wait out the 30 second resend cooldown.
+export const advanceClock = async (ms: number): Promise<void> => {
+  await fetch(`${FAKE}/__test/advance?ms=${ms}`);
+};
+// The college publishes a new version of the privacy notice while a person is part way through the enquiry.
+export const publishNewNotice = async (): Promise<void> => {
+  await fetch(`${FAKE}/__test/new-notice`);
+};
+export type BackendState = {
+  outbox: { to: string; code: string }[]; sms: { to: string; senderId: string; templateId: string; text: string }[]; logouts: string[]; invites: unknown[]; factors: unknown[];
+  enquiries: { userId: string; leadId: string; ref: string; firstName: string; dob: string; source: string; noticeId: string; bidx: string; programmeIds: string[] }[];
+  consents: { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string }[];
+  enquiryCalls: Record<string, unknown>[]; saves: { name: string; p: Record<string, unknown> }[]; programmes: { slug: string | null; name: string; listed: boolean }[];
+  audit: { action: string; table: string; row_id: string | null; detail: Record<string, unknown> }[]; leads: Record<string, unknown>[]; timeline: Record<string, unknown>[]; tasks: Record<string, unknown>[];
+};
+export const backendState = async (): Promise<BackendState> =>
   (await fetch(`${FAKE}/__test/state`)).json() as never;
 export const clearStages = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/clear-stages`);

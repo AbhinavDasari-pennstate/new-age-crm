@@ -7,7 +7,8 @@ import { expect, test } from "@playwright/test";
 // ci-selftest points SMOKE_URL at a single bad page; the gallery is not part of that run.
 test.skip(!!process.env.SMOKE_URL, "SMOKE_URL runs the smoke test only");
 
-const base = "http://127.0.0.1:3100/design";
+// The app's own address, so a run on other ports (E2E_APP_PORT) reaches its own server.
+const base = `http://127.0.0.1:${process.env.E2E_APP_PORT ?? "3100"}/design`;
 const variants = ["light-en", "light-hi", "dark-en", "dark-hi"];
 const pages = ["", "/staff", "/seats", "/portal", "/start"];
 

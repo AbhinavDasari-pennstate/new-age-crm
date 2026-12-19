@@ -68,7 +68,6 @@ describe("reveal a contact value", () => {
     expect(await revealAction(null, form({ lead: "x", field: "phone" }))).toEqual({ field: "", code: "bad_input" });
     expect(f.calls).toEqual([]);
     vi.stubEnv("APP_ENV", "production");
-    vi.stubEnv("LOCAL_KEY_ROOT", "");
     vi.stubGlobal("fetch", fakeFetch({ read_contact: { json: [{ granted: true, code: "ok", ciphertext: "\\x00" }] } }).fetch);
     expect(await revealAction(null, form({ lead: LEAD, field: "phone" }))).toEqual({ field: "phone", code: "crypto" });
   });

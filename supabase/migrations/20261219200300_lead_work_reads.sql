@@ -353,15 +353,7 @@ as $$
   select t.id, t.name from app.teams t order by t.name, t.id
 $$;
 
-create function api.list_programmes()
-returns table (id uuid, name text)
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select p.id, p.name from app.programmes p order by p.name, p.id
-$$;
+-- The programmes to pick from (Add lead, a lead's interests, a rule) come from api.list_programmes() of the public catalogue.
 
 create function api.list_stages()
 returns table (id uuid, code text, name_en text, name_hi text, "position" integer, kind text, sub_reasons jsonb, active boolean)
@@ -483,7 +475,7 @@ begin
   foreach f in array array[
     'api.search_leads(jsonb, integer, integer, text, boolean)', 'api.lead_counts(jsonb)', 'api.get_lead(uuid)',
     'api.lead_timeline(uuid, integer)', 'api.lead_follow_ups(uuid)', 'api.list_follow_ups(text, timestamptz, timestamptz, integer)',
-    'api.follow_up_summary()', 'api.list_assignees()', 'api.list_teams()', 'api.list_programmes()', 'api.list_stages()', 'api.list_saved_views()'
+    'api.follow_up_summary()', 'api.list_assignees()', 'api.list_teams()', 'api.list_stages()', 'api.list_saved_views()'
   ]
   loop
     execute format('alter function %s owner to app_owner', f);

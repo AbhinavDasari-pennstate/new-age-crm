@@ -23,7 +23,7 @@ export default async function StagesAndRules({ searchParams }: { searchParams: P
   const [stages, rules, teams, programmes] = await Promise.all([listStages(session), listAssignmentRules(session), listTeams(session), listProgrammes(session)]);
 
   const StageForm = ({ s }: { s?: Stage }) => (
-    <form method="post" action="/staff/setup/action" className="grid gap-3 sm:grid-cols-2">
+    <form method="post" action="/staff/setup/stages/action" className="grid gap-3 sm:grid-cols-2">
       <input type="hidden" name="intent" value="stage" />
       {s ? <input type="hidden" name="id" value={s.id} /> : null}
       <TextBox label={c("stCode")} hint={s ? undefined : c("stCodeHint")} name="code" defaultValue={s?.code ?? ""} required readOnly={Boolean(s)} pattern="[a-z][a-z0-9_]{0,30}" />
@@ -47,7 +47,7 @@ export default async function StagesAndRules({ searchParams }: { searchParams: P
   );
 
   const RuleForm = ({ r, teams: ts, programmes: ps }: { r?: AssignmentRule; teams: Option[]; programmes: Option[] }) => (
-    <form method="post" action="/staff/setup/action" className="grid gap-3 sm:grid-cols-2">
+    <form method="post" action="/staff/setup/stages/action" className="grid gap-3 sm:grid-cols-2">
       <input type="hidden" name="intent" value="rule" />
       {r ? <input type="hidden" name="id" value={r.id} /> : null}
       <TextBox label={c("ruName")} name="name" defaultValue={r?.name ?? ""} required maxLength={80} />
@@ -92,7 +92,7 @@ export default async function StagesAndRules({ searchParams }: { searchParams: P
       {stages.length === 0 ? (
         <MarginRow columnClassName="pb-4">
           <p className="mb-3 text-lead text-mut">{c("setupNoStages")}</p>
-          <form method="post" action="/staff/setup/action">
+          <form method="post" action="/staff/setup/stages/action">
             <input type="hidden" name="intent" value="seed" />
             <Button type="submit" variant="primary">{c("setupSeed")}</Button>
           </form>
@@ -144,7 +144,7 @@ export default async function StagesAndRules({ searchParams }: { searchParams: P
             </summary>
             <div className="grid gap-3 pt-3">
               <RuleForm r={r} teams={teams} programmes={programmes} />
-              <form method="post" action="/staff/setup/action">
+              <form method="post" action="/staff/setup/stages/action">
                 <input type="hidden" name="intent" value="delete_rule" />
                 <input type="hidden" name="id" value={r.id} />
                 <Button type="submit" variant="quiet">{c("ruDelete")}</Button>

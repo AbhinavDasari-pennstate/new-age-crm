@@ -131,7 +131,7 @@ describe("loadModel on rbac.yaml", () => {
         }
       }
     }
-    expect(model.tables).toHaveLength(25);
+    expect(model.tables).toHaveLength(27);
   });
 
   it("lists only nav items whose permission the role holds", () => {

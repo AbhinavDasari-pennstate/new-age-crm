@@ -17,6 +17,9 @@ export const canManageUsers = (roles: string[]): boolean => roles.some((r) => na
 // What a role is called on screen: the name rbac.yaml gives it. The code stays the value a form sends.
 export const roleName = (code: string): string => roleNames[code] ?? code;
 
+// Programmes and Intakes: the roles whose nav lists the Setup home.
+export const canSetup = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.items.some((i) => i.id === "setup_home"));
+
 // The language of a staff screen: the one the person picked (the session keeps it), else English.
 export const staffLang = (session: SessionData): Lang => session.lang ?? "en";
 
@@ -30,9 +33,9 @@ const SHELL_HI: StaffShellLabels = {
   ask: "New Age से पूछें",
 };
 
-const FRAME: Record<Lang, { shell: StaffShellLabels; home: string; staffHome: string; setup: string; users: string; noRole: string; language: string; signOut: string }> = {
-  en: { shell: staffShellLabels, home: "Home", staffHome: "Staff home", setup: "Setup", users: "Users and Roles", noRole: "No role yet", language: "Language", signOut: "Sign out on this device" },
-  hi: { shell: SHELL_HI, home: "होम", staffHome: "स्टाफ़ होम", setup: "सेटअप", users: "उपयोगकर्ता और भूमिकाएँ", noRole: "अभी कोई भूमिका नहीं", language: "भाषा", signOut: "इस डिवाइस पर साइन आउट करें" },
+const FRAME: Record<Lang, { shell: StaffShellLabels; home: string; staffHome: string; setup: string; users: string; programmes: string; programmesShort: string; noRole: string; language: string; signOut: string }> = {
+  en: { shell: staffShellLabels, home: "Home", staffHome: "Staff home", setup: "Setup", users: "Users and Roles", programmes: "Programmes and Intakes", programmesShort: "Programmes", noRole: "No role yet", language: "Language", signOut: "Sign out on this device" },
+  hi: { shell: SHELL_HI, home: "होम", staffHome: "स्टाफ़ होम", setup: "सेटअप", users: "उपयोगकर्ता और भूमिकाएँ", programmes: "कार्यक्रम और सत्र", programmesShort: "कार्यक्रम", noRole: "अभी कोई भूमिका नहीं", language: "भाषा", signOut: "इस डिवाइस पर साइन आउट करें" },
 };
 
 export const frameText = (lang: Lang) => FRAME[lang];
@@ -86,19 +89,23 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
     const p = PAGES[id];
     return p && hasItem(roles, id) ? [{ label: c(p.label), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue !== undefined ? { count: overdue, urgent: overdue > 0 } : {}) }] : [];
   };
+  // Programmes and Intakes is the Setup home; it sits first in the Setup group.
+  const programmes: NavItem[] = canSetup(roles) ? [{ label: t.programmes, href: "/staff/setup", icon: "doc" as const }] : [];
   const groups: NavGroup[] = [
     { label: t.home, items: [{ label: t.staffHome, href: "/staff", icon: "home" as const }] },
     { label: c("groupLeads"), items: ["leads", "follow_ups", "duplicates"].flatMap(item) },
-    { label: t.setup, items: ["stages_rules", "users_roles"].flatMap(item) },
+    { label: t.setup, items: [...programmes, ...["stages_rules", "users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
-  // The phone bar holds five places with one short word each. Home, Leads and Follow-ups come first, then Setup and Users; the
-  // Duplicates page is reached from the Leads page on a phone.
-  const phoneNav = ["home", "leads", "follow_ups", "stages_rules", "users_roles", "duplicates"]
+  // The phone bar holds five places with one short word each. Home, Leads and Follow-ups come first, then Programmes, Stages and
+  // Users; the Duplicates page is reached from the Leads page on a phone.
+  const phoneNav = ["home", "leads", "follow_ups", "programmes", "stages_rules", "users_roles", "duplicates"]
     .flatMap((id) => {
       if (id === "home") return [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
+      if (id === "programmes") return programmes.map((p) => ({ ...p, label: t.programmesShort }));
       const p = PAGES[id];
       return p && hasItem(roles, id) ? [{ label: c(p.short ?? p.label), href: p.href, icon: p.icon }] : [];
     })
+    .slice(0, 5)
     .map((i) => ({ ...i, current: i.href === current }));
   return (
     <StaffShell

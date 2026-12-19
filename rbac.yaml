@@ -505,6 +505,23 @@ tables:
     insert: self:owner_id + staff
     update: self:owner_id + staff
     delete: self:owner_id + staff
+  # The consent ledger (R1-M6). Append-only: rows arrive only through the definer functions of the enquiry and the
+  # withdrawal, never through a policy, so insert, update and delete are none for every role. Whoever may read the
+  # profile may read what was consented to on it.
+  consents:
+    class: P1
+    scope: lead_child
+    select: perm:lead.read
+    insert: none
+    update: none
+    delete: none
+  # The notice text, per language and version (P0: the public enquiry page shows it). Published by the service role only.
+  consent_notices:
+    class: P0
+    select: any
+    insert: none
+    update: none
+    delete: none
   # Append-only. Rows arrive only through the security definer writers (app.audit_event and the write triggers),
   # never through a policy, so insert, update and delete are none for every role, ADM included.
   audit_log:

@@ -19,8 +19,9 @@ type View = { id: string; name: string; filters: Record<string, string>; team_id
 export type Audit = { action: string; table: string; row_id: string | null; detail: Record<string, unknown> };
 
 export const TEAM = "00000000-0000-4000-8000-0000000001a1";
-export const PROG_BBA = "00000000-0000-4000-8000-0000000002a1";
-export const PROG_BCOM = "00000000-0000-4000-8000-0000000002a2";
+// The two programmes of the catalogue the fake backend serves (list_programmes answers from fake-backend.ts).
+export const PROG_PHYSICS = "33333333-3333-4333-8333-000000000001";
+export const PROG_ENGLISH = "33333333-3333-4333-8333-000000000002";
 const COUNSELLOR = "00000000-0000-4000-8000-0000000000a3"; // Ravi, who signs in
 const COUNSELLOR2 = "00000000-0000-4000-8000-0000000000a4"; // Meera, who does not
 const NAMES: Record<string, string> = { "00000000-0000-4000-8000-0000000000a1": "Asha Admin", [COUNSELLOR]: "Ravi Counsellor", [COUNSELLOR2]: "Meera Counsellor" };
@@ -38,7 +39,7 @@ const H = 3600_000;
 export function freshLeads(): LeadsState {
   const mk = (n: number, first: string, last: string, over: Partial<Lead> = {}): Lead => ({
     id: `00000000-0000-4000-8000-00000000${String(n).padStart(4, "0")}`, enquiry_ref: `NA-26-${String(n).padStart(6, "0")}`, first_name: first, last_name: last, phone_masked: `98xxxxxx${String(10 + n)}`,
-    email_masked: null, state: "Kerala", city: "Kochi", source: "walk-in", stage: "new", sub_reason: null, owner_id: null, team_id: null, programme_ids: [PROG_BBA], verified: true,
+    email_masked: null, state: "Kerala", city: "Kochi", source: "walk-in", stage: "new", sub_reason: null, owner_id: null, team_id: null, programme_ids: [PROG_PHYSICS], verified: true,
     created_at: ago((9 - n) * 30 * H), last_activity_at: null, duplicate_of: null, merged_at: null, phone_bidx: `bidx-${n}`, not_duplicates: [], phone_enc: null, ...over,
   });
   const leads = [
@@ -47,7 +48,7 @@ export function freshLeads(): LeadsState {
     mk(3, "Neha", "Iyer", { phone_bidx: "bidx-dup" }),
     mk(4, "Neha", "Iyer", { owner_id: COUNSELLOR2, team_id: TEAM, phone_bidx: "bidx-dup", source: "call" }),
     mk(5, "Imran", "Khan"),
-    mk(6, "Divya", "Menon", { programme_ids: [PROG_BCOM] }),
+    mk(6, "Divya", "Menon", { programme_ids: [PROG_ENGLISH] }),
     mk(7, "Karan", "Patel"),
   ];
   return { leads, lines: [], tasks: [], stages: DEFAULT_STAGES.map((s) => ({ ...s, id: randomUUID() })), rules: [], views: [], audit: [], ref: 100 };
@@ -129,7 +130,7 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       const l = canSee(st, who, String(a.p_id));
       if (!l) return ok(null);
       const wide = has(who, "DIR", "ADM", "TL");
-      return ok({ ...row(st, l), team_name: l.team_id ? "Counselling A" : null, programmes: l.programme_ids.map((id) => ({ id, name: id === PROG_BBA ? "BBA" : "B.Com" })), adult: true, duplicate_of: l.duplicate_of, merged_at: l.merged_at,
+      return ok({ ...row(st, l), team_name: l.team_id ? "Counselling A" : null, programmes: l.programme_ids.map((id) => ({ id, name: id === PROG_PHYSICS ? "BSc Physics" : "MA English" })), adult: true, duplicate_of: l.duplicate_of, merged_at: l.merged_at,
         can_edit: aal2(who), can_assign: aal2(who) && wide, can_merge: aal2(who) && wide, can_see_contact: aal2(who) && has(who, "CNS", "TL", "DIR"), can_reveal: aal2(who) && has(who, "ADM", "DIR", "DPO", "TL") });
     }
     case "lead_timeline": {
@@ -169,7 +170,6 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
     case "list_stages": return ok(st.stages.sort((x, y) => x.position - y.position));
     case "list_assignees": return ok([{ id: COUNSELLOR, name: "Ravi Counsellor", team_id: TEAM, team_name: "Counselling A" }, { id: COUNSELLOR2, name: "Meera Counsellor", team_id: TEAM, team_name: "Counselling A" }]);
     case "list_teams": return ok([{ id: TEAM, name: "Counselling A" }]);
-    case "list_programmes": return ok([{ id: PROG_BBA, name: "BBA" }, { id: PROG_BCOM, name: "B.Com" }]);
     case "list_saved_views": return ok(st.views.map((v) => ({ ...v, mine: v.owner_id === who.id })));
     case "list_duplicate_pairs": {
       if (!has(who, "DIR", "ADM", "TL")) return ok([]);
