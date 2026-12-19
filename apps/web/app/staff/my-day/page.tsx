@@ -128,7 +128,7 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
 
   return (
     <StaffFrame session={session} roles={roles} current="/staff/my-day" title={c("mdTitle")}>
-      <PageHeader title={c("mdTitle")} sub={first ? mfill(c("mdStart"), { name: fullName(first.row) }) : day ? c("mdEmpty") : undefined} hideTitleOnPhone />
+      <PageHeader title={c("mdTitle")} sub={first ? mfill(c("mdStart"), { name: fullName(first.row) }) : undefined} hideTitleOnPhone />
       <Notice done={doneText(q.done, lang)} error={errorText(q.error, lang)} />
       {day === null ? (
         <MarginRow columnClassName="py-4">
