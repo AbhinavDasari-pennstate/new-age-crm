@@ -2,7 +2,7 @@
 -- duplicate_of and takes the merged lead out of every list, count, export and follow-up figure, its history follows it to the
 -- survivor, and the people who may merge are the people who hold lead.merge on both leads.
 begin;
-select plan(44);
+select plan(54);
 
 -- Call a statement that returns one value as an authenticated user. Nothing is undone: a later check may read what an earlier one wrote.
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
@@ -125,7 +125,7 @@ select is(pg_temp.pairs('44444444-4444-4444-8444-000000000005'), 'none', 'a coun
 select is(pg_temp.pairs('44444444-4444-4444-8444-000000000008'), 'none', 'nor a leadership viewer');
 select is(pg_temp.pairs('44444444-4444-4444-8444-000000000009'), 'none', 'the other team''s leader sees a pair only when both leads are theirs');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal1', $$select count(*) from api.list_duplicate_pairs(100)$$), '0', 'and nobody without a second factor sees any');
-select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.duplicate_summary())::text$$), '{"open_pairs": 4, "auto_merged": 0, "merged_this_week": 0}', 'the page header counts four open pairs, none merged, none merged automatically');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.duplicate_summary())::text$$), '{"open_pairs": 4, "merged_this_week": 0}', 'the page header counts four open pairs and none merged');
 select is(
   pg_get_function_result('api.list_duplicate_pairs(integer)'::regprocedure) !~* '(_enc|_bidx|phone_masked|email_masked)',
   true, 'a pair carries names and references, no contact value, mask or index'
@@ -160,7 +160,7 @@ select is(pg_temp.refs('44444444-4444-4444-8444-000000000001', 'aal2'), 'NA-27-D
 select is(pg_temp.refs('44444444-4444-4444-8444-000000000006', 'aal2'), 'none', 'and its former owner no longer has it');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select jsonb_array_length(api.export_leads_masked() -> 'rows')::text$$), '4', 'nor does the export');
 select is(pg_temp.pairs('44444444-4444-4444-8444-000000000001'), '01-03:phone', 'nor is it in any pair');
-select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.duplicate_summary())::text$$), '{"open_pairs": 1, "auto_merged": 0, "merged_this_week": 1}', 'the page header says one open pair and one merge this week');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.duplicate_summary())::text$$), '{"open_pairs": 1, "merged_this_week": 1}', 'the page header says one open pair and one merge this week');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000002', '77777777-7777-4777-8777-000000000001', '{}'::jsonb))->>'code'$$), 'already_merged', 'a lead that was merged cannot be merged again, nor take a lead');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.change_stage(array['77777777-7777-4777-8777-000000000002']::uuid[], 'contacted', 'comparing'))->>'code'$$), 'no_access', 'nor have its stage changed');
 
@@ -177,6 +177,25 @@ select is(pg_temp.raw('44444444-4444-4444-8444-000000000005', 'aal2', $$update a
 select is(pg_temp.raw('44444444-4444-4444-8444-000000000005', 'aal2', $$update app.leads set not_duplicates = array['77777777-7777-4777-8777-000000000005']::uuid[] where id = '77777777-7777-4777-8777-000000000001'$$), 'error:42501', 'nor edit what has been dismissed');
 select is(pg_temp.raw('44444444-4444-4444-8444-000000000004', 'aal2', $$update app.leads set duplicate_of = '77777777-7777-4777-8777-000000000005' where id = '77777777-7777-4777-8777-000000000004'$$), '1', 'a team leader can, on a lead of their team');
 select is(pg_temp.raw('44444444-4444-4444-8444-000000000004', 'aal2', $$update app.leads set merged_by = '44444444-4444-4444-8444-000000000004' where id = '77777777-7777-4777-8777-000000000003'$$), '0', 'but not on a lead of another team (they cannot see it)');
+
+-- ---- a lead that others were merged into is not merged away ---------------------------------------------------------------------
+-- Lead 2 was merged into lead 1 above (counsellor 05's). Say the director now picks lead 1 as the duplicate of lead 3, the other team's
+-- (counsellor 10's). What was written under lead 2 reaches its survivor by one hop, and a second hop would leave the call, the note and
+-- the follow-up with lead 1's team after the person moved to lead 3's. So the merge is refused; the other way round is allowed.
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000003', '77777777-7777-4777-8777-000000000001', '{}'::jsonb))->>'code'$$), 'has_merged', 'lead 1, which has lead 2 merged into it, cannot be merged into lead 3');
+select is((select count(*) from app.leads where duplicate_of is not null), 1::bigint, 'nothing moved: only lead 2 is merged');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select count(*) from api.lead_timeline('77777777-7777-4777-8777-000000000001') where subject_id = '77777777-7777-4777-8777-000000000002'$$), '2', 'lead 1''s owner still has the call and the note written under lead 2');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000010', 'aal2', $$select count(*) from api.lead_timeline('77777777-7777-4777-8777-000000000003') where subject_id = '77777777-7777-4777-8777-000000000002'$$), '0', 'and lead 3''s owner has not got them');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select a_has_merged::text || ',' || b_has_merged::text from api.list_duplicate_pairs(100) where a_ref = 'NA-27-DD0001' and b_ref = 'NA-27-DD0003'$$), 'true,false', 'the pair says lead 1 has had others merged into it, so the page can offer the one merge that works');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000001', '77777777-7777-4777-8777-000000000003', '{}'::jsonb))->>'merged'$$), 'true', 'lead 3, which has nothing merged into it, can be merged into lead 1');
+select is((select count(*) from app.leads c join app.leads p on p.id = c.duplicate_of where p.duplicate_of is not null), 0::bigint, 'no lead is two hops from its survivor');
+
+-- A lead that holds one the caller cannot see is still refused: the team A leader may merge leads 4 and 5, but lead 5 took in lead 6 of team B.
+insert into app.leads (id, tenant_id, enquiry_ref, first_name, last_name, phone_masked, phone_bidx, owner_id, team_id, stage, dob_declared) values
+  ('77777777-7777-4777-8777-000000000006', '11111111-1111-4111-8111-000000000001', 'NA-27-DD0006', 'Hari', 'Das', '95xxxxxx66', 'ph-6', '44444444-4444-4444-8444-000000000010', '22222222-2222-4222-8222-000000000002', 'new', '2004-04-04');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000005', '77777777-7777-4777-8777-000000000006', '{}'::jsonb))->>'merged'$$), 'true', 'the director merges lead 6 of team B into lead 5 of team A');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select count(*) from api.search_leads('{"q":"hari"}'::jsonb, 5, 0)$$), '0', 'the team A leader cannot see lead 6');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000004', '77777777-7777-4777-8777-000000000005', '{}'::jsonb))->>'code'$$), 'has_merged', 'and still cannot merge lead 5 away, though both leads are their own');
 
 select * from finish();
 rollback;

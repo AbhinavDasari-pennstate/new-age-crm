@@ -3,7 +3,7 @@
 -- ciphertext only, for the application to open with the lead's id, and every read writes one privileged_read row. A refusal is
 -- returned with a code and written to audit_log. The administrator, the DPO and a leader hold no such right and use api.reveal.
 begin;
-select plan(34);
+select plan(38);
 
 -- Call a statement that returns one value as an authenticated user. Nothing is undone: a later check may read what an earlier one wrote.
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
@@ -163,6 +163,14 @@ select is(
   (select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('read_contact', 'store_contact', 'set_lead_stage', 'assign_unassigned') and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('service_role', p.oid, 'execute'))),
   0::bigint, 'no client role can execute the app functions behind them'
 );
+
+-- ---- a lead that was merged into another: its contact follows the survivor -----------------------------------------------------
+-- Lead 2 (counsellor 06's) is merged into lead 1 (counsellor 05's). The person is 05's now; 06 no longer has them, so 06 may not read
+-- the full contact of the lead they used to own, by its address or any other way. 05 may: the person is theirs.
+select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000001', '77777777-7777-4777-8777-000000000002', '{}'::jsonb))->>'merged'$$), 'true', 'the team leader merges lead 2 into lead 1');
+select is(pg_temp.contact('44444444-4444-4444-8444-000000000006', 'aal2', 'phone', '77777777-7777-4777-8777-000000000002'), 'false:no_access:', 'the former owner cannot read the contact of the lead they used to own');
+select is(pg_temp.contact('44444444-4444-4444-8444-000000000005', 'aal2', 'phone', '77777777-7777-4777-8777-000000000002'), 'true:ok:a2a2a2a2a2a2a2a2', 'the survivor''s owner can');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000006', 'aal2', $$select (api.get_lead('77777777-7777-4777-8777-000000000002'))->>'can_see_contact'$$), 'false', 'and the record of the merged lead does not offer the former owner the contact');
 
 select * from finish();
 rollback;

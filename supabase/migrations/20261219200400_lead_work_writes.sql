@@ -161,7 +161,9 @@ begin
     return query select false, 'mfa_required'::text, null::bytea;
     return;
   end if;
-  v_scope := app.lead_scope(p_lead);
+  -- A lead that was merged into another is read as its survivor is: the person is the survivor's owner's now, and the former owner,
+  -- who no longer has them, may not read the contact by the old lead's address. For any other lead this is the lead's own scope.
+  v_scope := app.history_scope(p_lead);
   -- Out of scope and nonexistent get the same answer. The grant may be limited (a tele-caller's is, to the phone number).
   if not app.can('pii.contact.full', v_scope, true) then
     perform app.audit_denied('contact_read', 'no_access', 'lead_contact', p_lead::text, array[v_col]);
@@ -244,7 +246,7 @@ begin
       update app.leads l
       set owner_id = v_members[1 + ((r.next_index + c.rn - 1) % v_n)::integer], team_id = r.team_id, updated_at = now()
       from c
-      where l.id = c.id
+      where l.id = c.id and l.owner_id is null
       returning l.id, l.tenant_id, l.owner_id
     ), i as (
       insert into app.interactions (tenant_id, lead_id, kind, detail, actor_kind)
@@ -649,7 +651,7 @@ create function api.list_duplicate_pairs(p_limit integer default 100)
 returns table (
   a_id uuid, a_name text, a_ref text, a_stage text, a_created_at timestamptz, a_owner_name text,
   b_id uuid, b_name text, b_ref text, b_stage text, b_created_at timestamptz, b_owner_name text,
-  reasons text[]
+  reasons text[], a_has_merged boolean, b_has_merged boolean
 )
 language sql
 stable
@@ -658,7 +660,8 @@ set search_path = ''
 as $$
   select a.id, btrim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), a.enquiry_ref, a.stage, a.created_at, app.staff_display_name(a.owner_id),
          b.id, btrim(coalesce(b.first_name, '') || ' ' || coalesce(b.last_name, '')), b.enquiry_ref, b.stage, b.created_at, app.staff_display_name(b.owner_id),
-         array_remove(array[case when a.phone_bidx = b.phone_bidx then 'phone' end, case when a.email_bidx = b.email_bidx then 'email' end], null)
+         array_remove(array[case when a.phone_bidx = b.phone_bidx then 'phone' end, case when a.email_bidx = b.email_bidx then 'email' end], null),
+         cardinality(app.merged_ids(a.id)) > 0, cardinality(app.merged_ids(b.id)) > 0
   from app.leads a
   join app.leads b on b.tenant_id = a.tenant_id and a.id < b.id
     and ((a.phone_bidx is not null and a.phone_bidx = b.phone_bidx) or (a.email_bidx is not null and a.email_bidx = b.email_bidx))
@@ -671,7 +674,7 @@ as $$
   limit least(greatest(coalesce(p_limit, 100), 0), 500)
 $$;
 
--- Open pairs and merges this week. Auto-merge (same phone and same name) is not switched on in R1, so that figure is zero.
+-- Open pairs and merges this week. Nothing merges by itself in R1, so there is no figure for it.
 create function api.duplicate_summary()
 returns jsonb
 language sql
@@ -681,8 +684,7 @@ set search_path = ''
 as $$
   select jsonb_build_object(
     'open_pairs', (select count(*) from api.list_duplicate_pairs(500)),
-    'merged_this_week', (select count(*) from app.leads l where l.duplicate_of is not null and l.merged_at >= date_trunc('week', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'),
-    'auto_merged', 0
+    'merged_this_week', (select count(*) from app.leads l where l.duplicate_of is not null and l.merged_at >= date_trunc('week', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')
   )
 $$;
 
@@ -722,6 +724,12 @@ begin
   end if;
   if a.duplicate_of is not null or b.duplicate_of is not null or a.deleted_at is not null or b.deleted_at is not null then
     return jsonb_build_object('merged', false, 'code', 'already_merged');
+  end if;
+  -- A lead that others were merged into stays as it is. What was written under them reaches a survivor by one hop, and a second hop
+  -- would leave it with the first survivor's team after the person moved to another. (The migration role counts them: the caller may
+  -- not see all of them.) Merge the other way round, or leave them be.
+  if cardinality(app.merged_ids(b.id)) > 0 then
+    return jsonb_build_object('merged', false, 'code', 'has_merged');
   end if;
   if not (app.can('lead.merge', app.lead_row_scope(a.id, a.owner_id, a.team_id, a.stage, a.interested_programme_ids))
           and app.can('lead.merge', app.lead_row_scope(b.id, b.owner_id, b.team_id, b.stage, b.interested_programme_ids))

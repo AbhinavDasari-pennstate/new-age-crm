@@ -109,6 +109,7 @@ set search_path = ''
 as $$
 declare
   v_order text := case p_sort
+    when 'oldest' then 'l.created_at asc, l.id'
     when 'quiet' then 'coalesce(l.last_activity_at, l.created_at) asc, l.id'
     when 'name' then 'lower(l.first_name) asc nulls last, lower(l.last_name) asc nulls last, l.id'
     else 'l.created_at desc, l.id' end;
@@ -205,7 +206,7 @@ begin
     'can_edit', app.can('lead.edit', v_scope) and app.mfa_ok() is true,
     'can_assign', app.can('lead.assign', v_scope) and app.mfa_ok() is true,
     'can_merge', app.can('lead.merge', v_scope) and app.mfa_ok() is true,
-    'can_see_contact', app.can('pii.contact.full', v_scope, true) and app.mfa_ok() is true,
+    'can_see_contact', app.can('pii.contact.full', app.history_scope(l.id), true) and app.mfa_ok() is true,
     'can_reveal', app.can_wide('pii.reveal_with_reason') and app.mfa_ok() is true
   );
 end
