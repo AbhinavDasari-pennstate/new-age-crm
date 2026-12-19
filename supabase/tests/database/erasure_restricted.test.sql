@@ -258,7 +258,8 @@ insert into classified (fn, how) values
   ('list_retention_policies', 'privacy'), ('set_retention_period', 'privacy'), ('svc_seed_retention_policies', 'privacy'),
   ('my_privacy_profiles', 'privacy'), ('create_privacy_request', 'privacy'), ('list_privacy_requests', 'privacy'), ('respond_privacy_request', 'privacy'),
   ('apply_correction', 'privacy'), ('privacy_export', 'privacy'), ('svc_privacy_contact', 'privacy'), ('svc_privacy_identify', 'privacy'),
-  ('svc_create_privacy_request', 'privacy'),
+  ('svc_create_privacy_request', 'privacy'), ('svc_purge_run', 'privacy'), ('svc_pending_privacy_notices', 'privacy'),
+  ('svc_privacy_notice_done', 'privacy'), ('privacy_kpis', 'privacy'), ('svc_withdraw_by_link', 'privacy'),
   -- Functions about staff, setup, sign-in, the audit log, public pages and the service jobs: they read no profile.
   ('audit_ship_batch', 'no profile'), ('audit_ship_commit', 'no profile'), ('claim_staff_access', 'no profile'), ('decide_membership_grant', 'no profile'),
   ('delete_assignment_rule', 'no profile'), ('delete_saved_view', 'no profile'), ('grant_membership', 'no profile'), ('invite_staff', 'no profile'),
