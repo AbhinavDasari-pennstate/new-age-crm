@@ -92,7 +92,7 @@ export function defaultNotices(college: CollegeNames): { en: NoticeBody; hi: Not
         title: `How ${college.en} uses your child's details`,
         intro: `You are asking ${college.en} to contact you about your child's admission. A child's details are taken only with the consent of a parent or legal guardian whose identity has been checked. Nothing is ticked for you.`,
         withdrawal:
-          "You can withdraw any consent at any time from your account page, as easily as you gave it. When your child turns 18 they decide for themselves: you will be told, and your consent is replaced by theirs. Withdrawing does not undo what we did before. The details of our Data Protection Officer are at the foot of every page.",
+          "You can withdraw any consent at any time from your account page, as easily as you gave it. When your child turns 18 they decide for themselves: your account page will show it, and your consent is replaced by theirs. Withdrawing does not undo what we did before. The details of our Data Protection Officer are at the foot of every page.",
         fields: [
           { key: "parent_name", label: "Your name and date of birth, to confirm that you are an adult" },
           { key: "contact", label: "The phone number or email address you verify with a code" },
@@ -136,7 +136,7 @@ export function defaultNotices(college: CollegeNames): { en: NoticeBody; hi: Not
         title: `${college.hi} आपके बच्चे की जानकारी का उपयोग कैसे करता है`,
         intro: `आप ${college.hi} से अपने बच्चे के प्रवेश के बारे में संपर्क करने का अनुरोध कर रहे हैं। बच्चे की जानकारी केवल ऐसे माता-पिता या कानूनी अभिभावक की सहमति से ली जाती है जिनकी पहचान जाँची जा चुकी हो। कोई भी विकल्प आपके लिए पहले से चुना हुआ नहीं है।`,
         withdrawal:
-          "आप अपनी कोई भी सहमति कभी भी अपने खाते के पेज से उतनी ही आसानी से वापस ले सकते हैं जितनी आसानी से दी थी। जब आपका बच्चा 18 वर्ष का हो जाएगा तो निर्णय वह स्वयं लेगा: आपको बताया जाएगा और आपकी सहमति की जगह उसकी सहमति ले लेगी। वापस लेने से पहले किया गया काम नहीं बदलता। हमारे डेटा संरक्षण अधिकारी का संपर्क हर पेज के नीचे दिया है।",
+          "आप अपनी कोई भी सहमति कभी भी अपने खाते के पेज से उतनी ही आसानी से वापस ले सकते हैं जितनी आसानी से दी थी। जब आपका बच्चा 18 वर्ष का हो जाएगा तो निर्णय वह स्वयं लेगा: आपके खाते का पेज यह दिखाएगा और आपकी सहमति की जगह उसकी सहमति ले लेगी। वापस लेने से पहले किया गया काम नहीं बदलता। हमारे डेटा संरक्षण अधिकारी का संपर्क हर पेज के नीचे दिया है।",
         fields: [
           { key: "parent_name", label: "आपका नाम और जन्मतिथि, यह पुष्टि करने के लिए कि आप वयस्क हैं" },
           { key: "contact", label: "वह फ़ोन नंबर या ईमेल पता जिसे आप कोड से सत्यापित करते हैं" },
