@@ -38,5 +38,7 @@ export const appEnv: Record<string, string> = {
   DPO_NAME: "Dr Meera Rao",
   DPO_EMAIL: "dpo@newage.test",
   DPO_PHONE: "+91 98765 00000",
+  ADMISSIONS_PHONE: "+91 98765 11111",
+  ADMISSIONS_EMAIL: "admissions@newage.test",
   PROSPECTUS_DIR: path.join(__dirname, "prospectus"),
 };

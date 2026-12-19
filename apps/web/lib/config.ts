@@ -76,6 +76,16 @@ export function dpoContact(env: Env = process.env): Dpo | null {
   return { name, email: email || undefined, phone: phone || undefined };
 }
 
+// Where a parent is sent while parent-led enquiries are closed: the admissions office, by phone or email. Either is enough;
+// with neither set the page says to ask the office and gives no number. Unlike the DPO this is never required.
+export type Admissions = { phone: string | undefined; email: string | undefined };
+
+export function admissionsContact(env: Env = process.env): Admissions | null {
+  const phone = env.ADMISSIONS_PHONE?.trim();
+  const email = env.ADMISSIONS_EMAIL?.trim();
+  return phone || email ? { phone: phone || undefined, email: email || undefined } : null;
+}
+
 export type EnquiryConfig = OtpConfig & { appEnv: AppEnv; collegeSlug: string; blindIndexWrapped: string | undefined; dpo: Dpo };
 
 const APP_ENVS: readonly string[] = ["dev", "test", "staging", "production"];
