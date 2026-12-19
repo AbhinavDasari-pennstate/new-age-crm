@@ -35,9 +35,9 @@ const audit = parse(auditText, { logLevel: "silent" }) as Record<string, any>; /
 const auditActions: string[] = audit.Resources.AuditRole.Properties.Policies.flatMap((p: any) => p.PolicyDocument.Statement.flatMap((s: any) => [s.Action].flat())); // eslint-disable-line @typescript-eslint/no-explicit-any
 
 // The IAM action behind each `aws <service> <operation>` call. The CLI name is the operation in kebab case;
-// the IAM prefix differs for s3api and the S3 lifecycle action drops "Bucket".
+// the IAM prefix differs for s3api and the S3 lifecycle action drops "Bucket" and listing buckets is ListAllMyBuckets.
 const SERVICE_PREFIX: Record<string, string> = { iam: "iam", cloudtrail: "cloudtrail", logs: "logs", s3api: "s3" };
-const ACTION_NAME_OVERRIDE: Record<string, string> = { GetBucketLifecycleConfiguration: "GetLifecycleConfiguration" };
+const ACTION_NAME_OVERRIDE: Record<string, string> = { GetBucketLifecycleConfiguration: "GetLifecycleConfiguration", ListBuckets: "ListAllMyBuckets" };
 function actionsCalledBy(source: string): string[] {
   const calls = [...source.matchAll(/aws\(\["([a-z0-9]+)", "([a-z-]+)"/g)];
   const actions = calls.map(([, service, op]) => {

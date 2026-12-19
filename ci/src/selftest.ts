@@ -201,6 +201,13 @@ export const cases: Case[] = [
   },
   {
     job: "infra",
+    name: "log archive that expires before 365 days or never",
+    fixture: "ci/fixtures/bad/infra-log-archive-expiry",
+    expect: /\[log-archive-lifecycle\]/,
+    run: () => infraLint("infra-log-archive-expiry"),
+  },
+  {
+    job: "infra",
     name: "wildcard action and administrator role outside break-glass",
     fixture: "ci/fixtures/bad/infra-wildcard-admin",
     expect: /\[wildcard-action\]/,

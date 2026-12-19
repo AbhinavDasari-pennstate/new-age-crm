@@ -14,7 +14,7 @@ Not yet run: there is no AWS account. Steps 1 to 4 below are one-time setup.
 
 Secret shapes:
 
-- `APP_SECRETS_JSON`: `{"<college id>": {"SUPABASE_URL": "...", "SUPABASE_ANON_KEY": "...", "SUPABASE_SERVICE_ROLE_KEY": "...", "DATABASE_URL": "..."}}`
+- `APP_SECRETS_JSON`: `{"<college id>": {"SUPABASE_URL": "...", "SUPABASE_ANON_KEY": "...", "SUPABASE_SERVICE_ROLE_KEY": "...", "DATABASE_URL": "...", "LOG_DRAIN_TOKEN": "<32 or more random characters>"}}`; `LOG_DRAIN_TOKEN` is the bearer token the Supabase log drain sends (`infra/runbooks/observability.md`)
 - `ORIGIN_VERIFY_SECRETS`: `{"<college id>": "<32 or more random characters>"}`
 
 ## Each production deploy

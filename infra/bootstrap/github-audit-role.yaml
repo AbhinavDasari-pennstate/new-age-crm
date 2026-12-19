@@ -55,6 +55,7 @@ Resources:
                   - cloudtrail:DescribeTrails
                   - cloudtrail:GetTrailStatus
                   - s3:GetLifecycleConfiguration
+                  - s3:ListAllMyBuckets
                   - logs:DescribeLogGroups
                 Resource: "*"
 

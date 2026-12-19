@@ -24,10 +24,10 @@ const policyOf = (t: Template, rolePrefix: string): Json[] => {
 const asArray = (v: unknown) => (Array.isArray(v) ? v : [v]);
 
 describe("storage", () => {
-  it("encrypts both buckets with the college key and blocks all public access", () => {
+  it("encrypts all three buckets (documents, audit, log archive) with the college key and blocks all public access", () => {
     for (const t of [prod, staging]) {
       const buckets = Object.values(t.findResources("AWS::S3::Bucket")) as Json[];
-      expect(buckets).toHaveLength(2);
+      expect(buckets).toHaveLength(3);
       for (const b of buckets) {
         expect(b.Properties.BucketEncryption.ServerSideEncryptionConfiguration[0].ServerSideEncryptionByDefault.SSEAlgorithm).toBe("aws:kms");
         expect(b.Properties.PublicAccessBlockConfiguration).toEqual({ BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true });
@@ -42,9 +42,9 @@ describe("storage", () => {
     prod.hasResourceProperties("AWS::KMS::Alias", { AliasName: "alias/newage-fake-one-production" });
   });
 
-  it("refuses plain HTTP on both buckets", () => {
+  it("refuses plain HTTP on all three buckets", () => {
     const policies = Object.values(prod.findResources("AWS::S3::BucketPolicy")) as Json[];
-    expect(policies).toHaveLength(2);
+    expect(policies).toHaveLength(3);
     for (const p of policies) expect(JSON.stringify(p)).toContain('"aws:SecureTransport":"false"');
   });
 
@@ -118,9 +118,9 @@ describe("access", () => {
 });
 
 describe("service and edge", () => {
-  it("keeps web and worker logs for 365 days", () => {
+  it("keeps web, worker and log delivery logs for 365 days", () => {
     const groups = Object.values(prod.findResources("AWS::Logs::LogGroup")) as Json[];
-    expect(groups).toHaveLength(2);
+    expect(groups).toHaveLength(3);
     for (const g of groups) expect(g.Properties.RetentionInDays).toBe(365);
   });
 
