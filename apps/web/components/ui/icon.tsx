@@ -11,6 +11,7 @@ const paths = {
   ask: "M4 5h16v11H10l-5 4v-4H4zM9 9h6M9 12h4",
   chevron: "M9 6l6 6-6 6",
   doc: "M7 3h7l4 4v14H7zM14 3v4h4",
+  template: "M4 4h16v7H4zM4 15h16M4 19h10",
   user: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21a8 8 0 0 1 16 0",
   home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
   rupee: "M7 5h10M7 9h10M8 5c6 0 6 8 0 8H7l7 7",

@@ -62,7 +62,7 @@ const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: CopyKe
   follow_ups: { href: "/staff/follow-ups", icon: "flag", label: "navFollowUps" },
   duplicates: { href: "/staff/duplicates", icon: "doc", label: "navDuplicates" },
   stages_rules: { href: "/staff/setup/stages", icon: "matrix", label: "navStages" },
-  templates: { href: "/staff/setup/templates", icon: "doc", label: "navTemplates" },
+  templates: { href: "/staff/setup/templates", icon: "template", label: "navTemplates" },
   users_roles: { href: "/staff/users", icon: "user", label: "navUsers", short: "navUsersShort" },
 };
 
