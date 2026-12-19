@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { APP } from "./support/env";
 import { backendState, expectAccessible, resetBackend, signInAndEnrol } from "./support/helpers";
 
@@ -6,8 +6,18 @@ test.beforeEach(resetBackend);
 
 const yearsAgo = (n: number): string => new Date(Date.now() - n * 365.25 * 86_400_000).toISOString().slice(0, 10);
 
-// R1-M8 acceptance: a minor's date of birth stores nothing and shows the parent-start link.
-test("a date of birth under 18 stores nothing and shows the link for the parent", async ({ page }) => {
+// The date of birth goes into the same Day, Month and Year boxes as the public enquiry. It is read in the browser: nothing is posted.
+async function enterDob(page: Page, iso: string, words = { day: "Day", month: "Month", year: "Year", next: "Continue" }): Promise<void> {
+  const [y, m, d] = iso.split("-") as [string, string, string];
+  await page.getByLabel(words.day, { exact: true }).fill(String(Number(d)));
+  await page.getByLabel(words.month, { exact: true }).fill(String(Number(m)));
+  await page.getByLabel(words.year, { exact: true }).fill(y);
+  await page.getByRole("button", { name: words.next }).click();
+}
+
+// R1-M8 acceptance: a minor's date of birth stores nothing and gives the link the parent opens (R1-M6's /parent/start).
+test("a date of birth under 18 stores nothing and gives the link for the parent, to send by WhatsApp, SMS or copy", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await signInAndEnrol(page, "ravi@college.test");
   const before = await backendState();
 
@@ -15,13 +25,29 @@ test("a date of birth under 18 stores nothing and shows the link for the parent"
   await expect(page.getByText("We ask this first.")).toBeVisible();
   await expect(page.getByLabel("First name")).toHaveCount(0); // no form until the date is given
   await expectAccessible(page);
-  await page.getByLabel("Date of birth").fill(yearsAgo(16));
-  await page.getByRole("button", { name: "Continue" }).click();
+  const posts: string[] = [];
+  page.on("request", (r) => { if (r.method() !== "GET") posts.push(r.url()); });
+  await enterDob(page, yearsAgo(16));
 
-  await expect(page.getByRole("heading", { name: "Under 18: nothing was stored", level: 1 })).toBeVisible();
-  await expect(page.getByTestId("parent-link")).toContainText("/start/parent?src=staff");
+  await expect(page.getByRole("heading", { name: "Under 18: nothing was stored", level: 2 })).toBeVisible();
+  const link = page.getByLabel("Link for the parent");
+  await expect(link).toHaveValue(/\/parent\/start\?r=[0-9a-f]{16}$/);
   await expect(page.getByLabel("First name")).toHaveCount(0);
+  expect(page.url()).not.toContain("dob");
+  expect(posts, "the date of birth is never sent anywhere").toEqual([]);
   await expectAccessible(page);
+
+  const href = await link.inputValue();
+  await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", `https://wa.me/?text=${encodeURIComponent(`Please open this link to start an admission enquiry for your child: ${href}`)}`);
+  await expect(page.getByRole("link", { name: "SMS" })).toHaveAttribute("href", /^sms:\?body=/);
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page.getByText("Link copied.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(href);
+
+  // The link opens: it is R1-M6's page, not a dead address.
+  const res = await page.goto(href);
+  expect(res?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Parent-led enquiries are not open yet" })).toBeVisible();
 
   // Not a lead, not a timeline line, not an audit row.
   const after = await backendState();
@@ -30,16 +56,28 @@ test("a date of birth under 18 stores nothing and shows the link for the parent"
   expect(after.audit).toHaveLength(before.audit.length);
 
   // A hand-made post that carries a minor's details is turned away the same way, and stores nothing either.
-  const res = await page.request.post("/staff/leads/action", { form: { intent: "create", dob: yearsAgo(15), first_name: "Kid", phone: "9876543210", source: "walk-in" }, maxRedirects: 0, headers: { origin: APP } });
-  expect(res.headers().location).toContain("/staff/leads/new?minor=1");
+  const forged = await page.request.post("/staff/leads/action", { form: { intent: "create", dob: yearsAgo(15), first_name: "Kid", phone: "9876543210", source: "walk-in" }, maxRedirects: 0, headers: { origin: APP } });
+  expect(forged.headers().location).toContain("/staff/leads/new?error=minor");
+  expect(forged.headers()["set-cookie"] ?? "").not.toContain("na_lead_dob");
   const last = await backendState();
   expect(last.leads).toHaveLength(before.leads.length);
   expect(last.audit).toHaveLength(before.audit.length);
 });
 
+test("in Hindi the date boxes, the message to the parent and the buttons are Hindi", async ({ page }) => {
+  await signInAndEnrol(page, "ravi@college.test");
+  await page.goto("/staff/leads/new?lang=hi");
+  await expect(page.getByLabel("दिन", { exact: true })).toBeVisible();
+  await enterDob(page, yearsAgo(16), { day: "दिन", month: "महीना", year: "साल", next: "आगे बढ़ें" });
+  await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /text=.*%E0%A4%95%E0%A5%83%E0%A4%AA%E0%A4%AF%E0%A4%BE/);
+  await expect(page.getByLabel("अभिभावक के लिए लिंक")).toHaveValue(/lang=hi/);
+});
+
 test("an adult lead is saved with the phone encrypted, and the counsellor can reveal it with one audit row", async ({ page }) => {
   await signInAndEnrol(page, "ravi@college.test");
-  await page.goto(`/staff/leads/new?dob=${yearsAgo(20)}`);
+  await page.goto("/staff/leads/new");
+  await enterDob(page, yearsAgo(20));
+  await expect(page.getByLabel("First name")).toBeVisible();
   await expectAccessible(page);
   await page.getByLabel("First name").fill("Farah");
   await page.getByLabel("Last name").fill("Khan");
@@ -54,7 +92,25 @@ test("an adult lead is saved with the phone encrypted, and the counsellor can re
   expect(JSON.stringify(state.leads)).not.toContain("9876543210");
   expect(JSON.stringify(state.leads)).not.toContain("farah.khan@example.com");
 
-  await page.getByRole("button", { name: "Reveal phone" }).click();
-  await expect(page.getByTestId("revealed")).toHaveText("+919876543210");
+  // No reason field until a reveal is pressed, and none at all for a counsellor on their own lead.
+  await expect(page.getByLabel("Reason for revealing")).toHaveCount(0);
+  await page.getByRole("button", { name: "Reveal and call" }).click();
+  await expect(page.getByTestId("revealed")).toContainText("+919876543210");
+  await expect(page.getByTestId("revealed")).toHaveAttribute("href", "tel:+919876543210");
+  await expect(page.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", "https://wa.me/919876543210");
   expect((await backendState()).audit.filter((a) => a.action === "privileged_read")).toEqual([expect.objectContaining({ table: "lead_contact", detail: { kind: "contact_read", field: "phone" } })]);
+});
+
+test("a save that is refused comes back to the form with the date of birth kept, and none in the address", async ({ page }) => {
+  await signInAndEnrol(page, "ravi@college.test");
+  await page.goto("/staff/leads/new");
+  await enterDob(page, yearsAgo(22));
+  await page.getByLabel("First name").fill("Farah");
+  await page.getByRole("button", { name: "Save lead" }).click(); // no phone and no email
+
+  await expect(page).toHaveURL(/\/staff\/leads\/new\?error=contact_required$/);
+  await expect(page.getByRole("status")).toContainText("phone number or an email");
+  await expect(page.getByLabel("First name")).toBeVisible(); // the form is open again: the date is remembered
+  await expectAccessible(page);
+  expect((await backendState()).leads.some((l) => l.first_name === "Farah")).toBe(false);
 });

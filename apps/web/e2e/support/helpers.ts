@@ -25,6 +25,9 @@ export const backendState = async (): Promise<BackendState> =>
 export const clearStages = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/clear-stages`);
 };
+export const addThirdDuplicate = async (): Promise<void> => {
+  await fetch(`${FAKE}/__test/third-duplicate`);
+};
 export const seedAuthenticator = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/seed-factor`);
 };
@@ -51,7 +54,8 @@ export async function expectAccessible(page: Page): Promise<void> {
   // Nothing may spill out of its box: a narrow margin column with a long word in it breaks mid-word and the rest lands on the page colour.
   const clipped = await page.evaluate(() =>
     [...document.querySelectorAll("body *")]
-      .filter((el) => !["INPUT", "SELECT", "TEXTAREA", "svg"].includes(el.tagName) && el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1 && (el.textContent ?? "").trim() !== "")
+      // A row that is meant to scroll sideways (the quick tabs on a phone) is not a spill.
+      .filter((el) => !["INPUT", "SELECT", "TEXTAREA", "svg"].includes(el.tagName) && !["auto", "scroll"].includes(getComputedStyle(el).overflowX) && el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1 && (el.textContent ?? "").trim() !== "")
       .map((el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}"`),
   );
   expect(clipped, "text spills out of its box").toEqual([]);

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { backendState, clearStages, expectAccessible, resetBackend, signInAndEnrol } from "./support/helpers";
+import { APP } from "./support/env";
+import { addThirdDuplicate, backendState, clearStages, expectAccessible, resetBackend, signInAndEnrol } from "./support/helpers";
 
 test.beforeEach(resetBackend);
 
@@ -74,6 +75,36 @@ test("an administrator merges a duplicate pair, and the merged lead leaves the l
   expect((await backendState()).audit.some((a) => a.table === "leads" && a.detail.duplicate_of !== undefined)).toBe(true);
 });
 
+// Review item 1: merging B into A and then A into C would hand C everything B's holders could see. A lead that others were merged into is kept, never merged away.
+test("a lead that others were merged into can only be the one kept, on the page and on a hand-made post", async ({ page }) => {
+  await addThirdDuplicate();
+  await signInAndEnrol(page);
+  await page.goto("/staff/duplicates");
+  await expect(page.getByRole("button", { name: "Keep this one" })).toHaveCount(6); // three pairs, both sides
+  const first = await page.getByRole("link", { name: "Neha Iyer" }).first().getAttribute("href");
+  expect(first).toContain("0003");
+  await page.getByRole("button", { name: "Keep this one" }).first().click(); // NA-26-000003 absorbs NA-26-000004
+  await expect(page.getByRole("status")).toContainText("The leads were merged.");
+
+  await page.goto("/staff/duplicates");
+  // One pair is left: 3 (which holds 4) and 8. Only 3 can be kept: 8 may not be kept by merging 3 away.
+  await expect(page.getByRole("button", { name: "Keep this one" })).toHaveCount(1);
+  await expect(page.getByText("Others were merged into this one")).toHaveCount(1);
+  await expectAccessible(page);
+
+  const { leads } = await backendState();
+  const three = String(leads.find((l) => l.enquiry_ref === "NA-26-000003")?.id);
+  const eight = String(leads.find((l) => l.enquiry_ref === "NA-26-000008")?.id);
+  const forged = await page.request.post("/staff/duplicates/action", { form: { intent: "merge", keep: eight, other: three }, maxRedirects: 0, headers: { origin: APP } });
+  expect(forged.headers().location).toContain("error=has_merged");
+  expect((await backendState()).leads.find((l) => l.id === three)?.duplicate_of).toBeNull();
+  await page.goto(String(forged.headers().location));
+  await expect(page.getByRole("status")).toContainText("Other leads were merged into that one");
+
+  await page.getByRole("button", { name: "Keep this one" }).click();
+  await expect(page.getByRole("status")).toContainText("The leads were merged.");
+});
+
 test("an administrator sets up the default stages and an assignment rule", async ({ page }) => {
   await clearStages();
   await signInAndEnrol(page);
@@ -101,7 +132,10 @@ test("the staff pages read in Hindi when the language is Hindi", async ({ page }
   await expect(page.getByText("No contact in 24 hours")).toHaveCount(0);
   await expectAccessible(page);
   await page.getByRole("link", { name: /Asha Rao/ }).click();
-  await expect(page.getByText("कॉल या नोट दर्ज करें")).toBeVisible();
-  await expect(page.getByText("Log a call or note")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "कॉल दर्ज करें" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log a call" })).toHaveCount(0);
+  await page.getByRole("button", { name: "कॉल दर्ज करें" }).click();
+  await expect(page.getByRole("region", { name: "कॉल दर्ज करें" })).toBeVisible();
+  await expect(page.getByLabel("क्या हुआ")).toBeVisible();
   await expectAccessible(page);
 });

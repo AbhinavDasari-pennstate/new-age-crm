@@ -22,7 +22,14 @@ test("a counsellor logs a call, schedules a follow-up and changes the stage with
   await expect(page.getByText("NA-26-000001").first()).toBeVisible();
   await expectAccessible(page);
 
+  // The record leads with the register and one row of actions under the name. No form is open until its button is pressed, and one opens at a time.
+  await expect(page.getByLabel("What happened")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Register" })).toBeVisible();
+  await expect(page.getByLabel("Reason for revealing")).toHaveCount(0);
+
   // 1. Log a call. The note is sealed before it leaves the server and opened again for the register.
+  await page.getByRole("button", { name: "Log a call" }).click();
+  await expect(page.getByRole("button", { name: "Log a call" })).toHaveAttribute("aria-expanded", "true");
   await page.getByLabel("What happened").selectOption("call");
   await page.getByLabel("Outcome").selectOption("connected");
   await page.getByLabel("Minutes").fill("4");
@@ -37,25 +44,29 @@ test("a counsellor logs a call, schedules a follow-up and changes the stage with
   expect(JSON.stringify(afterCall.timeline)).not.toContain("evening batch");
   expect(afterCall.audit).toContainEqual({ action: "insert", table: "interactions", row_id: callLine?.id, detail: { kind: "call" } });
 
-  // 2. Schedule a follow-up (the time is filled in with tomorrow, same time).
+  // 2. Schedule a follow-up (the time is filled in with tomorrow, same time). Opening it closes the call form.
+  await page.getByRole("button", { name: "Schedule follow-up" }).click();
+  await expect(page.getByLabel("What happened")).toHaveCount(0);
   await page.getByLabel("What to do").fill("Send the fee sheet");
   await page.getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("The follow-up is scheduled.");
   await expect(page.getByText("Follow-up scheduled")).toBeVisible();
-  await expect(page.getByText("Send the fee sheet").first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Follow-up" }).getByText("Send the fee sheet")).toBeVisible();
   const afterFollow = await backendState();
   expect(afterFollow.tasks).toHaveLength(1);
   expect(afterFollow.audit.some((a) => a.table === "tasks" && a.action === "insert")).toBe(true);
 
   // 3. Change the stage. A stage with reasons will not move without one.
-  await page.locator("summary").filter({ hasText: "Change stage" }).click();
-  await page.getByLabel("Move to stage").selectOption({ label: "Lost" });
+  await expect(page.getByRole("list", { name: "Stages" }).getByRole("listitem").first()).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "New" }).first()).toHaveAttribute("aria-current", "step");
   await page.getByRole("button", { name: "Change stage" }).click();
+  await page.getByLabel("Move to stage").selectOption({ label: "Lost" });
+  await page.getByRole("button", { name: "Save stage" }).click();
   await expect(page.getByRole("status")).toContainText("Choose a reason for this stage.");
-  await page.locator("summary").filter({ hasText: "Change stage" }).click();
+  await page.getByRole("button", { name: "Change stage" }).click();
   await page.getByLabel("Move to stage").selectOption({ label: "Lost" });
   await page.locator('select[name="sub_reason"]').selectOption({ label: "Fees too high" });
-  await page.getByRole("button", { name: "Change stage" }).click();
+  await page.getByRole("button", { name: "Save stage" }).click();
   await expect(page.getByRole("status")).toContainText("The stage was changed.");
   await expect(page.getByText("Moved to Lost, Fees too high (from New)")).toBeVisible();
   const afterStage = await backendState();
@@ -81,4 +92,31 @@ test("a counsellor cannot open another counsellor's lead", async ({ page }) => {
   await page.goto(`/staff/leads/${String(theirs?.id)}`);
   await expect(page.getByText("This lead was not found, or it is not yours to see.")).toBeVisible();
   await expect(page.getByText("Imran")).toHaveCount(0);
+});
+
+// Review item 2: the details form used to send an empty programme list whenever its checkboxes were not shown, dropping every interest.
+test("saving the details keeps the programmes unless a box is changed", async ({ page }) => {
+  await signInAndEnrol(page, "ravi@college.test");
+  await page.goto("/staff/leads");
+  await page.getByRole("link", { name: /Asha Rao/ }).click();
+  const programmes = async () => String((await backendState()).leads.find((l) => l.first_name === "Asha")?.programme_ids);
+
+  await page.locator("summary").filter({ hasText: "Details" }).click();
+  await expect(page.getByLabel("BSc Physics")).toBeChecked();
+  await page.getByLabel("City").fill("Thrissur");
+  await page.getByRole("button", { name: "Save details" }).click();
+  await expect(page.getByRole("status")).toContainText("The details were saved.");
+  await expect.poll(async () => (await backendState()).leads.find((l) => l.first_name === "Asha")?.city).toBe("Thrissur");
+  expect(await programmes()).toBe("33333333-3333-4333-8333-000000000001");
+
+  await page.locator("summary").filter({ hasText: "Details" }).click();
+  await page.getByLabel("MA English").check();
+  await page.getByRole("button", { name: "Save details" }).click();
+  await expect.poll(programmes).toBe("33333333-3333-4333-8333-000000000001,33333333-3333-4333-8333-000000000002");
+
+  await page.locator("summary").filter({ hasText: "Details" }).click();
+  await page.getByLabel("BSc Physics").uncheck();
+  await page.getByLabel("MA English").uncheck();
+  await page.getByRole("button", { name: "Save details" }).click();
+  await expect.poll(programmes).toBe(""); // taking every box off is a real change, and is kept
 });

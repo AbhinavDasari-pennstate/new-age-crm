@@ -177,14 +177,14 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       const pairs = [];
       for (const x of live) for (const y of live) {
         if (x.id < y.id && x.phone_bidx === y.phone_bidx && !x.not_duplicates.includes(y.id) && !y.not_duplicates.includes(x.id)) {
-          pairs.push({ a_id: x.id, a_name: leadName(x), a_ref: x.enquiry_ref, a_stage: x.stage, a_created_at: x.created_at, a_owner_name: nameOf(x.owner_id), b_id: y.id, b_name: leadName(y), b_ref: y.enquiry_ref, b_stage: y.stage, b_created_at: y.created_at, b_owner_name: nameOf(y.owner_id), reasons: ["phone"] });
+          pairs.push({ a_id: x.id, a_name: leadName(x), a_ref: x.enquiry_ref, a_stage: x.stage, a_created_at: x.created_at, a_owner_name: nameOf(x.owner_id), b_id: y.id, b_name: leadName(y), b_ref: y.enquiry_ref, b_stage: y.stage, b_created_at: y.created_at, b_owner_name: nameOf(y.owner_id), reasons: ["phone"], a_has_merged: st.leads.some((m) => m.duplicate_of === x.id), b_has_merged: st.leads.some((m) => m.duplicate_of === y.id) });
         }
       }
       return ok(pairs);
     }
     case "duplicate_summary": {
       const pairs = (leadRpc(st, "list_duplicate_pairs", {}, who)?.data ?? []) as unknown[];
-      return ok({ open_pairs: pairs.length, auto_merged: 0, merged_this_week: st.leads.filter((l) => l.merged_at).length });
+      return ok({ open_pairs: pairs.length, merged_this_week: st.leads.filter((l) => l.merged_at).length });
     }
     case "list_assignment_rules": {
       if (!has(who, "ADM", "DIR")) return ok([]);
@@ -311,6 +311,8 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       const keep = st.leads.find((l) => l.id === a.p_survivor);
       const dup = st.leads.find((l) => l.id === a.p_duplicate);
       if (!keep || !dup || keep === dup) return ok({ merged: false, code: "bad_selection" });
+      // As the database does: a lead that others were merged into is kept, not merged away (a chain would leak the scope of the first).
+      if (st.leads.some((l) => l.duplicate_of === dup.id)) return ok({ merged: false, code: "has_merged" });
       dup.duplicate_of = keep.id;
       dup.merged_at = new Date().toISOString();
       keep.programme_ids = [...new Set([...keep.programme_ids, ...dup.programme_ids])];
@@ -378,7 +380,10 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       if (!has(who, "DIR", "ADM", "DPO", "TL")) return ok({ granted: false, code: "not_permitted" });
       const m = second();
       if (m) return m;
-      const rows = visible(st, who).map((l) => ({ enquiry_ref: l.enquiry_ref, first_name: l.first_name, last_name: l.last_name, phone_masked: l.phone_masked, email_masked: l.email_masked, state: l.state, city: l.city, stage: l.stage, created_at: l.created_at }));
+      const view = visible(st, who).filter((l) => matches(st, who, l, f));
+      // The cap is the database's: a view over it is refused, never cut off.
+      if (view.length > Math.min(Number(a.p_limit ?? 1000), 5000)) return ok({ granted: false, code: "too_many" });
+      const rows = view.map((l) => ({ enquiry_ref: l.enquiry_ref, first_name: l.first_name, last_name: l.last_name, phone_masked: l.phone_masked, email_masked: l.email_masked, state: l.state, city: l.city, stage: l.stage, created_at: l.created_at }));
       audit(st, "privileged_read", "leads", null, { kind: "export", rows: rows.length });
       return ok({ granted: true, code: "ok", rows });
     }
