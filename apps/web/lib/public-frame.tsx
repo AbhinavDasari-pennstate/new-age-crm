@@ -1,3 +1,4 @@
+import { countPublicPage } from "@newage/core/public-counts";
 import type { ReactNode } from "react";
 import { PortalShell } from "../components/shell/portal-shell";
 import type { BottomNavItem } from "../components/shell/bottom-nav";
@@ -18,6 +19,8 @@ const NAV: Record<Lang, { label: string; home: string; programmes: string; enqui
 export type NavKey = "home" | "programmes" | "enquire" | "privacy";
 
 export function PublicFrame({ lang, path, query = {}, current, children }: { lang: Lang; path: string; query?: Record<string, string | undefined>; current?: NavKey; children: ReactNode }) {
+  // A page view is one added to a count for its route: no id, no cookie, no script (packages/core/src/observability/public-counts.ts).
+  countPublicPage(path);
   const c = college(process.env, lang);
   const t = NAV[lang];
   const items: BottomNavItem[] = [

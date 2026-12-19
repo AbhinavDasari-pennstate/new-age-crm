@@ -21,6 +21,7 @@ const goodAnswers = (over: Answers = {}): Answers => ({
   "cloudtrail describe-trails": { trailList: [{ Name: "t", S3BucketName: "b", IsMultiRegionTrail: true, LogFileValidationEnabled: true, CloudWatchLogsLogGroupArn: "arn:aws:logs:ap-south-1:1:log-group:trail-logs:*" }] },
   "cloudtrail get-trail-status": { IsLogging: true },
   "s3api get-bucket-lifecycle-configuration": { Rules: [{ Status: "Enabled", Expiration: { Days: 365 } }] },
+  "s3api list-buckets": { Buckets: [{ Name: "b" }, { Name: "newage-a-production-docs-111111111111" }, { Name: "newage-a-production-logs-111111111111" }] },
   "logs describe-log-groups": (args: string[]) => ({
     logGroups: args[3] === "trail-logs" ? [{ logGroupName: "trail-logs", retentionInDays: 365 }] : [{ logGroupName: "/newage/a/web", retentionInDays: 365 }, { logGroupName: "/newage/a/worker", retentionInDays: 365 }],
   }),
@@ -60,6 +61,37 @@ describe("365 day retention", () => {
   it("fails when no /newage/ log group exists: nothing to report is not a pass", () => {
     const r = checkRetention(fakeAws(goodAnswers({ "logs describe-log-groups": (a: string[]) => ({ logGroups: a[3] === "trail-logs" ? [{ logGroupName: "trail-logs", retentionInDays: 365 }] : [] }) })));
     expect(r.ok).toBe(false);
+  });
+  it("checks every log archive bucket's lifecycle too, and only those", () => {
+    const seen: string[] = [];
+    const r = checkRetention(fakeAws(goodAnswers({ "s3api get-bucket-lifecycle-configuration": (a: string[]) => (seen.push(a[3] ?? ""), { Rules: [{ Status: "Enabled", Expiration: { Days: 365 } }] }) })));
+    expect(r.ok).toBe(true);
+    expect(seen).toEqual(["b", "newage-a-production-logs-111111111111"]);
+    expect(r.lines.join("\n")).toMatch(/log archive newage-a-production-logs-111111111111: expires after 365 days/);
+  });
+  it("fails when a log archive expires at 90 days, never, or has no lifecycle at all", () => {
+    const archiveRules = (rules: unknown) => (a: string[]) => (a[3] === "b" ? { Rules: [{ Status: "Enabled", Expiration: { Days: 365 } }] } : (rules as { Rules?: unknown[] }));
+    expect(checkRetention(fakeAws(goodAnswers({ "s3api get-bucket-lifecycle-configuration": archiveRules({ Rules: [{ Status: "Enabled", Expiration: { Days: 90 } }] }) }))).ok).toBe(false);
+    expect(checkRetention(fakeAws(goodAnswers({ "s3api get-bucket-lifecycle-configuration": archiveRules({ Rules: [] }) }))).ok).toBe(false);
+    const r = checkRetention(fakeAws(goodAnswers({ "s3api get-bucket-lifecycle-configuration": archiveRules({ Rules: [{ Status: "Enabled", Expiration: { Days: 365 }, Filter: { Prefix: "logs/" } }] }) })));
+    expect(r.ok).toBe(false);
+    expect(r.lines.join("\n")).toMatch(/FAIL log archive newage-a-production-logs-111111111111/);
+  });
+  it("fails when a log archive has a second, shorter whole-bucket rule beside the 365 day one, in either order", () => {
+    const archiveRules = (rules: unknown[]) => (a: string[]) => (a[3] === "b" ? { Rules: [{ Status: "Enabled", Expiration: { Days: 365 } }] } : { Rules: rules });
+    const good = { Status: "Enabled", Expiration: { Days: 365 } };
+    const short = { Status: "Enabled", Expiration: { Days: 30 } };
+    for (const rules of [[good, short], [short, good]]) {
+      const r = checkRetention(fakeAws(goodAnswers({ "s3api get-bucket-lifecycle-configuration": archiveRules(rules) })));
+      expect(r.ok).toBe(false);
+      expect(r.lines.join("\n")).toMatch(/FAIL log archive newage-a-production-logs-111111111111/);
+    }
+    // A disabled rule, or one limited to a prefix, is not a whole-bucket rule and does not change the answer.
+    const ignored = [good, { Status: "Disabled", Expiration: { Days: 30 } }, { Status: "Enabled", Expiration: { Days: 30 }, Filter: { Prefix: "tmp/" } }];
+    expect(checkRetention(fakeAws(goodAnswers({ "s3api get-bucket-lifecycle-configuration": archiveRules(ignored) }))).ok).toBe(true);
+  });
+  it("fails when no log archive bucket exists: nothing to report is not a pass", () => {
+    expect(checkRetention(fakeAws(goodAnswers({ "s3api list-buckets": { Buckets: [{ Name: "b" }] } }))).ok).toBe(false);
   });
   it("fails when the trail bucket expires at 90 days or CloudTrail is off", () => {
     expect(checkRetention(fakeAws(goodAnswers({ "s3api get-bucket-lifecycle-configuration": { Rules: [{ Status: "Enabled", Expiration: { Days: 90 } }] } }))).ok).toBe(false);

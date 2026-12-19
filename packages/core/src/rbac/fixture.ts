@@ -21,6 +21,7 @@ export const ID = {
   campus1: uuid("c", 1), campusX: uuid("c", 2), campusDisposable: uuid("c", 3),
   dept1: uuid("d", 1), deptX: uuid("d", 2), deptDisposable: uuid("d", 3),
   intake1: uuid("e", 1), intakeX: uuid("e", 2), intakeDisposable: uuid("e", 3),
+  subProc1: uuid("f", 11), subProcX: uuid("f", 12), subProcDisposable: uuid("f", 13),
   staff: {
     DIR: uuid("4", 1), LDR: uuid("4", 2), ADM: uuid("4", 3), DPO: uuid("4", 4), TL_A: uuid("4", 5), TL_B: uuid("4", 6),
     CNS_A: uuid("4", 7), CNS_B: uuid("4", 8), TC: uuid("4", 9), STAFF_X: uuid("4", 10), SPARE_STAFF: uuid("4", 11), STAFF_DISPOSABLE: uuid("4", 12), STAFF_BARE: uuid("4", 13),
@@ -105,6 +106,15 @@ export function fixtureRows(): Record<string, Row[]> {
     rows[table] = entries.map(([label, id, tenant, extra]) => ({ label, id, tenant, cols: { id, tenant_id: t(tenant), ...extra } }));
   };
   simple("campuses", [["C1", ID.campus1, "T1", { name: "Main Campus" }], ["CX", ID.campusX, "T2", { name: "Other Campus" }], ["C_DISPOSABLE", ID.campusDisposable, "T1", { name: "Disposable Campus" }]]);
+  // The register (R1-M2): the columns the table requires, and nothing the seed function adds, so the matrix counts its own rows.
+  const subProcessor = (vendor: string, order: number): Record<string, Val> => ({
+    vendor, sort_order: order, purpose: "Register entry", data_classes: raw("array['phone_number']"), processing_location: "India", country: "India", residency: "india",
+  });
+  simple("sub_processors", [
+    ["SP1", ID.subProc1, "T1", subProcessor("Provider One", 1)],
+    ["SPX", ID.subProcX, "T2", subProcessor("Other College Provider", 1)],
+    ["SP_DISPOSABLE", ID.subProcDisposable, "T1", subProcessor("Disposable Provider", 2)],
+  ]);
   simple("departments", [["D1", ID.dept1, "T1", { name: "Computing", campus_id: ID.campus1 }], ["DX", ID.deptX, "T2", { name: "Other Dept", campus_id: ID.campusX }], ["D_DISPOSABLE", ID.deptDisposable, "T1", { name: "Disposable Dept" }]]);
   simple("programmes", [
     ["P1", ID.p1, "T1", { name: "BSc Computing", level: "UG", department_id: ID.dept1 }],
@@ -203,7 +213,7 @@ export function fixtureRows(): Record<string, Row[]> {
   return rows;
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents"];
+export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";

@@ -21,7 +21,7 @@ export const ORIGIN_VERIFY_HEADER = "x-origin-verify";
 /** CloudFront caches only these. Everything else, HTML and /api included, goes to the origin every time. */
 export const CACHED_PATHS = ["/_next/static/*", "/icons/*", "/images/*", "/fonts/*"] as const;
 export const LOG_RETENTION = logs.RetentionDays.ONE_YEAR; // 365 days
-export const APP_SECRET_KEYS = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "DATABASE_URL"] as const;
+export const APP_SECRET_KEYS = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "DATABASE_URL", "LOG_DRAIN_TOKEN"] as const;
 export const appSecretName = (collegeId: string, env: Environment) => `newage/${collegeId}/${env}/app`;
 
 const SIZING: Record<Environment, { cpu: number; memory: number; webCount: number }> = {
@@ -46,6 +46,10 @@ export interface ServiceProps {
 export class CollegeService extends Construct {
   readonly distribution: cloudfront.Distribution;
   readonly alb: elbv2.ApplicationLoadBalancer;
+  readonly listener: elbv2.ApplicationListener;
+  readonly cluster: ecs.Cluster;
+  /** Where the app's own lines land. The Supabase log drain collector is a route of the web service, so it writes to the first. */
+  readonly appLogGroups: logs.ILogGroup[];
 
   constructor(scope: Construct, id: string, props: ServiceProps) {
     super(scope, id);
@@ -66,7 +70,9 @@ export class CollegeService extends Construct {
     const webLogs = logGroup("Web");
     const workerLogs = logGroup("Worker");
 
+    this.appLogGroups = [webLogs, workerLogs];
     const cluster = new ecs.Cluster(this, "Cluster", { vpc, clusterName: prefix });
+    this.cluster = cluster;
     const image = ecs.ContainerImage.fromEcrRepository(props.repository, props.imageTag);
     const environmentVars = {
       NODE_ENV: "production",
@@ -82,6 +88,12 @@ export class CollegeService extends Construct {
       SES_CONFIGURATION_SET: mail.configurationSet.configurationSetName,
       SES_FROM_DOMAIN: college.sesDomain,
       BEDROCK_INFERENCE_PROFILE: BEDROCK_INFERENCE_PROFILE_ID,
+      // Tags on every log line and error event: the image the code came from, and where the error tracker is, if the college has one.
+      RELEASE: props.imageTag,
+      ...(college.errorsDsn ? { GLITCHTIP_DSN: college.errorsDsn } : {}),
+      // The pilot runs with no analytics (decision L21) and deploys no analytics service. Umami in ap-south-1 is the chosen tool
+      // for when a college wants visitor numbers: set this to "umami" and add ANALYTICS_URL and ANALYTICS_KEY (runbooks/observability.md).
+      ANALYTICS_PROVIDER: "none",
     };
     const secrets = Object.fromEntries(APP_SECRET_KEYS.map((k) => [k, ecs.Secret.fromSecretsManager(appSecret, k)]));
 
@@ -111,13 +123,13 @@ export class CollegeService extends Construct {
 
     // Only CloudFront, which sends the shared header, gets past the ALB's default 403.
     this.alb = new elbv2.ApplicationLoadBalancer(this, "Alb", { vpc, internetFacing: true, vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC }, dropInvalidHeaderFields: true, deletionProtection: environment === "production" });
-    const listener = this.alb.addListener("Https", {
+    const listener = (this.listener = this.alb.addListener("Https", {
       port: 443,
       protocol: elbv2.ApplicationProtocol.HTTPS,
       certificates: [elbv2.ListenerCertificate.fromArn(college.albCertificateArn)],
       sslPolicy: elbv2.SslPolicy.RECOMMENDED_TLS,
       defaultAction: elbv2.ListenerAction.fixedResponse(403, { contentType: "text/plain", messageBody: "Forbidden" }),
-    });
+    }));
     const targets = new elbv2.ApplicationTargetGroup(this, "WebTargets", {
       vpc,
       port: WEB_PORT,
