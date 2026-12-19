@@ -2,7 +2,7 @@ import { Envelope, LocalKeyProvider } from "@newage/core/crypto";
 import { openNote } from "@newage/core/leads";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LEAD_DOB_COOKIE, keptDob } from "../../../../lib/lead-dob";
+import { LEAD_DRAFT_COOKIE, keptDraft } from "../../../../lib/lead-draft";
 import { cryptoEnv, ENV, fakeFetch, staffCookie, TEST_KEY_ROOT } from "../../../../lib/test-support";
 import { POST } from "./route";
 
@@ -68,20 +68,39 @@ describe("create a lead", () => {
     expect(res.headers.getSetCookie()).toEqual([]);
   });
 
-  it("checks the form before it calls the database, and keeps the date of birth in a short sealed cookie, never in the address", async () => {
+  it("checks the form before it calls the database, and keeps the whole draft in a short sealed cookie, never in the address", async () => {
     const f = fakeFetch({});
     vi.stubGlobal("fetch", f.fetch);
     expect(location(await POST(post({ ...adult, dob: "" })))).toBe("https://app.test/staff/leads/new?error=dob_required");
     for (const [over, code] of [[{ first_name: "" }, "name_required"], [{ phone: "12345" }, "bad_phone"], [{ email: "not-an-email" }, "bad_email"], [{ phone: "", email: "" }, "contact_required"]] as const) {
-      const res = await POST(post({ ...adult, ...over }));
+      const typed = { ...adult, ...over };
+      const res = await POST(post(typed));
       expect(location(res)).toBe(`https://app.test/staff/leads/new?error=${code}`);
-      const set = res.headers.getSetCookie().find((s) => s.startsWith(`${LEAD_DOB_COOKIE}=`)) ?? "";
+      const set = res.headers.getSetCookie().find((s) => s.startsWith(`${LEAD_DRAFT_COOKIE}=`)) ?? "";
       expect(set).toMatch(/HttpOnly/i);
       expect(set).toMatch(/Path=\/staff\/leads\/new/);
-      expect(set).not.toContain("2001");
-      expect(keptDob(/=([^;]*)/.exec(set)?.[1], ENV.SESSION_SECRET ?? "")).toBe("2001-02-03");
+      expect(set).toMatch(/Max-Age=300/);
+      // Sealed: none of what was typed is readable in the cookie.
+      for (const word of ["2001", "Asha", "Rao", "9876", "example.com"]) expect(set).not.toContain(word);
+      const kept = keptDraft(/=([^;]*)/.exec(set)?.[1], ENV.SESSION_SECRET ?? "");
+      expect(kept).toEqual({ dob: "2001-02-03", first_name: typed.first_name, last_name: "Rao", phone: typed.phone, email: typed.email, state: "", city: "", programme: PROG, source: "walk-in", assign: true });
     }
     expect(f.calls).toEqual([]);
+  });
+
+  it("keeps the draft when the database refuses it too, and says the refusal", async () => {
+    vi.stubGlobal("fetch", fakeFetch({ create_lead: { json: { created: false, code: "not_permitted" } } }).fetch);
+    const res = await POST(post({ ...adult, state: "Kerala", city: "Kochi", assign: "" }));
+    expect(location(res)).toBe("https://app.test/staff/leads/new?error=not_permitted");
+    const set = res.headers.getSetCookie().find((s) => s.startsWith(`${LEAD_DRAFT_COOKIE}=`)) ?? "";
+    expect(keptDraft(/=([^;]*)/.exec(set)?.[1], ENV.SESSION_SECRET ?? "")).toMatchObject({ first_name: "Asha", state: "Kerala", city: "Kochi", assign: false });
+  });
+
+  it("opens no draft for a cookie made for another purpose or a different secret", async () => {
+    const res = await POST(post({ ...adult, first_name: "" }));
+    const sealed = /=([^;]*)/.exec(res.headers.getSetCookie().find((s) => s.startsWith(`${LEAD_DRAFT_COOKIE}=`)) ?? "")?.[1];
+    expect(keptDraft(sealed, "another-secret-another-secret-another!")).toBeNull();
+    expect(keptDraft(undefined, ENV.SESSION_SECRET ?? "")).toBeNull();
   });
 
   it("says so when the server has no contact key, and sends nothing", async () => {

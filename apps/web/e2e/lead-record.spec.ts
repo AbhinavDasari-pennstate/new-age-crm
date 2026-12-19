@@ -57,7 +57,10 @@ test("a counsellor logs a call, schedules a follow-up and changes the stage with
   expect(afterFollow.audit.some((a) => a.table === "tasks" && a.action === "insert")).toBe(true);
 
   // 3. Change the stage. A stage with reasons will not move without one.
-  await expect(page.getByRole("list", { name: "Stages" }).getByRole("listitem").first()).toBeVisible();
+  // The strip is the way forward: the closed stage is not a step on it (it is still a choice in the stage form).
+  await expect(page.getByRole("list", { name: "Stages" }).getByRole("listitem")).toHaveText(["New", "Contacted", "Qualified"]);
+  await expect(page.getByText("Stage 1 of 3")).toBeAttached(); // the long form on a desk, "Stage 1/3" on a phone
+  await expect(page.getByText("Stage 1/3")).toBeAttached();
   await expect(page.getByRole("listitem").filter({ hasText: "New" }).first()).toHaveAttribute("aria-current", "step");
   await page.getByRole("button", { name: "Change stage" }).click();
   await page.getByLabel("Move to stage").selectOption({ label: "Lost" });

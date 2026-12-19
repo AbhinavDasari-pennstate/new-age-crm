@@ -1,6 +1,7 @@
 import { Notice } from "../../../../components/leads/notice";
 import { Pick, TextArea, TextBox } from "../../../../components/leads/field";
 import { Button } from "../../../../components/ui/button";
+import { Icon } from "../../../../components/ui/icon";
 import { MarginHeading, MarginRow, PageHeader } from "../../../../components/ui/margin";
 import { StatusText } from "../../../../components/ui/status-text";
 import { listAssignmentRules, listProgrammes, listStages, listTeams, type AssignmentRule, type Option, type Stage } from "../../../../lib/leads-api";
@@ -100,10 +101,11 @@ export default async function StagesAndRules({ searchParams }: { searchParams: P
       ) : (
         stages.map((s) => (
           <MarginRow key={s.id} columnClassName="border-t border-line py-3">
-            <details>
-              <summary className="flex min-h-11 cursor-pointer items-center gap-3">
+            <details className="group">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3">
                 <span className="font-serif text-name font-semibold">{lang === "hi" ? s.name_hi : s.name_en}</span>
                 {!s.active ? <StatusText tone="muted">{c("stOff")}</StatusText> : null}
+                <Icon name="chevron" className="ml-auto text-mut transition-transform group-open:rotate-90" />
               </summary>
               <div className="pt-3">
                 <StageForm s={s} />

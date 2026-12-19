@@ -58,7 +58,7 @@ test("a date of birth under 18 stores nothing and gives the link for the parent,
   // A hand-made post that carries a minor's details is turned away the same way, and stores nothing either.
   const forged = await page.request.post("/staff/leads/action", { form: { intent: "create", dob: yearsAgo(15), first_name: "Kid", phone: "9876543210", source: "walk-in" }, maxRedirects: 0, headers: { origin: APP } });
   expect(forged.headers().location).toContain("/staff/leads/new?error=minor");
-  expect(forged.headers()["set-cookie"] ?? "").not.toContain("na_lead_dob");
+  expect(forged.headers()["set-cookie"] ?? "").not.toContain("na_lead_draft");
   const last = await backendState();
   expect(last.leads).toHaveLength(before.leads.length);
   expect(last.audit).toHaveLength(before.audit.length);
@@ -101,16 +101,49 @@ test("an adult lead is saved with the phone encrypted, and the counsellor can re
   expect((await backendState()).audit.filter((a) => a.action === "privileged_read")).toEqual([expect.objectContaining({ table: "lead_contact", detail: { kind: "contact_read", field: "phone" } })]);
 });
 
-test("a save that is refused comes back to the form with the date of birth kept, and none in the address", async ({ page }) => {
+test("a save that is refused comes back to the form with everything typed kept, and none of it in the address", async ({ page }) => {
   await signInAndEnrol(page, "ravi@college.test");
   await page.goto("/staff/leads/new");
   await enterDob(page, yearsAgo(22));
   await page.getByLabel("First name").fill("Farah");
+  await page.getByLabel("Last name").fill("Khan");
+  await page.getByLabel("State").fill("Kerala");
+  await page.getByLabel("City").fill("Kochi");
+  await page.getByLabel("Programme of interest").selectOption({ label: "MA English" });
+  await page.getByLabel("How did they reach us?").selectOption("referral");
+  await page.getByLabel("Assign by the rules now").uncheck();
   await page.getByRole("button", { name: "Save lead" }).click(); // no phone and no email
 
   await expect(page).toHaveURL(/\/staff\/leads\/new\?error=contact_required$/);
   await expect(page.getByRole("status")).toContainText("phone number or an email");
-  await expect(page.getByLabel("First name")).toBeVisible(); // the form is open again: the date is remembered
+  await expect(page.getByLabel("First name")).toHaveValue("Farah"); // the form is open again, and nothing typed is lost
+  await expect(page.getByLabel("Last name")).toHaveValue("Khan");
+  await expect(page.getByLabel("State")).toHaveValue("Kerala");
+  await expect(page.getByLabel("City")).toHaveValue("Kochi");
+  await expect(page.getByLabel("Programme of interest")).toHaveValue(/33333333-3333-4333-8333-000000000002$/);
+  await expect(page.getByLabel("How did they reach us?")).toHaveValue("referral");
+  await expect(page.getByLabel("Assign by the rules now")).not.toBeChecked();
+  expect(page.url()).not.toMatch(/Farah|Khan|2004|dob/);
   await expectAccessible(page);
   expect((await backendState()).leads.some((l) => l.first_name === "Farah")).toBe(false);
+
+  // The same page again after a fix saves the lead.
+  await page.getByLabel("Phone number").fill("98765 43210");
+  await page.getByRole("button", { name: "Save lead" }).click();
+  await expect(page).toHaveURL(/\/staff\/leads\/[0-9a-f-]{36}\?done=created$/);
+  await expect(page.getByRole("status")).toContainText("The lead was added.");
+});
+
+test("a refusal for a minor leaves no draft: the form that follows is empty", async ({ page }) => {
+  await signInAndEnrol(page, "ravi@college.test");
+  await page.goto("/staff/leads/new");
+  await enterDob(page, yearsAgo(22));
+  await page.getByLabel("First name").fill("Farah");
+  await page.getByRole("button", { name: "Save lead" }).click(); // refused: a draft is kept
+  await expect(page.getByLabel("First name")).toHaveValue("Farah");
+  // A stale page then posts a minor's date: nothing is kept for the minor, and the older draft is not shown on the minor's page.
+  const forged = await page.request.post("/staff/leads/action", { form: { intent: "create", dob: yearsAgo(15), first_name: "Kid", phone: "9876543210", source: "walk-in" }, maxRedirects: 0, headers: { origin: APP } });
+  await page.goto(String(forged.headers().location));
+  await expect(page.getByRole("status")).toContainText("under 18");
+  await expect(page.getByLabel("First name")).toHaveCount(0);
 });

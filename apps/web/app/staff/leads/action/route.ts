@@ -4,7 +4,7 @@ import { createLeadArgs, isAdultOn, parseFilters, sealNote, updateLeadContactArg
 import { randomUUID } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 import { ConfigError } from "../../../../lib/config";
-import { keepDob } from "../../../../lib/lead-dob";
+import { keepDraft, type LeadDraft } from "../../../../lib/lead-draft";
 import { contactCrypto } from "../../../../lib/leads-crypto";
 import { fromInputValue } from "../../../../lib/dates";
 import { raisedCode, staffPost, type StaffPost } from "../../../../lib/staff-route";
@@ -46,8 +46,13 @@ async function createLead(c: StaffPost): Promise<NextResponse> {
   // a stale page or a forged form: nothing is kept, and the person is asked for the date again.
   const minor = () => c.go("/staff/leads/new", { error: "minor" });
   if (!isAdultOn(dob, new Date())) return minor();
-  // The date of birth is not put in the address; it comes back in a short sealed cookie, so the form opens at its second step again.
-  const fail = (code: string) => keepDob(c.go("/staff/leads/new", { error: code }), c.cfg, dob);
+  // Nothing typed is put in the address. An adult's draft comes back in a short sealed cookie, so the form opens at its second step again
+  // with the date and every field still filled in, exactly as typed.
+  const draft: LeadDraft = {
+    dob, first_name: c.get("first_name"), last_name: c.get("last_name"), phone: c.get("phone"), email: c.get("email"), state: c.get("state"), city: c.get("city"),
+    programme: programme ?? "", source: c.get("source"), assign: c.get("assign") === "1",
+  };
+  const fail = (code: string) => keepDraft(c.go("/staff/leads/new", { error: code }), c.cfg, draft);
   if (!c.get("first_name")) return fail("name_required");
   const contact = contactFields(c);
   if ("code" in contact) return fail(contact.code);

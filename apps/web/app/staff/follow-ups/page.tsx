@@ -100,9 +100,9 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
         </MarginRow>
       ) : null}
       <MarginRow columnClassName="pt-1">
-        <nav aria-label={c("fuPageTitle")} className="flex flex-wrap gap-x-5">
+        <nav aria-label={c("fuPageTitle")} className="flex gap-x-5 overflow-x-auto whitespace-nowrap">
           {tabs.map((t) => (
-            <a key={t.v} href={`/staff/follow-ups?view=${t.v}`} aria-current={t.v === view ? "true" : undefined} className={t.v === view ? "inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-pri underline underline-offset-4" : "inline-flex min-h-11 min-w-11 items-center justify-center hover:underline"}>
+            <a key={t.v} href={`/staff/follow-ups?view=${t.v}`} aria-current={t.v === view ? "true" : undefined} className={t.v === view ? "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center font-semibold text-pri underline underline-offset-4" : "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center hover:underline"}>
               {t.label}
               {t.n !== undefined ? <span className="ml-1 text-mut">{t.n}</span> : null}
             </a>
@@ -122,7 +122,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
             const dayRows = withNotes.filter(({ f }) => fmtDay(f.due_at, "en") === fmtDay(d, "en"));
             return (
               <section key={d.toISOString()} aria-label={fmtDay(d, lang)} data-weekday={istWeekday(d)}>
-                <MarginHeading count={dayRows.length}>{fmtWeekday(d, lang)} {fmtDay(d, lang).replace(/^\S+\s/, "")}</MarginHeading>
+                <MarginHeading count={dayRows.length > 0 ? dayRows.length : undefined}>{fmtWeekday(d, lang)} {fmtDay(d, lang).replace(/^\S+\s/, "")}</MarginHeading>
                 {dayRows.length > 0 ? <ul>{dayRows.map(item)}</ul> : null}
               </section>
             );

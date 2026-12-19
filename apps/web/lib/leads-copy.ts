@@ -10,6 +10,7 @@ const C = {
   navFollowUps: ["Follow-ups", "फ़ॉलो-अप"],
   navDuplicates: ["Duplicates", "डुप्लिकेट"],
   navStages: ["Stages and Rules", "चरण और नियम"],
+  setupStagesLink: ["Stages and rules for leads", "लीड के चरण और नियम"],
   navUsers: ["Users and Roles", "उपयोगकर्ता और भूमिकाएँ"],
   addLead: ["Add lead", "लीड जोड़ें"],
   groupLeads: ["Leads", "लीड"],
@@ -111,6 +112,9 @@ const C = {
   srcReferral: ["Referral", "सिफ़ारिश"],
   srcEvent: ["Event or fair", "कार्यक्रम या मेला"],
   srcOther: ["Other", "अन्य"],
+  srcWebsite: ["Website enquiry", "वेबसाइट पूछताछ"],
+  srcWidget: ["Website widget", "वेबसाइट विजेट"],
+  srcImport: ["Imported", "आयात की गई"],
   assignByRules: ["Assign by the rules now", "अभी नियमों से सौंपें"],
   saveLead: ["Save lead", "लीड सहेजें"],
   none: ["None", "कोई नहीं"],
@@ -138,7 +142,8 @@ const C = {
   actSchedule: ["Schedule follow-up", "फ़ॉलो-अप तय करें"],
   actStage: ["Change stage", "चरण बदलें"],
   revealCancel: ["Cancel", "रद्द करें"],
-  stageOf: ["Stage {n}/{m}", "चरण {n}/{m}"],
+  stageOf: ["Stage {n} of {m}", "चरण {n}, कुल {m}"],
+  stageOfShort: ["Stage {n}/{m}", "चरण {n}/{m}"],
   stageStrip: ["Stages", "चरण"],
   outcomeNone: ["Not recorded", "दर्ज नहीं"],
   programmesField: ["Programmes of interest", "रुचि के कार्यक्रम"],
@@ -225,13 +230,12 @@ const C = {
   // duplicates
   dupTitle: ["Duplicates", "डुप्लिकेट"],
   dupSub: ["Same phone number or email on two leads. Nothing merges by itself.", "दो लीड पर एक ही फ़ोन नंबर या ईमेल। कुछ भी अपने आप नहीं मिलाया जाता।"],
-  dupCounts: ["{open} open pairs, {merged} merged this week.", "{open} खुले जोड़े, इस सप्ताह {merged} मिलाए गए।"],
+  dupCounts: ["Open pairs: {open}. Merged this week: {merged}.", "खुले जोड़े: {open}। इस सप्ताह मिलाए गए: {merged}।"],
   dupHolds: ["Others were merged into this one, so it can only be the one you keep.", "इसमें पहले दूसरी लीड मिलाई जा चुकी हैं, इसलिए इसे केवल रखा जा सकता है।"],
   dupNone: ["No duplicates to check.", "जाँचने के लिए कोई डुप्लिकेट नहीं।"],
   dupSamePhone: ["Same phone", "वही फ़ोन"],
   dupSameEmail: ["Same email", "वही ईमेल"],
   dupKeep: ["Keep this one", "इसे रखें"],
-  navStagesShort: ["Setup", "सेटअप"],
   navUsersShort: ["Users", "लोग"],
   dupNot: ["Not duplicates", "डुप्लिकेट नहीं"],
   dupSeeAll: ["Duplicates", "डुप्लिकेट"],
@@ -327,9 +331,19 @@ export type CopyKey = keyof typeof C;
 /** One sentence with its {n}, {m}, {open} and {merged} filled in. */
 export const fill = (s: string, v: Record<string, string | number>): string => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
 
-const SOURCES: Record<string, CopyKey> = { "walk-in": "srcWalkIn", call: "srcCall", referral: "srcReferral", event: "srcEvent", other: "srcOther" };
+// The five a person at the desk can pick, then the ones the system writes (the public form, the widget, an import).
+const STAFF_SOURCES = ["walk-in", "call", "referral", "event", "other"] as const;
+const SOURCES: Record<string, CopyKey> = { "walk-in": "srcWalkIn", call: "srcCall", referral: "srcReferral", event: "srcEvent", other: "srcOther", web_enquiry: "srcWebsite", widget: "srcWidget", import: "srcImport" };
 /** The name of a lead source in the person's language. A source the list does not know (a campaign, a form) is shown as it was written. */
 export const sourceName = (code: string | null, lang: Lang): string => (code ? (SOURCES[code] ? text(lang, SOURCES[code] as CopyKey) : code) : "-");
+
+/** The options of a Source list: what a person can pick at the desk (or, for a filter, every source the system writes), and a value already
+ *  on the lead or in the view that the list does not know, kept as one more option so it is never silently changed. */
+export function sourceOptions(lang: Lang, opts: { all?: boolean; current?: string | null } = {}): { value: string; label: string }[] {
+  const codes: string[] = opts.all ? Object.keys(SOURCES) : [...STAFF_SOURCES];
+  if (opts.current && !codes.includes(opts.current)) codes.push(opts.current);
+  return codes.map((value) => ({ value, label: sourceName(value, lang) }));
+}
 
 /** The text for a key in a language. */
 export const text = (lang: Lang, key: CopyKey): string => C[key][lang === "hi" ? 1 : 0];

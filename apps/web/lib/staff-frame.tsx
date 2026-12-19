@@ -33,9 +33,9 @@ const SHELL_HI: StaffShellLabels = {
   ask: "New Age से पूछें",
 };
 
-const FRAME: Record<Lang, { shell: StaffShellLabels; home: string; staffHome: string; setup: string; users: string; programmes: string; programmesShort: string; noRole: string; language: string; signOut: string }> = {
-  en: { shell: staffShellLabels, home: "Home", staffHome: "Staff home", setup: "Setup", users: "Users and Roles", programmes: "Programmes and Intakes", programmesShort: "Programmes", noRole: "No role yet", language: "Language", signOut: "Sign out on this device" },
-  hi: { shell: SHELL_HI, home: "होम", staffHome: "स्टाफ़ होम", setup: "सेटअप", users: "उपयोगकर्ता और भूमिकाएँ", programmes: "कार्यक्रम और सत्र", programmesShort: "कार्यक्रम", noRole: "अभी कोई भूमिका नहीं", language: "भाषा", signOut: "इस डिवाइस पर साइन आउट करें" },
+const FRAME: Record<Lang, { shell: StaffShellLabels; home: string; staffHome: string; setup: string; users: string; programmes: string; noRole: string; language: string; signOut: string }> = {
+  en: { shell: staffShellLabels, home: "Home", staffHome: "Staff home", setup: "Setup", users: "Users and Roles", programmes: "Programmes and Intakes", noRole: "No role yet", language: "Language", signOut: "Sign out on this device" },
+  hi: { shell: SHELL_HI, home: "होम", staffHome: "स्टाफ़ होम", setup: "सेटअप", users: "उपयोगकर्ता और भूमिकाएँ", programmes: "कार्यक्रम और सत्र", noRole: "अभी कोई भूमिका नहीं", language: "भाषा", signOut: "इस डिवाइस पर साइन आउट करें" },
 };
 
 export const frameText = (lang: Lang) => FRAME[lang];
@@ -60,13 +60,15 @@ const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: CopyKe
   leads: { href: "/staff/leads", icon: "user", label: "navLeads" },
   follow_ups: { href: "/staff/follow-ups", icon: "flag", label: "navFollowUps" },
   duplicates: { href: "/staff/duplicates", icon: "doc", label: "navDuplicates" },
-  stages_rules: { href: "/staff/setup/stages", icon: "matrix", label: "navStages", short: "navStagesShort" },
+  stages_rules: { href: "/staff/setup/stages", icon: "matrix", label: "navStages" },
   users_roles: { href: "/staff/users", icon: "user", label: "navUsers", short: "navUsersShort" },
 };
 
 const hasItem = (roles: string[], id: string): boolean => roles.some((r) => navByRole[r]?.items.some((i) => i.id === id));
 
 /** Roles whose rbac.yaml grants include lead.create: the ones that see the Add lead button. */
+export const canOpenStages = (roles: string[]): boolean => hasItem(roles, "stages_rules");
+
 export const canAddLead = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "TL", "CNS", "TC"].includes(r));
 
 // The staff shell with the pages that exist today. More pages join the nav as their milestones land. The follow-up count beside
@@ -87,7 +89,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   }
   const item = (id: string): NavItem[] => {
     const p = PAGES[id];
-    return p && hasItem(roles, id) ? [{ label: c(p.label), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue !== undefined ? { count: overdue, urgent: overdue > 0 } : {}) }] : [];
+    return p && hasItem(roles, id) ? [{ label: c(p.label), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue ? { count: overdue, urgent: true } : {}) }] : [];
   };
   // Programmes and Intakes is the Setup home; it sits first in the Setup group.
   const programmes: NavItem[] = canSetup(roles) ? [{ label: t.programmes, href: "/staff/setup", icon: "doc" as const }] : [];
@@ -96,17 +98,17 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
     { label: c("groupLeads"), items: ["leads", "follow_ups", "duplicates"].flatMap(item) },
     { label: t.setup, items: [...programmes, ...["stages_rules", "users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
-  // The phone bar holds five places with one short word each. Home, Leads and Follow-ups come first, then Programmes, Stages and
-  // Users; the Duplicates page is reached from the Leads page on a phone.
-  const phoneNav = ["home", "leads", "follow_ups", "programmes", "stages_rules", "users_roles", "duplicates"]
+  // The phone bar holds up to five places with one short word each: Home, Leads, Follow-ups, Setup and Users. Setup opens the setup home
+  // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
+  const setupHref = canSetup(roles) ? "/staff/setup" : canOpenStages(roles) ? "/staff/setup/stages" : null;
+  const phoneNav = ["home", "leads", "follow_ups", "setup", "users_roles"]
     .flatMap((id) => {
       if (id === "home") return [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
-      if (id === "programmes") return programmes.map((p) => ({ ...p, label: t.programmesShort }));
+      if (id === "setup") return setupHref ? [{ label: t.setup, href: setupHref, icon: "doc" as const }] : [];
       const p = PAGES[id];
       return p && hasItem(roles, id) ? [{ label: c(p.short ?? p.label), href: p.href, icon: p.icon }] : [];
     })
-    .slice(0, 5)
-    .map((i) => ({ ...i, current: i.href === current }));
+    .map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) }));
   return (
     <StaffShell
       lang={lang}
@@ -119,7 +121,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       searchAction="/staff/leads"
       phoneSearchHref="/staff/leads?find=1"
       showAsk={false}
-      userFoot={<div className="[&_button]:h-auto [&_button]:whitespace-normal [&_button]:py-2.5 [&_button]:text-left"><LogOut lang={lang} variant="quiet" /></div>}
+      userFoot={<div className="[&_button]:h-auto [&_button]:text-balance [&_button]:whitespace-normal [&_button]:py-2.5 [&_button]:text-left"><LogOut lang={lang} variant="quiet" /></div>}
       phoneActions={canAddLead(roles) ? <IconLink icon="plus" label={c("addLead")} href="/staff/leads/new" /> : undefined}
       actions={
         <>

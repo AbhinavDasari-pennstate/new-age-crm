@@ -10,7 +10,7 @@ import { cn } from "../../../../lib/cn";
 import { fmtDM, fmtTime, lateText, toInputValue } from "../../../../lib/dates";
 import { fullName, getLead, leadFollowUps, leadTimeline, listAssignees, listProgrammes, listStages, type LeadDetail, type Stage, type TimelineLine } from "../../../../lib/leads-api";
 import { contactCrypto } from "../../../../lib/leads-crypto";
-import { copy, doneNotice, errorNotice, fill, reasonName, sourceName, stageName, text, type CopyKey } from "../../../../lib/leads-copy";
+import { copy, doneNotice, errorNotice, fill, reasonName, sourceName, sourceOptions, stageName, text, type CopyKey } from "../../../../lib/leads-copy";
 import type { Lang } from "../../../../lib/messages";
 import { api, requireStaff } from "../../../../lib/session-server";
 import { StaffFrame, staffLang } from "../../../../lib/staff-frame";
@@ -118,7 +118,9 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
   const sectionPad = "pr-[var(--col-pr)] max-lg:pl-[calc(var(--mw)+var(--col-pl))] lg:pl-0";
   const canAct = lead.can_edit && !merged;
   const canReveal = lead.can_see_contact || lead.can_reveal;
-  const stageIndex = active.findIndex((s) => s.code === lead.stage);
+  // The strip is the way forward: the closed stage (Not pursuing, Lost) is where a lead leaves it, not a step on it.
+  const steps = active.filter((s) => s.kind !== "closed");
+  const stageIndex = steps.findIndex((s) => s.code === lead.stage);
 
   const logForm = (
     <form method="post" action="/staff/leads/action" className="grid gap-3">
@@ -268,9 +270,9 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
       ) : null}
 
       {stageIndex >= 0 ? (
-        <MarginRow margin={<MarginNote strong={fill(c("stageOf"), { n: stageIndex + 1, m: active.length })} />} marginClassName="pt-2.5" columnClassName="pb-3">
+        <MarginRow margin={<MarginNote strong={fill(c("stageOf"), { n: stageIndex + 1, m: steps.length })} short={fill(c("stageOfShort"), { n: stageIndex + 1, m: steps.length })} />} marginClassName="pt-2.5" columnClassName="pb-3">
           <ol aria-label={c("stageStrip")} className="flex flex-wrap gap-y-2">
-            {active.map((s, i) => (
+            {steps.map((s, i) => (
               <li
                 key={s.code}
                 aria-current={i === stageIndex ? "step" : undefined}
@@ -308,14 +310,16 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
                           <span className="block">{fmtTime(l.occurred_at, lang)}</span>
                         </MarginNote>
                       }
-                      columnClassName="border-t border-line py-2.5"
                     >
-                      <p className="font-semibold">
-                        {lineTitle(l, lang, stages, names)}
-                        {l.subject_id !== lead.id ? <span className="ml-2 text-note font-normal text-mut">{c("tlMergedFrom")}</span> : null}
-                      </p>
-                      {body ? <p className="whitespace-pre-wrap text-mut">{body}</p> : null}
-                      <p className="text-note text-mut">{l.actor_kind === "system" ? c("tlSystem") : l.actor_name ? `${c("tlBy")} ${l.actor_name}` : ""}</p>
+                      {/* The rule belongs to the text, not the whole column: it starts where the words start, as in the approved frame. */}
+                      <div className="border-t border-line py-2.5">
+                        <p className="font-semibold">
+                          {lineTitle(l, lang, stages, names)}
+                          {l.subject_id !== lead.id ? <span className="ml-2 text-note font-normal text-mut">{c("tlMergedFrom")}</span> : null}
+                        </p>
+                        {body ? <p className="whitespace-pre-wrap text-mut">{body}</p> : null}
+                        <p className="text-note text-mut">{l.actor_kind === "system" ? c("tlSystem") : l.actor_name ? `${c("tlBy")} ${l.actor_name}` : ""}</p>
+                      </div>
                     </MarginRow>
                   </li>
                 );
@@ -335,7 +339,7 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
                 <div key={f.id} className="mt-2 pb-2">
                   <p className="font-semibold">{note ?? c("fuTitle")}</p>
                   <p className={late ? "text-hot" : "text-ink"}>
-                    {fmtDM(f.due_at, lang)}, {fmtTime(f.due_at, lang)}. {lateText(f.due_at, now, lang)}
+                    {fmtDM(f.due_at, lang)}, {fmtTime(f.due_at, lang)}, {lateText(f.due_at, now, lang)}
                   </p>
                   {canAct ? (
                     <div className="mt-1 flex flex-wrap items-end gap-2">
@@ -377,7 +381,12 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
                   <TextBox label={c("lastName")} name="last_name" defaultValue={lead.last_name ?? ""} maxLength={80} />
                   <TextBox label={c("stateField")} name="state" defaultValue={lead.state ?? ""} maxLength={60} />
                   <TextBox label={c("cityField")} name="city" defaultValue={lead.city ?? ""} maxLength={60} />
-                  <TextBox label={c("sourceField")} name="source" defaultValue={lead.source ?? ""} maxLength={40} />
+                  <Pick label={c("sourceField")} name="source" defaultValue={lead.source ?? ""}>
+                    {lead.source ? null : <option value="">-</option>}
+                    {sourceOptions(lang, { current: lead.source }).map((o) => (
+                      <option key={o.value} value={o.value}>{o.label}</option>
+                    ))}
+                  </Pick>
                   <fieldset className="sm:col-span-2 lg:col-span-1">
                     <legend className="mb-1 text-small font-semibold">{c("programmesField")}</legend>
                     <div className="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-1">

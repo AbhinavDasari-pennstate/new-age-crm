@@ -5,7 +5,7 @@ import { Notice } from "../../../components/leads/notice";
 import { Pick, TextBox } from "../../../components/leads/field";
 import { fmtDM, fmtTime } from "../../../lib/dates";
 import { fullName, leadCounts, listAssignees, listProgrammes, listSavedViews, listStages, listTeams, overdueFollowUps, searchLeads, type LeadRow } from "../../../lib/leads-api";
-import { copy, doneNotice, errorNotice, fill, reasonName, stageName } from "../../../lib/leads-copy";
+import { copy, doneNotice, errorNotice, fill, reasonName, sourceOptions, stageName } from "../../../lib/leads-copy";
 import { api, requireStaff } from "../../../lib/session-server";
 import { StaffFrame, staffLang } from "../../../lib/staff-frame";
 
@@ -65,7 +65,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
     <StaffFrame session={session} roles={roles} current="/staff/leads" title={c("leadsTitle")} wide>
       <PageHeader
         title={c("leadsTitle")}
-        sub={`${total.toLocaleString(lang === "hi" ? "hi-IN" : "en-IN")} ${c("leadsCount")}`}
+        sub={<span className="font-sans">{`${total.toLocaleString(lang === "hi" ? "hi-IN" : "en-IN")} ${c("leadsCount")}`}</span>}
         hideTitleOnPhone
         actions={
           <>
@@ -137,7 +137,12 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
               <option key={t.id} value={t.id}>{t.name}</option>
             ))}
           </Pick>
-          <TextBox label={c("fSource")} name="source" defaultValue={filters.source ?? ""} />
+          <Pick label={c("fSource")} name="source" defaultValue={filters.source ?? ""}>
+            <option value="">{c("fAny")}</option>
+            {sourceOptions(lang, { all: true, current: filters.source ?? null }).map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </Pick>
           <TextBox label={c("fState")} name="state" defaultValue={filters.state ?? ""} />
           <Pick label={c("fVerified")} name="verified" defaultValue={filters.verified ?? ""}>
             <option value="">{c("fAny")}</option>
