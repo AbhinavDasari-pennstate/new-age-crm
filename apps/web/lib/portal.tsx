@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { PortalShell } from "../components/shell/portal-shell";
 import { Button } from "../components/ui/button";
+import { PublicFooter } from "./footer";
 import type { Lang } from "./messages";
 
 // The college the person is signing in to. One deployment serves one college, so these are settings, not data.
@@ -29,6 +30,7 @@ export function SignInFrame({ lang, path, query = {}, only, explicitLang, childr
   return (
     <PortalShell lang={lang} college={c.name} seal={c.seal} skipLabel={LABELS[lang].skip} languageLabel={LABELS[lang].language} languages={all.map((o) => ({ ...o, href: href(o.code) }))}>
       {children}
+      <PublicFooter lang={lang} />
     </PortalShell>
   );
 }

@@ -28,7 +28,7 @@ const COPY: Record<Lang, Copy> = {
     consentsLede: "You can take back any of these at any time. We then stop, and keep a record that you did.",
     given: "Agreed",
     withdrawn: "Withdrawn",
-    since: (d, v) => `Since ${d}, notice version ${v}`,
+    since: (d, v) => `since ${d}, notice version ${v}`,
     withdraw: "Withdraw this consent",
     withdrawnNow: "Done. That consent is withdrawn.",
     notGiven: "That consent was not active.",
@@ -96,7 +96,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
       {mine ? (
         <>
           <MarginRow margin={<b className="block pt-3 font-semibold text-mar-ink">{c.reference}</b>} columnClassName="pt-3">
-            <p className="font-serif text-figure font-semibold text-pri" data-testid="enquiry-ref">
+            <p className="text-[18px] leading-[1.4] font-semibold tabular-nums" data-testid="enquiry-ref">
               {mine.enquiryRef}
             </p>
             <p className="text-body text-mut">{c.referenceHint}</p>
