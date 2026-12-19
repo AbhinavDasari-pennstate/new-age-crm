@@ -1,4 +1,4 @@
-import { signWebhook } from "@newage/core/auth";
+import { hashIdentifier, signWebhook } from "@newage/core/auth";
 import { messagingRuntime } from "@newage/core/messaging";
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -61,16 +61,28 @@ describe("POST /api/v1/hooks/send-sms", () => {
 
     it("sends the code as the approved template and answers 200", async () => {
       await set();
-      vi.stubGlobal("fetch", fakeFetch({ ...refused, svc_system_template: { json: otpTemplate } }).fetch);
+      const f = fakeFetch({ ...refused, svc_system_template: { json: otpTemplate }, svc_otp_mark_whatsapp: { json: true } });
+      vi.stubGlobal("fetch", f.fetch);
       expect((await POST(signed())).status).toBe(200);
+      // The sign-in screen is told where the code went: noted on the request, by the number's keyed hash, never the number.
+      const marked = f.calls.filter((c) => c.url.includes("svc_otp_mark_whatsapp"));
+      expect(marked.map((c) => JSON.parse(c.body))).toEqual([{ p_identifier_hash: hashIdentifier(ENV.OTP_HASH_SECRET ?? "", "+919876543210") }]);
       const rt = await messagingRuntime(process.env as Record<string, string | undefined>);
       expect(rt?.local.sent).toEqual([expect.objectContaining({ channel: "whatsapp", to: "+919876543210", templateName: "otp_wa", variables: ["123456"] })]);
     });
 
-    it("answers 502 as before when the college has no such template", async () => {
+    it("answers 502 as before when the college has no such template, and notes nothing", async () => {
       await set();
-      vi.stubGlobal("fetch", fakeFetch({ ...refused, svc_system_template: { json: null } }).fetch);
+      const f = fakeFetch({ ...refused, svc_system_template: { json: null } });
+      vi.stubGlobal("fetch", f.fetch);
       expect((await POST(signed())).status).toBe(502);
+      expect(f.calls.some((c) => c.url.includes("svc_otp_mark_whatsapp"))).toBe(false);
+    });
+
+    it("still answers 200 when noting the channel fails, because the code went out", async () => {
+      await set();
+      vi.stubGlobal("fetch", fakeFetch({ ...refused, svc_system_template: { json: otpTemplate }, svc_otp_mark_whatsapp: { status: 500, json: { code: "XX000", message: "down" } } }).fetch);
+      expect((await POST(signed())).status).toBe(200);
     });
 
     it("answers 502 as before when no messaging provider is set up, and never asks the database for a template", async () => {

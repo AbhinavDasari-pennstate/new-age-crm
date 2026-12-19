@@ -75,7 +75,11 @@ export async function handleSendSmsHook(input: {
   } catch {
     // The ticket is spent either way (one request, one code). A fallback that sends or answers false changes only where the code goes.
     const viaWhatsApp = await input.fallback?.sendOtp(phone, code).catch(() => false);
-    if (viaWhatsApp === true) return { status: 200, body: {} };
+    if (viaWhatsApp === true) {
+      // The sign-in screen says where the code went. If noting it fails the code is still out, so the answer stays 200.
+      await input.gate.markWhatsApp(hashIdentifier(input.hashSecret, phone)).catch(() => false);
+      return { status: 200, body: {} };
+    }
     return refuse(502, "The SMS gateway did not accept the message");
   }
   return { status: 200, body: {} };

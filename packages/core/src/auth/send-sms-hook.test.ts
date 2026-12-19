@@ -159,6 +159,36 @@ describe("the Send SMS hook", () => {
       expect(await failing({ sendOtp: async () => false })).toMatchObject({ status: 502 });
       expect(await failing({ sendOtp: async () => { throw new Error("down"); } })).toMatchObject({ status: 502 });
     });
+    it("notes on the request that the code went on WhatsApp, so the sign-in screen can say so, and only then", async () => {
+      const gateway = new FakeSmsGateway({ registered: {} });
+      let clock = NOW * 1000;
+      const gate = new InMemoryOtpGate(() => clock);
+      const sender = new OtpSmsSender({ gateway, senderId: "NWAGEC", templateId: "1107160000000000001", templateText: TEMPLATE });
+      const id = hashIdentifier("hs", "+919876543210");
+      const run = async (fallback?: { sendOtp(phone: string, code: string): Promise<boolean> }, g: InMemoryOtpGate = gate) => {
+        clock += 60_000; // past the cooldown between two requests for one number
+        await g.gate("sms", id, "ip");
+        return handleSendSmsHook({ rawBody: body, headers: headers(body), secret: SECRET, nowSeconds: NOW, gate: g, sender, hashSecret: "hs", ...(fallback ? { fallback } : {}) });
+      };
+      expect(await run({ sendOtp: async () => false })).toMatchObject({ status: 502 });
+      expect(await gate.via(id)).toBeNull();
+      expect(await run({ sendOtp: async () => true })).toEqual({ status: 200, body: {} });
+      expect(await gate.via(id)).toBe("whatsapp");
+      // Another number's screen is not touched.
+      expect(await gate.via(hashIdentifier("hs", "+919800000001"))).toBeNull();
+      // A noting that fails changes nothing for the person: the code went out, so the answer is still 200.
+      const broken = new InMemoryOtpGate(() => clock);
+      broken.markWhatsApp = async () => { throw new Error("down"); };
+      expect(await run({ sendOtp: async () => true }, broken)).toEqual({ status: 200, body: {} });
+    });
+    it("leaves the note empty when the SMS goes out", async () => {
+      const gateway = new FakeSmsGateway({ registered: { "1107160000000000001": TEMPLATE } });
+      const gate = new InMemoryOtpGate(() => NOW * 1000);
+      const sender = new OtpSmsSender({ gateway, senderId: "NWAGEC", templateId: "1107160000000000001", templateText: TEMPLATE });
+      await gate.gate("sms", hashIdentifier("hs", "+919876543210"), "ip");
+      expect(await handleSendSmsHook({ rawBody: body, headers: headers(body), secret: SECRET, nowSeconds: NOW, gate, sender, hashSecret: "hs", fallback: { sendOtp: async () => true } })).toEqual({ status: 200, body: {} });
+      expect(await gate.via(hashIdentifier("hs", "+919876543210"))).toBeNull();
+    });
     it("is not used when the SMS goes out", async () => {
       const gateway = new FakeSmsGateway({ registered: { "1107160000000000001": TEMPLATE } });
       const gate = new InMemoryOtpGate(() => NOW * 1000);

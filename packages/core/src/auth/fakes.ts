@@ -29,7 +29,7 @@ export class FakeCaptcha implements CaptchaVerifier {
   }
 }
 
-type Row = { id: string; channel: OtpChannel; identifier: string; ip: string; at: number; consumed: boolean };
+type Row = { id: string; channel: OtpChannel; identifier: string; ip: string; at: number; consumed: boolean; consumedAt?: number; via?: "whatsapp" };
 
 // The same rules as app.otp_gate and friends, in memory, on an injected clock (milliseconds).
 export class InMemoryOtpGate implements OtpGate {
@@ -73,7 +73,24 @@ export class InMemoryOtpGate implements OtpGate {
       .sort((a, b) => b.at - a.at)[0];
     if (!row) return false;
     row.consumed = true;
+    row.consumedAt = this.now();
     return true;
+  }
+
+  async markWhatsApp(identifierHash: string): Promise<boolean> {
+    if (!identifierHash) throw new Error("hashes are required");
+    const row = this.rows
+      .filter((r) => r.channel === "sms" && r.identifier === identifierHash && r.consumedAt !== undefined && r.consumedAt > this.now() - 120_000)
+      .sort((a, b) => (b.consumedAt ?? 0) - (a.consumedAt ?? 0))[0];
+    if (!row) return false;
+    row.via = "whatsapp";
+    return true;
+  }
+
+  async via(identifierHash: string): Promise<"whatsapp" | null> {
+    if (!identifierHash) throw new Error("hashes are required");
+    const row = this.rows.filter((r) => r.channel === "sms" && r.identifier === identifierHash && r.at > this.now() - 600_000).sort((a, b) => b.at - a.at)[0];
+    return row?.via ?? null;
   }
 
   async verifyStatus(identifierHash: string): Promise<VerifyStatus> {
