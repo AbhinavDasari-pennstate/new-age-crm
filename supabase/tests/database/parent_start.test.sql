@@ -78,7 +78,7 @@ begin
   return pg_temp.call('service_role', null, format(
     $$ select api.svc_parent_create_child(%L::uuid, %L::uuid, %L, %L, 'Rao', 'Telangana', %L::uuid[], %L::date, %L, coalesce(%L::uuid, (select id from notices where language = 'en' order by version limit 1)), %L::text[],
          %L, case when %L is null then null else '98xxxxxx01' end, case when %L is null then null else decode('0a0b', 'hex') end,
-         %L, case when %L is null then null else 'a***@x.example' end, case when %L is null then null else decode('0c0d', 'hex') end, case when %L then decode('0e0f', 'hex') else null end) ->> 'status' $$,
+         %L, case when %L is null then null else 'a***@x***.example' end, case when %L is null then null else decode('0c0d', 'hex') end, case when %L then decode('0e0f', 'hex') else null end) ->> 'status' $$,
     p_user, p_lead, p_link, p_first, p_programmes, p_dob, p_relation, p_notice, p_purposes, p_phone, p_phone, p_phone, p_email, p_email, p_email, v_alt));
 end $fn$;
 create function pg_temp.dob(p_years int) returns date language sql as $fn$ select (current_date - make_interval(years => p_years) - interval '30 days')::date $fn$;
