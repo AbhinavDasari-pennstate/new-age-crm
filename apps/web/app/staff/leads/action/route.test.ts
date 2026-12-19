@@ -2,6 +2,7 @@ import { Envelope, LocalKeyProvider } from "@newage/core/crypto";
 import { openNote } from "@newage/core/leads";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LEAD_DOB_COOKIE, keptDob } from "../../../../lib/lead-dob";
 import { cryptoEnv, ENV, fakeFetch, staffCookie, TEST_KEY_ROOT } from "../../../../lib/test-support";
 import { POST } from "./route";
 
@@ -47,27 +48,39 @@ describe("create a lead", () => {
     expect(f.calls[0]?.body.toLowerCase()).not.toContain("asha@example.com");
   });
 
-  it("stores and sends nothing for someone under 18 and gives the parent-start page", async () => {
+  // The browser asks the date of birth first and gives the parent link to anyone under 18, so a post for a minor is a stale page or a
+  // forged form. Nothing about the person is kept: no request, no cookie, no date in the address.
+  it("stores and sends nothing for someone under 18, keeps nothing, and says to enter the date again", async () => {
     const f = fakeFetch({});
     vi.stubGlobal("fetch", f.fetch);
     const res = await POST(post({ ...adult, dob: new Date(Date.now() - 17 * 365.25 * 86_400_000).toISOString().slice(0, 10) }));
-    expect(location(res)).toBe(`https://app.test/staff/leads/new?minor=1&programme=${PROG}`);
+    expect(location(res)).toBe("https://app.test/staff/leads/new?error=minor");
+    expect(res.headers.getSetCookie()).toEqual([]);
     expect(f.calls).toEqual([]);
   });
 
-  it("goes to the parent-start page too when the database says minor", async () => {
-    vi.stubGlobal("fetch", fakeFetch({ create_lead: { json: { created: false, code: "minor" } } }).fetch);
-    expect(location(await POST(post(adult)))).toBe(`https://app.test/staff/leads/new?minor=1&programme=${PROG}`);
+  it("says the same when the database says minor", async () => {
+    const res = await (async () => {
+      vi.stubGlobal("fetch", fakeFetch({ create_lead: { json: { created: false, code: "minor" } } }).fetch);
+      return POST(post(adult));
+    })();
+    expect(location(res)).toBe("https://app.test/staff/leads/new?error=minor");
+    expect(res.headers.getSetCookie()).toEqual([]);
   });
 
-  it("checks the form before it calls the database", async () => {
+  it("checks the form before it calls the database, and keeps the date of birth in a short sealed cookie, never in the address", async () => {
     const f = fakeFetch({});
     vi.stubGlobal("fetch", f.fetch);
     expect(location(await POST(post({ ...adult, dob: "" })))).toBe("https://app.test/staff/leads/new?error=dob_required");
-    expect(location(await POST(post({ ...adult, first_name: "" })))).toBe("https://app.test/staff/leads/new?dob=2001-02-03&error=name_required");
-    expect(location(await POST(post({ ...adult, phone: "12345" })))).toBe("https://app.test/staff/leads/new?dob=2001-02-03&error=bad_phone");
-    expect(location(await POST(post({ ...adult, email: "not-an-email" })))).toBe("https://app.test/staff/leads/new?dob=2001-02-03&error=bad_email");
-    expect(location(await POST(post({ ...adult, phone: "", email: "" })))).toBe("https://app.test/staff/leads/new?dob=2001-02-03&error=contact_required");
+    for (const [over, code] of [[{ first_name: "" }, "name_required"], [{ phone: "12345" }, "bad_phone"], [{ email: "not-an-email" }, "bad_email"], [{ phone: "", email: "" }, "contact_required"]] as const) {
+      const res = await POST(post({ ...adult, ...over }));
+      expect(location(res)).toBe(`https://app.test/staff/leads/new?error=${code}`);
+      const set = res.headers.getSetCookie().find((s) => s.startsWith(`${LEAD_DOB_COOKIE}=`)) ?? "";
+      expect(set).toMatch(/HttpOnly/i);
+      expect(set).toMatch(/Path=\/staff\/leads\/new/);
+      expect(set).not.toContain("2001");
+      expect(keptDob(/=([^;]*)/.exec(set)?.[1], ENV.SESSION_SECRET ?? "")).toBe("2001-02-03");
+    }
     expect(f.calls).toEqual([]);
   });
 
@@ -76,7 +89,7 @@ describe("create a lead", () => {
     vi.stubEnv("APP_ENV", "production");
     const f = fakeFetch({});
     vi.stubGlobal("fetch", f.fetch);
-    expect(location(await POST(post(adult)))).toBe("https://app.test/staff/leads/new?dob=2001-02-03&error=crypto");
+    expect(location(await POST(post(adult)))).toBe("https://app.test/staff/leads/new?error=crypto");
     expect(f.calls).toEqual([]);
   });
 });
@@ -148,6 +161,24 @@ describe("work on a lead", () => {
     expect(sent.p_phone_masked).toBe("98xxxxxx10");
     expect(f.calls[1]?.body).not.toContain("98765");
     expect(location(await POST(post({ intent: "contact", lead: LEAD })))).toBe(`https://app.test/staff/leads/${LEAD}?error=bad_input`);
+  });
+
+  it("saves details without touching the programmes the form did not change, and with the list the person ticked when it did", async () => {
+    const f = fakeFetch({ update_lead: { json: { updated: true } } });
+    vi.stubGlobal("fetch", f.fetch);
+    const same = { intent: "details", lead: LEAD, first_name: "Asha", last_name: "Rao", state: "", city: "", source: "call" };
+    // two programmes of interest, both still ticked: the list is not sent, so nothing can drop one
+    await POST(post({ ...same, had: [PROG, OTHER], programme: [OTHER, PROG] }));
+    expect(body(f.calls, 0)).toEqual({ p_id: LEAD, p_fields: { first_name: "Asha", last_name: "Rao", state: "", city: "", source: "call" } });
+    // one unticked
+    await POST(post({ ...same, had: [PROG, OTHER], programme: [PROG] }));
+    expect((body(f.calls, 1).p_fields as Record<string, unknown>).programme_ids).toEqual([PROG]);
+    // one added
+    await POST(post({ ...same, had: [PROG], programme: [PROG, OTHER] }));
+    expect((body(f.calls, 2).p_fields as Record<string, unknown>).programme_ids).toEqual([PROG, OTHER]);
+    // all unticked is a real change to nothing
+    await POST(post({ ...same, had: [PROG], programme: [] }));
+    expect((body(f.calls, 3).p_fields as Record<string, unknown>).programme_ids).toEqual([]);
   });
 
   it("keeps and removes views, with the filters read from the form", async () => {

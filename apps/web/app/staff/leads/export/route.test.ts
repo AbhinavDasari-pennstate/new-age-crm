@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENV, fakeFetch, staffCookie } from "../../../../lib/test-support";
 import { POST } from "./route";
 
-const post = (headers: Record<string, string> = { origin: "https://app.test", cookie: staffCookie() }) => new NextRequest("https://app.test/staff/leads/export", { method: "POST", body: new FormData(), headers });
+const post = (headers: Record<string, string> = { origin: "https://app.test", cookie: staffCookie() }, fields: Record<string, string> = {}) => {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.set(k, v);
+  return new NextRequest("https://app.test/staff/leads/export", { method: "POST", body: form, headers });
+};
 
 beforeEach(() => { for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v); });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
@@ -23,6 +27,21 @@ describe("POST /staff/leads/export", () => {
     expect(text).toContain("98xxxxxx10");
     expect(text).toContain("'=cmd");
     expect(text).not.toContain(",=cmd");
+  });
+
+  it("exports the view the person was looking at: the page's filters go to the database with the cap", async () => {
+    const f = fakeFetch({ export_leads_masked: { json: { granted: true, code: "ok", rows: [row] } } });
+    vi.stubGlobal("fetch", f.fetch);
+    await POST(post(undefined, { q: "farah", stage: "new", owner_id: "none", created_from: "2026-12-01", junk: "x", verified: "maybe" }));
+    const sent = JSON.parse(f.calls[0]?.body ?? "{}");
+    expect(sent.p_limit).toBe(5000);
+    expect(sent.p_filters).toEqual({ q: "farah", stage: "new", owner_id: "none", created_from: "2026-11-30T18:30:00.000Z" });
+  });
+
+  it("does not cut a view off at the cap: it says to filter first and keeps the filters on the list", async () => {
+    vi.stubGlobal("fetch", fakeFetch({ export_leads_masked: { json: { granted: false, code: "too_many" } } }).fetch);
+    expect((await POST(post())).headers.get("location")).toBe("https://app.test/staff/leads?error=too_many");
+    expect((await POST(post(undefined, { q: "farah" }))).headers.get("location")).toBe("https://app.test/staff/leads?q=farah&error=too_many");
   });
 
   it("goes back to the list with a reason when the database does not grant the export", async () => {

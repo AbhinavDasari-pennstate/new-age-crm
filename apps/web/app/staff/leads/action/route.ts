@@ -4,6 +4,7 @@ import { createLeadArgs, isAdultOn, parseFilters, sealNote, updateLeadContactArg
 import { randomUUID } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 import { ConfigError } from "../../../../lib/config";
+import { keepDob } from "../../../../lib/lead-dob";
 import { contactCrypto } from "../../../../lib/leads-crypto";
 import { fromInputValue } from "../../../../lib/dates";
 import { raisedCode, staffPost, type StaffPost } from "../../../../lib/staff-route";
@@ -41,9 +42,12 @@ async function createLead(c: StaffPost): Promise<NextResponse> {
   const dob = c.get("dob");
   if (!DAY.test(dob)) return c.go("/staff/leads/new", { error: "dob_required" });
   const programme = c.uuid("programme");
-  // Under 18: nothing is encrypted, sent or stored. The page gives the parent-start link (blueprint 7.0).
-  if (!isAdultOn(dob, new Date())) return c.go(`/staff/leads/new?minor=1${programme ? `&programme=${programme}` : ""}`);
-  const fail = (code: string) => c.go(`/staff/leads/new?dob=${dob}`, { error: code });
+  // Under 18: nothing is encrypted, sent or stored. The browser already gives the parent link to a minor (blueprint 7.0), so this is
+  // a stale page or a forged form: nothing is kept, and the person is asked for the date again.
+  const minor = () => c.go("/staff/leads/new", { error: "minor" });
+  if (!isAdultOn(dob, new Date())) return minor();
+  // The date of birth is not put in the address; it comes back in a short sealed cookie, so the form opens at its second step again.
+  const fail = (code: string) => keepDob(c.go("/staff/leads/new", { error: code }), c.cfg, dob);
   if (!c.get("first_name")) return fail("name_required");
   const contact = contactFields(c);
   if ("code" in contact) return fail(contact.code);
@@ -56,7 +60,7 @@ async function createLead(c: StaffPost): Promise<NextResponse> {
     createLeadArgs({ id, firstName: c.get("first_name"), lastName: c.get("last_name") || null, dob, state: c.get("state") || null, city: c.get("city") || null, programmeIds: programme ? [programme] : [], source: c.get("source") || "walk-in", assignNow: c.get("assign") === "1" }, protectedContact),
   );
   if (r.created && r.id) return c.go(`/staff/leads/${r.id}`, { done: "created" });
-  if (r.code === "minor") return c.go(`/staff/leads/new?minor=1${programme ? `&programme=${programme}` : ""}`);
+  if (r.code === "minor") return minor();
   return fail(r.code ?? "failed");
 }
 
@@ -112,8 +116,11 @@ async function assign(c: StaffPost, ids: string[]): Promise<Reply> {
 async function details(c: StaffPost, lead: string): Promise<Reply> {
   const fields: Record<string, unknown> = { first_name: c.get("first_name"), last_name: c.get("last_name"), state: c.get("state"), city: c.get("city"), source: c.get("source") };
   if (!c.get("first_name")) return { code: "name_required" };
-  const programme = c.uuid("programme");
-  fields.programme_ids = programme ? [programme] : [];
+  // The programmes ticked replace the list, so they are sent only when the person changed them: a form that was opened with
+  // two programmes on it and saved without a touch must not turn them into one.
+  const ticked = c.uuids("programme");
+  const had = new Set(c.uuids("had"));
+  if (ticked.length !== had.size || ticked.some((p) => !had.has(p))) fields.programme_ids = [...new Set(ticked)];
   const r = await c.call<{ updated: boolean; code?: string }>("update_lead", { p_id: lead, p_fields: fields });
   return r.updated ? { ok: "details" } : { code: r.code };
 }
