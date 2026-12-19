@@ -142,6 +142,21 @@ jobs:
       # Every principal calls the real PostgREST; the run fails if it ran zero tests.
       - run: pnpm test:int
 
+  # Roadmap R1-M7: the parent start, turning 18 and the frozen profile, end to end through PostgREST with the product's own services
+  # and a fake clock. These tests change data (they make people, move ownership, freeze and erase profiles), so they get a stack of
+  # their own with the probe fixture, and never run beside the probe. The run fails if it ran zero tests.
+  postgrest-flows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - run: pnpm exec supabase start
+      - run: mkdir -p reports && pnpm exec tsx ci/src/rbac-generate.ts fixture > reports/flows-fixture.sql
+      - run: docker exec -i supabase_db_newage psql -U postgres -d postgres -v ON_ERROR_STOP=1 -1 < reports/flows-fixture.sql
+      - run: pnpm exec supabase status -o env --override-name api.url=PROBE_API_URL --override-name auth.anon_key=PROBE_ANON_KEY --override-name auth.jwt_secret=PROBE_JWT_SECRET | grep -E '^PROBE_(API_URL|ANON_KEY|JWT_SECRET)=' | sed 's/"//g' >> "$GITHUB_ENV"
+      - run: pnpm test:flows
+
   # Roadmap R1-M4: no plaintext contact data at rest. The product's own encryption loads leads into a real database, the whole
   # database is dumped, and every seeded phone and email is searched for as text and as hex. Fails if none is looked for.
   dump-scan:
@@ -169,7 +184,7 @@ jobs:
 
   ci-pass:
     if: always()
-    needs: [typecheck, lint, unit, pgtap, secrets, audit, migration-lint, rbac-drift, postgrest-probe, dump-scan, bundle-budget, e2e, infra, workflow-lint, ci-selftest]
+    needs: [typecheck, lint, unit, pgtap, secrets, audit, migration-lint, rbac-drift, postgrest-probe, postgrest-flows, dump-scan, bundle-budget, e2e, infra, workflow-lint, ci-selftest]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')

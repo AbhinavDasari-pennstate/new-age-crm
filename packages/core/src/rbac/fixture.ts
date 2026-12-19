@@ -2,6 +2,8 @@
 // The SQL here is the same for the pgTAP matrix and the PostgREST probe, so both check the
 // policies against one world: two colleges (tenants), two teams, seven leads and the people around them.
 
+import { defaultNotices } from "../enquiry/notices";
+
 export type TenantKey = "T1" | "T2";
 export type Raw = { raw: string };
 export type Val = string | number | boolean | null | Raw;
@@ -35,8 +37,11 @@ export const ID = {
 };
 
 // A valid notice body (the database refuses one without its fields and purposes), as a SQL literal.
+// It carries the section for parents too (R1-M7), so the flow tests can start a child through the real functions: the parent
+// section is the product's own English one, which the database and the TypeScript rules both accept.
 export const NOTICE_BODY = JSON.stringify({
   title: "Notice", intro: "Why we ask", withdrawal: "Withdraw any time",
+  parent: defaultNotices({ en: "The college", hi: "The college" }).en.parent,
   fields: [{ key: "name", label: "Name" }],
   purposes: [
     { purpose: "counselling_contact", label: "Counselling", detail: "We contact you about your enquiry", required: true },

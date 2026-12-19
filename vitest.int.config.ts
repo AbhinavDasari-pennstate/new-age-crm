@@ -4,7 +4,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["apps/**/*.int.test.ts"],
-    exclude: ["**/node_modules/**"],
+    // The two flow tests change data, so they run on their own (vitest.flows.config.ts, the postgrest-flows CI job).
+    exclude: ["**/node_modules/**", "apps/worker/test/turning18.int.test.ts", "apps/worker/test/frozen_profile.int.test.ts"],
     testTimeout: 30_000,
   },
 });

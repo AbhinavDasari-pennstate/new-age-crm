@@ -5,6 +5,10 @@ export class FakeDigiLocker implements DigiLockerVerifier {
   readonly configured = true;
   readonly exchanged: string[] = [];
   constructor(private readonly people: Record<string, DigiLockerIdentity | "declined" | "down"> = {}) {}
+  /** A person for a code, added after the fake was made (a flow test names them as it goes). */
+  addPerson(code: string, who: DigiLockerIdentity | "declined" | "down"): void {
+    this.people[code] = who;
+  }
   authorizeUrl(state: string): string {
     return `https://digilocker.fake.invalid/authorize?state=${encodeURIComponent(state)}`;
   }
