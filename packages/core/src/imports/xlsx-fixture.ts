@@ -58,7 +58,7 @@ function zip(parts: Part[], declareSize?: number): Buffer {
 }
 
 /** Rows of text and numbers become one worksheet. An empty array is a row that is left out, an empty string a cell that is. */
-export function buildXlsx(rows: (string | number)[][], opts: { declareSize?: number } = {}): Buffer {
+export function buildXlsx(rows: (string | number)[][], opts: { declareSize?: number; date1904?: boolean } = {}): Buffer {
   const strings: string[] = [];
   const sheetRows: string[] = [];
   rows.forEach((row, r) => {
@@ -79,7 +79,7 @@ export function buildXlsx(rows: (string | number)[][], opts: { declareSize?: num
   return zip(
     [
       { name: "[Content_Types].xml", data: Buffer.from(`${xml}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>`) },
-      { name: "xl/workbook.xml", data: Buffer.from(`${xml}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>`) },
+      { name: "xl/workbook.xml", data: Buffer.from(`${xml}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${opts.date1904 ? '<workbookPr date1904="1"/>' : ""}<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>`) },
       { name: "xl/_rels/workbook.xml.rels", data: Buffer.from(`${xml}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="worksheet" Target="worksheets/sheet1.xml"/></Relationships>`) },
       { name: "xl/sharedStrings.xml", data: Buffer.from(`${xml}<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${strings.length}" uniqueCount="${strings.length}">${strings.map((s) => `<si><t xml:space="preserve">${esc(s)}</t></si>`).join("")}</sst>`) },
       { name: "xl/worksheets/sheet1.xml", data: Buffer.from(`${xml}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${sheetRows.join("")}</sheetData></worksheet>`) },

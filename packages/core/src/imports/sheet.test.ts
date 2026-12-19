@@ -42,6 +42,14 @@ describe("readXlsx", () => {
     expect(() => readXlsx(new Uint8Array([1, 2, 3, 4]))).toThrow();
   });
 
+  it("refuses a workbook that counts dates from 1904, whose day numbers would be read four years early", () => {
+    // Cell 39150 is 2011-03-10 in a 1904 workbook (a 15 year old) and 2007-03-09 in the usual one (an adult).
+    const book = buildXlsx([["Name", "DOB"], ["Kid", 39150]], { date1904: true });
+    expect(() => readXlsx(book)).toThrow(/1904/);
+    expect(readSheet(book)).toEqual({ error: "date_1904" });
+    expect(readSheet(buildXlsx([["Name", "DOB"], ["Adult", 39150]]))).toEqual({ headers: ["Name", "DOB"], rows: [["Adult", "39150"]] });
+  });
+
   it("refuses an archive that claims to unpack to far more than the limit", () => {
     const bytes = buildXlsx([["a"]], { declareSize: 200 * 1024 * 1024 });
     expect(() => readXlsx(bytes)).toThrow(/too large/);

@@ -7,7 +7,7 @@ import { readXlsx } from "./xlsx";
 export const IMPORT_LIMITS = { maxBytes: 5 * 1024 * 1024, maxRows: 2000, maxCols: 60 } as const;
 
 export type Sheet = { headers: string[]; rows: string[][] };
-export type SheetError = "empty" | "unreadable" | "too_large" | "too_many_rows" | "too_many_columns";
+export type SheetError = "empty" | "unreadable" | "too_large" | "too_many_rows" | "too_many_columns" | "date_1904";
 
 const blank = (row: string[]): boolean => row.every((c) => c.trim() === "");
 
@@ -19,7 +19,8 @@ export function readSheet(bytes: Uint8Array): Sheet | { error: SheetError } {
   try {
     all = zipped ? readXlsx(bytes) : parseCsv(new TextDecoder("utf-8").decode(bytes));
   } catch (e) {
-    return { error: e instanceof Error && e.message.includes("too large") ? "too_large" : "unreadable" };
+    const why = e instanceof Error ? e.message : "";
+    return { error: why.includes("too large") ? "too_large" : why.includes("1904") ? "date_1904" : "unreadable" };
   }
   while (all.length > 0 && blank(all[all.length - 1] as string[])) all.pop();
   const head = all[0];

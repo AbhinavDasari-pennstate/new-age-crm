@@ -24,26 +24,34 @@ function fromSerial(n: number): string | null {
   return iso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
 }
 
-function parse(s: string): string | null {
+/** Every date a cell can mean, day first reading first. Only a numeric date with a day and a month both 12 or under has two. */
+function readings(s: string): (string | null)[] {
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
-  if (m) return iso(Number(m[1]), Number(m[2]), Number(m[3]));
-  // Day first, as written in India. A month over 12 is an error here, never a guess that the day and month were swapped.
+  if (m) return [iso(Number(m[1]), Number(m[2]), Number(m[3]))];
+  // Day first, as written in India. A month over 12 is an error, never a guess that the day and month were swapped. But a sheet saved
+  // month first (a US Excel CSV) writes 1 December 2009 as 12/1/2009: when both numbers are 12 or under the cell could be either, so
+  // the caller keeps the row only if both readings are adults.
   m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s);
-  if (m) return iso(Number(m[3]), Number(m[2]), Number(m[1]));
+  if (m) {
+    const [a, b, y] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const dayFirst = iso(y, b, a);
+    return a <= 12 && b <= 12 && a !== b ? [dayFirst, iso(y, a, b)] : [dayFirst];
+  }
   m = /^(\d{1,2})[ -]([A-Za-z]{3,9})[ ,.-]*(\d{4})$/.exec(s);
   if (m) {
     const month = MONTHS.indexOf((m[2] as string).slice(0, 3).toLowerCase()) + 1;
-    return month > 0 ? iso(Number(m[3]), month, Number(m[1])) : null;
+    return [month > 0 ? iso(Number(m[3]), month, Number(m[1])) : null];
   }
   m = /^(\d+)(\.\d+)?$/.exec(s);
-  if (m) return fromSerial(Number(s));
-  return null;
+  if (m) return [fromSerial(Number(s))];
+  return [];
 }
 
 export function adultDob(raw: string | undefined, today: Date): DobResult {
   const s = (raw ?? "").trim();
   if (s === "") return NO;
-  const day = parse(s);
-  if (day === null || !isAdultOn(day, today)) return NO;
+  const all = readings(s);
+  const day = all[0];
+  if (day === null || day === undefined || !all.every((d) => d !== null && isAdultOn(d, today))) return NO;
   return { adult: true, iso: day };
 }

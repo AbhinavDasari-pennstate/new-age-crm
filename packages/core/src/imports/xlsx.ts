@@ -94,13 +94,17 @@ export function readXlsx(bytes: Uint8Array): string[][] {
     return e ? unpack(b, e) : null;
   };
 
+  // A workbook that counts days from 1904 (older Mac Excel) would have every date read four years early, a minor as an adult. Refused whole.
+  const book = read("xl/workbook.xml");
+  if (book && /<workbookPr\b[^>]*\bdate1904\s*=\s*"(?:1|true)"/i.test(book)) throw new Error("not supported: the workbook uses the 1904 date system");
+
   const shared: string[] = [];
   const sst = read("xl/sharedStrings.xml");
   if (sst) for (const m of sst.matchAll(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g)) shared.push(texts(m[1] ?? ""));
 
   // The first sheet in the workbook's own order, through its relationship; the lowest numbered sheet file if that fails.
   let sheetPath: string | null = null;
-  const wb = read("xl/workbook.xml");
+  const wb = book;
   const rels = read("xl/_rels/workbook.xml.rels");
   if (wb && rels) {
     const rid = /<sheet\b[^>]*>/.exec(wb)?.[0];
