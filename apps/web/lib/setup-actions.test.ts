@@ -13,7 +13,7 @@ describe("parseSetupForm: programmes", () => {
   it("builds the payload the database function takes, from one line per fee and per requirement", () => {
     const r = parseSetupForm(form({
       ...programme, fees: "Tuition | ट्यूशन | 45,000 | year\nExam | परीक्षा | 2000 | semester", scholarships: "Merit | मेरिट | Top ranks | शीर्ष रैंक", requirements: "Marksheet | अंकपत्र",
-      qualification_en: "Class 12 science", qualification_hi: "कक्षा 12 विज्ञान", min_percent: "60", subjects: "Physics | भौतिकी | 55", entrance_basis: "Merit", prospectus_file: "bsc-physics.pdf",
+      qualification_en: "Class 12 science", qualification_hi: "कक्षा 12 विज्ञान", min_percent: "60", subjects: "Physics | भौतिकी | 55", entrance_basis: "Merit", entrance_basis_hi: "योग्यता", prospectus_file: "bsc-physics.pdf",
     })) as SetupAction;
     expect(r.fn).toBe("save_programme");
     expect(r.p).toMatchObject({
@@ -21,7 +21,7 @@ describe("parseSetupForm: programmes", () => {
       fees: [{ label: { en: "Tuition", hi: "ट्यूशन" }, amount_inr: 45000, per: "year" }, { label: { en: "Exam", hi: "परीक्षा" }, amount_inr: 2000, per: "semester" }],
       requirements: [{ en: "Marksheet", hi: "अंकपत्र" }],
       eligibility_rule: { qualification: { en: "Class 12 science", hi: "कक्षा 12 विज्ञान" }, min_percent: 60, subjects: [{ name: { en: "Physics", hi: "भौतिकी" }, min_percent: 55 }] },
-      prospectus_file: "bsc-physics.pdf",
+      entrance_basis: "Merit", entrance_basis_hi: "योग्यता", prospectus_file: "bsc-physics.pdf",
     });
     expect(r.p).not.toHaveProperty("id");
   });
@@ -40,6 +40,11 @@ describe("parseSetupForm: programmes", () => {
   it("asks for a whole eligibility rule or none", () => {
     expect(parseSetupForm(form({ ...programme, qualification_en: "Class 12" }))).toEqual({ error: "eligibility", edit: "new" });
     expect(parseSetupForm(form({ ...programme, qualification_en: "a", qualification_hi: "b", min_percent: "101" }))).toMatchObject({ error: "eligibility" });
+  });
+  it("asks for how admission is decided in both languages or in neither", () => {
+    expect(parseSetupForm(form({ ...programme, entrance_basis: "Class 12 marks" }))).toEqual({ error: "entrance", edit: "new" });
+    expect(parseSetupForm(form({ ...programme, entrance_basis_hi: "कक्षा 12 के अंक" }))).toEqual({ error: "entrance", edit: "new" });
+    expect((parseSetupForm(form({ ...programme })) as SetupAction).p).toMatchObject({ entrance_basis: "", entrance_basis_hi: "" });
   });
   it("refuses a missing name, an unknown level, a bad length and a bad id", () => {
     expect(parseSetupForm(form({ ...programme, name: "" }))).toMatchObject({ error: "bad_input" });

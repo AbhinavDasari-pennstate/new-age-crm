@@ -102,6 +102,7 @@ alter table app.programmes
   add column fees jsonb not null default '[]'::jsonb,
   add column scholarships jsonb not null default '[]'::jsonb,
   add column requirements jsonb not null default '[]'::jsonb,
+  add column entrance_basis_hi text,
   add column prospectus_file text,
   add column listed boolean not null default false;
 
@@ -111,6 +112,8 @@ alter table app.programmes
   add constraint programmes_prospectus_file_format check (prospectus_file is null or prospectus_file ~ '^[a-z0-9][a-z0-9-]{0,80}\.pdf$'),
   add constraint programmes_catalogue_shape check (app.catalogue_shape_ok(fees, scholarships, requirements)),
   add constraint programmes_eligibility_shape check (app.eligibility_shape_ok(eligibility_rule)),
+  -- How admission is decided is said in both languages or not at all, so a Hindi page never shows English.
+  add constraint programmes_entrance_pair check ((entrance_basis is null) = (entrance_basis_hi is null)),
   add constraint programmes_summary_shape check (summary = '{}'::jsonb or (jsonb_typeof(summary) = 'object' and summary ? 'en' and summary ? 'hi')),
   add constraint programmes_listed_complete check (
     not listed or (
@@ -136,7 +139,7 @@ as $$
     'name', jsonb_build_object('en', p.name, 'hi', p.name_hi),
     'level', p.level, 'duration_months', p.duration_months,
     'summary', p.summary, 'fees', p.fees, 'scholarships', p.scholarships, 'requirements', p.requirements,
-    'eligibility', p.eligibility_rule, 'entrance_basis', p.entrance_basis, 'prospectus_file', p.prospectus_file
+    'eligibility', p.eligibility_rule, 'entrance_basis', p.entrance_basis, 'entrance_basis_hi', p.entrance_basis_hi, 'prospectus_file', p.prospectus_file
   ) order by p.name), '[]'::jsonb)
   from app.programmes p
   where p.tenant_id = app.tenant_id() and p.listed and p.deleted_at is null
@@ -182,7 +185,7 @@ as $$
   select coalesce(jsonb_agg(jsonb_build_object(
     'id', p.id, 'slug', p.slug, 'name', p.name, 'name_hi', p.name_hi, 'level', p.level, 'duration_months', p.duration_months,
     'summary', p.summary, 'fees', p.fees, 'scholarships', p.scholarships, 'requirements', p.requirements,
-    'eligibility_rule', p.eligibility_rule, 'entrance_basis', p.entrance_basis, 'prospectus_file', p.prospectus_file, 'listed', p.listed
+    'eligibility_rule', p.eligibility_rule, 'entrance_basis', p.entrance_basis, 'entrance_basis_hi', p.entrance_basis_hi, 'prospectus_file', p.prospectus_file, 'listed', p.listed
   ) order by p.name), '[]'::jsonb)
   from app.programmes p
   where p.tenant_id = app.tenant_id() and p.deleted_at is null and app.is_staff()
@@ -201,11 +204,11 @@ declare
 begin
   if v_id is null then
     insert into app.programmes (tenant_id, name, name_hi, slug, level, duration_months, summary, fees, scholarships, requirements,
-                                eligibility_rule, entrance_basis, prospectus_file, listed, created_by)
+                                eligibility_rule, entrance_basis, entrance_basis_hi, prospectus_file, listed, created_by)
     values (app.tenant_id(), p ->> 'name', nullif(p ->> 'name_hi', ''), nullif(p ->> 'slug', ''), p ->> 'level',
             nullif(p ->> 'duration_months', '')::integer, coalesce(p -> 'summary', '{}'::jsonb), coalesce(p -> 'fees', '[]'::jsonb),
             coalesce(p -> 'scholarships', '[]'::jsonb), coalesce(p -> 'requirements', '[]'::jsonb),
-            coalesce(p -> 'eligibility_rule', '{}'::jsonb), nullif(p ->> 'entrance_basis', ''), nullif(p ->> 'prospectus_file', ''),
+            coalesce(p -> 'eligibility_rule', '{}'::jsonb), nullif(p ->> 'entrance_basis', ''), nullif(p ->> 'entrance_basis_hi', ''), nullif(p ->> 'prospectus_file', ''),
             coalesce((p ->> 'listed')::boolean, false), app.uid())
     returning id into v_id;
     return v_id;
@@ -215,7 +218,8 @@ begin
     duration_months = nullif(p ->> 'duration_months', '')::integer, summary = coalesce(p -> 'summary', '{}'::jsonb),
     fees = coalesce(p -> 'fees', '[]'::jsonb), scholarships = coalesce(p -> 'scholarships', '[]'::jsonb),
     requirements = coalesce(p -> 'requirements', '[]'::jsonb), eligibility_rule = coalesce(p -> 'eligibility_rule', '{}'::jsonb),
-    entrance_basis = nullif(p ->> 'entrance_basis', ''), prospectus_file = nullif(p ->> 'prospectus_file', ''),
+    entrance_basis = nullif(p ->> 'entrance_basis', ''), entrance_basis_hi = nullif(p ->> 'entrance_basis_hi', ''),
+    prospectus_file = nullif(p ->> 'prospectus_file', ''),
     listed = coalesce((p ->> 'listed')::boolean, false), updated_at = now()
   where id = v_id and tenant_id = app.tenant_id() and deleted_at is null;
   if not found then

@@ -19,6 +19,11 @@ describe("parseProgrammes", () => {
     expect(p?.eligibility?.subjects[0]?.min_percent).toBe(55);
     expect(p?.prospectus_file).toBe("bsc.pdf");
   });
+  it("reads how admission is decided as a pair, and as nothing when either language is missing", () => {
+    expect(parseProgrammes([{ ...programme, entrance_basis: "Class 12 marks", entrance_basis_hi: "कक्षा 12 के अंक" }])[0]?.entrance_basis).toEqual({ en: "Class 12 marks", hi: "कक्षा 12 के अंक" });
+    expect(parseProgrammes([{ ...programme, entrance_basis: "Class 12 marks", entrance_basis_hi: null }])[0]?.entrance_basis).toBeNull();
+    expect(parseProgrammes([programme])[0]?.entrance_basis).toBeNull();
+  });
   it("treats an empty rule as no rule", () => {
     expect(parseProgrammes([{ ...programme, eligibility: {} }])[0]?.eligibility).toBeNull();
   });

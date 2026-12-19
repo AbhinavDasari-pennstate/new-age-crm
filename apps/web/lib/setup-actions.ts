@@ -59,6 +59,10 @@ export function parseSetupForm(form: FormData): SetupAction | SetupRefusal {
   const pctNum = Number(pct);
   if (anyRule && (qEn === "" || qHi === "" || pct === "" || !Number.isFinite(pctNum) || pctNum < 0 || pctNum > 100)) return { error: "eligibility", edit };
 
+  const bEn = field(form, "entrance_basis", 300);
+  const bHi = field(form, "entrance_basis_hi", 300);
+  if ((bEn === "") !== (bHi === "")) return { error: "entrance", edit };
+
   const sEn = field(form, "summary_en");
   const sHi = field(form, "summary_hi");
   return {
@@ -69,7 +73,7 @@ export function parseSetupForm(form: FormData): SetupAction | SetupRefusal {
       summary: sEn === "" && sHi === "" ? {} : { en: sEn, hi: sHi },
       fees: fees.value, scholarships: scholarships.value, requirements: requirements.value,
       eligibility_rule: anyRule ? { qualification: { en: qEn, hi: qHi }, min_percent: pctNum, subjects: subjects.value } : {},
-      entrance_basis: field(form, "entrance_basis", 300), prospectus_file: field(form, "prospectus_file", 90), listed: form.get("listed") === "on",
+      entrance_basis: bEn, entrance_basis_hi: bHi, prospectus_file: field(form, "prospectus_file", 90), listed: form.get("listed") === "on",
     },
   };
 }

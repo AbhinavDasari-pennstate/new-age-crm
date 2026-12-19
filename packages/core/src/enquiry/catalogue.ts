@@ -21,7 +21,8 @@ export type Programme = {
   requirements: Bilingual[];
   /** Null when the college has published no rule: the page says to ask. */
   eligibility: EligibilityRule | null;
-  entrance_basis: string | null;
+  /** How admission is decided, in both languages, or null when the college has not said. */
+  entrance_basis: Bilingual | null;
   prospectus_file: string | null;
 };
 export type Intake = { academic_year: string; opens_on: string | null; closes_on: string | null };
@@ -82,7 +83,7 @@ export function parseProgrammes(json: unknown): Programme[] {
       }),
       requirements: arr(p.requirements ?? [], "requirements").map((r, i) => bi(r, `requirements[${i}]`)),
       eligibility: eligibility(p.eligibility),
-      entrance_basis: typeof p.entrance_basis === "string" ? p.entrance_basis : null,
+      entrance_basis: typeof p.entrance_basis === "string" && typeof p.entrance_basis_hi === "string" ? { en: p.entrance_basis, hi: p.entrance_basis_hi } : null,
       prospectus_file: typeof p.prospectus_file === "string" ? p.prospectus_file : null,
     };
   });

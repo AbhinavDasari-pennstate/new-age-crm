@@ -26,7 +26,7 @@ const COPY: Record<Lang, Copy> = {
     requirements: "Documents you will need",
     noRequirements: "The college has not listed the documents yet.",
     eligibility: "Are you eligible?",
-    eligibilityLede: (q, pct) => `The programme asks for ${q} with at least ${pct}% overall. Type your marks to see. They stay on this phone: nothing is sent anywhere.`,
+    eligibilityLede: (q, pct) => `The programme asks for ${q} with at least ${pct}% overall. Type your marks to see. They stay on this device: nothing is sent anywhere.`,
     noRule: "The college has not published an eligibility rule for this programme. Please ask the admissions office.",
     prospectus: "Download the prospectus (PDF)",
     noProspectus: "There is no prospectus for this programme yet.",
@@ -53,7 +53,7 @@ const COPY: Record<Lang, Copy> = {
     requirements: "ज़रूरी दस्तावेज़",
     noRequirements: "कॉलेज ने अभी दस्तावेज़ों की सूची नहीं दी है।",
     eligibility: "क्या आप पात्र हैं?",
-    eligibilityLede: (q, pct) => `इस कार्यक्रम के लिए ${q} में कुल कम से कम ${pct}% चाहिए। अपने अंक लिखकर देखें। वे इसी फ़ोन पर रहते हैं: कहीं नहीं भेजे जाते।`,
+    eligibilityLede: (q, pct) => `इस कार्यक्रम के लिए ${q} में कुल कम से कम ${pct}% चाहिए। अपने अंक लिखकर देखें। वे इसी डिवाइस पर रहते हैं: कहीं नहीं भेजे जाते।`,
     noRule: "कॉलेज ने इस कार्यक्रम का पात्रता नियम अभी प्रकाशित नहीं किया है। कृपया प्रवेश कार्यालय से पूछें।",
     prospectus: "प्रॉस्पेक्टस डाउनलोड करें (PDF)",
     noProspectus: "इस कार्यक्रम का प्रॉस्पेक्टस अभी उपलब्ध नहीं है।",
@@ -106,11 +106,11 @@ export default async function ProgrammePage({ params, searchParams }: Props) {
           </a>
         </p>
         <h1 className="font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]">{p.name[lang]}</h1>
-        <p className="mt-1 text-body text-mut">{[levelLabel(p.level, lang), duration ? `${c.duration}: ${duration}` : null].filter(Boolean).join(". ")}</p>
+        <p className="mt-1 text-body text-mut">{[levelLabel(p.level, lang), duration ? `${c.duration}: ${duration}` : null].filter(Boolean).join(lang === "hi" ? "। " : ". ")}</p>
         {p.summary[lang] ? <p className="mt-2 text-lead">{p.summary[lang]}</p> : null}
         {p.entrance_basis ? (
           <p className="mt-2 text-lead">
-            <b className="font-semibold">{c.entrance}:</b> {p.entrance_basis}
+            <b className="font-semibold">{c.entrance}:</b> {p.entrance_basis[lang]}
           </p>
         ) : null}
         <p className="mt-3">
@@ -127,8 +127,13 @@ export default async function ProgrammePage({ params, searchParams }: Props) {
         </MarginRow>
       ) : (
         p.fees.map((f) => (
-          <MarginRow key={f.label.en} margin={<MarginNote strong={formatInr(f.amount_inr, lang)}>{feePerLabel(f.per, lang)}</MarginNote>} marginClassName="pt-[7px]">
-            <p className="py-[7px] text-lead">{f.label[lang]}</p>
+          <MarginRow key={f.label.en}>
+            <p className="flex items-baseline justify-between gap-3 py-[7px] text-lead">
+              <span className="min-w-0">{f.label[lang]}</span>
+              <span className="whitespace-nowrap tabular-nums">
+                {formatInr(f.amount_inr, lang)} {feePerLabel(f.per, lang)}
+              </span>
+            </p>
           </MarginRow>
         ))
       )}
@@ -142,7 +147,7 @@ export default async function ProgrammePage({ params, searchParams }: Props) {
         p.scholarships.map((s) => (
           <MarginRow key={s.name.en}>
             <p className="py-[7px] text-lead">
-              <b className="font-semibold">{s.name[lang]}.</b> {s.detail[lang]}
+              <b className="font-semibold">{s.name[lang]}{lang === "hi" ? "।" : "."}</b> {s.detail[lang]}
             </p>
           </MarginRow>
         ))

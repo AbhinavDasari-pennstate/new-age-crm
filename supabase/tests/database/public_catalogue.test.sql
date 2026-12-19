@@ -3,7 +3,7 @@
 --   B. anon reaches exactly four api functions; the three catalogue reads return only listed rows and no internal column.
 --   C. Setup: only setup.manage at aal2 saves a programme or an intake.
 begin;
-select plan(53);
+select plan(59);
 
 create function pg_temp.call(p_role text, p_sub uuid, p_aal text, p_stmt text) returns text language plpgsql as $fn$
 declare v text;
@@ -40,6 +40,9 @@ select is((select listed from app.programmes where id = '33333333-3333-4333-8333
 select throws_ok($$ update app.programmes set listed = true where id = '33333333-3333-4333-8333-000000000009' $$, '23514', null, 'it cannot be listed without a slug, a Hindi name and a summary');
 select throws_ok($$ update app.programmes set listed = true, slug = 'draft', name_hi = 'Hindi', summary = '{"en":"Only English"}' where id = '33333333-3333-4333-8333-000000000009' $$, '23514', null, 'nor with an English summary and no Hindi');
 select lives_ok($$ update app.programmes set listed = true, slug = 'draft', name_hi = 'Hindi', summary = '{"en":"About","hi":"About hi"}' where id = '33333333-3333-4333-8333-000000000009' $$, 'complete in both languages it can be listed');
+select throws_ok($$ update app.programmes set entrance_basis = 'Class 12 marks' where id = '33333333-3333-4333-8333-000000000009' $$, '23514', null, 'how admission is decided in English alone is refused: a Hindi page must never show English');
+select throws_ok($$ update app.programmes set entrance_basis_hi = 'कक्षा 12 के अंक' where id = '33333333-3333-4333-8333-000000000009' $$, '23514', null, 'and in Hindi alone');
+select lives_ok($$ update app.programmes set entrance_basis = 'Class 12 marks', entrance_basis_hi = 'कक्षा 12 के अंक' where id = '33333333-3333-4333-8333-000000000009' $$, 'in both languages it is accepted');
 select throws_ok($$ update app.programmes set slug = 'Has Capitals' where id = '33333333-3333-4333-8333-000000000009' $$, '23514', null, 'a slug is lower-case letters, digits and hyphens');
 select throws_ok($$ update app.programmes set prospectus_file = '../secrets.pdf' where id = '33333333-3333-4333-8333-000000000009' $$, '23514', null, 'a prospectus file name cannot be a path');
 select throws_ok($$ update app.programmes set prospectus_file = 'a/b.pdf' where id = '33333333-3333-4333-8333-000000000009' $$, '23514', null, 'nor a folder');
@@ -76,7 +79,7 @@ select is(pg_temp.call('anon', null, null, 'select jsonb_array_length(api.public
 select is(pg_temp.call('anon', null, null, $$ select api.public_programmes() -> 0 ->> 'slug' $$), 'draft', 'its slug is the page address');
 select is(
   pg_temp.call('anon', null, null, $$ select string_agg(k, ',' order by k) from jsonb_object_keys(api.public_programmes() -> 0) k $$),
-  'duration_months,eligibility,entrance_basis,fees,id,level,name,prospectus_file,requirements,scholarships,slug,summary',
+  'duration_months,eligibility,entrance_basis,entrance_basis_hi,fees,id,level,name,prospectus_file,requirements,scholarships,slug,summary',
   'only catalogue fields leave the database: no tenant, no author, no timestamps, no deleted flag');
 select is(pg_temp.call('anon', null, null, $$ select api.public_programmes() -> 0 -> 'name' ->> 'hi' $$), 'Hindi', 'the Hindi name is there');
 insert into app.intakes (tenant_id, academic_year, opens_on, closes_on) values ('11111111-1111-4111-8111-000000000001', '2027-28', '2027-01-10', '2027-06-30');
@@ -115,6 +118,16 @@ select is(
   '33333333-3333-4333-8333-000000000007', 'a complete programme is edited and listed');
 select is(pg_temp.call('anon', null, null, 'select jsonb_array_length(api.public_programmes())::text'), '2', 'it now shows to anon');
 select is(
+  pg_temp.call('authenticated', '44444444-4444-4444-8444-000000000001', 'aal2',
+    format($$ select api.save_programme(%L::jsonb)::text $$, jsonb_build_object('id', '33333333-3333-4333-8333-000000000007', 'name', 'Never listed', 'level', 'UG', 'entrance_basis', 'Class 12 marks')::text)),
+  'error:23514', 'Setup cannot save how admission is decided in one language only');
+select is(
+  pg_temp.call('authenticated', '44444444-4444-4444-8444-000000000001', 'aal2',
+    format($$ select api.save_programme(%L::jsonb)::text $$, jsonb_build_object('id', '33333333-3333-4333-8333-000000000007', 'name', 'Never listed', 'name_hi', 'Hindi name', 'slug', 'never-listed', 'level', 'UG',
+      'summary', jsonb_build_object('en', 'A', 'hi', 'B'), 'entrance_basis', 'Class 12 marks', 'entrance_basis_hi', 'कक्षा 12 के अंक', 'listed', true)::text)),
+  '33333333-3333-4333-8333-000000000007', 'but saves it in both');
+select is(pg_temp.call('anon', null, null, $$ select api.public_programmes() -> 1 ->> 'entrance_basis_hi' $$), 'कक्षा 12 के अंक', 'and anon reads the Hindi text');
+select is(
   pg_temp.call('authenticated', '44444444-4444-4444-8444-000000000002', 'aal2',
     format($$ select api.save_programme(%L::jsonb)::text $$, jsonb_build_object('id', '33333333-3333-4333-8333-000000000007', 'name', 'Hijacked', 'level', 'UG')::text)),
   'error:42501', 'a counsellor cannot edit a programme');
@@ -127,7 +140,7 @@ select matches(pg_temp.call('authenticated', '44444444-4444-4444-8444-0000000000
 select is(pg_temp.call('authenticated', '44444444-4444-4444-8444-000000000002', 'aal2', format($$ select api.save_intake(%L::jsonb)::text $$, jsonb_build_object('academic_year', '2029-30')::text)), 'error:42501', 'a counsellor cannot add one');
 select is(pg_temp.call('authenticated', '44444444-4444-4444-8444-000000000001', 'aal2', format($$ select api.save_intake(%L::jsonb)::text $$, jsonb_build_object('academic_year', '2029-30', 'opens_on', '2029-06-30', 'closes_on', '2029-01-05')::text)), 'error:23514', 'an intake that closes before it opens is refused');
 select is(pg_temp.call('authenticated', '44444444-4444-4444-8444-000000000001', 'aal2', $$ select jsonb_array_length(api.list_intakes())::text $$), '2', 'staff list the live intakes');
-select is((select count(*) from app.audit_log where table_name = 'programmes' and action = 'update' and actor_id = '44444444-4444-4444-8444-000000000001'), 1::bigint, 'a programme change is audited with the administrator as actor');
+select is((select count(*) from app.audit_log where table_name = 'programmes' and action = 'update' and actor_id = '44444444-4444-4444-8444-000000000001'), 2::bigint, 'each programme change that was saved (two: listing it, then adding how admission is decided) is audited with the administrator as actor');
 select is((select count(*) from app.audit_log where table_name = 'intakes' and action = 'insert' and actor_id = '44444444-4444-4444-8444-000000000001'), 1::bigint, 'and an intake change');
 
 select * from finish();

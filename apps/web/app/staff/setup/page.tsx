@@ -19,14 +19,14 @@ type Prog = {
   id: string; slug: string | null; name: string; name_hi: string | null; level: string; duration_months: number | null;
   summary: { en?: string; hi?: string }; fees: Parameters<typeof feeLines>[0]; scholarships: Parameters<typeof scholarshipLines>[0]; requirements: Parameters<typeof requirementLines>[0];
   eligibility_rule: { qualification?: { en: string; hi: string }; min_percent?: number; subjects?: Parameters<typeof subjectLines>[0] };
-  entrance_basis: string | null; prospectus_file: string | null; listed: boolean;
+  entrance_basis: string | null; entrance_basis_hi: string | null; prospectus_file: string | null; listed: boolean;
 };
 type Intake = { id: string; academic_year: string; opens_on: string | null; closes_on: string | null };
 
 type Copy = {
-  title: string; sub: string; unfinished: string; notYours: string; programmes: string; intakes: string; add: string; addIntake: string; edit: string; listed: string; hidden: string; none: string;
+  title: string; sub: string; unfinished: string; notYours: string; programmes: string; intakes: string; add: string; addIntake: string; newProgramme: string; newIntake: string; rangeTo: (from: string, to: string) => string; edit: string; listed: string; hidden: string; none: string;
   done: Record<string, string>; errors: Record<string, string>; line: (n: number) => string;
-  f: Record<"name" | "name_hi" | "slug" | "slugHint" | "level" | "months" | "summary_en" | "summary_hi" | "entrance" | "prospectus" | "prospectusHint" | "listed" | "listedHint" | "fees" | "feesHint" | "scholarships" | "scholarshipsHint" | "requirements" | "requirementsHint" | "qualification_en" | "qualification_hi" | "min_percent" | "subjects" | "subjectsHint" | "ruleTitle" | "year" | "opens" | "closes" | "save" | "cancel", string>;
+  f: Record<"name" | "name_hi" | "slug" | "slugHint" | "level" | "months" | "summary_en" | "summary_hi" | "entrance" | "entrance_hi" | "prospectus" | "prospectusHint" | "listed" | "listedHint" | "fees" | "feesHint" | "scholarships" | "scholarshipsHint" | "requirements" | "requirementsHint" | "qualification_en" | "qualification_hi" | "min_percent" | "subjects" | "subjectsHint" | "ruleTitle" | "year" | "opens" | "closes" | "save" | "cancel", string>;
 };
 const COPY: Record<Lang, Copy> = {
   en: {
@@ -38,6 +38,9 @@ const COPY: Record<Lang, Copy> = {
     intakes: "Intakes",
     add: "Add a programme",
     addIntake: "Add an intake",
+    newProgramme: "New programme",
+    newIntake: "New intake",
+    rangeTo: (from, to) => `${from} to ${to}`,
     edit: "Change",
     listed: "Listed",
     hidden: "Not listed",
@@ -49,6 +52,7 @@ const COPY: Record<Lang, Copy> = {
       scholarships: "One scholarship line is not in the right form.",
       requirements: "One requirement line is not in the right form.",
       subjects: "One subject line is not in the right form.",
+      entrance: "Write how admission is decided in both languages, or leave both empty.",
       eligibility: "An eligibility rule needs the qualification in both languages and a minimum percent between 0 and 100, or all of it left empty.",
       dates: "An intake cannot close before it opens.",
       forbidden: "You cannot do that. Finish your authenticator step, or ask an administrator.",
@@ -59,7 +63,7 @@ const COPY: Record<Lang, Copy> = {
     line: (n) => `Line ${n}.`,
     f: {
       name: "Name in English", name_hi: "Name in Hindi", slug: "Address name", slugHint: "Lowercase letters, digits and dashes, for example bsc-physics. It becomes the page address.", level: "Level", months: "Duration in months",
-      summary_en: "Summary in English", summary_hi: "Summary in Hindi", entrance: "How admission is decided", prospectus: "Prospectus file name", prospectusHint: "The PDF in the prospectus folder, for example bsc-physics.pdf.",
+      summary_en: "Summary in English", summary_hi: "Summary in Hindi", entrance: "How admission is decided, in English", entrance_hi: "How admission is decided, in Hindi", prospectus: "Prospectus file name", prospectusHint: "The PDF in the prospectus folder, for example bsc-physics.pdf.",
       listed: "Show this programme on the public pages", listedHint: "Needs an address name, a Hindi name and a summary in both languages.",
       fees: "Fees", feesHint: "One per line: English label | Hindi label | amount | year, semester or once", scholarships: "Scholarships", scholarshipsHint: "One per line: name in English | name in Hindi | detail in English | detail in Hindi",
       requirements: "Documents required", requirementsHint: "One per line: English | Hindi", qualification_en: "Qualification asked for, in English", qualification_hi: "Qualification asked for, in Hindi", min_percent: "Minimum overall percent",
@@ -75,6 +79,9 @@ const COPY: Record<Lang, Copy> = {
     intakes: "सत्र",
     add: "कार्यक्रम जोड़ें",
     addIntake: "सत्र जोड़ें",
+    newProgramme: "नया कार्यक्रम",
+    newIntake: "नया सत्र",
+    rangeTo: (from, to) => `${from} से ${to} तक`,
     edit: "बदलें",
     listed: "सूचीबद्ध",
     hidden: "सूचीबद्ध नहीं",
@@ -86,6 +93,7 @@ const COPY: Record<Lang, Copy> = {
       scholarships: "छात्रवृत्ति की एक पंक्ति सही रूप में नहीं है।",
       requirements: "दस्तावेज़ की एक पंक्ति सही रूप में नहीं है।",
       subjects: "विषय की एक पंक्ति सही रूप में नहीं है।",
+      entrance: "प्रवेश कैसे तय होता है, यह दोनों भाषाओं में लिखें, या दोनों खाली छोड़ें।",
       eligibility: "पात्रता नियम में दोनों भाषाओं में योग्यता और 0 से 100 के बीच न्यूनतम प्रतिशत चाहिए, या सब खाली छोड़ें।",
       dates: "सत्र अपने शुरू होने से पहले बंद नहीं हो सकता।",
       forbidden: "आप यह नहीं कर सकते। अपना ऑथेंटिकेटर सेट करें, या किसी एडमिन से कहें।",
@@ -96,7 +104,7 @@ const COPY: Record<Lang, Copy> = {
     line: (n) => `पंक्ति ${n}।`,
     f: {
       name: "अंग्रेज़ी में नाम", name_hi: "हिन्दी में नाम", slug: "पता-नाम", slugHint: "छोटे अंग्रेज़ी अक्षर, अंक और डैश, जैसे bsc-physics। यही पेज का पता बनता है।", level: "स्तर", months: "अवधि (महीनों में)",
-      summary_en: "अंग्रेज़ी में सारांश", summary_hi: "हिन्दी में सारांश", entrance: "प्रवेश कैसे तय होता है", prospectus: "प्रॉस्पेक्टस फ़ाइल का नाम", prospectusHint: "प्रॉस्पेक्टस फ़ोल्डर की PDF, जैसे bsc-physics.pdf।",
+      summary_en: "अंग्रेज़ी में सारांश", summary_hi: "हिन्दी में सारांश", entrance: "प्रवेश कैसे तय होता है, अंग्रेज़ी में", entrance_hi: "प्रवेश कैसे तय होता है, हिन्दी में", prospectus: "प्रॉस्पेक्टस फ़ाइल का नाम", prospectusHint: "प्रॉस्पेक्टस फ़ोल्डर की PDF, जैसे bsc-physics.pdf।",
       listed: "इस कार्यक्रम को सार्वजनिक पेजों पर दिखाएँ", listedHint: "इसके लिए पता-नाम, हिन्दी नाम और दोनों भाषाओं में सारांश चाहिए।",
       fees: "फ़ीस", feesHint: "हर पंक्ति में एक: अंग्रेज़ी नाम | हिन्दी नाम | राशि | year, semester या once", scholarships: "छात्रवृत्तियाँ", scholarshipsHint: "हर पंक्ति में एक: अंग्रेज़ी नाम | हिन्दी नाम | अंग्रेज़ी विवरण | हिन्दी विवरण",
       requirements: "ज़रूरी दस्तावेज़", requirementsHint: "हर पंक्ति में एक: अंग्रेज़ी | हिन्दी", qualification_en: "माँगी गई योग्यता, अंग्रेज़ी में", qualification_hi: "माँगी गई योग्यता, हिन्दी में", min_percent: "न्यूनतम कुल प्रतिशत",
@@ -144,7 +152,8 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
     const v = (k: string, fallback: string): string => (typed && editing === (p?.id ?? "new") ? text(typed[k]) : fallback);
     const rule = p?.eligibility_rule ?? {};
     return (
-      <form method="post" action="/staff/setup/action" className="grid gap-3.5 py-3 lg:max-w-xl">
+      <form id="edit" method="post" action="/staff/setup/action" className="grid gap-3.5 py-3 lg:max-w-xl">
+        {p ? null : <h2 className="font-serif text-section font-semibold text-pri">{c.newProgramme}</h2>}
         <input type="hidden" name="kind" value="programme" />
         <input type="hidden" name="id" value={p?.id ?? ""} />
         <Input name="name" label={c.f.name} defaultValue={v("name", p?.name ?? "")} required maxLength={200} />
@@ -161,6 +170,7 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
         <TextareaField name="summary_en" label={c.f.summary_en} defaultValue={v("summary_en", p?.summary.en ?? "")} />
         <TextareaField name="summary_hi" label={c.f.summary_hi} defaultValue={v("summary_hi", p?.summary.hi ?? "")} lang="hi" />
         <Input name="entrance_basis" label={c.f.entrance} defaultValue={v("entrance_basis", p?.entrance_basis ?? "")} maxLength={300} />
+        <Input name="entrance_basis_hi" label={c.f.entrance_hi} defaultValue={v("entrance_basis_hi", p?.entrance_basis_hi ?? "")} maxLength={300} lang="hi" />
         <TextareaField name="fees" label={c.f.fees} hint={c.f.feesHint} defaultValue={v("fees", feeLines(p?.fees ?? []))} />
         <TextareaField name="scholarships" label={c.f.scholarships} hint={c.f.scholarshipsHint} defaultValue={v("scholarships", scholarshipLines(p?.scholarships ?? []))} />
         <TextareaField name="requirements" label={c.f.requirements} hint={c.f.requirementsHint} defaultValue={v("requirements", requirementLines(p?.requirements ?? []))} />
@@ -193,7 +203,8 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
     const key = `intake-${i?.id ?? "new"}`;
     const v = (k: string, fallback: string): string => (typed && editing === key ? text(typed[k]) : fallback);
     return (
-      <form method="post" action="/staff/setup/action" className="grid gap-3.5 py-3 lg:max-w-xl">
+      <form id="edit" method="post" action="/staff/setup/action" className="grid gap-3.5 py-3 lg:max-w-xl">
+        {i ? null : <h2 className="font-serif text-section font-semibold text-pri">{c.newIntake}</h2>}
         <input type="hidden" name="kind" value="intake" />
         <input type="hidden" name="id" value={i?.id ?? ""} />
         <Input name="academic_year" label={c.f.year} defaultValue={v("academic_year", i?.academic_year ?? "")} required maxLength={20} />
@@ -261,7 +272,7 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
         <MarginRow columnClassName="py-2">
           {editing === "new" ? progForm(null) : (
             <Button variant="secondary" asChild>
-              <a href="/staff/setup?edit=new">{c.add}</a>
+              <a href="/staff/setup?edit=new#edit">{c.add}</a>
             </Button>
           )}
         </MarginRow>
@@ -278,7 +289,7 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
             <li key={i.id}>
               <MarginRow margin={i.closes_on ? <MarginNote strong={formatDate(i.closes_on, lang).replace(/ \d{4}$/, "")} short={formatDateShort(i.closes_on, lang)} /> : null} marginClassName="pt-[9px]" columnClassName="border-t border-rule py-2">
                 <p className="text-lead font-semibold">{i.academic_year}</p>
-                <p className="text-small text-mut">{[i.opens_on ? formatDate(i.opens_on, lang) : null, i.closes_on ? formatDate(i.closes_on, lang) : null].filter(Boolean).join(" to ")}</p>
+                <p className="text-small text-mut">{i.opens_on && i.closes_on ? c.rangeTo(formatDate(i.opens_on, lang), formatDate(i.closes_on, lang)) : formatDate(i.opens_on ?? i.closes_on ?? "", lang)}</p>
                 {full && editing !== `intake-${i.id}` ? edit(`/staff/setup?edit=intake-${i.id}`, i.academic_year) : null}
                 {full && editing === `intake-${i.id}` ? intakeForm(i) : null}
               </MarginRow>
@@ -290,7 +301,7 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
         <MarginRow columnClassName="py-2">
           {editing === "intake-new" ? intakeForm(null) : (
             <Button variant="secondary" asChild>
-              <a href="/staff/setup?edit=intake-new">{c.addIntake}</a>
+              <a href="/staff/setup?edit=intake-new#edit">{c.addIntake}</a>
             </Button>
           )}
         </MarginRow>

@@ -50,7 +50,7 @@ describe("POST /staff/setup/action", () => {
     // Summaries of 400 characters in both languages, with the other long boxes filled in as a real programme would.
     const en = (n: number) => Array.from({ length: 200 }, (_, i) => ["laboratory", "theory", "seminar", "project", "viva", "field", "visit", "tutorial", "reading", "practical"][(i * 7 + (i >> 2)) % 10] + String(i % 13)).join(" ").slice(0, n);
     const hi = (n: number) => Array.from({ length: 200 }, (_, i) => ["प्रयोगशाला", "सिद्धांत", "संगोष्ठी", "परियोजना", "मौखिकी", "क्षेत्र", "भ्रमण", "अभ्यास", "पठन", "प्रायोगिक"][(i * 7 + (i >> 2)) % 10] + String(i % 13)).join(" ").slice(0, n);
-    const long = { ...programme, fees: "Tuition | ट्यूशन | 45000 | year\nTuition | ट्यूशन | abc | year", summary_en: en(400), summary_hi: hi(400), qualification_en: en(200), qualification_hi: hi(200), min_percent: "60", subjects: `Physics | भौतिकी | 55\nChemistry | रसायन | 55`, scholarships: `Merit | मेरिट | ${en(150)} | ${hi(150)}`, requirements: `${en(150)} | ${hi(150)}`, entrance_basis: en(300) };
+    const long = { ...programme, fees: "Tuition | ट्यूशन | 45000 | year\nTuition | ट्यूशन | abc | year", summary_en: en(400), summary_hi: hi(400), qualification_en: en(200), qualification_hi: hi(200), min_percent: "60", subjects: `Physics | भौतिकी | 55\nChemistry | रसायन | 55`, scholarships: `Merit | मेरिट | ${en(150)} | ${hi(150)}`, requirements: `${en(150)} | ${hi(150)}`, entrance_basis: en(300), entrance_basis_hi: hi(300) };
     const res = await POST(post(long));
     expect(res.headers.get("location")).toMatch(/error=fees&line=2/);
     const set = res.headers.getSetCookie().find((c) => c.startsWith("na_setup=")) ?? "";
