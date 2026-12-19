@@ -86,7 +86,7 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
       <>
         {/* A person who took back "Contact me about my enquiry" is not called: a line with the date stands where Call now was. */}
         {row.contact_withdrawn_at ? (
-          <p data-testid="calls-off" className="col-span-full flex min-h-11 items-center text-ink md:basis-full">{mfill(leadsText(lang, "callsOff"), { date: fmtDate(row.contact_withdrawn_at, lang) })}</p>
+          <p data-testid="calls-off" className="col-span-full flex min-h-11 items-center px-0! text-ink md:basis-full md:px-0!">{mfill(leadsText(lang, "callsOff"), { date: fmtDate(row.contact_withdrawn_at, lang) })}</p>
         ) : (
           <Button variant="primary" icon="phone" asChild>
             <a href={`/staff/leads/${row.lead_id}#contact`}>{c("actCallNow")}</a>
