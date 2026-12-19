@@ -38,6 +38,10 @@ export const backendState = async (): Promise<BackendState> =>
 export const openParentPath = async (signoff = "e2e-signoff-ref", digilocker = ""): Promise<void> => {
   await fetch(`${FAKE}/__test/parent-path?signoff=${encodeURIComponent(signoff)}&digilocker=${encodeURIComponent(digilocker)}`);
 };
+// The handover at 18 retires what a parent agreed to for the first enquiry: its consents stay in the ledger but are no longer in force.
+export const retireConsents = async (): Promise<void> => {
+  await fetch(`${FAKE}/__test/retire-consents`);
+};
 // What the daily turning-18 job does for one child.
 export const turnEighteen = async (leadId: string): Promise<void> => {
   await fetch(`${FAKE}/__test/turn-18?lead=${leadId}`);

@@ -31,7 +31,11 @@ $$;
 -- ---- the portal -------------------------------------------------------------------------------------------------------------
 
 -- The profiles an account holder may view, with what is held on each: the consents by purpose (latest row per purpose, with the notice's
--- label in both languages) and the requests made about it. Under the holder's own policies: a restricted profile is not listed.
+-- label in both languages) and the requests made about it. Under the holder's own policies: a restricted profile is not listed, nor one a
+-- parent no longer holds after the handover at 18 (the link no longer lets them view it).
+-- A consent is shown as it stands: given, withdrawn, or superseded when the handover at 18 retired it (R1-M7; it is not in force, and the adult
+-- has not given their own yet). 'given_by' is the relation of whoever gave it (parent, legal_guardian, self) and the label is the wording that
+-- person saw: the parent section of the notice for a parent's consent.
 create function api.my_privacy_profiles()
 returns jsonb
 language sql
@@ -45,10 +49,11 @@ as $$
       'contact_masked', coalesce(l.phone_masked, l.email_masked),
       'consents', coalesce((
         select jsonb_agg(jsonb_build_object(
-          'purpose', c.purpose, 'state', case when c.withdrawn_at is null then 'given' else 'withdrawn' end,
-          'since', coalesce(c.given_at, c.withdrawn_at), 'notice_version', n.version,
-          'label', (select jsonb_object_agg(x.language, (select q ->> 'label' from jsonb_array_elements(x.body -> 'purposes') q where q ->> 'purpose' = c.purpose))
-                    from app.consent_notices x where x.tenant_id = n.tenant_id and x.version = n.version)
+          'purpose', c.purpose,
+          'state', case when c.withdrawn_at is not null then 'withdrawn' when exists (select 1 from app.consent_supersessions s where s.consent_id = c.id) then 'superseded' else 'given' end,
+          'since', coalesce(c.given_at, c.withdrawn_at), 'notice_version', n.version, 'given_by', c.given_by_relation,
+          'superseded_at', (select s.superseded_at from app.consent_supersessions s where s.consent_id = c.id),
+          'label', app.consent_labels(c.notice_id, c.purpose, c.given_by_relation)
         ) order by c.purpose)
         from (select distinct on (c2.purpose) c2.* from app.consents c2 where c2.lead_id = l.id order by c2.purpose, c2.seq desc) c
         join app.consent_notices n on n.id = c.notice_id
@@ -274,10 +279,13 @@ as $$
     'consents', coalesce((
       select jsonb_agg(jsonb_build_object(
         'enquiry_ref', (select l.enquiry_ref from app.leads l where l.id = c.lead_id), 'purpose', c.purpose,
-        'state', case when c.withdrawn_at is null then 'given' else 'withdrawn' end, 'at', coalesce(c.given_at, c.withdrawn_at),
-        'channel', c.channel, 'notice_version', n.version
+        'state', case when c.withdrawn_at is not null then 'withdrawn' when s.consent_id is not null then 'retired' else 'given' end,
+        'at', coalesce(c.given_at, c.withdrawn_at), 'channel', c.channel, 'notice_version', n.version,
+        -- Who gave it, as a relation, never the account; and when the handover at 18 retired it (it is the parent's word, not the adult's).
+        'given_by', c.given_by_relation, 'retired_at', s.superseded_at
       ) order by c.seq)
       from app.consents c join app.consent_notices n on n.id = c.notice_id
+      left join app.consent_supersessions s on s.consent_id = c.id
       where c.lead_id in (select id from fam) and c.tenant_id = app.tenant_id()
     ), '[]'::jsonb),
     'timeline', coalesce((

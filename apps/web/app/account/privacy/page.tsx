@@ -42,7 +42,10 @@ export default async function AccountPrivacy({ searchParams }: { searchParams: S
       <MarginRow>
         <h1 className="mt-1.5 font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]">{t("myTitle")}</h1>
         <p className="mt-1 mb-1 text-lead text-mut">{t("mySub")}</p>
-        <a href={lang === "hi" ? "/account?lang=hi" : "/account"} className="inline-flex min-h-11 items-center text-pri underline underline-offset-4">{t("myBack")}</a>
+        {/* No profile left (an approved erasure restricted it) means no enquiry to go back to: the page below says where to start again. */}
+        {profiles.length === 0 && !failed ? null : (
+          <a href={lang === "hi" ? "/account?lang=hi" : "/account"} className="inline-flex min-h-11 items-center text-pri underline underline-offset-4">{t("myBack")}</a>
+        )}
       </MarginRow>
       <Notice done={privacyDone(q.done, lang)} error={privacyError(q.error, lang) ?? (failed ? t("errFailed") : null)} />
       {withdraw ? (
@@ -82,8 +85,10 @@ export default async function AccountPrivacy({ searchParams }: { searchParams: S
               <p className="py-1 text-lead">
                 <b className="font-semibold">{k.label[lang] ?? k.label.en ?? k.purpose}</b>
                 <br />
-                <StatusText tone={k.state === "given" ? "ok" : "muted"}>{k.state === "given" ? t("given") : t("withdrawn")}</StatusText>
-                <span className="text-body text-mut"> {pfill(t("since"), { date: fmtDate(k.since, lang) })}</span>
+                <StatusText tone={k.state === "given" ? "ok" : "muted"}>
+                  {k.state === "given" ? t("given") : k.state === "withdrawn" ? t("withdrawn") : pfill(t("retired"), { date: fmtDate(k.superseded_at ?? k.since, lang) })}
+                </StatusText>
+                {k.state === "superseded" ? null : <span className="text-body text-mut"> {pfill(t("since"), { date: fmtDate(k.since, lang) })}</span>}
               </p>
               {k.state === "given" && p.can_withdraw && k.purpose.startsWith("marketing_") ? <p className="mb-1 text-body text-mut">{t("myStopsOnly")}</p> : null}
               {k.state === "given" && p.can_withdraw ? (

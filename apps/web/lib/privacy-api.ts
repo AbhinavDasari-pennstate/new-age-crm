@@ -20,7 +20,8 @@ export type Retention = { floor_days: number; policies: { rule_key: string; peri
 export type Approval = { request_id: string; enquiry_ref: string; raised_by: string; received_at: string; due_at: string; first_approved_at: string | null; first_approver_name: string | null; profiles: number; legal_hold: boolean };
 export type MyProfile = {
   lead_id: string; enquiry_ref: string; first_name: string | null; relation: string; can_withdraw: boolean; contact_masked: string | null;
-  consents: { purpose: string; state: "given" | "withdrawn"; since: string; notice_version: number; label: Record<string, string | null> }[];
+  // "superseded": the handover at 18 retired what a parent agreed to for the person (R1-M7). It is not in force and there is nothing to withdraw.
+  consents: { purpose: string; state: "given" | "withdrawn" | "superseded"; since: string; notice_version: number; given_by?: string | null; superseded_at?: string | null; label: Record<string, string | null> }[];
 };
 
 export async function privacyKpis(s: SessionData): Promise<Kpis | null> {

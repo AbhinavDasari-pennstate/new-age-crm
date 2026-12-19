@@ -3,7 +3,7 @@
 --   B. api.list_templates: every staff member reads, a visitor does not
 --   C. the timeline carries a message's delivery state and the template it came from
 begin;
-select plan(44);
+select plan(49);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text, p_role text default 'authenticated') returns text
 language plpgsql as $fn$
@@ -51,7 +51,7 @@ $fn$;
 
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"wa_update","name":"Update","channel":"whatsapp","language":"en","category":"utility","body":"Ref {{ref}} Hi {{1}}, your {{2}} is ready.","wa_template_name":"wa_update","wa_approval_status":"submitted"}')::jsonb ->> 'saved', 'true', 'the administrator saves a WhatsApp utility template');
 select is((select variable_count || '|' || consent_purpose || '|' || wa_approval_status || '|' || active::text from app.templates where code = 'wa_update'), '2|counselling_contact|submitted|true', 'the variable count is read from the body and a utility template relies on the contact consent');
-select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"sms_open","name":"Open day","channel":"sms","language":"en","category":"marketing","body":"Ref {{ref}} Open day on {#var#}. Reply STOP to end.","dlt_template_id":"1107170000000000001","dlt_header":"NEWAGE","dlt_category":"promotional"}')::jsonb ->> 'saved', 'true', 'and a promotional SMS with its DLT registration');
+select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"sms_open","name":"Open day","channel":"sms","language":"en","category":"marketing","body":"Ref {{ref}} Open day on {#var#}. Stop these: {{withdraw}}","dlt_template_id":"1107170000000000001","dlt_header":"NEWAGE","dlt_category":"promotional"}')::jsonb ->> 'saved', 'true', 'and a promotional SMS with its DLT registration');
 select is((select consent_purpose || '|' || variable_count from app.templates where code = 'sms_open'), 'marketing_sms|1', 'a marketing template relies on the marketing consent of its own channel');
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"mail_one","name":"Mail","channel":"email","language":"hi","category":"utility","subject":"Your application","body":"Ref {{ref}} Dear {{1}}"}')::jsonb ->> 'saved', 'true', 'and an email template');
 select is((select count(*) from app.audit_log where table_name = 'templates' and action = 'insert'), 3::bigint, 'each save is audited');
@@ -62,11 +62,18 @@ select is((select count(*) from app.audit_log where action = 'access_denied' and
 select is(pg_temp.val(null, null, $$select (api.save_template(null, '{}'::jsonb))::text$$, 'anon'), 'error:42501', 'a visitor cannot call it');
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"gap","name":"Gap","channel":"whatsapp","language":"en","category":"utility","body":"Ref {{ref}} Hi {{1}} and {{3}}","wa_template_name":"gap","wa_approval_status":"draft"}')::jsonb ->> 'code', 'bad_variables', 'a body that skips a placeholder is refused');
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"wa_update","name":"Dup","channel":"whatsapp","language":"en","category":"utility","body":"Ref {{ref}} Hi","wa_template_name":"dup","wa_approval_status":"draft"}')::jsonb ->> 'code', 'duplicate', 'the same code in the same language is refused');
-select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"promo_wrong","name":"Wrong","channel":"sms","language":"en","category":"marketing","body":"Ref {{ref}} Offer","dlt_template_id":"1107170000000000002","dlt_header":"NEWAGE","dlt_category":"service_implicit"}')::jsonb ->> 'constraint', 'templates_dlt_class', 'a marketing SMS registered as a service SMS is refused, naming the rule');
+select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"promo_wrong","name":"Wrong","channel":"sms","language":"en","category":"marketing","body":"Ref {{ref}} Offer {{withdraw}}","dlt_template_id":"1107170000000000002","dlt_header":"NEWAGE","dlt_category":"service_implicit"}')::jsonb ->> 'constraint', 'templates_dlt_class', 'a marketing SMS registered as a service SMS is refused, naming the rule');
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"bad code","name":"Bad","channel":"whatsapp","language":"en","category":"utility","body":"Ref {{ref}} Hi","wa_template_name":"x","wa_approval_status":"draft"}')::jsonb ->> 'saved', 'false', 'a code with a space is refused');
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"nochan","name":"N","channel":"fax","language":"en","category":"utility","body":"Ref {{ref}} Hi"}')::jsonb ->> 'saved', 'false', 'an unknown channel is refused');
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '[1]')::jsonb ->> 'code', 'bad_request', 'a body that is not an object is refused');
 select is((select count(*) from app.templates), 3::bigint, 'none of the refused saves left a row');
+-- The withdraw link in the footer (R1-M12, C-1): a slot in the registered text like the reference, required in every marketing text and in no other.
+select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"mail_offer","name":"Offer","channel":"email","language":"en","category":"marketing","subject":"An offer","body":"Ref {{ref}} Offers for {{1}}"}')::jsonb ->> 'code', 'needs_withdraw_link', 'a marketing text with no place for the withdraw link is refused, and says so');
+select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"mail_plain","name":"Plain","channel":"email","language":"en","category":"utility","subject":"Your file","body":"Ref {{ref}} Dear {{1}} {{withdraw}}"}')::jsonb ->> 'code', 'withdraw_link_not_allowed', 'a text that is not marketing may not carry the link: it could not do what it says');
+select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"mail_offer","name":"Offer","channel":"email","language":"en","category":"marketing","subject":"An offer","body":"Ref {{ref}} Offers for {{1}}. Stop these: {{withdraw}}"}')::jsonb ->> 'saved', 'true', 'with the slot a marketing text is saved');
+select is((select variable_count || '|' || consent_purpose from app.templates where code = 'mail_offer'), '1|marketing_email', 'and the slot is not counted as a variable, like the reference');
+select is((select variable_count from app.templates where code = 'sms_open'), 1, 'in an SMS too: one value, two slots, a count of one');
+delete from app.templates where code = 'mail_offer';
 
 -- Edit: the approval arrives, the text is corrected; the identity does not change.
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', (select id::text from app.templates where code = 'wa_update'), '{"code":"wa_update","name":"Update v2","channel":"whatsapp","language":"en","category":"utility","body":"Ref {{ref}} Hi {{1}}, your {{2}} is ready.","wa_template_name":"wa_update","wa_approval_status":"approved"}')::jsonb ->> 'saved', 'true', 'the administrator marks it approved');

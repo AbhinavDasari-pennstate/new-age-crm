@@ -1,8 +1,9 @@
 -- R1-M12: one-tap withdrawal from a message footer, and the DPO's figures (blueprint 7.30, C-1).
 --   A. the link's function: marketing purposes only, the service role only, on every profile of the person, once.
 --   B. the figures: who may read them, and each one computed from what is in the tables.
---   C. "withdrawals not yet applied": a withdrawal older than one job cycle with a message still scheduled counts, a fresh one or a
---      consent still given does not. The queue of scheduled messages is the messaging milestone's; the test stands one in for it.
+--   C. "withdrawals not yet applied": a withdrawal older than one job cycle with a message still queued for that person and purpose counts
+--      (once, however many messages are queued), a fresh one, a consent still given or a message already sent does not. The queue is
+--      R1-M10's (app.message_sends); the cancel step of the messaging job is what brings the figure back to zero.
 begin;
 select plan(32);
 
@@ -108,28 +109,30 @@ select is((select j ->> 'due_in_14_days' from k), '1', 'due in 14 days: the grie
 select is((select j ->> 'median_days_to_close' from k), '10.0', 'median days to close: 10 days (nomination 10 days after receipt... closed 10 days ago, received 20: 10; access: 10)');
 select is((select j -> 'withdrawals_by_purpose' ->> 'marketing_whatsapp' from k), '2', 'withdrawals by purpose: two WhatsApp withdrawals (one per profile of the person)');
 select is((select j ->> 'erasures_awaiting_second' from k), '1', 'erasures awaiting second approval: one');
-select is((select j -> 'withdrawals_not_applied' from k)::text, 'null', 'withdrawals not yet applied: null while there is no messaging queue to check, never a zero it did not measure');
+select is((select j -> 'withdrawals_not_applied' from k)::text, '0', 'withdrawals not yet applied: measured against the real queue, which is empty');
 select is((select j -> 'parent_starts_not_completed' from k)::text, 'null', 'figures that need later milestones are null, not zero');
 
 -- ---- C. withdrawals not yet applied ------------------------------------------------------------------------------------------------------
--- The messaging milestone's queue, stood in for here: a WhatsApp message is scheduled for lead 1 (just withdrawn), lead 3 (consent still
--- given) and lead 1's email (consent still given).
-create or replace function app.marketing_queue_wired() returns boolean language sql stable security definer set search_path = '' as $$ select true $$;
-create or replace function app.pending_marketing_sends()
-returns table (lead_id uuid, purpose text)
-language sql stable security definer set search_path = ''
-as $$ values ('77777777-7777-4777-8777-000000000001'::uuid, 'marketing_whatsapp'::text), ('77777777-7777-4777-8777-000000000003'::uuid, 'marketing_whatsapp'::text), ('77777777-7777-4777-8777-000000000001'::uuid, 'marketing_email'::text) $$;
-select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.privacy_kpis())->'kpis'->>'withdrawals_not_applied'$$), '0', 'a withdrawal a moment old is inside the job cycle: not counted, though a message is still scheduled');
+-- The queue (R1-M10): two WhatsApp marketing messages for lead 1 (just withdrawn), one for lead 3 (consent still given), one email for lead 1 (consent still
+-- given) and one WhatsApp message already sent to lead 1.
+insert into app.templates (id, tenant_id, code, name, channel, language, category, subject, body, variable_count, consent_purpose, wa_template_name, wa_approval_status) values
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000001', '11111111-1111-4111-8111-000000000001', 'wa_offer', 'Offer', 'whatsapp', 'en', 'marketing', null, 'Hi {{1}}, an offer.', 1, 'marketing_whatsapp', 'wa_offer', 'approved'),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000002', '11111111-1111-4111-8111-000000000001', 'em_offer', 'Offer', 'email', 'en', 'marketing', 'An offer', 'Dear {{1}}', 1, 'marketing_email', null, null);
+insert into app.message_sends (tenant_id, lead_id, channel, template_id, vars_enc, var_count, purpose, dest_bidx, status, sent_at) values
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'whatsapp', 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001', decode('01', 'hex'), 1, 'marketing_whatsapp', 'd1', 'queued', null),
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'whatsapp', 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001', decode('02', 'hex'), 1, 'marketing_whatsapp', 'd1', 'queued', null),
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000003', 'whatsapp', 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001', decode('03', 'hex'), 1, 'marketing_whatsapp', 'd3', 'queued', null),
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'email', 'bbbbbbbb-bbbb-4bbb-8bbb-000000000002', decode('04', 'hex'), 1, 'marketing_email', 'e1', 'queued', null),
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'whatsapp', 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001', decode('05', 'hex'), 1, 'marketing_whatsapp', 'd1', 'sent', now() - interval '3 hours');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.privacy_kpis())->'kpis'->>'withdrawals_not_applied'$$), '0', 'a withdrawal a moment old is inside the job cycle: not counted, though messages are still queued');
 -- A withdrawal an hour old (the ledger is append-only, so it is added as a back-dated row, and it is the latest for that person and purpose).
 insert into app.consents (tenant_id, lead_id, purpose, withdrawn_at, notice_id, channel)
 values ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'marketing_whatsapp', now() - interval '1 hour', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'portal');
-select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.privacy_kpis())->'kpis'->>'withdrawals_not_applied'$$), '1', 'a withdrawal an hour old with a message still scheduled for it is one not applied (lead 3''s and the email message are for consents still given: not counted)');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.privacy_kpis())->'kpis'->>'withdrawals_not_applied'$$), '1', 'a withdrawal an hour old with messages still queued for it is one not applied, once for the two messages (lead 3''s and the email are for consents still given, the sent one is gone: not counted)');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.privacy_kpis())->'kpis'->>'erasures_awaiting_second'$$), '1', 'and the other figures are unchanged');
-create or replace function app.pending_marketing_sends()
-returns table (lead_id uuid, purpose text)
-language sql stable security definer set search_path = ''
-as $$ select null::uuid, null::text where false $$;
-select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.privacy_kpis())->'kpis'->>'withdrawals_not_applied'$$), '0', 'once the message is no longer scheduled it is back to 0');
+-- What the messaging job's cancel step does with them is R1-M10's own test; here the queue is brought to the state that step leaves.
+update app.message_sends set status = 'cancelled', cancel_code = 'withdrawn' where lead_id = '77777777-7777-4777-8777-000000000001' and purpose = 'marketing_whatsapp' and status = 'queued';
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.privacy_kpis())->'kpis'->>'withdrawals_not_applied'$$), '0', 'and once the messages are cancelled the figure is back to 0');
 
 select * from finish();
 rollback;

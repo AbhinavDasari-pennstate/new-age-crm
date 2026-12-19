@@ -16,7 +16,7 @@ import { MessageSender, type SendSummary } from "./send";
 export type CycleSummary = { cancelled: number; inbound: InboundSummary | null; sends: SendSummary | null; adopted: number; purged: number; errors: string[] };
 
 /** `onError` is told which step failed and why, for the caller's log; the summary keeps only the step names. */
-export async function runMessagingCycle(d: { api: MessagingApi; env: Envelope; bidx: BlindIndexer; providers: MessagingProviders | null; now?: Date; onError?: (step: string, err: unknown) => void }): Promise<CycleSummary> {
+export async function runMessagingCycle(d: { api: MessagingApi; env: Envelope; bidx: BlindIndexer; providers: MessagingProviders | null; withdraw?: { baseUrl: string; secret: string }; now?: Date; onError?: (step: string, err: unknown) => void }): Promise<CycleSummary> {
   const out: CycleSummary = { cancelled: 0, inbound: null, sends: null, adopted: 0, purged: 0, errors: [] };
   const step = async (name: string, run: () => Promise<void>): Promise<void> => {
     try {
@@ -33,7 +33,7 @@ export async function runMessagingCycle(d: { api: MessagingApi; env: Envelope; b
     out.inbound = await processInbound({ api: d.api, env: d.env, bidx: d.bidx, ...(d.now ? { now: d.now } : {}) });
   });
   if (d.providers) {
-    const sender = new MessageSender({ api: d.api, env: d.env, providers: d.providers });
+    const sender = new MessageSender({ api: d.api, env: d.env, providers: d.providers, ...(d.withdraw ? { withdraw: d.withdraw } : {}) });
     await step("send", async () => {
       out.sends = await sender.run(20, d.now);
     });

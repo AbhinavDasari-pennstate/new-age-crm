@@ -75,7 +75,7 @@ export function freshLeads(): LeadsState {
   const templates = [
     tpl("application_update", { name: "Application update", channel: "whatsapp", body: "Hi {{1}}, your application is {{2}}. Ref {{ref}}", variable_count: 2, wa_template_name: "application_update", wa_approval_status: "approved" }),
     tpl("fee_reminder", { name: "Fee reminder", channel: "sms", body: "Dear {#var#}, your fee is due on {#var#}. Ref {{ref}}", variable_count: 2, dlt_template_id: "1107170000000000002", dlt_header: "NEWAGE", dlt_category: "service_implicit" }),
-    tpl("open_day", { name: "Open day invitation", channel: "sms", category: "marketing", body: "Open day on {#var#}. Ref {{ref}}", variable_count: 1, consent_purpose: "marketing_sms" }),
+    tpl("open_day", { name: "Open day invitation", channel: "sms", category: "marketing", body: "Open day on {#var#}. Ref {{ref}} Stop: {{withdraw}}", variable_count: 1, consent_purpose: "marketing_sms" }),
   ];
   return { leads, lines: [], tasks: [], stages: DEFAULT_STAGES.map((s) => ({ ...s, id: randomUUID() })), rules: [], views: [], audit: [], ref: 100, templates, sends: [], inbound: [], myday: { nba: [], dismissals: [], pushes: [], imports: [] } };
 }
@@ -415,6 +415,8 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       const nz = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
       const body = String(f.body ?? "");
       if (!nz(f.system_use) && !body.includes("{{ref}}")) return ok({ saved: false, code: "needs_reference" });
+      if (f.category === "marketing" && !body.includes("{{withdraw}}")) return ok({ saved: false, code: "needs_withdraw_link" });
+      if (f.category !== "marketing" && body.includes("{{withdraw}}")) return ok({ saved: false, code: "withdraw_link_not_allowed" });
       const count = f.channel === "sms" ? body.split("{#var#}").length - 1 : new Set(body.match(/\{\{\d+\}\}/g) ?? []).size;
       const bad = (body.match(/\{\{(\d+)\}\}/g) ?? []).some((x) => Number(x.slice(2, -2)) > count);
       if (bad) return ok({ saved: false, code: "bad_variables" });

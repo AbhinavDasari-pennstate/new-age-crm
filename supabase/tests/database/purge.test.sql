@@ -5,7 +5,7 @@
 --   D. the floor: a lead is not touched before its last processing plus the period, and the period is never under a year.
 --   E. what a deletion removes and what it keeps; every deletion is in the audit log, which still verifies.
 begin;
-select plan(65);
+select plan(67);
 
 create function pg_temp.svc(p_stmt text) returns text
 language plpgsql as $fn$
@@ -49,7 +49,7 @@ create function pg_temp.has(p_id text) returns boolean language sql as $$ select
 
 insert into auth.users (id, email) values ('44444444-4444-4444-8444-000000000003', 'dpo@pg.invalid'), ('55555555-5555-4555-8555-000000000001', 'h1@pg.invalid'), ('55555555-5555-4555-8555-000000000002', 'h2@pg.invalid');
 insert into app.tenants (id, name) values ('11111111-1111-4111-8111-000000000001', 'College One');
-insert into app.settings (singleton, tenant_id) values (true, '11111111-1111-4111-8111-000000000001');
+insert into app.settings (singleton, tenant_id, parent_path_signoff_ref) values (true, '11111111-1111-4111-8111-000000000001', 'LAW-1');
 insert into app.staff_users (id, tenant_id, name) values ('44444444-4444-4444-8444-000000000003', '11111111-1111-4111-8111-000000000001', 'Dpo');
 insert into app.memberships (tenant_id, staff_user_id, role_id) values ('11111111-1111-4111-8111-000000000001', '44444444-4444-4444-8444-000000000003', (select id from app.roles where code = 'DPO'));
 insert into app.stages (tenant_id, code, name_en, name_hi, position, kind) values
@@ -74,16 +74,21 @@ insert into app.leads (id, tenant_id, enquiry_ref, first_name, phone_bidx, stage
   ('77777777-7777-4777-8777-000000000012', '11111111-1111-4111-8111-000000000001', 'NA-27-PG0012', 'Indu', null, 'new', now() - interval '900 days', now() - interval '800 days', now() - interval '800 days', 'restricted', now() - interval '5 days', current_date - 1, false, null),
   ('77777777-7777-4777-8777-000000000013', '11111111-1111-4111-8111-000000000001', 'NA-27-PG0013', 'Indu', null, 'new', now() - interval '900 days', now() - interval '800 days', now() - interval '800 days', 'restricted', now() - interval '5 days', current_date - 1, false, '77777777-7777-4777-8777-000000000012'),
   ('77777777-7777-4777-8777-000000000014', '11111111-1111-4111-8111-000000000001', 'NA-27-PG0014', 'Kiran', 'bk', 'lost', now() - interval '400 days', now() - interval '300 days', now() - interval '300 days', 'none', null, null, false, null);
+-- L: a profile frozen under 18 (R1-M7): restricted with frozen_at, no restricted_at, erase_after passed. Its own job erases it (svc_erase_frozen,
+-- and only when no parent owns it); the purge here never touches it.
+insert into app.leads (id, tenant_id, enquiry_ref, first_name, stage, created_at, updated_at, last_activity_at, erasure_state, frozen_at, erase_after, legal_hold)
+values ('77777777-7777-4777-8777-000000000015', '11111111-1111-4111-8111-000000000001', 'NA-27-PG0015', 'Lata', 'new', now() - interval '20 days', now() - interval '20 days', now() - interval '20 days', 'restricted', now() - interval '16 days', current_date - 1, false);
 update app.leads set phone_masked = '98xxxxxx01' where first_name in ('Anil', 'Bela', 'Chandu', 'Dev', 'Esha', 'Farah', 'Gita', 'Kiran');
 insert into app.lead_contact (lead_id, tenant_id, phone_enc) select id, '11111111-1111-4111-8111-000000000001', decode('0102', 'hex') from app.leads where first_name in ('Anil', 'Bela', 'Chandu', 'Dev', 'Esha', 'Farah', 'Gita', 'Kiran');
 insert into app.interactions (tenant_id, lead_id, kind, actor_id) select '11111111-1111-4111-8111-000000000001', id, 'note', '44444444-4444-4444-8444-000000000003' from app.leads where first_name in ('Anil', 'Farah');
 insert into app.tasks (tenant_id, lead_id, due_at, status) select '11111111-1111-4111-8111-000000000001', id, now() + interval '1 day', 'cancelled' from app.leads where first_name = 'Anil';
-insert into app.account_holders (id, tenant_id, kind) values
-  ('55555555-5555-4555-8555-000000000001', '11111111-1111-4111-8111-000000000001', 'self'),
-  ('55555555-5555-4555-8555-000000000002', '11111111-1111-4111-8111-000000000001', 'self');
+-- The second account is a verified parent (R1-M7: a parent link needs the path open and a verified parent) who holds the profiles of A and C.
+insert into app.account_holders (id, tenant_id, kind, interim_ref, interim_verified_at) values
+  ('55555555-5555-4555-8555-000000000001', '11111111-1111-4111-8111-000000000001', 'self', null, null),
+  ('55555555-5555-4555-8555-000000000002', '11111111-1111-4111-8111-000000000001', 'parent', 'LAW-1', now());
 insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view, consent_giver) values
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-00000000000f', 'self', true, true, true),
-  ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000002', '77777777-7777-4777-8777-00000000000a', 'self', true, true, true),
+  ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000002', '77777777-7777-4777-8777-00000000000a', 'parent', true, true, true),
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000002', '77777777-7777-4777-8777-00000000000c', 'parent', false, true, true);
 insert into app.consent_notices (id, tenant_id, version, language, body) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-000000000001', '11111111-1111-4111-8111-000000000001', 1, 'en',
@@ -109,6 +114,8 @@ select is(pg_temp.has('77777777-7777-4777-8777-00000000000e'), true, 'one that h
 select is(pg_temp.has('77777777-7777-4777-8777-000000000010'), true, 'one under a legal hold was not, though its floor has passed');
 select is(pg_temp.has('77777777-7777-4777-8777-000000000012') or pg_temp.has('77777777-7777-4777-8777-000000000013'), false, 'a person and the profile merged into them are deleted together');
 select is(pg_temp.svc($$select (api.svc_purge_run(now()))->>'skipped_for_hold'$$), '1', 'the held profile is counted as skipped on every night');
+select is(pg_temp.has('77777777-7777-4777-8777-000000000015'), true, 'a profile frozen under 18 is not deleted by the purge, though its date has passed: R1-M7''s own job erases it');
+select is(pg_temp.svc($$select (api.svc_purge_run(now()))->>'deleted_by_erasure'$$), '0', 'and it is not counted among the erasure deletions');
 
 -- ---- E (first part). what the deletion removed and kept ---------------------------------------------------------------------------
 select is((select count(*) from app.lead_contact where lead_id = '77777777-7777-4777-8777-00000000000f'), 0::bigint, 'its contact went with it');
@@ -121,7 +128,7 @@ select is((select actions_taken::text from app.privacy_requests where id = '8888
 select is((select count(*) from app.consents where lead_id = '77777777-7777-4777-8777-00000000000f'), 1::bigint, 'the consent ledger keeps its proof that consent was given');
 select is((select count(*) from app.audit_log where action = 'delete' and table_name = 'leads' and row_id = '77777777-7777-4777-8777-00000000000f'), 1::bigint, 'the deletion of the profile is an audit row');
 select is((select count(*) from app.audit_log where action = 'delete' and table_name = 'lead_contact' and row_id = '77777777-7777-4777-8777-00000000000f'), 1::bigint, 'and so is that of its contact');
-select is((select count(*) from app.audit_log where action = 'delete' and detail ->> 'kind' = 'purge'), 3::bigint, 'each run is one summary row');
+select is((select count(*) from app.audit_log where action = 'delete' and detail ->> 'kind' = 'purge'), 4::bigint, 'each run is one summary row');
 select is((select count(*) from app.audit_log a where a::text ~* '(Farah|Indu|Anil|Gita|Esha)'), 0::bigint, 'no audit row carries a name or a value');
 select is((select actor_label from app.audit_log where action = 'delete' and table_name = 'leads' and row_id = '77777777-7777-4777-8777-00000000000f'), 'system:privacy_purge', 'and says the purge did it');
 

@@ -4,7 +4,7 @@ import { withdrawLink } from "@newage/core/privacy";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { APP, SESSION_SECRET } from "./support/env";
 import { confirmWithCode, passAgeGate, sendDetails } from "./support/enquiry";
-import { advanceClock, backendState, expectAccessible, resetBackend, signInAndEnrol } from "./support/helpers";
+import { advanceClock, backendState, expectAccessible, resetBackend, retireConsents, signInAndEnrol } from "./support/helpers";
 
 test.beforeEach(resetBackend);
 
@@ -63,7 +63,7 @@ async function visitAll(page: Page, info: TestInfo, path: string, name: string):
 
 const figure = (page: Page, label: string) => page.locator("dl > div", { has: page.getByText(label) }).locator("dd");
 
-test("a person withdraws WhatsApp marketing in one tap on their Privacy and Consent page, and the DPO's figure for withdrawals not yet applied says it is not measured yet", async ({ page, context }, info) => {
+test("a person withdraws WhatsApp marketing in one tap on their Privacy and Consent page, and the DPO's figure for withdrawals not yet applied is measured against the queue", async ({ page, context }, info) => {
   test.setTimeout(180_000);
   await enquire(page);
 
@@ -106,14 +106,17 @@ test("a person withdraws WhatsApp marketing in one tap on their Privacy and Cons
   expect(file.profiles.map((p) => p.first_name)).toEqual([NAME.first]);
   expect(file.consents.some((c) => c.purpose === "marketing_whatsapp" && c.kind === "withdrawn")).toBe(true);
 
-  // The DPO's figures: the withdrawal is counted. Whether one is waiting to be applied cannot be checked until there is a messaging queue,
-  // so that figure says "Not yet available" rather than a zero nobody measured.
+  // The DPO's figures: the withdrawal is counted. Whether one is still waiting to be applied is read from the messaging queue (nothing is
+  // queued here), so that figure is a real zero with its target; the two figures that need the parent start and the verified date of birth
+  // still say "Not yet available".
   await context.clearCookies();
   await signInAndEnrol(page, "dpo@college.test");
   await page.goto("/staff/privacy");
   await expect(page.getByRole("heading", { level: 1, name: "Consent and requests" })).toBeVisible();
-  await expect(figure(page, "Withdrawals not yet applied")).toHaveText("-");
-  await expect(page.locator("dl > div", { has: page.getByText("Withdrawals not yet applied") })).toContainText("Not yet available");
+  await expect(figure(page, "Withdrawals not yet applied")).toHaveText("0");
+  await expect(page.locator("dl > div", { has: page.getByText("Withdrawals not yet applied") })).toContainText("Target 0");
+  await expect(page.locator("dl > div", { has: page.getByText("Withdrawals not yet applied") })).not.toContainText("Not yet available");
+  await expect(figure(page, "Parent starts not completed")).toHaveText("-");
   await expect(page.getByText("WhatsApp messages from the college:")).toBeVisible();
   await expectFits(page);
   await shot(page, info, "dpo-desk");
@@ -425,6 +428,21 @@ test("every privacy screen is clean in light and dark, in English and in Hindi",
   await expect(page.getByText("There is no enquiry on this account. If you asked for your data to be erased, your profile has been taken out of use and is deleted for good after a year.")).toBeVisible();
   await expect(page.getByText("You have no enquiry yet, so there is nothing to show.")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Make an enquiry" })).toBeVisible();
+  // There is no enquiry to go back to, so the link back to it is not offered.
+  await expect(page.getByRole("link", { name: "Back to your enquiry" })).toHaveCount(0);
+});
+
+// R1-M7 meets R1-M12: what a parent agreed to for the person is retired when the profile becomes theirs. The page says so, offers nothing to
+// withdraw (there is nothing of theirs to take back until they agree to something themselves), and shows no one else's account.
+test("a consent the handover at 18 retired shows as ended on the person's page, with nothing to withdraw", async ({ page }, info) => {
+  test.setTimeout(240_000);
+  await enquire(page);
+  await retireConsents();
+  await page.goto("/account/privacy");
+  await expect(page.getByText("Agreed for you before you turned 18")).toHaveCount(3);
+  await expect(page.getByText(/Ended on .*, when the profile became yours/).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Withdraw consent for/ })).toHaveCount(0);
+  await visitAll(page, info, "/account/privacy", "portal-retired");
 });
 
 // The way a request ends that the DPO and the person both have to be able to read: the Director refuses an erasure, it goes back to the DPO,

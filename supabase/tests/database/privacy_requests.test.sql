@@ -53,7 +53,7 @@ insert into auth.users (id, email) values
   ('44444444-4444-4444-8444-000000000003', 'dpo@pr.invalid'), ('44444444-4444-4444-8444-000000000005', 'cns@pr.invalid'),
   ('55555555-5555-4555-8555-000000000001', 'parent@pr.invalid'), ('55555555-5555-4555-8555-000000000002', 'other@pr.invalid');
 insert into app.tenants (id, name) values ('11111111-1111-4111-8111-000000000001', 'College One');
-insert into app.settings (singleton, tenant_id) values (true, '11111111-1111-4111-8111-000000000001');
+insert into app.settings (singleton, tenant_id, parent_path_signoff_ref) values (true, '11111111-1111-4111-8111-000000000001', 'LAW-1');
 insert into app.programmes (id, tenant_id, name, level) values ('33333333-3333-4333-8333-000000000001', '11111111-1111-4111-8111-000000000001', 'BSc Computing', 'UG');
 insert into app.teams (id, tenant_id, name) values ('22222222-2222-4222-8222-000000000001', '11111111-1111-4111-8111-000000000001', 'Team A');
 insert into app.staff_users (id, tenant_id, name) values
@@ -67,14 +67,16 @@ from (values
   ('44444444-4444-4444-8444-000000000001', 'DIR', null), ('44444444-4444-4444-8444-000000000002', 'ADM', null),
   ('44444444-4444-4444-8444-000000000003', 'DPO', null), ('44444444-4444-4444-8444-000000000005', 'CNS', '22222222-2222-4222-8222-000000000001')
 ) as v(sid, role, team);
-insert into app.account_holders (id, tenant_id, kind, name) values
-  ('55555555-5555-4555-8555-000000000001', '11111111-1111-4111-8111-000000000001', 'parent', 'Parent'),
-  ('55555555-5555-4555-8555-000000000002', '11111111-1111-4111-8111-000000000001', 'self', 'Other');
+-- The parent path is open (a sign-off reference is recorded) and the parent is verified, as R1-M7 requires of any parent link; the two
+-- children are under 18, so the parent holds the profiles.
+insert into app.account_holders (id, tenant_id, kind, name, interim_ref, interim_verified_at) values
+  ('55555555-5555-4555-8555-000000000001', '11111111-1111-4111-8111-000000000001', 'parent', 'Parent', 'LAW-1', now()),
+  ('55555555-5555-4555-8555-000000000002', '11111111-1111-4111-8111-000000000001', 'self', 'Other', null, null);
 insert into app.leads (id, tenant_id, enquiry_ref, first_name, last_name, phone_bidx, phone_masked, email_masked, state, city, owner_id, team_id, stage, interested_programme_ids, dob_declared, duplicate_of) values
-  ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 'NA-27-PR0001', 'Asha', 'Firstchild', 'b1', '98xxxxxx01', 'a***@e***.com', 'Kerala', 'Kochi', '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', array['33333333-3333-4333-8333-000000000001']::uuid[], '2000-01-01', null),
-  ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000001', 'NA-27-PR0002', 'Bhanu', 'Secondchild', 'b2', '97xxxxxx02', null, 'Kerala', 'Kochi', '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', '{}', '2001-01-01', null),
+  ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 'NA-27-PR0001', 'Asha', 'Firstchild', 'b1', '98xxxxxx01', 'a***@e***.com', 'Kerala', 'Kochi', '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', array['33333333-3333-4333-8333-000000000001']::uuid[], (current_date - interval '15 years')::date, null),
+  ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000001', 'NA-27-PR0002', 'Bhanu', 'Secondchild', 'b2', '97xxxxxx02', null, 'Kerala', 'Kochi', '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', '{}', (current_date - interval '13 years')::date, null),
   ('77777777-7777-4777-8777-000000000003', '11111111-1111-4111-8111-000000000001', 'NA-27-PR0003', 'Chitra', 'Stranger', 'b3', '96xxxxxx03', null, 'Goa', 'Panaji', '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', '{}', '2002-01-01', null),
-  ('77777777-7777-4777-8777-000000000004', '11111111-1111-4111-8111-000000000001', 'NA-27-PR0004', 'Asha', 'Firstchild', 'b4', '98xxxxxx01', null, 'Kerala', null, '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', '{}', '2000-01-01', '77777777-7777-4777-8777-000000000001');
+  ('77777777-7777-4777-8777-000000000004', '11111111-1111-4111-8111-000000000001', 'NA-27-PR0004', 'Asha', 'Firstchild', 'b4', '98xxxxxx01', null, 'Kerala', null, '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', '{}', (current_date - interval '15 years')::date, '77777777-7777-4777-8777-000000000001');
 insert into app.lead_contact (lead_id, tenant_id, phone_enc, email_enc) values
   ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', decode('c1c1c1', 'hex'), decode('d1d1d1', 'hex')),
   ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000001', decode('c2c2c2', 'hex'), null),
@@ -92,8 +94,8 @@ insert into app.consent_notices (id, tenant_id, version, language, body) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-000000000001', '11111111-1111-4111-8111-000000000001', 1, 'en',
    '{"title":"t","intro":"i","withdrawal":"w","fields":[{"key":"name","label":"Name"}],"purposes":[{"purpose":"counselling_contact","label":"c","detail":"d","required":true},{"purpose":"marketing_whatsapp","label":"m","detail":"d","required":false}]}');
 insert into app.consents (tenant_id, lead_id, purpose, given_at, notice_id, channel) values
-  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'counselling_contact', now(), 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'parent_start'),
-  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000002', 'counselling_contact', now(), 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'parent_start'),
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'counselling_contact', now(), 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'staff'),
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000002', 'counselling_contact', now(), 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'staff'),
   ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000003', 'counselling_contact', now(), 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'web_enquiry');
 
 -- ---- A. the portal --------------------------------------------------------------------------------------------------------------

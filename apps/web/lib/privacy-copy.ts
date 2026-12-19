@@ -161,6 +161,7 @@ const C = {
   myStopsOnly: ["Taking this back stops only these messages. Everything else you agreed to stays as it is.", "इसे वापस लेने से केवल ये संदेश बंद होते हैं। आपकी बाकी सहमतियाँ जैसी हैं वैसी रहती हैं।"],
   given: ["Agreed", "सहमत"],
   withdrawn: ["Withdrawn", "वापस ली गई"],
+  retired: ["Agreed for you before you turned 18. Ended on {date}, when the profile became yours.", "18 वर्ष के होने से पहले आपके लिए दी गई सहमति। {date} को समाप्त हुई, जब प्रोफ़ाइल आपकी हो गई।"],
   since: ["since {date}", "{date} से"],
   withdraw: ["Withdraw", "वापस लें"],
   withdrawFor: ["Withdraw consent for", "सहमति वापस लें:"],

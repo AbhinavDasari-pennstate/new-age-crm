@@ -114,7 +114,7 @@ type Factor = { id: string; userId: string; status: "unverified" | "verified" };
 type Programme = { id: string; slug: string | null; name: string; name_hi: string | null; level: string; duration_months: number | null; summary: Record<string, string>; fees: unknown[]; scholarships: unknown[]; requirements: unknown[]; eligibility_rule: Record<string, unknown>; entrance_basis: string | null; entrance_basis_hi: string | null; prospectus_file: string | null; listed: boolean };
 type Intake = { id: string; academic_year: string; opens_on: string | null; closes_on: string | null };
 export type Enquiry = { userId: string; leadId: string; ref: string; firstName: string; lastName: string | null; state: string; programmeIds: string[]; dob: string; source: string; noticeId: string; bidx: string; frozenOn?: string };
-export type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string };
+export type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string; retiredAt?: string };
 export type State = {
   programmes: Programme[];
   intakes: Intake[];
@@ -236,7 +236,8 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
     const e = st.enquiries.find((x) => x.userId === c.sub && x.leadId === args.p_lead_id);
     if (!e) return json(res, 200, { status: "denied" });
     const last = [...st.consents].reverse().find((x) => x.leadId === e.leadId && x.purpose === args.p_purpose);
-    if (!last || last.kind === "withdrawn") return json(res, 200, { status: "not_given" });
+    // Only a consent in force can be withdrawn: one the handover at 18 retired was the parent's, and the adult has nothing to withdraw.
+    if (!last || last.kind === "withdrawn" || last.retiredAt) return json(res, 200, { status: "not_given" });
     st.consents.push({ leadId: e.leadId, purpose: last.purpose, kind: "withdrawn", noticeId: last.noticeId, channel: "portal" });
     return json(res, 200, { status: "withdrawn", purpose: last.purpose });
   }
@@ -304,6 +305,8 @@ const server = createServer(async (req, res) => {
     // What the daily turning-18 job does for one child, so a spec need not wait eighteen years.
     // A verified date of birth under 18 on a profile no parent owns: the profile is held, and erased on this day.
     if (path === "/__test/freeze") { const e = st.enquiries[0]; if (e) e.frozenOn = new Date(Date.now() + 15 * 86_400_000).toISOString(); return json(res, 200, { ok: !!e }); }
+    // The handover at 18 retires what was agreed for the first enquiry (R1-M7): the rows stay, they are no longer in force.
+    if (path === "/__test/retire-consents") { const e = st.enquiries[0]; for (const c of st.consents) if (e && c.leadId === e.leadId && c.kind === "given") c.retiredAt = new Date().toISOString(); return json(res, 200, { ok: !!e }); }
     if (path === "/__test/turn-18") return json(res, 200, { ok: turnEighteen(url.searchParams.get("lead") ?? "") });
     if (path === "/__test/new-notice") {
       // The college publishes the next version of the notice (the same words, a new id), as the database does.

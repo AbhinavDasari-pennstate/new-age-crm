@@ -16,7 +16,7 @@ export type PrivacyState = { requests: Req[]; retention: { rule_key: string; per
 export const freshPrivacy = (): PrivacyState => ({ requests: [], retention: ["non_converted_lead", "rejected_application", "admitted_record"].map((rule_key) => ({ rule_key, period_days: null })), holds: [] });
 
 type Enquiry = { userId: string; leadId: string; ref: string; firstName: string };
-type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string };
+type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string; retiredAt?: string };
 type Notice = { version: number; language: string; body: { purposes: { purpose: string; label: string }[] } };
 export type Env = { p: PrivacyState; leads: LeadsState; enquiries: Enquiry[]; consents: Consent[]; notices: Notice[] };
 export type Caller = { id: string; roles: string[]; aal: string; staff: boolean; name: string };
@@ -124,7 +124,8 @@ export function privacyRpc(e: Env, name: string, a: Record<string, unknown>, who
           consents: purposes.map((purpose) => {
             const c = latest(e, ids, purpose)!;
             const label = Object.fromEntries(e.notices.filter((n) => n.version === 1).map((n) => [n.language, n.body.purposes.find((q) => q.purpose === purpose)?.label ?? purpose]));
-            return { purpose, state: c.kind, since: new Date().toISOString(), notice_version: 1, label };
+            // A consent the handover at 18 retired is neither given nor withdrawn: it shows as retired, with when and by whom it was given.
+            return { purpose, state: c.kind === "given" && c.retiredAt ? "superseded" : c.kind, since: new Date().toISOString(), notice_version: 1, given_by: c.retiredAt ? "parent" : null, superseded_at: c.retiredAt ?? null, label };
           }),
           requests: [],
         };
@@ -194,8 +195,9 @@ export function privacyRpc(e: Env, name: string, a: Record<string, unknown>, who
           open_requests: open.length, due_in_14_days: open.filter((r) => Date.parse(r.due_at) < Date.now() + 14 * 86_400_000 && Date.parse(r.due_at) >= Date.now()).length,
           overdue: open.filter((r) => Date.parse(r.due_at) < Date.now()).length, median_days_to_close: days.length ? Math.round((days[Math.floor(days.length / 2)] ?? 0) * 10) / 10 : null,
           withdrawals_by_purpose: byPurpose, erasures_awaiting_second: p.requests.filter((r) => r.kind === "erasure" && r.status === "awaiting_second").length,
-          // There is no messaging queue to look at until that milestone: the figure is not measured, and says so.
-          withdrawals_not_applied: null, parent_starts_not_completed: null, profiles_frozen_by_verified_dob: null,
+          // The messaging queue is real now (nothing is queued in this fake), so the figure is a measured zero. The other two still need the
+          // parent start and the verified date of birth to be counted here.
+          withdrawals_not_applied: 0, parent_starts_not_completed: null, profiles_frozen_by_verified_dob: null,
         },
       });
     }

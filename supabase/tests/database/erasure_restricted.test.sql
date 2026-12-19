@@ -9,7 +9,7 @@
 -- The restriction here is set by a bare update, with the contact index and owner left in place, so the test proves the policies and
 -- helpers do the hiding, not the clearing of columns that the approval also does.
 begin;
-select plan(64);
+select plan(72);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -133,7 +133,11 @@ insert into probes (label, sub, aal, stmt) values
   ('read_contact', '44444444-4444-4444-8444-000000000005', 'aal2', $$select granted::text from api.read_contact('phone', '77777777-7777-4777-8777-000000000001')$$),
   ('reveal', '44444444-4444-4444-8444-000000000004', 'aal2', $$select granted::text from api.reveal('phone', '77777777-7777-4777-8777-000000000001', 'the caller asked to confirm the number')$$),
   ('my_enquiry', '55555555-5555-4555-8555-000000000001', 'aal1', $$select coalesce((api.my_enquiry())->>'enquiry_ref', 'none')$$),
-  ('withdraw_consent', '55555555-5555-4555-8555-000000000001', 'aal1', $$select (api.withdraw_consent('77777777-7777-4777-8777-000000000001', 'marketing_whatsapp'))->>'status'$$);
+  ('withdraw_consent', '55555555-5555-4555-8555-000000000001', 'aal1', $$select (api.withdraw_consent('77777777-7777-4777-8777-000000000001', 'marketing_whatsapp'))->>'status'$$),
+  -- R1-M7 and R1-M9: the person's own list of profiles, the adult's own consent, and the work queue.
+  ('my_profiles', '55555555-5555-4555-8555-000000000001', 'aal1', $$select jsonb_array_length(api.my_profiles() -> 'profiles')::text$$),
+  ('give_consent', '55555555-5555-4555-8555-000000000001', 'aal1', $$select (api.give_consent('77777777-7777-4777-8777-000000000001', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', array['marketing_whatsapp']))->>'status'$$),
+  ('my_day', '44444444-4444-4444-8444-000000000005', 'aal2', $$select count(*)::text from jsonb_array_elements(api.my_day(100) -> 'rows') r where r ->> 'lead_id' = '77777777-7777-4777-8777-000000000001'$$);
 
 -- The same call on a profile of the same shape that is never restricted, so a probe that answers "nothing" because it is built wrong
 -- cannot pass: the control L2 must show up in the probes that name a profile. (Probes that count what the caller may see in all are
@@ -167,6 +171,9 @@ select is((select before_seen from probes where label = 'read_contact'), 'true',
 select is((select before_seen from probes where label = 'reveal'), 'true', 'before: the team leader may reveal it with a reason');
 select is((select before_seen from probes where label = 'my_enquiry'), 'NA-27-RS0001', 'before: the account holder sees their enquiry');
 select is((select before_seen from probes where label = 'withdraw_consent'), 'withdrawn', 'before: they can withdraw a consent');
+select is((select before_seen from probes where label = 'my_profiles'), '1', 'before: the person''s list of profiles holds it');
+select is((select before_seen from probes where label = 'give_consent'), 'given', 'before: an adult can give a consent of their own');
+select is((select before_seen from probes where label = 'my_day'), '1', 'before: it is in the counsellor''s queue for the day');
 -- That withdrawal wrote a ledger row; put the state back the way the later checks expect: nothing else depends on it.
 
 -- ---- restrict L1 (a bare update, nothing else cleared) ------------------------------------------------------------------------
@@ -203,6 +210,9 @@ select is((select after_seen from probes where label = 'read_contact'), 'false',
 select is((select after_seen from probes where label = 'reveal'), 'false', 'after: the contact is not revealed');
 select is((select after_seen from probes where label = 'my_enquiry'), 'none', 'after: the account holder sees no enquiry');
 select is((select after_seen from probes where label = 'withdraw_consent'), 'denied', 'after: and a withdrawal is refused as for a profile that is not theirs');
+select is((select after_seen from probes where label = 'my_profiles'), '0', 'after: the person''s list of profiles is empty');
+select is((select after_seen from probes where label = 'give_consent'), 'denied', 'after: and a new consent is refused');
+select is((select after_seen from probes where label = 'my_day'), '0', 'after: it is not in the counsellor''s queue');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select count(*)::text from api.list_leads(100, 0) t where t.id = '77777777-7777-4777-8777-000000000002'$$), '1', 'the control is still in the list');
 
 -- ---- C. writes ----------------------------------------------------------------------------------------------------------------
@@ -223,6 +233,8 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.update_follow_up('99999999-9999-4999-8999-000000000001', 'done'))->>'code'$$), 'no_access', 'its follow-up cannot be completed');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.update_follow_up('99999999-9999-4999-8999-000000000002', 'done'))->>'updated'$$), 'true', 'the control''s can');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.change_stage(array['77777777-7777-4777-8777-000000000002']::uuid[], 'lost', 'chose_other'))->>'changed'$$), '1', 'the control''s can (it takes its open follow-ups with it, so this comes after theirs)');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.dismiss_suggestion('77777777-7777-4777-8777-000000000001', 'quiet', 'not_relevant'))->>'code'$$), 'no_access', 'no suggestion about it can be dismissed');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.dismiss_suggestion('77777777-7777-4777-8777-000000000002', 'quiet', 'not_relevant'))->>'dismissed'$$), 'true', 'the control''s can');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.dismiss_duplicate('77777777-7777-4777-8777-000000000001', '77777777-7777-4777-8777-000000000002'))->>'dismissed'$$), 'false', 'it cannot be dismissed as a duplicate of the control');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000002', '77777777-7777-4777-8777-000000000001', '{}'::jsonb))->>'merged'$$), 'false', 'it cannot be merged into the control');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000001', '77777777-7777-4777-8777-000000000002', '{}'::jsonb))->>'merged'$$), 'false', 'nor the control into it');
@@ -250,6 +262,20 @@ insert into classified (fn, how) values
   ('withdraw_consent', 'exercised'), ('change_stage', 'exercised'), ('assign_leads', 'exercised'), ('update_lead', 'exercised'),
   ('update_lead_contact', 'exercised'), ('log_interaction', 'exercised'), ('schedule_follow_up', 'exercised'), ('update_follow_up', 'exercised'),
   ('dismiss_duplicate', 'exercised'), ('merge_leads', 'exercised'), ('svc_run_assignment', 'exercised'),
+  ('my_profiles', 'exercised'), ('give_consent', 'exercised'), ('my_day', 'exercised'), ('dismiss_suggestion', 'exercised'),
+  -- Exercised on a restricted profile in the files named: the messaging path (erasure_messaging.test.sql) and the turning-18 scan (erasure_handover.test.sql).
+  ('queue_message', 'elsewhere'), ('lead_sends', 'elsewhere'), ('svc_claim_sends', 'elsewhere'), ('svc_cancel_blocked_sends', 'elsewhere'), ('svc_turning18_scan', 'elsewhere'),
+  -- Read leads only through app.leads under its policies (the same base as my_day above), which hide a restricted profile; they return counts or other people's rows.
+  ('my_day_summary', 'policy'), ('team_strip', 'policy'), ('nba_dismissal_counts', 'policy'),
+  -- Match contact indexes, which an approval clears (as the enquiry path does).
+  ('existing_contacts', 'by index'), ('svc_apply_inbound_message', 'by index'), ('svc_bind_lead', 'by index'), ('queue_reply', 'by index'),
+  -- The turning-18 handover works on an open case, and an approved erasure deletes the case (erasure_handover.test.sql); the checks are on the case.
+  ('approve_identity_check', 'case'), ('list_identity_checks', 'case'), ('record_identity_check', 'case'), ('reject_identity_check', 'case'),
+  ('svc_turning18_claim_digilocker', 'case'), ('svc_turning18_claim_seal', 'case'), ('svc_turning18_claim_start', 'case'), ('svc_turning18_pending', 'case'),
+  ('svc_turning18_request_recovery', 'case'), ('svc_turning18_sent', 'case'),
+  -- The parent path makes accounts and profiles, or reads the settings. R1-M12 followup: a parent who types a restricted child's reference.
+  ('svc_parent_begin', 'parent path'), ('svc_parent_create_child', 'parent path'), ('svc_parent_link_open', 'parent path'), ('svc_parent_verify', 'parent path'),
+  ('svc_record_verified_dob', 'parent path'), ('svc_erase_frozen', 'parent path'),
   -- Creates a profile, so there is no restricted one to ask about; the enquiry path matches on contact indexes, which an approval clears.
   ('create_lead', 'creates'), ('svc_adult_enquiry', 'creates'),
   -- R1-M12's own functions: they take a profile by id or reference. privacy_requests.test.sql runs the export, the request and the
@@ -270,7 +296,15 @@ insert into classified (fn, how) values
   ('revoke_membership', 'no profile'), ('save_assignment_rule', 'no profile'), ('save_intake', 'no profile'), ('save_programme', 'no profile'),
   ('save_stage', 'no profile'), ('save_view', 'no profile'), ('seed_default_stages', 'no profile'), ('staff_mfa_summary', 'no profile'),
   ('svc_otp_consume', 'no profile'), ('svc_otp_gate', 'no profile'), ('svc_otp_purge', 'no profile'), ('svc_otp_record_verify', 'no profile'),
-  ('svc_otp_verify_status', 'no profile'), ('svc_publish_consent_notice', 'no profile'), ('svc_seed_sub_processors', 'no profile'), ('whoami', 'no profile');
+  ('svc_otp_verify_status', 'no profile'), ('svc_publish_consent_notice', 'no profile'), ('svc_seed_sub_processors', 'no profile'), ('whoami', 'no profile'),
+  -- R1-M7 to R1-M10: setup, imports, templates, the raw message events, push and the parent path's settings. None of them names a profile.
+  ('delete_push_subscription', 'no profile'), ('get_import', 'no profile'), ('import_begin', 'no profile'), ('import_cancel', 'no profile'), ('import_checked', 'no profile'),
+  ('import_fail', 'no profile'), ('import_finish', 'no profile'), ('import_start', 'no profile'), ('list_imports', 'no profile'), ('list_templates', 'no profile'),
+  ('nba_rules', 'no profile'), ('parent_path_settings', 'no profile'), ('parent_path_status', 'no profile'), ('parent_start_kpi', 'no profile'), ('public_parent_notice', 'no profile'),
+  ('publish_nba_rules', 'no profile'), ('save_push_subscription', 'no profile'), ('save_template', 'no profile'), ('set_parent_path', 'no profile'),
+  ('svc_claim_inbound', 'no profile'), ('svc_expire_imports', 'no profile'), ('svc_fail_event', 'no profile'), ('svc_finish_event', 'no profile'), ('svc_mark_failed', 'no profile'),
+  ('svc_mark_sent', 'no profile'), ('svc_apply_status', 'no profile'), ('svc_otp_mark_whatsapp', 'no profile'), ('svc_otp_via', 'no profile'), ('svc_purge_unknown_senders', 'no profile'),
+  ('svc_push_forget', 'no profile'), ('svc_push_targets', 'no profile'), ('svc_store_inbound_events', 'no profile'), ('svc_system_template', 'no profile');
 
 select is(
   (select string_agg(p.proname::text, ',' order by p.proname) from pg_proc p where p.pronamespace = 'api'::regnamespace and p.proname not in (select fn from classified)),

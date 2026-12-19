@@ -17,26 +17,30 @@ immutable
 set search_path = ''
 as $$ select interval '15 minutes' $$;
 
--- The marketing messages that are scheduled and not yet sent: a lead and the purpose each was scheduled under. Nothing is scheduled in
--- R1-M12 (the messaging milestone, R1-M10, replaces this body when it merges), so the figure it feeds starts at zero for lack of
--- anything to apply, not because it was checked against a real queue.
+-- The messages still queued and not yet sent, as a lead and the consent purpose each was queued under (R1-M10's queue, app.message_sends). One
+-- row per lead and purpose however many messages wait. A reply to someone who wrote first (service_reply) rests on no consent, so it is never
+-- the subject of a withdrawal.
 create function app.pending_marketing_sends()
 returns table (lead_id uuid, purpose text)
 language sql
 stable
 security definer
 set search_path = ''
-as $$ select null::uuid, null::text where false $$;
+as $$
+  select distinct s.lead_id, s.purpose
+  from app.message_sends s
+  where s.tenant_id = app.tenant_id() and s.status = 'queued' and s.lead_id is not null and s.purpose <> 'service_reply'
+$$;
 
--- Whether the queue above is the real one. False until the messaging milestone replaces both bodies: with no queue to look at, the figure
--- that counts withdrawals still scheduled is not measured, and says so (null), never a zero it did not check.
+-- Whether the queue above is the real one. It is, since R1-M10: the figure that counts withdrawals still queued is measured against
+-- app.message_sends. The function stays so the figure can say "not measured" (null) again if a queue is ever taken away.
 create function app.marketing_queue_wired()
 returns boolean
 language sql
 stable
 security definer
 set search_path = ''
-as $$ select false $$;
+as $$ select true $$;
 
 create function app.purge_run_impl(p_now timestamptz, p_only uuid[])
 returns jsonb
@@ -112,14 +116,15 @@ begin
   select coalesce(array_agg(distinct x), '{}') into v_ids from (select unnest(app.privacy_family(r)) as x from unnest(v_roots) r) q;
   v_deleted_retention := app.purge_delete(v_ids, p_now);
 
-  -- 2. Erasure-driven deletions: restricted, the floor has passed, no hold anywhere in the family.
+  -- 2. Erasure-driven deletions: restricted, the floor has passed, no hold anywhere in the family. A profile frozen under 18 (R1-M7) is
+  -- restricted too, but its own job erases it (and only when no parent owns it), so it is left out here.
   select coalesce(array_agg(l.id), '{}') into v_roots
   from app.leads l
-  where l.tenant_id = v_tenant and l.erasure_state = 'restricted' and l.duplicate_of is null and l.erase_after <= p_now::date and (p_only is null or l.id = any (p_only))
+  where l.tenant_id = v_tenant and l.erasure_state = 'restricted' and l.frozen_at is null and l.duplicate_of is null and l.erase_after <= p_now::date and (p_only is null or l.id = any (p_only))
     and not exists (select 1 from app.leads f where f.id = any (app.privacy_family(l.id)) and f.legal_hold);
   select count(*)::integer into v_skipped_hold
   from app.leads l
-  where l.tenant_id = v_tenant and l.erasure_state = 'restricted' and l.duplicate_of is null and l.erase_after <= p_now::date and (p_only is null or l.id = any (p_only))
+  where l.tenant_id = v_tenant and l.erasure_state = 'restricted' and l.frozen_at is null and l.duplicate_of is null and l.erase_after <= p_now::date and (p_only is null or l.id = any (p_only))
     and exists (select 1 from app.leads f where f.id = any (app.privacy_family(l.id)) and f.legal_hold);
   select coalesce(array_agg(distinct x), '{}') into v_ids from (select unnest(app.privacy_family(r)) as x from unnest(v_roots) r) q;
   v_deleted_erasure := app.purge_delete(v_ids, p_now);
@@ -155,8 +160,16 @@ begin
          closed_at = coalesce(closed_at, p_now), closed_by = case when closed_at is null then null else closed_by end,
          actions_taken = actions_taken || '"hard_deleted"'::jsonb, updated_at = now()
    where lead_id = any (p_ids) and tenant_id = app.tenant_id();
+  -- A thread that selected one of these profiles, or belongs to an account that goes with them, keeps its row and stops pointing there.
+  update app.conversations set selected_lead_id = null where selected_lead_id = any (p_ids) and tenant_id = app.tenant_id();
   delete from app.leads where id = any (p_ids) and tenant_id = app.tenant_id();
   get diagnostics v_n = row_count;
+  update app.conversations c set account_holder_id = null
+   where c.tenant_id = app.tenant_id() and c.account_holder_id in (
+     select h.id from app.account_holders h
+      where h.id = any (v_holders) and h.tenant_id = app.tenant_id()
+        and not exists (select 1 from app.account_profile_links k where k.account_holder_id = h.id)
+   );
   delete from app.account_holders h
    where h.id = any (v_holders) and h.tenant_id = app.tenant_id()
      and not exists (select 1 from app.account_profile_links k where k.account_holder_id = h.id);

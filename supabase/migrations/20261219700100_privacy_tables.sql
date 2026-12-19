@@ -24,8 +24,12 @@ as $$ select 365 $$;
 alter table app.leads
   add column restricted_at timestamptz,
   add column erasure_request_id uuid;
+-- A profile is restricted by an approved erasure (restricted_at) or by the freeze of a profile under 18 that no parent owns (R1-M7,
+-- frozen_at, erased by its own job after 15 days). Nothing else sets the state.
 alter table app.leads
-  add constraint leads_restricted_shape check ((erasure_state = 'restricted') = (restricted_at is not null));
+  add constraint leads_restricted_shape check (
+    (restricted_at is null or erasure_state = 'restricted') and (erasure_state <> 'restricted' or restricted_at is not null or frozen_at is not null)
+  );
 
 -- The ledger now also records a withdrawal that arrived by a link in a message footer, and the withdrawals an approved erasure
 -- writes for every purpose still given (the ledger keeps the proof of consent: lawyer item 7).
@@ -64,7 +68,8 @@ create table app.privacy_requests (
   response_enc bytea,
   -- A short code for how it ended; the words are in response_enc.
   outcome text check (outcome in ('fulfilled', 'corrected', 'not_corrected', 'recorded', 'resolved', 'erased', 'refused')),
-  -- What was done, by name: 'restricted', 'consents_withdrawn', 'contact_deleted', 'returned_by_director', 'export_generated', 'hard_deleted'. Never a value.
+  -- What was done, by name: 'restricted', 'consents_withdrawn', 'contact_deleted', 'messaging_cleared', 'sends_cancelled', 'handover_closed', 'returned_by_director',
+  -- 'export_generated', 'hard_deleted'. Never a value.
   actions_taken jsonb not null default '[]'::jsonb check (jsonb_typeof(actions_taken) = 'array'),
   closed_at timestamptz,
   closed_by uuid,
