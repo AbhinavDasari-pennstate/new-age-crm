@@ -14,6 +14,7 @@ type Kind =
   | { kind: "enum"; values: readonly string[] }
   | { kind: "route" }
   | { kind: "name" }
+  | { kind: "sqlobject" }
   | { kind: "err" };
 
 const id: Kind = { kind: "id" };
@@ -41,6 +42,9 @@ const FIELDS: Record<string, Kind> = {
   spanKind: oneOf("server", "client", "internal", "producer", "consumer"),
   spanStatus: oneOf("unset", "ok", "error"),
   pgClass: oneOf("READ", "WRITE", "FUNCTION", "ROLE", "DDL", "MISC", "MISC_SET"),
+  pgCommand: oneOf("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "COPY", "CALL", "DO", "EXECUTE", "CREATE TABLE", "ALTER TABLE", "DROP TABLE", "CREATE FUNCTION", "ALTER FUNCTION", "DROP FUNCTION", "CREATE POLICY", "ALTER POLICY", "DROP POLICY", "CREATE ROLE", "ALTER ROLE", "DROP ROLE", "GRANT", "REVOKE", "CREATE INDEX", "CREATE TRIGGER", "CREATE SCHEMA", "SET", "SHOW"),
+  // The name of a table or function in a pgaudit line, `schema.name`. Never the statement.
+  pgObject: { kind: "sqlobject" },
   ok: { kind: "bool" },
   // How much. No range reaches a ten digit phone number or a twelve digit Aadhaar.
   durationMs: int(0, 3_600_000),
@@ -59,6 +63,10 @@ const HEX_TRACE = /^(?:[0-9a-f]{32}|[0-9a-f]{16})$/;
 const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 const ENQUIRY_REF = /^NA-\d{2}-\d{6}$/;
 const SLUG = /^[a-z][a-z0-9-]{1,18}[a-z0-9]$/;
+// `schema.name`: each part is a lower-case identifier of at most 30 characters (a key like sk_ plus 32 hex does not fit) that
+// is not a long run of hex, and no part has a run of six digits.
+const SQL_PART = "(?![0-9a-f_]{12,}(?:\\.|$))[a-z_][a-z0-9_]{0,29}";
+const SQL_OBJECT = new RegExp(`^(?!.*\\d{6})${SQL_PART}(?:\\.${SQL_PART})?$`);
 const EVENT = /^[a-z][a-z0-9_]{0,31}(\.[a-z][a-z0-9_]{0,31}){0,3}$/;
 const ERROR_NAME = /^(?:Error|[A-Z][A-Za-z0-9]{0,40}(?:Error|Exception))$/;
 const ERROR_CODE = /^(?:[A-Z][A-Z0-9_]{2,40}|[0-9A-Z]{5})$/;
@@ -92,6 +100,8 @@ function clean(spec: Kind, value: unknown): string | number | boolean | undefine
       return isRouteTemplate(value) ? value : undefined;
     case "name":
       return isEventName(value) ? value : undefined;
+    case "sqlobject":
+      return typeof value === "string" && SQL_OBJECT.test(value) ? value : undefined;
     case "err":
       return undefined;
   }
