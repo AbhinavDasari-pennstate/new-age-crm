@@ -1,12 +1,13 @@
 import { guessMapping, IMPORT_FIELDS, sourceHeaders } from "@newage/core/imports";
-import { Notice } from "../../../components/leads/notice";
 import { Pick, TextBox } from "../../../components/leads/field";
+import { FilePick } from "../../../components/leads/file-pick";
+import { Notice } from "../../../components/leads/notice";
 import { Button } from "../../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
 import { StatusText, type StatusTone } from "../../../components/ui/status-text";
 import { ConfigError } from "../../../lib/config";
 import { fmtDate, fmtTime } from "../../../lib/dates";
-import { importStore } from "../../../lib/import-store";
+import { importsOn, importStore } from "../../../lib/import-store";
 import { getImport, listImports, type ImportRun, type ImportStatus } from "../../../lib/myday-api";
 import { doneText, errorText, mcopy, mfill, type MyDayKey } from "../../../lib/myday-copy";
 import { api, requireStaff } from "../../../lib/session-server";
@@ -16,10 +17,11 @@ export const dynamic = "force-dynamic";
 
 type Who = { kind: string; roles?: string[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ACCEPT = ".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const TONE: Record<ImportStatus, StatusTone> = { uploaded: "warn", checked: "warn", importing: "warn", done: "ok", failed: "hot", cancelled: "muted" };
 const STATUS_KEY: Record<ImportStatus, MyDayKey> = { uploaded: "stUploaded", checked: "stChecked", importing: "stImporting", done: "stDone", failed: "stFailed", cancelled: "stCancelled" };
 
-export default async function Imports({ searchParams }: { searchParams: Promise<{ run?: string; done?: string; error?: string }> }) {
+export default async function Imports({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const session = await requireStaff();
   const lang = staffLang(session);
   const c = mcopy(lang);
@@ -29,6 +31,14 @@ export default async function Imports({ searchParams }: { searchParams: Promise<
   const run = q.run && UUID.test(q.run) ? await getImport(session, q.run) : null;
   const runs = run ? null : await listImports(session);
   const status = (s: ImportStatus) => <StatusText tone={TONE[s]}>{c(STATUS_KEY[s])}</StatusText>;
+  const on = importsOn();
+  // After a refusal of the column choices the page gets them back in the address ("-" is "not in the sheet"), so nothing is undone.
+  const picked = IMPORT_FIELDS.some((f) => q[`col_${f}`] !== undefined);
+  const choice = (f: (typeof IMPORT_FIELDS)[number], guess: string): string => {
+    const v = q[`col_${f}`];
+    return picked ? (v !== undefined && /^\d{1,3}$/.test(v) ? v : "") : guess;
+  };
+  const refused: readonly string[] = q.error === "dob_required" ? ["dob"] : q.error === "name_required" ? ["first_name", "full_name"] : q.error === "contact_required" ? ["phone", "email"] : [];
 
   // The mapping step reads only the header row of the stored sheet.
   let head: Awaited<ReturnType<typeof sourceHeaders>> | null = null;
@@ -82,7 +92,7 @@ export default async function Imports({ searchParams }: { searchParams: Promise<
                 <MarginRow columnClassName="border-t border-line pt-3 pb-3">
                   <div className="grid gap-3 sm:grid-cols-2">
                     {IMPORT_FIELDS.map((f) => (
-                      <Pick key={f} label={c(`fld_${f}` as MyDayKey)} name={`col_${f}`} defaultValue={String(guessMapping(head.headers)[f] ?? "")}>
+                      <Pick key={f} label={c(`fld_${f}` as MyDayKey)} name={`col_${f}`} defaultValue={choice(f, String(guessMapping(head.headers)[f] ?? ""))} invalid={refused.includes(f)}>
                         <option value="">{c("impNoColumn")}</option>
                         {head.headers.map((h, i) => (
                           <option key={i} value={i}>{h || `#${i + 1}`}</option>
@@ -145,29 +155,54 @@ export default async function Imports({ searchParams }: { searchParams: Promise<
         </>
       ) : runs === null ? (
         <MarginRow columnClassName="py-4">
-          <p role="status" className="text-lead">{c("impNoAccess")}</p>
+          {roles.some((r) => r === "DIR" || r === "ADM") ? (
+            <>
+              <p role="status" className="text-lead">{c("impNeedMfa")}</p>
+              <Button variant="quiet" asChild>
+                <a href="/staff/mfa">{c("mdNoMfaLink")}</a>
+              </Button>
+            </>
+          ) : (
+            <p role="status" className="text-lead">{c("impNoAccess")}</p>
+          )}
         </MarginRow>
       ) : (
         <>
           <MarginHeading>{c("impNew")}</MarginHeading>
-          <form method="post" action="/staff/imports/upload" encType="multipart/form-data">
-            <MarginRow columnClassName="border-t border-line pt-3 pb-3">
-              <div className="grid max-w-xl gap-3">
-                <TextBox label={c("impFile")} name="file" type="file" required accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
-                <TextBox label={c("impSource")} hint={c("impSourceHint")} name="source" required maxLength={80} />
-                <Pick label={c("impBasis")} name="basis" defaultValue="none">
-                  <option value="none">{c("basis_none")}</option>
-                  <option value="column">{c("basis_column")}</option>
-                  <option value="signed">{c("basis_signed")}</option>
-                </Pick>
-              </div>
-              <p className="mt-3 text-mut">{c("impDobNote")}</p>
-              <p className="text-mut">{c("impDeleteNote")}</p>
-              <div className="mt-3">
-                <Button type="submit" variant="primary">{c("impUpload")}</Button>
-              </div>
+          {on ? (
+            <form method="post" action="/staff/imports/upload" encType="multipart/form-data">
+              <MarginRow columnClassName="border-t border-line pt-3 pb-3">
+                <div className="grid max-w-xl gap-3">
+                  {lang === "hi" ? (
+                    <FilePick label={c("impFile")} name="file" accept={ACCEPT} choose={c("impChooseFile")} none={c("impNoFileChosen")} />
+                  ) : (
+                    <TextBox label={c("impFile")} name="file" type="file" required accept={ACCEPT} />
+                  )}
+                  <TextBox label={c("impSource")} hint={c("impSourceHint")} name="source" required maxLength={80} />
+                  <div>
+                    <Pick label={c("impBasis")} name="basis" defaultValue="none">
+                      <option value="none">{c("basis_none")}</option>
+                      <option value="column">{c("basis_column")}</option>
+                      <option value="signed">{c("basis_signed")}</option>
+                    </Pick>
+                    <p className="mt-1 text-note text-mut">{c("impBlockedNote")}</p>
+                  </div>
+                </div>
+                <p className="mt-3 text-mut">{c("impDobNote")}</p>
+                <p className="text-mut">{c("impDeleteNote")}</p>
+                <div className="mt-3">
+                  <Button type="submit" variant="primary">{c("impUpload")}</Button>
+                </div>
+              </MarginRow>
+            </form>
+          ) : (
+            <MarginRow columnClassName="border-t border-line py-3">
+              <p role="status" className="text-lead">{c("impOff")}</p>
+              <Button variant="quiet" asChild>
+                <a href="/staff/leads/new">{c("impOffLink")}</a>
+              </Button>
             </MarginRow>
-          </form>
+          )}
 
           <MarginHeading count={runs.length}>{c("impPast")}</MarginHeading>
           {runs.length === 0 ? (

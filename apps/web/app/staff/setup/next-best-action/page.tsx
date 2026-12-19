@@ -79,7 +79,7 @@ export default async function NextBestAction({ searchParams }: { searchParams: P
               <li key={`${x.rule}|${x.reason}|${x.version}`} className="border-t border-line py-2">
                 <b className="font-semibold">{ruleName(x.rule)}</b>
                 <span className="ml-2 text-mut">
-                  {mfill(c("nbaCountLine"), { n: x.n, reason: REASONS.includes(x.reason as (typeof REASONS)[number]) ? c(`dr_${x.reason}` as MyDayKey) : x.reason })}, {mfill(c("nbaVersion"), { n: x.version })}
+                  {mfill(c("nbaCountLine"), { n: x.n, reason: REASONS.includes(x.reason as (typeof REASONS)[number]) ? c(`dr_${x.reason}` as MyDayKey) : x.reason })}, {x.version === 0 ? c("nbaBuiltIn") : mfill(c("nbaVersion"), { n: x.version })}
                 </span>
               </li>
             ))}

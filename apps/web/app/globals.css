@@ -223,6 +223,11 @@
     color: var(--na-mut);
     opacity: 1;
   }
+
+  /* A ticked box takes the college's colour, not the browser's blue. */
+  input[type="checkbox"] {
+    accent-color: var(--na-pri);
+  }
 }
 
 /* The margin band: one continuous mulberry column behind every row of a page. */

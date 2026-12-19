@@ -26,7 +26,8 @@ function sentence(s: Suggestion | null, row: MyDayRow, lang: Lang): string {
   switch (s.rule) {
     case "follow_up_overdue": return c("sugOverdue");
     case "follow_up_today": return mfill(c("sugToday"), { time: row.next_due_at ? fmtTime(row.next_due_at, lang) : "" });
-    case "call_new": return mfill(c("sugCallNew"), { h: s.hours ?? 0 });
+    // From two days on, hours stop being a useful number ("52 hours ago").
+    case "call_new": return (s.hours ?? 0) >= 48 ? mfill(c("sugCallNewDays"), { d: Math.floor((s.hours ?? 0) / 24) }) : mfill(c("sugCallNew"), { h: s.hours ?? 0 });
     case "quiet": return mfill(c("sugQuiet"), { d: s.days ?? 0 });
   }
 }
@@ -83,24 +84,28 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
     return (
       <>
         <Button variant="primary" icon="phone" asChild>
-          <a href={`/staff/leads/${row.lead_id}`}>{c("actCallNow")}</a>
+          <a href={`/staff/leads/${row.lead_id}#contact`}>{c("actCallNow")}</a>
         </Button>
         <Button asChild>
-          <a href={`/staff/leads/${row.lead_id}`}>{c("actLogOutcome")}</a>
+          <a href={`/staff/leads/${row.lead_id}#outcome`}>{c("actLogOutcome")}</a>
         </Button>
-        {rule ? (
+        {/* A snooze moves the follow-up, so it needs one. A lead with only a suggestion has Not now instead. */}
+        {rule && row.task_id ? (
           <form method="post" action="/staff/my-day/action" className="contents">
             <input type="hidden" name="intent" value="snooze" />
             <input type="hidden" name="lead" value={row.lead_id} />
             <input type="hidden" name="rule" value={rule} />
-            {row.task_id ? <input type="hidden" name="task" value={row.task_id} /> : null}
+            <input type="hidden" name="task" value={row.task_id} />
             <Button type="submit">{c("actSnooze")}</Button>
           </form>
         ) : null}
         {rule ? (
-          <details className="col-span-2 md:col-span-1 md:self-start">
-            <summary className="inline-flex h-12 w-full min-w-11 cursor-pointer list-none items-center justify-center rounded-na border border-line2 bg-paper font-semibold text-ink md:h-11 md:w-auto md:px-3.5 [&::-webkit-details-marker]:hidden">{c("actNotNow")}</summary>
-            <form method="post" action="/staff/my-day/action" className="mt-2 grid w-max gap-1">
+          <>
+            {/* The button stays where it is; the reasons open under the whole row, lined up with Call now (peer-open: the form after it). */}
+            <details className="peer px-0! md:px-0!">
+              <summary className="inline-flex h-12 w-full min-w-11 cursor-pointer list-none items-center justify-center rounded-na border border-line2 bg-paper font-semibold text-ink md:h-11 md:w-auto md:px-3.5 [&::-webkit-details-marker]:hidden">{c("actNotNow")}</summary>
+            </details>
+            <form method="post" action="/staff/my-day/action" className="col-span-full hidden gap-1 px-0! peer-open:grid md:basis-full md:px-0!">
               <input type="hidden" name="intent" value="dismiss" />
               <input type="hidden" name="lead" value={row.lead_id} />
               <input type="hidden" name="rule" value={rule} />
@@ -111,7 +116,7 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
                 </Button>
               ))}
             </form>
-          </details>
+          </>
         ) : null}
       </>
     );
@@ -122,7 +127,7 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
         { value: summary.overdue, label: c("mdFigOverdue"), urgent: summary.overdue > 0, href: "/staff/follow-ups?view=overdue" },
         { value: summary.due_today, label: c("mdFigToday"), href: "/staff/follow-ups?view=today" },
         { value: summary.new_waiting, label: c("mdFigWaiting") },
-        { value: summary.first_response_minutes === null ? "-" : mfill(c("mdMinutes"), { n: summary.first_response_minutes }), label: c("mdFigFirst"), compare: summary.first_response_minutes === null ? undefined : c("mdFigFirstSub") },
+        { value: summary.first_response_minutes === null ? <span className="font-sans text-body font-normal text-mut">{c("mdFigNone")}</span> : mfill(c("mdMinutes"), { n: summary.first_response_minutes }), label: c("mdFigFirst"), compare: summary.first_response_minutes === null ? undefined : c("mdFigFirstSub") },
       ]
     : [];
 

@@ -4,7 +4,8 @@ import { StatusText } from "../../components/ui/status-text";
 import type { Lang } from "../../lib/messages";
 import { aalOf, api, requireSession } from "../../lib/session-server";
 import { mtext } from "../../lib/myday-copy";
-import { canImport, canManageUsers, canSetup, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
+import { importsOn } from "../../lib/import-store";
+import { canImport, canManageUsers, canOpenMyDay, canSetup, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ export default async function StaffHome() {
   const unfinished = who.kind === "staff" && aalOf(session) !== "aal2";
   return (
     <StaffFrame session={session} roles={roles} current="/staff" title={c.title}>
-      <PageHeader title={c.title} sub={who.kind === "staff" ? c.roles(roles.length ? roles.map(roleName).join(", ") : c.none) : undefined} hideTitleOnPhone />
+      <PageHeader title={c.title} sub={who.kind === "staff" ? c.roles(roles.length ? roles.map((r) => roleName(r, lang)).join(", ") : c.none) : undefined} hideTitleOnPhone />
       <MarginRow columnClassName="pt-2">
         {who.kind !== "staff" ? (
           <p role="status" className="text-lead">
@@ -61,9 +62,16 @@ export default async function StaffHome() {
             </Button>
           </p>
         ) : null}
-        {canManageUsers(roles) ? (
+        {canOpenMyDay(roles) ? (
           <p className="mt-3">
             <Button variant="primary" asChild>
+              <a href="/staff/my-day">{mtext(lang, "navMyDay")}</a>
+            </Button>
+          </p>
+        ) : null}
+        {canManageUsers(roles) ? (
+          <p className="mt-3">
+            <Button variant={canOpenMyDay(roles) ? "secondary" : "primary"} asChild>
               <a href="/staff/users">{c.users}</a>
             </Button>
           </p>
@@ -75,7 +83,7 @@ export default async function StaffHome() {
             </Button>
           </p>
         ) : null}
-        {canImport(roles) ? (
+        {canImport(roles) && importsOn() ? (
           <p className="mt-3">
             <Button variant="secondary" asChild>
               <a href="/staff/imports">{mtext(lang, "navImports")}</a>

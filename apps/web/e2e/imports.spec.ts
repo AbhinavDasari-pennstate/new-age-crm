@@ -1,7 +1,7 @@
 import { readdirSync, rmSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { IMPORT_STORE_DIR } from "./support/env";
-import { backendState, expectAccessible, resetBackend, signInAndEnrol } from "./support/helpers";
+import { backendState, expectAccessible, resetBackend, signInAndEnrol, signInAsStaff } from "./support/helpers";
 
 test.beforeEach(async () => {
   await resetBackend();
@@ -94,21 +94,66 @@ test("an import writes the adults only, names no dropped row, and leaves nothing
   expect(filesInStore()).toEqual([]);
 });
 
-test("a sheet with no date of birth column cannot be checked", async ({ page }) => {
+test("a sheet with no date of birth column cannot be checked, and the page keeps what the person had chosen", async ({ page }) => {
   await signInAndEnrol(page, "admin@college.test");
   await page.goto("/staff/imports");
-  await page.getByLabel("Spreadsheet (CSV or Excel)").setInputFiles({ name: "nodob.csv", mimeType: "text/csv", buffer: Buffer.from("Name,Phone\nAsha Test,9810000001\n") });
+  await page.getByLabel("Spreadsheet (CSV or Excel)").setInputFiles({ name: "nodob.csv", mimeType: "text/csv", buffer: Buffer.from("Name,Phone,Place\nAsha Test,9810000001,Kochi\n") });
   await page.getByLabel("Where these leads came from").fill("Walk-in list");
   await page.getByRole("button", { name: "Upload and read the sheet" }).click();
+  // The person's own choice (the Place column is the city), not the guess (no guess for Place).
+  const col = (field: string) => page.locator(`select[name="col_${field}"]`);
+  await expect(col("city")).toHaveValue("");
+  await col("city").selectOption("2");
   await page.getByRole("button", { name: "Check the sheet" }).click();
   await expect(page.getByRole("status")).toContainText("date of birth");
+  await expect(page.getByRole("status")).toContainText("If the sheet has none, cancel this import, add the column and upload it again.");
+  await expect(col("city")).toHaveValue("2");
+  await expect(col("full_name")).toHaveValue("0");
+  await expect(col("phone")).toHaveValue("1");
+  // The select to look at is marked.
+  await expect(col("dob")).toHaveAttribute("aria-invalid", "true");
+  await expect(col("dob")).toHaveClass(/border-hot/);
   expect((await backendState()).leads).toHaveLength(7);
 });
 
-test("a counsellor has no Imports and is told so on the page", async ({ page }) => {
+test("a counsellor has no Imports and is told whom to ask", async ({ page }) => {
   await signInAndEnrol(page, "ravi@college.test");
   await expect(page.getByRole("link", { name: "Imports" })).toHaveCount(0);
   await page.goto("/staff/imports");
-  await expect(page.getByText("Only a director or an administrator")).toBeVisible();
+  await expect(page.getByText("Ask your director or administrator to import the sheet.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Go to the authenticator step" })).toHaveCount(0);
   await expect(page.getByLabel("Spreadsheet (CSV or Excel)")).toHaveCount(0);
+});
+
+test("an administrator who has not done the authenticator step is sent to it", async ({ page }) => {
+  await signInAsStaff(page, "admin@college.test");
+  await page.goto("/staff/imports");
+  await expect(page.getByRole("status")).toContainText("Finish the authenticator step to import leads.");
+  await expect(page.getByRole("link", { name: "Go to the authenticator step" })).toHaveAttribute("href", "/staff/mfa");
+  await expect(page.getByLabel("Spreadsheet (CSV or Excel)")).toHaveCount(0);
+});
+
+test("in Hindi the file button and the consent choices are in Hindi, and the choices fit a phone", async ({ page }) => {
+  await signInAndEnrol(page, "admin@college.test");
+  await page.goto("/staff/imports?lang=hi");
+  await expect(page.getByText("शीट चुनें")).toBeVisible();
+  await expect(page.getByText("कोई फ़ाइल नहीं चुनी गई")).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles({ name: "fair.csv", mimeType: "text/csv", buffer: Buffer.from("Name,Phone,DOB\n") });
+  await expect(page.getByText("fair.csv")).toBeVisible();
+  await expect(page.getByText("कोई फ़ाइल नहीं चुनी गई")).toHaveCount(0);
+  const basis = page.locator('select[name="basis"]');
+  await expect(basis.locator("option")).toHaveText(["सहमति का रिकॉर्ड नहीं", "शीट में सहमति का कॉलम", "हस्ताक्षरित सहमति फ़ॉर्म"]);
+  // The select shows its whole text: nothing is cut off at the edge.
+  expect(await basis.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expectAccessible(page);
+});
+
+test("in English the consent choices are short and the file control is boxed like the other fields", async ({ page }) => {
+  await signInAndEnrol(page, "admin@college.test");
+  await page.goto("/staff/imports");
+  const basis = page.locator('select[name="basis"]');
+  await expect(basis.locator("option")).toHaveText(["No consent record", "A consent column in the sheet", "Signed consent forms"]);
+  expect(await basis.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const file = await page.getByLabel("Spreadsheet (CSV or Excel)").boundingBox();
+  expect(file?.height ?? 0).toBeGreaterThanOrEqual(44);
 });

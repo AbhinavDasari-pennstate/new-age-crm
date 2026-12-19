@@ -17,7 +17,18 @@ import { LogOut } from "./portal";
 export const canManageUsers = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.items.some((i) => i.id === "users_roles"));
 
 // What a role is called on screen: the name rbac.yaml gives it. The code stays the value a form sends.
-export const roleName = (code: string): string => roleNames[code] ?? code;
+const ROLE_HI: Record<string, string> = {
+  DIR: "प्रवेश निदेशक",
+  LDR: "नेतृत्व दर्शक",
+  ADM: "सीआरएम प्रशासक",
+  DPO: "डेटा संरक्षण और शिकायत अधिकारी",
+  TL: "काउंसलिंग टीम लीड",
+  CNS: "प्रवेश काउंसलर",
+  TC: "टेली-कॉलर",
+  APL: "आवेदक",
+  GRD: "अभिभावक",
+};
+export const roleName = (code: string, lang: Lang = "en"): string => (lang === "hi" ? ROLE_HI[code] : undefined) ?? roleNames[code] ?? code;
 
 // Programmes and Intakes: the roles whose nav lists the Setup home.
 export const canSetup = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.items.some((i) => i.id === "setup_home"));
@@ -62,7 +73,7 @@ type Label = (lang: Lang) => string;
 const L = (k: CopyKey): Label => (lang) => text(lang, k);
 const M = (k: MyDayKey): Label => (lang) => mtext(lang, k);
 const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: Label; short?: Label }> = {
-  my_day: { href: "/staff/my-day", icon: "home", label: M("navMyDay"), short: M("navMyDayShort") },
+  my_day: { href: "/staff/my-day", icon: "calendar", label: M("navMyDay"), short: M("navMyDayShort") },
   leads: { href: "/staff/leads", icon: "user", label: L("navLeads") },
   follow_ups: { href: "/staff/follow-ups", icon: "flag", label: L("navFollowUps") },
   duplicates: { href: "/staff/duplicates", icon: "doc", label: L("navDuplicates") },
@@ -78,6 +89,7 @@ const hasItem = (roles: string[], id: string): boolean => roles.some((r) => navB
 export const canOpenStages = (roles: string[]): boolean => hasItem(roles, "stages_rules");
 export const canOpenNba = (roles: string[]): boolean => hasItem(roles, "nba_rules");
 export const canImport = (roles: string[]): boolean => hasItem(roles, "imports");
+export const canOpenMyDay = (roles: string[]): boolean => hasItem(roles, "my_day");
 
 export const canAddLead = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "TL", "CNS", "TC"].includes(r));
 
@@ -128,7 +140,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       labels={t.shell}
       groups={groups}
       currentHref={current}
-      user={{ name, initials: name.slice(0, 2).toUpperCase(), role: roles.map(roleName).join(", ") || t.noRole }}
+      user={{ name, initials: name.slice(0, 2).toUpperCase(), role: roles.map((r) => roleName(r, lang)).join(", ") || t.noRole }}
       title={title}
       wide={wide}
       searchAction="/staff/leads"
