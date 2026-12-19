@@ -4,7 +4,8 @@
 -- leads waiting", and the first response time on the page and on the team leader's strip) counted all of them: a lead whose only WhatsApp
 -- bounced dropped out of "new, not yet called", and its first response time was the bounced send.
 -- Now a call or a visit counts. A message counts when it was sent, delivered or read, or staff logged it by hand (no delivery status); a
--- failed one does not, and neither does a message the lead sent that the system recorded (a message staff logged from the lead counts).
+-- failed one does not, and neither does anything the system recorded: a message the lead sent, or the system's own auto-reply (which a
+-- later enquiry from the same number adopts onto the lead's timeline, before the lead existed). A message staff logged from the lead counts.
 -- The three functions of 20261219500200_my_day_api.sql are replaced with the same signatures (owner and grants are kept); only the line
 -- filter changes, through one helper.
 
@@ -17,7 +18,7 @@ as $$
   select case
     when p_kind in ('call', 'visit') then true
     when p_kind in ('whatsapp', 'sms', 'email') then coalesce(p_delivery_status, 'sent') in ('sent', 'delivered', 'read')
-                                                   and not (p_direction = 'inbound' and p_actor_kind = 'system')
+                                                   and p_actor_kind is distinct from 'system'
     else false
   end
 $$;
