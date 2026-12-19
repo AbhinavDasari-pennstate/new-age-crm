@@ -66,7 +66,7 @@ test("turning 18: a code alone moves nothing; a counsellor records, a different 
   await expectAccessible(student);
 
   // She asks for a counsellor to check her identity; it goes to staff and still moves nothing.
-  await student.getByRole("button", { name: "Ask a counsellor to check my identity" }).click();
+  await student.getByRole("button", { name: "Ask a counsellor instead" }).click();
   await expect(student).toHaveURL(/\/account$/);
   await expect(student.getByTestId("claim-status")).toContainText("A counsellor is checking your identity");
   s = await backendState();
@@ -90,7 +90,7 @@ test("turning 18: a code alone moves nothing; a counsellor records, a different 
   await cns.getByLabel("Which document").selectOption("aadhaar_card");
   await cns.getByRole("button", { name: /Record that I checked/ }).click();
   await expect(cns.getByText("Recorded. A team lead now needs to approve.")).toBeVisible();
-  await expect(cns.getByTestId("recorded")).toContainText("In person, Aadhaar card");
+  await expect(cns.getByTestId("recorded")).toContainText("Checked in person. Document: Aadhaar card.");
   await expect(cns.getByText("Waiting for a team lead to approve.")).toBeVisible();
   s = await backendState();
   expect(s.parent.children[0]?.case).toMatchObject({ status: "recovery", recorded: { method: "in_person", documentType: "aadhaar_card" } });
@@ -105,11 +105,11 @@ test("turning 18: a code alone moves nothing; a counsellor records, a different 
   // A team lead approves. The profile now belongs to Maya, the parent keeps a name and a reference, the parent is told.
   const tl = await staffAs(browser, page, "tara@college.test");
   await tl.goto("/staff/claims");
-  await expect(tl.getByTestId("recorded")).toContainText("In person, Aadhaar card");
+  await expect(tl.getByTestId("recorded")).toContainText("Checked in person. Document: Aadhaar card.");
   await expect(tl.getByLabel("How you checked")).toHaveCount(0);
   await expectAccessible(tl);
   await tl.getByRole("button", { name: /^Approve: Maya/ }).click();
-  await expect(tl.getByText("Approved. The profile now belongs to the student, and the parent has been told.")).toBeVisible();
+  await expect(tl.getByText("Approved. The profile now belongs to the student. The parent's account shows the change.")).toBeVisible();
   s = await backendState();
   expect(s.parent.children[0]).toMatchObject({ handedTo: s.parent.children[0]?.case?.claimant, formerParent: child.ownerId, superseded: true, case: { status: "handed_over" } });
   expect(s.parent.told.map((t) => t.kind)).toEqual(["turning18_notice", "handover_done"]);
@@ -117,14 +117,14 @@ test("turning 18: a code alone moves nothing; a counsellor records, a different 
 
   // The parent's account: a name and a reference only, no longer the child's consents.
   await page.goto("/account");
-  await expect(page.getByText("You are linked to Maya Rao")).toBeVisible();
+  await expect(page.getByText(/^Maya Rao \(ref\. NA-[\w-]+\) took over this profile on \d{1,2} \w+ \d{4} and now decides for themselves/)).toBeVisible();
   await expect(page.getByRole("button", { name: /Withdraw this consent/ })).toHaveCount(0);
   await expectAccessible(page);
 
   // Maya's account: her profile, the old consent shown as replaced, and a choice of her own. Nothing is ticked for her.
   await student.goto("/account");
   await expect(student.getByTestId("enquiry-ref")).toHaveText(child.ref);
-  await expect(student.getByText("Ended when you turned 18", { exact: true })).toBeVisible();
+  await expect(student.getByText(/^Ended on \d{1,2} \w+ \d{4}, when the profile became yours$/)).toBeVisible();
   const own = student.getByRole("checkbox", { name: /Contact me about my enquiry/ });
   await expect(own).not.toBeChecked();
   await expectAccessible(student);
@@ -138,7 +138,7 @@ test("turning 18: a code alone moves nothing; a counsellor records, a different 
 test("a person cannot approve the check they recorded, and a rejection sends the claim back", async ({ page, browser }) => {
   test.setTimeout(240_000);
   const { student, child } = await studentAsksForStaffCheck(browser, page);
-  await student.getByRole("button", { name: "Ask a counsellor to check my identity" }).click();
+  await student.getByRole("button", { name: "Ask a counsellor instead" }).click();
   await expect(student).toHaveURL(/\/account$/);
   const tl = await staffAs(browser, page, "tara@college.test");
   await tl.goto("/staff/claims");

@@ -90,7 +90,7 @@ test("turning 18 with DigiLocker: a match moves the profile at once; a different
   await expect(student).toHaveURL(/\/claim\/identify\?error=no_match/);
   await expect(student.getByText("The details DigiLocker gave do not match this profile")).toBeVisible();
   expect((await backendState()).parent.children[0]).toMatchObject({ handedTo: null, case: { status: "open" } });
-  await expect(student.getByRole("button", { name: "Ask a counsellor to check my identity" })).toBeVisible();
+  await expect(student.getByRole("button", { name: "Ask a counsellor instead" })).toBeVisible();
 
   // Her own: the name and the date match. The profile is hers in that one step, and the parent is told.
   await digilockerPerson("Maya Rao", dob);
@@ -101,5 +101,18 @@ test("turning 18 with DigiLocker: a match moves the profile at once; a different
   expect(s.parent.children[0]?.handedTo).not.toBeNull();
   expect(s.parent.told.map((t) => t.kind)).toEqual(["turning18_notice", "handover_done"]);
   await expect(student.getByTestId("enquiry-ref")).toBeVisible();
-  await expect(student.getByText("Ended when you turned 18", { exact: true })).toBeVisible();
+  await expect(student.getByText(/^Ended on \d{1,2} \w+ \d{4}, when the profile became yours$/)).toBeVisible();
+});
+
+// The long button labels once spilled out of their box on a 360 px phone (the narrowest common width), while 390 passed.
+test("the claim page fits a 360 px phone: the buttons keep their words inside", async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  const { student } = await mayaIsEighteen(page, browser);
+  await student.setViewportSize({ width: 360, height: 740 });
+  await student.goto("/claim/identify");
+  await expect(student.getByRole("button", { name: "Ask a counsellor instead" })).toBeVisible();
+  await expectAccessible(student);
+  await student.goto("/claim/identify?lang=hi");
+  await expect(student.getByRole("button", { name: "काउंसलर से जँचवाएँ" })).toBeVisible();
+  await expectAccessible(student);
 });

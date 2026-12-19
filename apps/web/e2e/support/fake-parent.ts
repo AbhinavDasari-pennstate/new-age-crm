@@ -5,12 +5,12 @@ import { isAdultOn, isoToday } from "@newage/core/enquiry";
 import type { Consent, Enquiry, State } from "./fake-backend";
 
 type Recorded = { method: string; documentType: string; at: string; by: string };
-type Case = { status: "open" | "recovery" | "handed_over"; windowEndsOn: string; claimant: string | null; claimantContact: string | null; requestedAt: string | null; recorded: Recorded | null };
+type Case = { status: "open" | "recovery" | "handed_over"; windowEndsOn: string; claimant: string | null; claimantContact: string | null; sealedMask: string | null; requestedAt: string | null; recorded: Recorded | null };
 export type Child = {
   leadId: string; ownerId: string; ref: string; firstName: string; lastName: string; dob: string; relation: string; programmeIds: string[]; noticeId: string; purposes: string[];
   contactMasked: string; case: Case | null;
   // After a handover the student owns the profile and the parent keeps a name-and-reference view.
-  handedTo: string | null; formerParent: string | null; superseded: boolean;
+  handedTo: string | null; formerParent: string | null; superseded: boolean; handedOverAt?: string;
 };
 type Parent = { verified: boolean; method: string | null };
 export type Audit = { action: string; actor: string; leadId: string | null };
@@ -56,7 +56,7 @@ function consentsOf(st: State, c: Child): unknown[] {
   const last = new Map<string, Consent>();
   for (const x of st.consents.filter((k) => k.leadId === c.leadId)) last.set(x.purpose, x);
   return [...last.values()].sort((a, b) => a.purpose.localeCompare(b.purpose)).map((k) => ({
-    purpose: k.purpose, state: k.kind === "withdrawn" ? "withdrawn" : c.superseded && k.channel !== "portal" ? "superseded" : "given", since: new Date().toISOString(), given_by: c.relation, label: labelOf(st, k.purpose),
+    purpose: k.purpose, state: k.kind === "withdrawn" ? "withdrawn" : c.superseded && k.channel !== "portal" ? "superseded" : "given", since: new Date().toISOString(), superseded_at: c.superseded && k.channel !== "portal" ? c.handedOverAt ?? null : null, given_by: c.relation, label: labelOf(st, k.purpose),
   }));
 }
 
@@ -81,7 +81,7 @@ function myProfiles(st: State, sub: string | undefined): unknown {
     claim: claimed && claimed.case ? { status: claimed.case.status, window_ends_on: claimed.case.windowEndsOn, recovery_requested: claimed.case.requestedAt !== null, rejected: false, enquiry_ref: claimed.ref } : null,
     profiles: [
       ...mine.map((c) => owner(st, c)),
-      ...kept.map((c) => ({ lead_id: c.leadId, enquiry_ref: c.ref, first_name: c.firstName, last_name: c.lastName, relation: c.relation, role: "adult_linked", can_pay: false })),
+      ...kept.map((c) => ({ lead_id: c.leadId, enquiry_ref: c.ref, first_name: c.firstName, last_name: c.lastName, relation: c.relation, role: "adult_linked", can_pay: true, handed_over_at: c.handedOverAt ?? null })),
     ],
   };
 }
@@ -164,8 +164,15 @@ export function serviceParentRpc(st: State, name: string, args: Record<string, u
       if (c.case.claimant && c.case.claimant !== sub) return ok({ status: "taken" });
       c.case.claimant = sub;
       c.case.claimantContact = String(args.p_contact_masked);
+      c.case.sealedMask = null;
       audit("claim_started", sub, c.leadId);
-      return ok({ status: "started", claim_status: c.case.status });
+      return ok({ status: "started", claim_status: c.case.status, lead_id: c.leadId });
+    }
+    case "svc_turning18_claim_seal": {
+      const c = fp.children.find((x) => x.case?.claimant === sub && x.handedTo === null);
+      if (!c?.case) return ok({ status: "not_started" });
+      c.case.sealedMask = String(args.p_phone_masked ?? args.p_email_masked ?? "");
+      return ok({ status: "sealed" });
     }
     case "svc_turning18_request_recovery": {
       const c = fp.children.find((x) => x.case?.claimant === sub && x.handedTo === null);
@@ -225,8 +232,11 @@ export function accountParentRpc(st: State, name: string, args: Record<string, u
 // One step: the student owns the profile, the parent keeps a name and a reference, old consents are retired, the parent is told.
 function handOver(c: Child, student: string): void {
   c.handedTo = student;
+  // The profile's contact becomes the one the student proved with the code, and the parent's leaves it.
+  if (c.case?.sealedMask) c.contactMasked = c.case.sealedMask;
   c.formerParent = c.ownerId;
   c.superseded = true;
+  c.handedOverAt = new Date().toISOString();
   if (c.case) c.case.status = "handed_over";
   fp.told.push({ to: c.ownerId, leadId: c.leadId, kind: "handover_done" });
 }
@@ -286,6 +296,7 @@ export function staffParentRpc(st: State, name: string, args: Record<string, unk
       c.case.requestedAt = null;
       c.case.claimant = null;
       c.case.claimantContact = null;
+      c.case.sealedMask = null;
       audit("identity_check_rejected", who.sub, c.leadId);
       return ok({ status: "rejected" });
     }
@@ -299,7 +310,7 @@ export function turnEighteen(leadId: string): boolean {
   const c = fp.children.find((x) => x.leadId === leadId);
   if (!c) return false;
   c.dob = yearsAgo(18, 3);
-  c.case = { status: "open", windowEndsOn: plusDays(60), claimant: null, claimantContact: null, requestedAt: null, recorded: null };
+  c.case = { status: "open", windowEndsOn: plusDays(30), claimant: null, claimantContact: null, sealedMask: null, requestedAt: null, recorded: null };
   fp.told.push({ to: c.ownerId, leadId: c.leadId, kind: "turning18_notice" });
   return true;
 }

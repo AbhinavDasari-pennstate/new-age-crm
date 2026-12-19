@@ -86,7 +86,7 @@ function myEnquiry(sub: string | undefined): unknown {
   const last = new Map<string, Consent>();
   for (const c of st.consents.filter((x) => x.leadId === e.leadId)) last.set(c.purpose, c);
   return {
-    lead_id: e.leadId, enquiry_ref: e.ref, first_name: e.firstName, contact_masked: "98xxxxxx10",
+    lead_id: e.leadId, enquiry_ref: e.ref, first_name: e.firstName, contact_masked: "98xxxxxx10", frozen: e.frozenOn ? { erase_on: e.frozenOn } : null,
     programmes: e.programmeIds.map((id) => st.programmes.find((p) => p.id === id)).filter(Boolean).map((p) => ({ slug: p!.slug, name: { en: p!.name, hi: p!.name_hi ?? p!.name } })),
     consents: [...last.values()].sort((a, b) => a.purpose.localeCompare(b.purpose)).map((c) => ({ purpose: c.purpose, state: c.kind, since: new Date().toISOString(), notice_version: 1, label: labels(c.purpose) })),
   };
@@ -98,7 +98,7 @@ const mask = (e: string): string => (e.indexOf("@") < 2 ? e : `${e[0]}***${e.sli
 type Factor = { id: string; userId: string; status: "unverified" | "verified" };
 type Programme = { id: string; slug: string | null; name: string; name_hi: string | null; level: string; duration_months: number | null; summary: Record<string, string>; fees: unknown[]; scholarships: unknown[]; requirements: unknown[]; eligibility_rule: Record<string, unknown>; entrance_basis: string | null; entrance_basis_hi: string | null; prospectus_file: string | null; listed: boolean };
 type Intake = { id: string; academic_year: string; opens_on: string | null; closes_on: string | null };
-export type Enquiry = { userId: string; leadId: string; ref: string; firstName: string; lastName: string | null; state: string; programmeIds: string[]; dob: string; source: string; noticeId: string; bidx: string };
+export type Enquiry = { userId: string; leadId: string; ref: string; firstName: string; lastName: string | null; state: string; programmeIds: string[]; dob: string; source: string; noticeId: string; bidx: string; frozenOn?: string };
 export type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string };
 export type State = {
   programmes: Programme[];
@@ -263,6 +263,8 @@ const server = createServer(async (req, res) => {
     // The college records its lawyer sign-off (and, optionally, a DigiLocker approval), as Setup does; with no sign-off the parent path is closed.
     if (path === "/__test/parent-path") { setPath(url.searchParams.get("signoff") || null, url.searchParams.get("digilocker") || null); return json(res, 200, { ok: true }); }
     // What the daily turning-18 job does for one child, so a spec need not wait eighteen years.
+    // A verified date of birth under 18 on a profile no parent owns: the profile is held, and erased on this day.
+    if (path === "/__test/freeze") { const e = st.enquiries[0]; if (e) e.frozenOn = new Date(Date.now() + 15 * 86_400_000).toISOString(); return json(res, 200, { ok: !!e }); }
     if (path === "/__test/turn-18") return json(res, 200, { ok: turnEighteen(url.searchParams.get("lead") ?? "") });
     if (path === "/__test/new-notice") {
       // The college publishes the next version of the notice (the same words, a new id), as the database does.

@@ -37,6 +37,10 @@ export const openParentPath = async (signoff = "e2e-signoff-ref", digilocker = "
 export const turnEighteen = async (leadId: string): Promise<void> => {
   await fetch(`${FAKE}/__test/turn-18?lead=${leadId}`);
 };
+// The first adult enquiry's verified date of birth shows under 18 and no parent owns it: the profile is frozen.
+export const freezeEnquiry = async (): Promise<void> => {
+  await fetch(`${FAKE}/__test/freeze`);
+};
 // The person the DigiLocker stand-in will vouch for.
 export const digilockerPerson = async (name: string, dob: string): Promise<void> => {
   await fetch(`${FAKE}/__test/digilocker?name=${encodeURIComponent(name)}&dob=${dob}`);

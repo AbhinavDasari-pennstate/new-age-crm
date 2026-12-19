@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { APP, TOTP_CODE } from "./support/env";
-import { advanceClock, backendState, expectAccessible, openParentPath, resetBackend, turnEighteen } from "./support/helpers";
+import { advanceClock, backendState, expectAccessible, freezeEnquiry, openParentPath, resetBackend, turnEighteen } from "./support/helpers";
+import { confirmWithCode, passAgeGate, sendDetails } from "./support/enquiry";
 
 test.beforeEach(resetBackend);
 
@@ -14,8 +15,8 @@ const SHOTS = process.env.SHOTS_DIR;
 type Lang = "en" | "hi";
 type Scheme = "light" | "dark";
 const T = {
-  en: { google: "Sign in with Google", code6: "6 digit code", go: "Continue", clear: "Clear both and close the path" },
-  hi: { google: "Google से साइन इन करें", code6: "6 अंकों का कोड", go: "आगे बढ़ें", clear: "दोनों हटाएँ और रास्ता बंद करें" },
+  en: { google: "Sign in with Google", code6: "6 digit code", go: "Continue", clear: "Clear and close the path" },
+  hi: { google: "Google से साइन इन करें", code6: "6 अंकों का कोड", go: "आगे बढ़ें", clear: "हटाएँ और रास्ता बंद करें" },
 };
 
 async function look(page: Page, lang: Lang, scheme: Scheme, name: string): Promise<void> {
@@ -191,6 +192,122 @@ for (const scheme of ["light", "dark"] as const) {
       await adm.getByRole("button", { name: T[lang].clear }).click();
       await expect(adm.getByTestId("parent-path-state")).toBeVisible();
       await look(adm, lang, scheme, "t6-setup-closed");
+    });
+  }
+}
+
+// The screens the long walk above does not stop at: what a refusal looks like (with the office to ask), the DigiLocker steps, the
+// consent error, a claim that is open and not yet sent for a check, a frozen profile and a second wrong try.
+for (const scheme of ["light", "dark"] as const) {
+  for (const lang of ["en", "hi"] as const) {
+    test(`the refusals and the edge states in ${lang}, ${scheme}`, async ({ page, browser }) => {
+      test.setTimeout(300_000);
+      const q = lang === "hi" ? "&lang=hi" : "";
+      const only = q ? `?${q.slice(1)}` : "";
+      const thisYear = new Date().getFullYear();
+      await page.emulateMedia({ colorScheme: scheme });
+
+      // A refusal on the start page, and wrong tries on the claim page: each says who to ask and gives the office to ask.
+      await openParentPath("e2e-signoff-ref", "e2e-digilocker-ref");
+      await page.goto(`/parent/start?error=taken${q}`);
+      await look(page, lang, scheme, "p1-start-taken");
+      await page.goto(`/parent/start?error=rate_limited&wait=2400${q}`);
+      await look(page, lang, scheme, "p1-start-rate-limited");
+      await page.goto(`/claim?error=nomatch${q}`);
+      await expect(page.locator('main a[href="tel:+919876511111"]')).toBeVisible();
+      await look(page, lang, scheme, "s1-claim-nomatch-office");
+      await page.goto(`/claim?error=rate_limited&wait=2400${q}`);
+      await look(page, lang, scheme, "s1-claim-rate-limited");
+
+      // The parent, with DigiLocker open: the code step, then the adult check by DigiLocker and what comes back when it fails.
+      await page.goto(`/parent/start?r=0123456789abcdef${q}`);
+      await page.locator('input[name="identifier"]').fill("meera@family.test");
+      await turnstile(page);
+      await submit(page).click();
+      await expect(page).toHaveURL(/\/parent\/verify/);
+      await look(page, lang, scheme, "p2-verify");
+      await page.locator('input[name="code"]').fill(await lastCode());
+      await submit(page).click();
+      await expect(page).toHaveURL(/\/parent\/identify/);
+      await expect(page.locator('form[action="/api/v1/digilocker/start"]')).toBeVisible();
+      await look(page, lang, scheme, "p3-identify-digilocker");
+      await page.goto(`/parent/identify?error=declined${q}`);
+      await look(page, lang, scheme, "p3-identify-digilocker-declined");
+      await page.goto(`/parent/identify?error=method_unavailable${q}`);
+      await look(page, lang, scheme, "p3-identify-method-unavailable");
+
+      // Without DigiLocker the declaration is used: the name that was typed survives a refusal, then the consent error, then a child.
+      await openParentPath();
+      await page.goto(`/parent/identify${only}`);
+      await page.locator('input[name="name"]').fill("Meera Rao");
+      await dobBoxes(page, "1", "1", String(thisYear - 16));
+      await page.locator('input[name="declaration"]').check();
+      await submit(page).click();
+      await expect(page.locator('input[name="name"]')).toHaveValue("Meera Rao");
+      await dobBoxes(page, "1", "1", "1980");
+      await page.locator('input[name="declaration"]').check();
+      await submit(page).click();
+      await expect(page).toHaveURL(/\/parent\/consent/);
+      await page.goto(`/parent/consent?error=counselling_required${q}`);
+      await look(page, lang, scheme, "p4-consent-error");
+      await page.locator('input[name="relation"][value="parent"]').check();
+      await page.locator('input[name="purpose"][value="counselling_contact"]').check();
+      await submit(page).click();
+      await expect(page).toHaveURL(/\/parent\/child/);
+      await page.locator('input[name="first_name"]').fill("Maya");
+      await page.locator('input[name="last_name"]').fill("Rao");
+      await dobBoxes(page, "5", "5", String(thisYear - 15));
+      await page.locator('select[name="state"]').selectOption("Telangana");
+      await page.locator('select[name="programme"]').selectOption({ index: 1 });
+      await submit(page).click();
+      await expect(page).toHaveURL(/\/account\?added=/);
+      const [maya] = (await backendState()).parent.children;
+      await turnEighteen(maya!.leadId);
+
+      // The student: the code step, a wrong date (the typed reference stays), and the open claim before any check is asked for.
+      const student = await person(browser, page, scheme);
+      await openParentPath("e2e-signoff-ref", "e2e-digilocker-ref");
+      const [mayaNow] = (await backendState()).parent.children;
+      await student.goto(`/claim${only}`);
+      const claimWith = async (ref: string, year: string, day: string, month: string): Promise<void> => {
+        await student.locator('input[name="reference"]').fill(ref);
+        await dobBoxes(student, day, month, year);
+        await student.locator('input[name="identifier"]').fill("maya@student.test");
+        await turnstile(student);
+        await submit(student).click();
+        await expect(student).toHaveURL(/\/claim\/verify/);
+      };
+      await claimWith(mayaNow!.ref, "1990", "1", "1");
+      await look(student, lang, scheme, "s2-claim-verify");
+      await student.locator('input[name="code"]').fill(await lastCode());
+      await submit(student).click();
+      await expect(student).toHaveURL(/\/claim\?/);
+      await expect(student.locator('input[name="reference"]')).toHaveValue(mayaNow!.ref);
+      await advanceClock(31_000);
+      const [y, m, d] = mayaNow!.dob.split("-");
+      await claimWith(mayaNow!.ref, y!, String(Number(d)), String(Number(m)));
+      await student.locator('input[name="code"]').fill(await lastCode());
+      await submit(student).click();
+      await expect(student).toHaveURL(/\/claim\/identify/);
+      await expect(student.locator('form[action="/api/v1/digilocker/start"]')).toBeVisible();
+      await look(student, lang, scheme, "s3-claim-identify-digilocker");
+      await student.goto(`/claim/identify?error=no_match${q}`);
+      await look(student, lang, scheme, "s3-claim-identify-no-match");
+      await student.goto(`/claim/identify?error=declined${q}`);
+      await look(student, lang, scheme, "s3-claim-identify-declined");
+      await student.goto(`/account${only}`);
+      await look(student, lang, scheme, "s4-claim-open");
+
+      // A profile on hold: an adult enquiry whose date of birth, once checked, shows under 18 and that no parent owns.
+      const adult = await person(browser, page, scheme);
+      await adult.goto("/enquire");
+      await passAgeGate(adult);
+      await sendDetails(adult, { contact: "98765 43210" });
+      await confirmWithCode(adult);
+      await expect(adult).toHaveURL(/\/account\?done=1/);
+      await freezeEnquiry();
+      await adult.goto(`/account${only}`);
+      await look(adult, lang, scheme, "s7-account-frozen");
     });
   }
 }

@@ -39,8 +39,27 @@ test("the parent path opens only when an administrator records the lawyer sign-o
   await visitor.goto(LINK);
   await expect(visitor.getByRole("heading", { level: 1, name: "Start an enquiry for your child" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Clear both and close the path" }).click();
+  await page.getByRole("button", { name: "Clear and close the path" }).click();
   await expect(page.getByTestId("parent-path-state")).toContainText("Closed");
   await visitor.goto(LINK);
   await expect(visitor.getByRole("heading", { level: 1, name: "Parent-led enquiries are not open yet" })).toBeVisible();
+});
+
+// A DigiLocker reference on file does not make DigiLocker work: with no adapter set up on the server, parents are asked for the declaration,
+// and Setup says so instead of claiming DigiLocker is in use.
+test("Setup reads the same rule the parent page does, and fits a 360 px phone", async ({ page }) => {
+  await fullAdmin(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/staff/setup/parent-path");
+  await page.getByLabel("Sign-off reference").fill("signoff-2026-12");
+  await page.getByLabel("DigiLocker approval reference").fill("dl-ref-1");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  // The e2e server has a DigiLocker stand-in set up, so here it is in use.
+  await expect(page.getByTestId("parent-path-state")).toContainText("Open, with DigiLocker");
+  await expectAccessible(page);
+  // The Setup home leads to this page, on a phone too.
+  await page.goto("/staff/setup");
+  await page.getByRole("main").getByRole("link", { name: "Parent-led enquiries" }).click();
+  await expect(page).toHaveURL(/\/staff\/setup\/parent-path/);
 });
