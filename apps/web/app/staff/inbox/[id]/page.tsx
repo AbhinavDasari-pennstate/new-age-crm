@@ -98,7 +98,7 @@ export default async function Thread({ params, searchParams }: { params: Promise
             <Button type="submit" name="move" value="1">{c("pickAll")}</Button>
           </>
         ) : (
-          <Button type="submit" variant="primary">{c("pickFile")}</Button>
+          <Button type="submit" variant="primary">{conv.needs_pick ? c("pickFile") : c("pickNew")}</Button>
         )}
       </div>
     </form>

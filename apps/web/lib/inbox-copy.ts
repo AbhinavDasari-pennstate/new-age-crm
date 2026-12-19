@@ -67,7 +67,7 @@ const C = {
   hiddenProfile: ["A profile you cannot open", "एक प्रोफ़ाइल जो आप नहीं खोल सकते"],
   moreNotYours: ["{n} more on this number, not yours to see.", "इस नंबर की {n} और प्रोफ़ाइल आपके देखने के लिए नहीं हैं।"],
   stranger: ["Nobody on file has this number, so it cannot be answered here. If they send an enquiry, this thread joins their profile; if not, the text is deleted 7 days after it came.", "इस नंबर की कोई प्रोफ़ाइल नहीं है, इसलिए यहाँ से जवाब नहीं दिया जा सकता। अगर वे पूछताछ भेजते हैं तो यह बातचीत उनकी प्रोफ़ाइल से जुड़ जाएगी, नहीं तो संदेश 7 दिन बाद मिटा दिया जाएगा।"],
-  onHold: ["This conversation is still on hold. It joins the profile that holds this number overnight, and then it can be answered.", "यह बातचीत अभी रोकी हुई है। रात में यह इस नंबर वाली प्रोफ़ाइल से जुड़ जाएगी, फिर इसका जवाब दिया जा सकेगा।"],
+  onHold: ["This number now has a profile. The thread joins it within a minute; reload the page to answer.", "इस नंबर की अब एक प्रोफ़ाइल है। बातचीत एक मिनट में उससे जुड़ जाएगी; जवाब देने के लिए पेज फिर से खोलें।"],
   openProfile: ["Open the profile", "प्रोफ़ाइल खोलें"],
   messages: ["Messages", "संदेश"],
   received: ["Received", "प्राप्त"],

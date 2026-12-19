@@ -10,6 +10,8 @@ export const OTHER_CONV = "00000000-0000-4000-8000-000000000b02";
 export const STRANGER_CONV = "00000000-0000-4000-8000-000000000b03";
 export const SMS_CONV = "00000000-0000-4000-8000-000000000b04";
 export const RESTRICTED_CONV = "00000000-0000-4000-8000-000000000b05";
+export const ONHOLD_CONV = "00000000-0000-4000-8000-000000000b06";
+export const ONHOLD_LEAD = "00000000-0000-4000-8000-000000000a06"; // a profile that now holds the number a held thread came from
 export const COLLEAGUE = "00000000-0000-4000-8000-0000000000a9"; // another counsellor, whom nobody signs in as
 export const FARHAN = "00000000-0000-4000-8000-000000000a04"; // a profile on an SMS number
 export const HINDI_QUESTION = "नमस्ते, बेटी की बीएससी भौतिकी की फ़ीस कितनी है और क्या हॉस्टल मिलेगा?";
@@ -88,6 +90,14 @@ export async function seedRestricted(): Promise<void> {
   await post("/__test/inbox-seed", {
     leads: [{ id: "00000000-0000-4000-8000-000000000a05", enquiry_ref: "NA-26-000205", first_name: "Meghna", last_name: "Rao", phone_masked: "93xxxxxx21", phone_bidx: "bidx-held", owner_id: COUNSELLOR_ID, restricted: true }],
     conversations: [{ id: RESTRICTED_CONV, channel: "whatsapp", phone_bidx: "bidx-held", phone_masked: "93xxxxxx21", unread_count: 1, assigned_to: null, selected_lead_id: null, hold: false, messages: [{ direction: "inbound", body_enc: await sealMessage("Hello", RESTRICTED_CONV), ago: HOUR }] }],
+  });
+}
+
+/** A stranger's thread whose number has since got a profile: its text is still on hold, and it joins the profile on the next minute's step. */
+export async function seedOnHold(): Promise<void> {
+  await post("/__test/inbox-seed", {
+    leads: [{ id: ONHOLD_LEAD, enquiry_ref: "NA-26-000206", first_name: "Isha", last_name: "Nair", phone_masked: "96xxxxxx33", phone_bidx: "bidx-onhold", owner_id: COUNSELLOR_ID }],
+    conversations: [{ id: ONHOLD_CONV, channel: "whatsapp", phone_bidx: "bidx-onhold", phone_masked: "96xxxxxx33", unread_count: 1, assigned_to: null, selected_lead_id: null, hold: true, messages: [{ direction: "inbound", body_enc: await sealMessage("Hello, is the form out yet?", ONHOLD_CONV), ago: HOUR }] }],
   });
 }
 

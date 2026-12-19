@@ -116,7 +116,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
                 <p className="text-note text-mut">
                   {r.answerable
                     ? `${r.awaiting_reply ? c("yourTurn") : c("answered")}. ${windowLine(r, lang)}. ${r.assigned_name ? ifill(c("assignedTo"), { name: r.assigned_name }) : c("notAssigned")}.`
-                    : `${c("cannotAnswer")}${r.assigned_name ? ` ${ifill(c("assignedTo"), { name: r.assigned_name })}.` : ""}`}
+                    : `${r.unknown ? c("cannotAnswer") : c("onHold")}${r.assigned_name ? ` ${ifill(c("assignedTo"), { name: r.assigned_name })}.` : ""}`}
                 </p>
               </MarginRow>
             </li>

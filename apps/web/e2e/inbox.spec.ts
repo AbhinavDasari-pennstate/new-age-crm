@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { advanceClock, backendState, expectAccessible, resetBackend, signInAndEnrol } from "./support/helpers";
 import { APP, OFF_APP } from "./support/env";
-import { AARAV, ANAYA, arrives, HINDI_QUESTION, HOUR, OTHER_CONV, PARENT_CONV, RESTRICTED_CONV, seedAnswered, seedColleaguePick, seedManyStrangers, seedParentWithTwoChildren, seedRestricted, seedSmsThread, seedStranger, SMS_CONV, workerSends } from "./support/inbox";
+import { AARAV, ANAYA, arrives, HINDI_QUESTION, HOUR, ONHOLD_CONV, OTHER_CONV, PARENT_CONV, RESTRICTED_CONV, seedAnswered, seedColleaguePick, seedManyStrangers, seedOnHold, seedParentWithTwoChildren, seedRestricted, seedSmsThread, seedStranger, SMS_CONV, workerSends } from "./support/inbox";
 
 test.beforeEach(resetBackend);
 
@@ -271,7 +271,9 @@ test("when a colleague has picked the other child, the counsellor of this one is
   // Only their own child is offered, and picking it gives the thread to them; the colleague's line stays on the colleague's child.
   await expect(page.getByRole("radio")).toHaveCount(1);
   await page.getByRole("radio", { name: /Anaya Verma/ }).check();
-  await page.getByRole("button", { name: "File on this profile" }).click();
+  // The one button files no earlier line (the colleague's stay), so it does not say it files: it says the profile is for new messages.
+  await expect(page.getByRole("button", { name: "File on this profile" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Use for new messages only" }).click();
   await expect(page.getByRole("status")).toHaveText("Profile picked.");
   await expect(page.locator('[data-about="picked"]')).toContainText("Anaya Verma");
   await expect(page.getByLabel("Your message")).toBeEnabled();
@@ -347,6 +349,35 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.getByRole("status")).toBeVisible();
       await expectAccessible(page);
       await shot(page, info.project.name, `thread-followup-${variant}`);
+    });
+  }
+}
+
+// A stranger's text that is still on hold although a profile now holds its number: the step that joins it runs every minute, so the row and the thread
+// say that (and to reload), not "overnight", and not the stranger's "cannot be answered here".
+for (const scheme of ["light", "dark"] as const) {
+  for (const lang of ["en", "hi"] as const) {
+    test(`a thread on hold under a profile that now holds the number says it joins within a minute: ${scheme}, ${lang === "en" ? "English" : "Hindi"}`, async ({ page }, info) => {
+      const variant = `${scheme}-${lang}`;
+      const joins = lang === "en"
+        ? "This number now has a profile. The thread joins it within a minute; reload the page to answer."
+        : "इस नंबर की अब एक प्रोफ़ाइल है। बातचीत एक मिनट में उससे जुड़ जाएगी; जवाब देने के लिए पेज फिर से खोलें।";
+      const cannot = lang === "en" ? "Cannot be answered here. Deleted after 7 days unless they send an enquiry." : "यहाँ से जवाब नहीं दिया जा सकता। पूछताछ न आने पर 7 दिन बाद मिट जाएगा।";
+      await page.emulateMedia({ colorScheme: scheme });
+      await seedOnHold();
+      await signInAndEnrol(page, "ravi@college.test");
+      await page.goto(`/staff/inbox?lang=${lang}`);
+      await expect(page.getByText(joins)).toBeVisible();
+      await expect(page.getByText(cannot)).toHaveCount(0);
+      await expect(page.getByText(lang === "en" ? /overnight/ : /रात में/)).toHaveCount(0);
+      await expectAccessible(page);
+      await shot(page, info.project.name, `onhold-list-${variant}`);
+      await page.goto(`/staff/inbox/${ONHOLD_CONV}?lang=${lang}`);
+      await expect(page.getByText(joins)).toBeVisible();
+      await expect(page.getByText(lang === "en" ? /overnight/ : /रात में/)).toHaveCount(0);
+      await expect(page.getByLabel(lang === "en" ? "Your message" : "आपका संदेश")).toHaveCount(0);
+      await expectAccessible(page);
+      await shot(page, info.project.name, `onhold-thread-${variant}`);
     });
   }
 }
