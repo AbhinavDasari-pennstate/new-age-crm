@@ -7,7 +7,7 @@
 --   D. api.svc_purge_unknown_senders: adoption before purge; text, raw event and number dropped at seven days
 --   E. who may call
 begin;
-select plan(62);
+select plan(69);
 
 create function pg_temp.val(p_role text, p_stmt text) returns text language plpgsql as $fn$
 declare v text; v_state text;
@@ -136,6 +136,22 @@ select is((select count(*) from app.inbound_events where phone_bidx = 'unknown-1
 select is((select text_purged_at is not null and octet_length(phone_enc) = 0 and unread_count = 0 from app.conversations where phone_bidx = 'unknown-1'), true, 'the number is dropped with it: no one can contact them');
 select is((select body_enc is not null from app.interactions where provider_message_id = 'sms-1'), true, 'the adopted conversation keeps its text');
 select is((api.svc_purge_unknown_senders(timestamptz '2027-01-17 12:05+00')::jsonb ->> 'purged'), '0', 'a second run purges nothing more');
+
+-- An event the worker closes with a code (a number that is not an Indian mobile) or never manages to apply keeps no payload past the
+-- seven days: the payload holds a number and a text, and no profile or conversation points at it to purge it with.
+insert into app.inbound_events (id, tenant_id, provider, event_id, kind, phone_bidx, payload_enc) values
+  ('eeeeeeee-eeee-4eee-8eee-000000000020', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'landline-1', 'message', null, decode('0a0b', 'hex')),
+  ('eeeeeeee-eeee-4eee-8eee-000000000021', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'applied-1', 'message', 'known-1', decode('0a0b', 'hex'));
+insert into app.inbound_events (id, tenant_id, provider, event_id, kind, phone_bidx, payload_enc, received_at) values
+  ('eeeeeeee-eeee-4eee-8eee-000000000022', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'stale-1', 'message', null, decode('0a0b', 'hex'), timestamptz '2027-01-01 00:00+00'),
+  ('eeeeeeee-eeee-4eee-8eee-000000000023', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'recent-1', 'message', null, decode('0a0b', 'hex'), timestamptz '2027-01-16 00:00+00');
+select is((api.svc_finish_event('eeeeeeee-eeee-4eee-8eee-000000000020', 'bad_number', timestamptz '2027-01-17 12:06+00')::jsonb ->> 'finished'), 'true', 'an event is closed with a code');
+select is((select octet_length(payload_enc) from app.inbound_events where id = 'eeeeeeee-eeee-4eee-8eee-000000000020'), 0, 'and keeps no payload');
+select is((api.svc_finish_event('eeeeeeee-eeee-4eee-8eee-000000000021', null, timestamptz '2027-01-17 12:06+00')::jsonb ->> 'finished'), 'true', 'an event applied without trouble is closed with no code');
+select is((select octet_length(payload_enc) from app.inbound_events where id = 'eeeeeeee-eeee-4eee-8eee-000000000021'), 2, 'and keeps its payload, as it did');
+select is((api.svc_purge_unknown_senders(timestamptz '2027-01-17 12:10+00')::jsonb ->> 'purged'), '0', 'the purge has no conversation left to drop');
+select is((select octet_length(payload_enc) from app.inbound_events where id = 'eeeeeeee-eeee-4eee-8eee-000000000022'), 0, 'an event still unprocessed after seven days loses its payload');
+select is((select octet_length(payload_enc) from app.inbound_events where id = 'eeeeeeee-eeee-4eee-8eee-000000000023'), 2, 'one received a day ago keeps it, so it can still be applied');
 
 -- ---- E. who may call --------------------------------------------------------------------------------------------------------
 

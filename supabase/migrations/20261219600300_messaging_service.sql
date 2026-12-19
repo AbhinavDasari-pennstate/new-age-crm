@@ -180,6 +180,8 @@ as $$
   from bumped b
 $$;
 
+-- An event closed with a code is one the worker could not apply (a number that is not an Indian mobile, say). Nothing else points at it
+-- to purge it with, and its payload holds a number and a text, so it keeps none. An event applied without trouble keeps its payload as before.
 create function app.finish_event_impl(p_event_id uuid, p_code text, p_now timestamptz)
 returns jsonb
 language sql
@@ -187,7 +189,8 @@ security definer
 set search_path = ''
 as $$
   with u as (
-    update app.inbound_events e set processed_at = coalesce(p_now, now()), last_error = nullif(left(regexp_replace(lower(coalesce(p_code, '')), '[^a-z0-9_]', '_', 'g'), 40), '')
+    update app.inbound_events e set processed_at = coalesce(p_now, now()), last_error = nullif(left(regexp_replace(lower(coalesce(p_code, '')), '[^a-z0-9_]', '_', 'g'), 40), ''),
+      payload_enc = case when nullif(p_code, '') is not null then ''::bytea else e.payload_enc end
     where e.id = p_event_id and e.tenant_id = app.tenant_id() returning 1
   )
   select jsonb_build_object('finished', exists (select 1 from u))
@@ -511,6 +514,9 @@ begin
       v_purged := v_purged + 1;
     end if;
   end loop;
+  -- An event nobody applied in seven days (five failed tries, say) is not kept either: it holds a number and a text.
+  update app.inbound_events set payload_enc = ''::bytea
+  where tenant_id = v_tenant and processed_at is null and received_at < v_now - interval '7 days' and octet_length(payload_enc) > 0;
   return jsonb_build_object('adopted', v_adopted, 'purged', v_purged);
 end
 $$;
