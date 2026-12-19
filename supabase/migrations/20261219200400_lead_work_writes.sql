@@ -26,17 +26,6 @@ as $$
   )
 $$;
 
--- A reference people can read over the phone: NA-<year>-<6 digits>. Never reused (a sequence), unique per college by the column.
-create function app.next_lead_ref()
-returns text
-language sql
-volatile
-security definer
-set search_path = ''
-as $$
-  select 'NA-' || to_char(current_date, 'YY') || '-' || lpad(nextval('app.lead_ref_seq')::text, 6, '0')
-$$;
-
 -- Is p_id an active member of this college who can own leads (a counsellor role)? Returns the team of that membership.
 create function app.assignable_owner(p_id uuid)
 returns table (team_id uuid)
@@ -318,7 +307,6 @@ begin
     return jsonb_build_object('created', false, 'code', 'name_required');
   end if;
 
-  v_ref := app.next_lead_ref();
   select s.code into v_stage from app.stages s where s.active order by s.position limit 1;
   select coalesce(array_agg(p.id order by p.id), '{}') into v_programmes from app.programmes p where p.id = any (coalesce(p_programme_ids, '{}'));
   -- A counsellor's own walk-in is theirs. Anyone else's goes to the assignment rules.
@@ -327,9 +315,11 @@ begin
     v_team := (select o.team_id from app.assignable_owner(v_owner) o);
   end if;
 
-  insert into app.leads (id, tenant_id, enquiry_ref, first_name, last_name, state, city, interested_programme_ids, source, stage, owner_id, team_id, dob_declared, marketing_blocked, created_by)
-  values (v_id, app.tenant_id(), v_ref, btrim(p_first_name), nullif(btrim(p_last_name), ''), nullif(btrim(p_state), ''), nullif(btrim(p_city), ''),
-          v_programmes, coalesce(nullif(btrim(p_source), ''), 'staff'), coalesce(v_stage, 'new'), v_owner, v_team, p_dob, true, app.uid());
+  -- The reference comes from the one counter every creation path shares (the trigger leads_enquiry_ref, R1-M6): the column is left out.
+  insert into app.leads (id, tenant_id, first_name, last_name, state, city, interested_programme_ids, source, stage, owner_id, team_id, dob_declared, marketing_blocked, created_by)
+  values (v_id, app.tenant_id(), btrim(p_first_name), nullif(btrim(p_last_name), ''), nullif(btrim(p_state), ''), nullif(btrim(p_city), ''),
+          v_programmes, coalesce(nullif(btrim(p_source), ''), 'staff'), coalesce(v_stage, 'new'), v_owner, v_team, p_dob, true, app.uid())
+  returning enquiry_ref into v_ref;
   perform app.store_contact(v_id, p_phone_enc, p_phone_bidx, p_phone_masked, p_email_enc, p_email_bidx, p_email_masked);
   insert into app.interactions (tenant_id, lead_id, kind, detail, actor_id, created_by)
   values (app.tenant_id(), v_id, 'created', jsonb_build_object('source', coalesce(nullif(btrim(p_source), ''), 'staff')), app.uid(), app.uid());
@@ -991,10 +981,10 @@ $$;
 -- These belong to the migration role: they read or write on the system's behalf, and the api function that calls one has checked the
 -- caller's scope first. No client role can execute them (app_owner only).
 revoke all on function
-  app.holds_scope(text, text), app.next_lead_ref(), app.assignable_owner(uuid), app.team_assignee_count(uuid), app.is_active_staff(uuid), app.set_lead_stage(uuid, text, text),
+  app.holds_scope(text, text), app.assignable_owner(uuid), app.team_assignee_count(uuid), app.is_active_staff(uuid), app.set_lead_stage(uuid, text, text),
   app.store_contact(uuid, bytea, text, text, bytea, text, text), app.read_contact(text, uuid), app.assign_unassigned(uuid[], integer)
 from public;
 grant execute on function
-  app.holds_scope(text, text), app.next_lead_ref(), app.assignable_owner(uuid), app.team_assignee_count(uuid), app.is_active_staff(uuid), app.set_lead_stage(uuid, text, text),
+  app.holds_scope(text, text), app.assignable_owner(uuid), app.team_assignee_count(uuid), app.is_active_staff(uuid), app.set_lead_stage(uuid, text, text),
   app.store_contact(uuid, bytea, text, text, bytea, text, text), app.read_contact(text, uuid), app.assign_unassigned(uuid[], integer)
 to app_owner;

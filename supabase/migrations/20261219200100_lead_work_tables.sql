@@ -32,8 +32,6 @@ create index leads_tenant_first_name_idx on app.leads (tenant_id, lower(first_na
 create index leads_tenant_last_name_idx on app.leads (tenant_id, lower(last_name) text_pattern_ops);
 create index leads_tenant_ref_idx on app.leads (tenant_id, lower(enquiry_ref) text_pattern_ops);
 
-create sequence app.lead_ref_seq;
-
 create table app.stages (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null references app.tenants (id),
@@ -141,5 +139,3 @@ begin
   end loop;
 end
 $$;
-alter sequence app.lead_ref_seq owner to app_owner;
-revoke all on sequence app.lead_ref_seq from public, anon, authenticated, service_role;

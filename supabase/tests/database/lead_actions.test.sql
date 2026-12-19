@@ -2,7 +2,7 @@
 -- sub-reason, assign, edit. Each is an api function; each runs under the caller's policies, and each leaves a line on the timeline
 -- and a row in audit_log. A refusal is returned with a code and written to audit_log; a minor writes nothing at all.
 begin;
-select plan(100);
+select plan(104);
 
 -- Call a statement that returns one value as an authenticated user. Nothing is undone: a later check may read what an earlier one wrote.
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
@@ -204,6 +204,17 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (
 select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.assign_leads(array['77777777-7777-4777-8777-000000000003']::uuid[], '44444444-4444-4444-8444-000000000005'))->>'assigned'$$), '1', 'the director moves a lead across teams');
 select is((select team_id::text from app.leads where id = '77777777-7777-4777-8777-000000000003'), '22222222-2222-4222-8222-000000000001', 'and it takes the new owner''s team');
 select is((select count(*) from app.audit_log where action = 'access_denied' and detail ->> 'kind' = 'assign'), 3::bigint, 'the refusals are in the audit log');
+
+-- ---- one counter for every reference (R1-M6's trigger issues them; staff Add lead must not run a second counter) ------------------
+-- The public enquiry inserts with no enquiry_ref and the trigger gives it one. Staff Add lead, in the same database, then adds a lead:
+-- both succeed, with different references, whichever comes first.
+insert into app.leads (id, tenant_id, first_name, phone_masked, phone_bidx, dob_declared)
+values ('88888888-8888-4888-8888-000000000011', '11111111-1111-4111-8111-000000000001', 'Web', '98xxxxxx71', 'bidx-web-71', '2001-01-01');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.create_lead('88888888-8888-4888-8888-000000000012', 'Walkin', null, '1999-09-09', decode('1c1d', 'hex'), 'bidx-phone-72', '98xxxxxx72', null, null, null, null, null, '{}'::uuid[], 'walk-in', false))->>'created'$$), 'true', 'staff Add lead after a web enquiry in the same database: created, no duplicate reference');
+select is((select count(distinct enquiry_ref) from app.leads where id in ('88888888-8888-4888-8888-000000000011', '88888888-8888-4888-8888-000000000012')), 2::bigint, 'the two have different references');
+select is((select count(*) from app.leads where id in ('88888888-8888-4888-8888-000000000011', '88888888-8888-4888-8888-000000000012') and enquiry_ref ~ '^NA-[0-9]{2}-[0-9]{6}$'), 2::bigint, 'both in the readable shape');
+create temp table answered_ref as select pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.create_lead('88888888-8888-4888-8888-000000000013', 'Again', null, '1999-09-09', decode('1e1f', 'hex'), 'bidx-phone-73', '98xxxxxx73', null, null, null, null, null, '{}'::uuid[], 'walk-in', false))->>'enquiry_ref'$$) as ref;
+select is((select ref from answered_ref), (select enquiry_ref from app.leads where id = '88888888-8888-4888-8888-000000000013'), 'the reference api.create_lead answers is the one stored');
 
 select * from finish();
 rollback;
