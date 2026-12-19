@@ -189,7 +189,7 @@ export type SentryOptionsLike = {
   beforeBreadcrumb: (breadcrumb: unknown, hint?: unknown) => null;
   beforeSendTransaction: (event: unknown, hint?: unknown) => null;
 };
-export type NodeSentryOptions = SentryOptionsLike & { includeLocalVariables: false };
+export type NodeSentryOptions = SentryOptionsLike & { includeLocalVariables: false; enableRuntimeChannelInjection: false; traceLifecycle: "static" };
 
 type CommonInput = { dsn: string; environment: string; release?: string; collegeId?: string };
 
@@ -229,5 +229,13 @@ function common(input: CommonInput, service: string): SentryOptionsLike {
   };
 }
 
-export const nodeSentryOptions = (input: CommonInput & { service: "web" | "worker" }): NodeSentryOptions => ({ ...common(input, input.service), includeLocalVariables: false });
+// On the server two more options matter. enableRuntimeChannelInjection off: the SDK would otherwise hook every module the
+// process loads to add tracing to libraries, which this service does not use (traces are ours, trace.ts) and which needs
+// files a standalone build leaves out. traceLifecycle static: keeps beforeSendTransaction effective, as a second layer.
+export const nodeSentryOptions = (input: CommonInput & { service: "web" | "worker" }): NodeSentryOptions => ({
+  ...common(input, input.service),
+  includeLocalVariables: false,
+  enableRuntimeChannelInjection: false,
+  traceLifecycle: "static",
+});
 export const browserSentryOptions = (input: CommonInput): SentryOptionsLike => common(input, "browser");

@@ -6,6 +6,7 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { hashIdentifier, signWebhook } from "@newage/core/auth";
 import { InMemoryOtpGate } from "@newage/core/auth-fakes";
+import { CORS, parseEnvelope, readBody, type StoredEnvelope } from "@newage/core/observability-fakes";
 import { defaultNotices, isAdultOn, isoToday, type NoticeBody } from "@newage/core/enquiry";
 import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTILE_OK, appEnv } from "./env";
 
@@ -110,12 +111,13 @@ type State = {
   outbox: { to: string; code: string }[];
   sms: { to: string; senderId: string; templateId: string; text: string }[];
   analytics: { api_key: string; event: string; distinct_id: string; properties: Record<string, unknown> }[];
+  glitchtip: StoredEnvelope[];
   logouts: string[];
   invites: unknown[];
 };
 // A spec moves the sign-in gate's clock forward instead of waiting out the resend cooldown.
 let skewMs = 0;
-const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], analytics: [], logouts: [], invites: [] });
+const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], analytics: [], glitchtip: [], logouts: [], invites: [] });
 let st = fresh();
 
 function tokens(user: { id: string; email: string }, aal: "aal1" | "aal2", provider: string, refreshToken?: string) {
@@ -243,11 +245,18 @@ const server = createServer(async (req, res) => {
       for (const n of [...st.notices]) st.notices.push({ ...n, id: n.id.replace(/.$/, "9"), version: n.version + 1 });
       return json(res, 200, { ok: true });
     }
-    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes });
+    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes });
     if (path === "/__test/seed-factor") {
       // A staff member who already set up an authenticator, so the next sign-in asks for the code only.
       st.factors.push({ id: "00000000-0000-4000-8000-0000000000f1", userId: ACCOUNTS.admin!.id, status: "verified" });
       return json(res, 200, { ok: true });
+    }
+    if (path.startsWith("/__glitchtip/")) {
+      // The college's own error tracker (GlitchTip): the Sentry envelope endpoint, with the cross-origin headers a browser needs.
+      if (req.method === "OPTIONS") { res.writeHead(204, CORS); return void res.end(); }
+      st.glitchtip.push(parseEnvelope(await readBody(req), path));
+      res.writeHead(200, { ...CORS, "Content-Type": "application/json" });
+      return void res.end('{"id":"fake"}');
     }
     if (path === "/__analytics/capture/") {
       // The college's own analytics server: PostHog's capture call. What it receives is what a spec checks.

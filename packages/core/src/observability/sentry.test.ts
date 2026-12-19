@@ -197,7 +197,7 @@ describe("the SDK options", () => {
 
   it("switch off default personal data, local variables, breadcrumbs, tracing and the extra reports, on the server", () => {
     const o = nodeSentryOptions({ dsn, environment: "staging", service: "web" });
-    expect(o).toMatchObject({ dsn, environment: "staging", sendDefaultPii: false, includeLocalVariables: false, maxBreadcrumbs: 0, sendClientReports: false, enableLogs: false, defaultIntegrations: false });
+    expect(o).toMatchObject({ dsn, environment: "staging", sendDefaultPii: false, includeLocalVariables: false, enableRuntimeChannelInjection: false, traceLifecycle: "static", maxBreadcrumbs: 0, sendClientReports: false, enableLogs: false, defaultIntegrations: false });
     expect(o.tracesSampleRate).toBeUndefined();
     expect(o.beforeBreadcrumb!({ message: corpus.whatsapp[0]! }, undefined)).toBeNull();
     expect(o.beforeSendTransaction!({} as never, undefined)).toBeNull();
