@@ -6,8 +6,15 @@ import type { TemplateView } from "./types";
 
 export const MAX_VARIABLE_LENGTH = 200;
 
+// The one place a message shows the person's enquiry reference (roadmap R1-M6: "in message footers"). A registered text (a DLT SMS, a Meta
+// template) cannot be edited on its way out, so the slot is part of the text the administrator registers and enters, usually its last line.
+// It is not a value staff fill in: it is not counted, and a value cannot bring it in.
+export const REFERENCE_SLOT = "{{ref}}";
+export const hasReferenceSlot = (body: string): boolean => body.includes(REFERENCE_SLOT);
+const REFERENCE = /^[A-Z0-9][A-Z0-9-]{3,28}[A-Z0-9]$/;
+
 export class RenderError extends Error {
-  constructor(readonly code: "bad_variables" | "bad_template") {
+  constructor(readonly code: "bad_variables" | "bad_template" | "no_reference") {
     super(code);
   }
 }
@@ -20,14 +27,17 @@ export function checkValues(count: number, values: string[]): void {
 }
 
 /** The text a template becomes with its values in. The same text goes to the provider and, encrypted, onto the timeline. */
-export function renderBody(t: Pick<TemplateView, "channel" | "body" | "variable_count">, values: string[]): string {
+export function renderBody(t: Pick<TemplateView, "channel" | "body" | "variable_count">, values: string[], reference?: string | null): string {
   checkValues(t.variable_count, values);
+  // The slot is filled in the template's own text, before the values go in, so a value that spells the slot stays as typed.
+  if (hasReferenceSlot(t.body) && (typeof reference !== "string" || !REFERENCE.test(reference))) throw new RenderError("no_reference");
+  const body = hasReferenceSlot(t.body) ? t.body.split(REFERENCE_SLOT).join(reference as string) : t.body;
   if (t.channel === "sms") {
-    const parts = t.body.split("{#var#}");
+    const parts = body.split("{#var#}");
     if (parts.length - 1 !== t.variable_count) throw new RenderError("bad_template");
     return parts.reduce((out, part, i) => out + part + (i < values.length ? (values[i] as string) : ""), "");
   }
-  return t.body.replace(/\{\{(\d{1,2})\}\}/g, (_m, n: string) => {
+  return body.replace(/\{\{(\d{1,2})\}\}/g, (_m, n: string) => {
     const v = values[Number(n) - 1];
     if (v === undefined) throw new RenderError("bad_template");
     return v;

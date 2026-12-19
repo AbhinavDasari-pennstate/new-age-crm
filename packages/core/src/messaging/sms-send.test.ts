@@ -144,6 +144,31 @@ describe("the other channels", () => {
     expect(s.local.sent).toEqual([expect.objectContaining({ channel: "email", to: "asha@example.org", subject: "Your application", text: "Hi Asha" })]);
   });
 
+  it("puts the person's enquiry reference in the footer of every channel whose registered text has the slot", async () => {
+    const s = await setup();
+    const ref = "NA-27-000123";
+    s.api.sends = [
+      await claimed(s.c.env, { template: template({ ...SERVICE, body: "Dear {#var#}, your file is ready. Ref {{ref}}" }), values: ["Asha"], ref }),
+      await claimed(s.c.env, { template: template({ body: "Hi {{1}}. Ref {{ref}}" }), values: ["Asha"], ref }),
+      await claimed(s.c.env, { template: template({ channel: "email", subject: "Your application", wa_template_name: null, wa_approval_status: null, body: "Hi {{1}}.\n\nRef {{ref}}" }), values: ["Asha"], ref, to: "asha@example.org" }),
+    ];
+    const jobs = [...s.api.sends];
+    await s.sender().run(10);
+    const texts = s.local.sent.map((m) => (m.channel === "whatsapp" ? { variables: m.variables } : { text: m.text }));
+    expect(texts).toEqual([{ text: "Dear Asha, your file is ready. Ref NA-27-000123" }, { variables: ["Asha", ref] }, { text: "Hi Asha.\n\nRef NA-27-000123" }]);
+    // The timeline keeps what was sent, footer included.
+    const kept = await Promise.all(s.api.markedSent.map((m, i) => s.c.env.decrypt(m.bodyEnc, { field: "message_body", subjectId: jobs[i]!.subject_id })));
+    expect(kept[1]).toBe("Hi Asha. Ref NA-27-000123");
+  });
+
+  it("does not send a text with the slot when the send has no profile to take a reference from", async () => {
+    const s = await setup();
+    s.api.sends = [await claimed(s.c.env, { template: template({ body: "Hi {{1}}. Ref {{ref}}" }), values: ["Asha"], ref: null })];
+    await s.sender().run(10);
+    expect(s.local.sent).toEqual([]);
+    expect(s.api.markedFailed.map((f) => f.code)).toEqual(["no_reference"]);
+  });
+
   it("refuses a template whose channel is not the send's", async () => {
     const s = await setup();
     s.api.sends = [{ ...(await claimed(s.c.env, { template: template(), values: ["Asha"] })), channel: "email" }];

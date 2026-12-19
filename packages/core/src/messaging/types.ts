@@ -30,6 +30,8 @@ export type ClaimedSend = {
   conversation_id: string | null;
   /** What dest_enc, vars_enc and free_text_enc are bound to: the profile for a templated send, the conversation for a reply. */
   subject_id: string;
+  /** The profile's enquiry reference, for the {{ref}} slot of the text; null for a send that has no profile. */
+  enquiry_ref: string | null;
   dest_enc: string;
   vars_enc: string | null;
   free_text_enc: string | null;

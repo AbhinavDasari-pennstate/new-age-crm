@@ -111,12 +111,12 @@ export function template(over: Partial<TemplateView> = {}): TemplateView {
 }
 
 /** A claimed send whose destination and values are encrypted the way the application does it. */
-export async function claimed(env: Envelope, over: { template: TemplateView | null; to?: string; values?: string[]; text?: string; subject?: string; channel?: Channel; attempts?: number }): Promise<ClaimedSend> {
+export async function claimed(env: Envelope, over: { template: TemplateView | null; to?: string; values?: string[]; text?: string; subject?: string; channel?: Channel; attempts?: number; ref?: string | null }): Promise<ClaimedSend> {
   const subject = over.subject ?? randomUUID();
   const channel = over.channel ?? over.template?.channel ?? "whatsapp";
   const dest = await env.encrypt(over.to ?? "+919876543210", { field: channel === "email" ? "email" : "phone", subjectId: subject });
   return {
-    id: randomUUID(), channel, purpose: "counselling_contact", lead_id: subject, conversation_id: null, subject_id: subject, dest_enc: dest.toString("hex"),
+    id: randomUUID(), channel, purpose: "counselling_contact", lead_id: subject, conversation_id: null, subject_id: subject, enquiry_ref: over.ref === undefined ? null : over.ref, dest_enc: dest.toString("hex"),
     vars_enc: over.values ? (await env.encrypt(JSON.stringify(over.values), { field: "message_vars", subjectId: subject })).toString("hex") : null,
     free_text_enc: over.text ? (await env.encrypt(over.text, { field: "message_text", subjectId: subject })).toString("hex") : null,
     attempts: over.attempts ?? 1, template: over.template,

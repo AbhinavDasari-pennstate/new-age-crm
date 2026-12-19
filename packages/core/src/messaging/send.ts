@@ -1,7 +1,7 @@
 import type { Envelope } from "../crypto/envelope";
 import type { MessagingApi } from "./api";
 import { ProviderError, type MessagingProviders } from "./provider";
-import { RenderError, renderBody } from "./render";
+import { hasReferenceSlot, RenderError, renderBody } from "./render";
 import { fieldNames, type ClaimedSend } from "./types";
 
 // The last gate before a message leaves. The database has already said the send is lawful (an opt-in for this number, no
@@ -44,7 +44,7 @@ export class MessageSender {
     }
     let text: string;
     try {
-      text = renderBody(t, values);
+      text = renderBody(t, values, job.enquiry_ref);
     } catch (e) {
       throw new SendRefused(e instanceof RenderError ? e.code : "bad_variables");
     }
@@ -69,7 +69,7 @@ export class MessageSender {
     if (t.channel === "whatsapp") {
       if (!t.wa_template_name || t.wa_approval_status !== "approved") throw new SendRefused("template_unregistered");
       if (!providers.whatsapp) throw new SendRefused("no_provider");
-      return { providerMessageId: (await providers.whatsapp.sendTemplate({ to: dest, templateName: t.wa_template_name, language: t.language, variables: values })).id, text };
+      return { providerMessageId: (await providers.whatsapp.sendTemplate({ to: dest, templateName: t.wa_template_name, language: t.language, variables: hasReferenceSlot(t.body) ? [...values, job.enquiry_ref as string] : values })).id, text };
     }
     if (!providers.email) throw new SendRefused("no_provider");
     return { providerMessageId: (await providers.email.send({ to: dest, subject: t.subject ?? t.name, text })).id, text };
