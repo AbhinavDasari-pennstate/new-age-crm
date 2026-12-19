@@ -143,6 +143,11 @@ jobs:
       - run: pnpm test:int
       # The assignment job under load (a thousand parallel enquiries). It writes leads the probe above would see, so it runs after it.
       - run: pnpm test:int:load
+      # The messaging tests (R1-M10): one webhook event five times, the unknown sender on a fake clock, a withdrawal in one job cycle. They claim queued
+      # work for the whole database and withdraw a consent of the probe's fixture, so they run after everything above, one file at a time.
+      - run: pnpm test:int:messaging
+      # The webhook acknowledgement at 50 requests a second; it logs its timings. Last, because it stores a few hundred raw events.
+      - run: pnpm test:int:ack
 
   # Roadmap R1-M4: no plaintext contact data at rest. The product's own encryption loads leads into a real database, the whole
   # database is dumped, and every seeded phone and email is searched for as text and as hex. Fails if none is looked for.
