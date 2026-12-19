@@ -3,7 +3,8 @@ import { Button } from "../../components/ui/button";
 import { StatusText } from "../../components/ui/status-text";
 import type { Lang } from "../../lib/messages";
 import { aalOf, api, requireSession } from "../../lib/session-server";
-import { canManageUsers, canSetup, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
+import { mtext } from "../../lib/myday-copy";
+import { canImport, canManageUsers, canSetup, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
 
 export const dynamic = "force-dynamic";
 
@@ -71,6 +72,13 @@ export default async function StaffHome() {
           <p className="mt-3">
             <Button variant="secondary" asChild>
               <a href="/staff/setup">{c.setup}</a>
+            </Button>
+          </p>
+        ) : null}
+        {canImport(roles) ? (
+          <p className="mt-3">
+            <Button variant="secondary" asChild>
+              <a href="/staff/imports">{mtext(lang, "navImports")}</a>
             </Button>
           </p>
         ) : null}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { admissionsContact, baseConfig, ConfigError, cryptoConfig, localContactRoot, otpConfig, smsHookConfig } from "./config";
+import { admissionsContact, baseConfig, ConfigError, cryptoConfig, importStoreConfig, localContactRoot, otpConfig, smsHookConfig, vapidPublicKey } from "./config";
 
 const BASE = { SUPABASE_URL: "https://x.supabase.test", SUPABASE_ANON_KEY: "anon", SESSION_SECRET: "s".repeat(32), APP_URL: "https://app.example/" };
 
@@ -9,6 +9,26 @@ describe("admissionsContact", () => {
     expect(admissionsContact({ ADMISSIONS_EMAIL: "admissions@college.test" })).toEqual({ phone: undefined, email: "admissions@college.test" });
     expect(admissionsContact({ ADMISSIONS_PHONE: "+91 98765 11111", ADMISSIONS_EMAIL: " " })).toEqual({ phone: "+91 98765 11111", email: undefined });
     expect(admissionsContact({})).toBeNull();
+  });
+});
+
+describe("vapidPublicKey", () => {
+  it("is the public key of the college when it is a P-256 point in base64url, and nothing otherwise (the control then stays off)", () => {
+    const key = "B".repeat(87);
+    expect(vapidPublicKey({ VAPID_PUBLIC_KEY: ` ${key} ` })).toBe(key);
+    expect(vapidPublicKey({})).toBeNull();
+    expect(vapidPublicKey({ VAPID_PUBLIC_KEY: "short" })).toBeNull();
+    expect(vapidPublicKey({ VAPID_PUBLIC_KEY: `${key.slice(1)}+` })).toBeNull();
+  });
+});
+
+describe("importStoreConfig", () => {
+  it("is a folder in dev and test, the one named or a default, and a clear refusal in staging and production until S3 is wired", () => {
+    expect(importStoreConfig({ APP_ENV: "test", IMPORT_STORE_DIR: " /tmp/imports " })).toEqual({ dir: "/tmp/imports" });
+    expect(importStoreConfig({ APP_ENV: "dev" }).dir).toMatch(/newage-imports$/);
+    expect(() => importStoreConfig({ APP_ENV: "staging", IMPORT_STORE_DIR: "/tmp/x" })).toThrow(ConfigError);
+    expect(() => importStoreConfig({ APP_ENV: "production" })).toThrow(/S3 is not wired/);
+    expect(() => importStoreConfig({})).toThrow(ConfigError);
   });
 });
 

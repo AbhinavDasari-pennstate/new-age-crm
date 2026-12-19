@@ -145,6 +145,7 @@ const C = {
   nbaSettings: ["Settings", "सेटिंग"],
   nbaNote: ["Note for this version (optional)", "इस संस्करण के लिए टिप्पणी (वैकल्पिक)"],
   nbaPublish: ["Publish as a new version", "नए संस्करण के रूप में प्रकाशित करें"],
+  nbaOff: ["off", "बंद"],
   nbaHistory: ["Earlier versions", "पिछले संस्करण"],
   nbaCounts: ["Suggestions set aside in the last 30 days", "पिछले 30 दिनों में अलग रखे गए सुझाव"],
   nbaCountsNone: ["None yet.", "अभी कोई नहीं।"],
