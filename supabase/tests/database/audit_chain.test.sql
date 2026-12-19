@@ -1,7 +1,7 @@
 -- The audit log (blueprint 2.3 audit_log, 4.5 item 10): every write on an R1 table adds a row, nobody can
 -- change or delete a row, and editing history makes app.verify_audit_chain() fail.
 begin;
-select plan(75);
+select plan(76);
 
 -- Run one statement as `p_role` with a JWT for p_sub at p_aal. A select returns its row count, a write the rows it
 -- touched, a refused statement its SQLSTATE. Nothing it does is kept.
@@ -333,30 +333,38 @@ select is((select ok from app.verify_audit_chain((select id from anchor), (selec
 -- ---- 5. The pieces stay in place ---------------------------------------------------------------------------------
 select is_empty(
   $$ select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-     where n.nspname = 'app' and c.relkind = 'r' and c.relname not in ('audit_log', 'otp_requests', 'otp_lockouts')
+     where n.nspname = 'app' and c.relkind = 'r' and c.relname not in ('audit_log', 'inbound_events', 'otp_requests', 'otp_lockouts')
        and not exists (select 1 from pg_trigger t where t.tgrelid = c.oid and t.tgname = 'audit_write' and not t.tgisinternal) $$,
-  'every table in schema app except audit_log and the two OTP counters has the audit_write trigger'
+  'every table in schema app except audit_log, the raw inbound events and the two OTP counters has the audit_write trigger'
 );
 select is_empty(
   $$ select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
-     where n.nspname = 'app' and c.relkind = 'r' and c.relname not in ('audit_log', 'otp_requests', 'otp_lockouts')
+     where n.nspname = 'app' and c.relkind = 'r' and c.relname not in ('audit_log', 'inbound_events', 'otp_requests', 'otp_lockouts')
        and not exists (select 1 from pg_trigger t where t.tgrelid = c.oid and t.tgname = 'audit_truncate' and not t.tgisinternal) $$,
-  'every table in schema app except audit_log and the two OTP counters has the audit_truncate trigger'
+  'every table in schema app except audit_log, the raw inbound events and the two OTP counters has the audit_truncate trigger'
 );
--- The one named exemption (20261218300600): the OTP abuse counters take an anonymous write per sign-in attempt, and every
--- audit row takes the chain lock. They hold keyed hashes and counts only. Nothing else may be left out.
+-- The named exemptions: the OTP abuse counters (20261218300600) take an anonymous write per sign-in attempt, and the raw inbound
+-- events (20261219600100) one per webhook delivery, and every audit row takes the chain lock. A provider that retries must not
+-- queue behind a staff write, and a script that only asks for codes must not either. They hold keyed hashes, counts, times and
+-- one encrypted payload. Nothing else may be left out.
 select is(
   (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'app' and c.relkind = 'r' and c.relname <> 'audit_log'
       and not exists (select 1 from pg_trigger t where t.tgrelid = c.oid and t.tgname = 'audit_write' and not t.tgisinternal)),
-  'otp_lockouts,otp_requests',
-  'the only tables without the audit_write trigger are the audit log and the two OTP counters'
+  'inbound_events,otp_lockouts,otp_requests',
+  'the only tables without the audit_write trigger are the audit log, the raw inbound events and the two OTP counters'
 );
 select is_empty(
   $$ select table_name || '.' || column_name from information_schema.columns
      where table_schema = 'app' and table_name in ('otp_requests', 'otp_lockouts')
        and column_name not in ('id', 'channel', 'identifier_hash', 'ip_hash', 'requested_at', 'consumed_at', 'failed_count', 'window_started_at', 'locked_until', 'updated_at') $$,
   'the exempt OTP tables hold only keyed hashes, counts and times: no tenant, name, number or address column'
+);
+select is_empty(
+  $$ select column_name from information_schema.columns
+     where table_schema = 'app' and table_name = 'inbound_events'
+       and column_name not in ('id', 'tenant_id', 'provider', 'event_id', 'kind', 'phone_bidx', 'payload_enc', 'received_at', 'processed_at', 'attempts', 'last_error') $$,
+  'the exempt inbound events table holds the provider, its event id, a blind index, one encrypted payload and its state: no name, number, address or text column'
 );
 select is_empty(
   $$ select t.tgname from pg_trigger t where t.tgrelid = 'app.audit_log'::regclass and not t.tgisinternal and t.tgenabled <> 'A' $$,
@@ -414,7 +422,7 @@ select is((select count(*) from pg_trigger where tgrelid = 'app.audit_log'::regc
 select is(
   (select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'app' and t.tgname in ('audit_write', 'audit_truncate') and not t.tgisinternal and t.tgenabled = 'A'),
-  52::bigint, 'and there is a write and a truncate trigger on all 26 audited tables, each enabled always'
+  58::bigint, 'and there is a write and a truncate trigger on all 29 audited tables, each enabled always'
 );
 
 select * from finish();
