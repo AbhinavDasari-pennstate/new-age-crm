@@ -121,7 +121,7 @@ test("staff screens speak Hindi on request, keep the choice through sign-in, and
 
   await expect(page).toHaveURL(/\/staff$/);
   await expect(page.getByRole("heading", { level: 1, name: "स्टाफ़" })).toBeVisible();
-  await expect(page.getByText("आपकी भूमिकाएँ: CRM Administrator।")).toBeVisible();
+  await expect(page.getByText("आपकी भूमिकाएँ: सीआरएम प्रशासक।")).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("main").getByRole("link", { name: "उपयोगकर्ता और भूमिकाएँ" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "उपयोगकर्ता और भूमिकाएँ" })).toBeVisible();

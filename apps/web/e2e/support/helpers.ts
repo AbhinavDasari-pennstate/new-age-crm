@@ -21,9 +21,13 @@ export type BackendState = {
   consents: { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string }[];
   enquiryCalls: Record<string, unknown>[]; saves: { name: string; p: Record<string, unknown> }[]; programmes: { slug: string | null; name: string; listed: boolean }[];
   audit: { action: string; table: string; row_id: string | null; detail: Record<string, unknown> }[]; leads: Record<string, unknown>[]; timeline: Record<string, unknown>[]; tasks: Record<string, unknown>[];
+  myday: { nba: { version: number; rules: { code: string; enabled: boolean }[]; params: Record<string, number>; note: string | null }[]; dismissals: { lead_id: string; staff_id: string; rule: string; version: number; reason: string }[]; pushes: { endpoint: string; staff_id: string; p256dh: string; auth: string; lang: string }[]; imports: { id: string; source: string; status: string; rows: number; to_create: number; created: number; dropped_dob: number; error_rows: { row: number; reason: string }[] }[] };
 };
 export const backendState = async (): Promise<BackendState> =>
   (await fetch(`${FAKE}/__test/state`)).json() as never;
+export const seedMyDay = async (): Promise<void> => {
+  await fetch(`${FAKE}/__test/myday-seed`);
+};
 export const clearStages = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/clear-stages`);
 };

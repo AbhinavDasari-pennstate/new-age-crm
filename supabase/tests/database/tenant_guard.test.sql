@@ -152,6 +152,18 @@ insert into app.tasks (tenant_id, lead_id, due_at, assignee_id) values
 insert into app.saved_views (tenant_id, owner_id, team_id, name) values
   ('11111111-1111-4111-8111-000000000001', '44444444-4444-4444-8444-000000000006', '22222222-2222-4222-8222-000000000001', 'Home view'),
   ('11111111-1111-4111-8111-000000000002', '44444444-4444-4444-8444-000000000006', '22222222-2222-4222-8222-000000000001', 'Other view');
+insert into app.import_runs (tenant_id, source) values
+  ('11111111-1111-4111-8111-000000000001', 'Home fair'),
+  ('11111111-1111-4111-8111-000000000002', 'Other fair');
+insert into app.nba_rule_sets (tenant_id, version, rules, params) values
+  ('11111111-1111-4111-8111-000000000001', 1, '[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]', '{"call_after_hours":2,"quiet_days":3,"dismiss_days":3}'),
+  ('11111111-1111-4111-8111-000000000002', 1, '[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]', '{"call_after_hours":2,"quiet_days":3,"dismiss_days":3}');
+insert into app.nba_dismissals (tenant_id, lead_id, staff_id, rule_code, rule_version, reason) values
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', '44444444-4444-4444-8444-000000000006', 'quiet', 0, 'other'),
+  ('11111111-1111-4111-8111-000000000002', '77777777-7777-4777-8777-000000000002', '44444444-4444-4444-8444-000000000006', 'quiet', 0, 'other');
+insert into app.push_subscriptions (tenant_id, staff_id, endpoint, p256dh, auth) values
+  ('11111111-1111-4111-8111-000000000001', '44444444-4444-4444-8444-000000000006', 'https://push.example/home', 'AAAAAAAAAAAAAAAAAAAAAAAA', 'BBBBBBBBBBBBBBBBBBBBBBBB'),
+  ('11111111-1111-4111-8111-000000000002', '44444444-4444-4444-8444-000000000006', 'https://push.example/other', 'AAAAAAAAAAAAAAAAAAAAAAAA', 'BBBBBBBBBBBBBBBBBBBBBBBB');
 insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view) values
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000001', 'self', true, true),
   ('11111111-1111-4111-8111-000000000002', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000002', 'self', true, true);
@@ -166,7 +178,7 @@ select ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.reln
 select is(
   (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r'
-   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views')),
+   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views', 'import_runs', 'nba_rule_sets', 'nba_dismissals', 'push_subscriptions')),
   null, 'every tenant table is covered by the fixture above'
 );
 

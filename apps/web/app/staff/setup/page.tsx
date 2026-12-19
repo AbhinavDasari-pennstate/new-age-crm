@@ -11,7 +11,8 @@ import { api, requireSession, nowSeconds } from "../../../lib/session-server";
 import { SETUP_COOKIE } from "../../../lib/setup-actions";
 import { openValue } from "../../../lib/signed";
 import { copy } from "../../../lib/leads-copy";
-import { canOpenStages, StaffFrame, staffLang } from "../../../lib/staff-frame";
+import { mtext } from "../../../lib/myday-copy";
+import { canOpenNba, canOpenStages, StaffFrame, staffLang } from "../../../lib/staff-frame";
 import { TextareaField } from "../../../lib/textarea-field";
 
 export const dynamic = "force-dynamic";
@@ -236,6 +237,11 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
       {canOpenStages(roles) ? (
         <MarginRow columnClassName="pt-1">
           <a href="/staff/setup/stages" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{copy(lang)("setupStagesLink")}</a>
+        </MarginRow>
+      ) : null}
+      {canOpenNba(roles) ? (
+        <MarginRow columnClassName="pt-1">
+          <a href="/staff/setup/next-best-action" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{mtext(lang, "navNba")}</a>
         </MarginRow>
       ) : null}
       {error || done || !full ? (

@@ -23,7 +23,7 @@ export function Figures({ items }: { items: Figure[] }) {
             {f.label}
             {f.compare ? <span className="block text-note text-mut">{f.compare}</span> : null}
           </dt>
-          <dd className={cn("order-first font-serif text-figure font-semibold", f.urgent && "text-hot")}>
+          <dd className={cn("order-first min-h-11 font-serif text-figure font-semibold", f.urgent && "text-hot")}>
             {f.href ? (
               <a href={f.href} className="block min-h-11 hover:underline">
                 {f.value}
