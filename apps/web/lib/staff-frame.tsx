@@ -129,7 +129,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
     { label: t.people, items: people },
     { label: t.setup, items: [...programmes, ...["stages_rules", "nba_rules"].flatMap(item), ...parentPath, ...["users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
-  // The phone bar holds up to five places with one short word each: Home, My Day, Leads, Follow-ups, Identity checks, Setup and Users. A person whose roles hold more than five loses Identity checks first (the desktop nav still lists it), then whatever comes last. Setup opens the setup home
+  // The phone bar holds up to five places with one short word each: Home, My Day, Leads, Follow-ups, Identity checks, Setup and Users. A person whose roles hold more than five loses Users first, then Setup, which comes last: both have a button on Staff home, while Identity checks has none. Setup opens the setup home
   // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
   const setupHref = canSetup(roles) ? "/staff/setup" : canOpenStages(roles) ? "/staff/setup/stages" : null;
   const phonePlaces = ["home", "my_day", "leads", "follow_ups", "identity_checks", "setup", "users_roles"]
@@ -141,7 +141,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       return p && hasItem(roles, id) ? [{ label: (p.short ?? p.label)(lang), href: p.href, icon: p.icon }] : [];
     })
     .map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) || (i.href === "/staff/leads" && current === "/staff/duplicates") }));
-  const phoneNav = (phonePlaces.length > 5 ? phonePlaces.filter((i) => i.href !== "/staff/claims") : phonePlaces).slice(0, 5);
+  const phoneNav = (phonePlaces.length > 5 ? phonePlaces.filter((i) => i.href !== "/staff/users") : phonePlaces).slice(0, 5);
   return (
     <StaffShell
       lang={lang}

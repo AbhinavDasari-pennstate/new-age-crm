@@ -20,7 +20,9 @@ const ACCOUNTS: Record<string, Account> = {
   leader: { id: "00000000-0000-4000-8000-0000000000a5", email: "tl@college.test", staff: true, roles: ["TL"] },
   stranger: { id: "00000000-0000-4000-8000-0000000000b2", email: "stranger@college.test", staff: false, roles: [] },
   // A team lead beside the counsellor above, for the identity check at 18: one records it, a different one approves.
-  teamlead: { id: "00000000-0000-4000-8000-0000000000a5", email: "tara@college.test", staff: true, roles: ["TL"] },
+  teamlead: { id: "00000000-0000-4000-8000-0000000000a6", email: "tara@college.test", staff: true, roles: ["TL"] },
+  // One person who is both administrator and team lead: more places than a phone bar holds.
+  dual: { id: "00000000-0000-4000-8000-0000000000a7", email: "dual@college.test", staff: true, roles: ["ADM", "TL"] },
 };
 const PEOPLE = [
   { id: ACCOUNTS.admin!.id, name: "Asha Admin", work_email: ACCOUNTS.admin!.email, status: "active", roles: [{ membership_id: "00000000-0000-4000-8000-0000000000c1", role: "ADM", team_id: null, valid_to: null }], mfa_enrolled: false, deleted_at: null },

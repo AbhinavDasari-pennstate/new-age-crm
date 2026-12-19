@@ -19,6 +19,24 @@ const T = {
   hi: { google: "Google से साइन इन करें", code6: "6 अंकों का कोड", go: "आगे बढ़ें", clear: "हटाएँ और रास्ता बंद करें" },
 };
 
+// The words the last critic round asked for, in both languages; each is asserted where its screen is shot.
+const W = {
+  en: {
+    waiting: "When they approve, the profile becomes yours on this page. If the request shows as open again, they could not confirm you: ask the admissions office.",
+    claimOpen: "Your request is open. Choose how to confirm who you are.",
+    linkedTitle: "Now deciding for themselves", linked: "took over their own profile", canPay: "You can still pay fees for them.",
+    parentLabel: "Contact me about my child's enquiry", ownLabel: "Contact me about my enquiry",
+    frozenAsk: "To keep it, your parent or guardian asks the admissions office for the link to start it.",
+  },
+  hi: {
+    waiting: "मंज़ूरी मिलते ही प्रोफ़ाइल इसी पेज पर आपकी हो जाएगी। अगर अनुरोध फिर से खुला दिखे, तो वे आपकी पुष्टि नहीं कर सके: प्रवेश कार्यालय से पूछें।",
+    claimOpen: "आपका अनुरोध खुला है। अपनी पहचान की पुष्टि का तरीका चुनें।",
+    linkedTitle: "अब खुद फ़ैसला लेते हैं", linked: "अपनी प्रोफ़ाइल अपने नाम कर ली", canPay: "आप अब भी उनकी फ़ीस भर सकते हैं।",
+    parentLabel: "मेरे बच्चे की पूछताछ के बारे में मुझसे संपर्क करें", ownLabel: "मेरी पूछताछ के बारे में मुझसे संपर्क करें",
+    frozenAsk: "इसे बचाने के लिए आपके माता-पिता या अभिभावक प्रवेश कार्यालय से इसे शुरू करने का लिंक माँगें।",
+  },
+} as const;
+
 async function look(page: Page, lang: Lang, scheme: Scheme, name: string): Promise<void> {
   await expectAccessible(page);
   if (!SHOTS) return;
@@ -156,6 +174,7 @@ for (const scheme of ["light", "dark"] as const) {
       await look(student, lang, scheme, "s3-claim-identify");
       await student.locator('form[action="/api/v1/claim/staff"] button').click();
       await expect(student).toHaveURL(/\/account/);
+      await expect(student.getByTestId("claim-status")).toContainText(W[lang].waiting);
       await look(student, lang, scheme, "s4-claim-status");
 
       // Staff: a counsellor records the check, a team lead approves.
@@ -176,13 +195,21 @@ for (const scheme of ["light", "dark"] as const) {
 
       // After the handover: the parent keeps a name and a reference; the student sees her profile and chooses her own consents.
       await page.goto(`/account${q ? `?${q.slice(1)}` : ""}`);
+      await expect(page.getByRole("heading", { name: W[lang].linkedTitle })).toBeVisible();
+      await expect(page.getByText(W[lang].linked)).toBeVisible();
+      await expect(page.getByText(W[lang].canPay)).toBeVisible();
       await look(page, lang, scheme, "p10-account-linked");
       await student.goto(`/account${q ? `?${q.slice(1)}` : ""}`);
       await expect(student.locator('form[action="/api/v1/account/consent/give"]')).toBeVisible();
+      await expect(student.getByTestId("parent-keeps")).toBeVisible();
+      await expect(student.getByText(W[lang].parentLabel, { exact: true })).toBeVisible();
       await look(student, lang, scheme, "s5-account-handed-over");
       await student.locator('form[action="/api/v1/account/consent/give"] input[name="purpose"]').first().check();
       await student.locator('form[action="/api/v1/account/consent/give"] button[type="submit"]').click();
       await expect(student).toHaveURL(/give=done/);
+      await expect(student.getByTestId("parent-keeps")).toBeVisible();
+      await expect(student.getByText(W[lang].parentLabel, { exact: true })).toHaveCount(0);
+      await expect(student.getByText(W[lang].ownLabel, { exact: true }).first()).toBeVisible();
       await look(student, lang, scheme, "s6-account-given");
 
       // Setup: the administrator sees the parent path open, and closes it.
@@ -296,6 +323,8 @@ for (const scheme of ["light", "dark"] as const) {
       await student.goto(`/claim/identify?error=declined${q}`);
       await look(student, lang, scheme, "s3-claim-identify-declined");
       await student.goto(`/account${only}`);
+      await expect(student.getByTestId("claim-status")).toContainText(W[lang].claimOpen);
+      await expect(student.getByTestId("claim-status")).not.toContainText("DigiLocker");
       await look(student, lang, scheme, "s4-claim-open");
 
       // A profile on hold: an adult enquiry whose date of birth, once checked, shows under 18 and that no parent owns.
@@ -307,6 +336,8 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(adult).toHaveURL(/\/account\?done=1/);
       await freezeEnquiry();
       await adult.goto(`/account${only}`);
+      await expect(adult.getByText(W[lang].frozenAsk)).toBeVisible();
+      await expect(adult.locator('main a[href="tel:+919876511111"]')).toBeVisible();
       await look(adult, lang, scheme, "s7-account-frozen");
     });
   }

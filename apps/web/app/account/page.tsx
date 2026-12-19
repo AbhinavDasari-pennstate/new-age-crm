@@ -36,15 +36,15 @@ const COPY: Record<Lang, Copy> = {
     superseded: (d) => (d ? `Ended on ${d}, when the profile became yours` : "Ended when the profile became yours"),
     withdrawnNext: "If you did this by mistake, or want the college to answer you again, ask the admissions office. They will help you start again.",
     parentKeeps: "Your parent or guardian keeps your name and your reference number here, and can pay fees for you. They cannot see anything else.",
-    frozen: (d) => `Your profile is on hold. Your date of birth, once checked, shows that you are under 18, and no parent or guardian is linked to it. Nobody at the college can see it. It will be erased on ${d} unless a parent or guardian starts it for you.`,
+    frozen: (d) => `Your profile is on hold. Your date of birth, once checked, shows that you are under 18, and no parent or guardian is linked to it. Nobody at the college can see it. It will be erased on ${d} unless a parent or guardian starts it for you. To keep it, your parent or guardian asks the admissions office for the link to start it.`,
     giveTitle: "Agree for yourself",
     giveLede: "Your parent or guardian agreed for you before. Those agreements ended when you turned 18. Choose what you agree to now. Nothing is ticked for you.",
     give: "Save my choices",
     givenNow: "Saved. Thank you.",
     giveFailed: "That did not save. Choose at least the first box, or try again in a few minutes.",
     claimTitle: "Taking over your profile",
-    claimOpen: (d) => `Your request is open. Confirm who you are with DigiLocker, or ask a counsellor to check your identity. You have until ${d}.`,
-    claimRecovery: "A counsellor is checking your identity. This page will show the decision.",
+    claimOpen: (d) => `Your request is open. Choose how to confirm who you are. You have until ${d}.`,
+    claimRecovery: "A counsellor is checking your identity. When they approve, the profile becomes yours on this page. If the request shows as open again, they could not confirm you: ask the admissions office.",
     claimRecoveryHow: "To finish, show an identity document to a counsellor. Visit the admissions office, or call to arrange a video call.",
     claimGo: "Choose how to confirm",
     since: (d, v) => `since ${d}, notice version ${v}`,
@@ -71,15 +71,15 @@ const COPY: Record<Lang, Copy> = {
     superseded: (d) => (d ? `${d} को समाप्त हुई, जब प्रोफ़ाइल आपकी हो गई` : "प्रोफ़ाइल आपकी होने पर समाप्त हुई"),
     withdrawnNext: "यदि यह गलती से हुआ, या आप चाहते हैं कि कॉलेज आपको फिर जवाब दे, तो प्रवेश कार्यालय से पूछें। वे आपको दोबारा शुरू करने में मदद करेंगे।",
     parentKeeps: "आपके माता-पिता या अभिभावक के पास यहाँ आपका नाम और संदर्भ संख्या रहती है, और वे आपके लिए फ़ीस भर सकते हैं। इसके अलावा वे कुछ नहीं देख सकते।",
-    frozen: (d) => `आपकी प्रोफ़ाइल रोकी गई है। जाँच के बाद आपकी जन्मतिथि बताती है कि आप 18 साल से कम के हैं, और इससे कोई माता-पिता या अभिभावक नहीं जुड़ा है। कॉलेज में कोई इसे नहीं देख सकता। यदि कोई माता-पिता या अभिभावक इसे आपके लिए शुरू नहीं करते, तो यह ${d} को मिटा दी जाएगी।`,
+    frozen: (d) => `आपकी प्रोफ़ाइल रोकी गई है। जाँच के बाद आपकी जन्मतिथि बताती है कि आप 18 साल से कम के हैं, और इससे कोई माता-पिता या अभिभावक नहीं जुड़ा है। कॉलेज में कोई इसे नहीं देख सकता। यदि कोई माता-पिता या अभिभावक इसे आपके लिए शुरू नहीं करते, तो यह ${d} को मिटा दी जाएगी। इसे बचाने के लिए आपके माता-पिता या अभिभावक प्रवेश कार्यालय से इसे शुरू करने का लिंक माँगें।`,
     giveTitle: "अपनी ओर से सहमति दें",
     giveLede: "पहले आपके माता-पिता या अभिभावक ने आपकी ओर से सहमति दी थी। 18 साल के होते ही वे सहमतियाँ समाप्त हो गईं। अब चुनें कि आप किस पर सहमत हैं। कोई भी विकल्प आपके लिए पहले से चुना हुआ नहीं है।",
     give: "मेरे चुनाव सहेजें",
     givenNow: "सहेज लिया। धन्यवाद।",
     giveFailed: "यह सहेजा नहीं जा सका। कम से कम पहला बॉक्स चुनें, या कुछ मिनट बाद दोबारा कोशिश करें।",
     claimTitle: "आपकी प्रोफ़ाइल आपके पास आ रही है",
-    claimOpen: (d) => `आपका अनुरोध खुला है। DigiLocker से अपनी पहचान की पुष्टि करें, या किसी काउंसलर से अपनी पहचान जँचवाएँ। आपके पास ${d} तक का समय है।`,
-    claimRecovery: "एक काउंसलर आपकी पहचान जाँच रहा है। फ़ैसला इसी पेज पर दिखेगा।",
+    claimOpen: (d) => `आपका अनुरोध खुला है। अपनी पहचान की पुष्टि का तरीका चुनें। आपके पास ${d} तक का समय है।`,
+    claimRecovery: "एक काउंसलर आपकी पहचान जाँच रहा है। मंज़ूरी मिलते ही प्रोफ़ाइल इसी पेज पर आपकी हो जाएगी। अगर अनुरोध फिर से खुला दिखे, तो वे आपकी पुष्टि नहीं कर सके: प्रवेश कार्यालय से पूछें।",
     claimRecoveryHow: "पूरा करने के लिए किसी काउंसलर को पहचान का दस्तावेज़ दिखाएँ। प्रवेश कार्यालय आएँ, या वीडियो कॉल तय करने के लिए फ़ोन करें।",
     claimGo: "पुष्टि का तरीका चुनें",
     since: (d, v) => `${d} से, सूचना संस्करण ${v}`,
@@ -167,6 +167,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
       {mine?.frozen ? (
         <MarginRow columnClassName="pt-3">
           <Say tone="warn">{c.frozen(formatDate(mine.frozen.eraseOn.slice(0, 10), lang))}</Say>
+          <AdmissionsLinks contact={admissionsContact()} />
         </MarginRow>
       ) : null}
       {mine ? (

@@ -125,3 +125,24 @@ test("the phone bar has one Setup tab, and the setup page links Stages and Rules
   await expect(page.getByRole("heading", { level: 1, name: "Stages and Rules" })).toBeVisible();
   if (info.project.name === "mobile-390") await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Setup" })).toHaveAttribute("aria-current", "page");
 });
+
+// Slop round 2, item L2: a person who is both administrator and team lead holds more places than five. The phone bar keeps Identity checks (it has no
+// button on Staff home) and drops Users and Setup, which both have a button on Staff home.
+test("a person who is administrator and team lead keeps Identity checks on the phone bar, and reaches Setup and Users from Staff home", async ({ page }, info) => {
+  await signInAsStaff(page, "dual@college.test");
+  await page.getByLabel("6 digit code").fill(TOTP_CODE);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/staff$/);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link", { name: "Users and Roles" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Programmes and Intakes" })).toBeVisible();
+  if (info.project.name === "mobile-390") {
+    const bar = page.getByRole("navigation", { name: "Sections" });
+    await expect(bar.getByRole("link")).toHaveText(["Staff home", "My Day", "Leads", "Follow-ups", "Identity"]);
+    await bar.getByRole("link", { name: "Identity" }).click();
+    await expect(page).toHaveURL(/\/staff\/claims$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Identity checks" })).toBeVisible();
+  } else {
+    await expect(page.getByRole("link", { name: "Identity checks" }).first()).toBeVisible();
+  }
+});

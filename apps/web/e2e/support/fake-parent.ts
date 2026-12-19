@@ -48,15 +48,16 @@ function parentNotice(st: State, lang: string): { id: string; version: number; l
   return n?.body.parent ? { id: n.id, version: n.version, language: n.language, body: n.body.parent } : null;
 }
 
-function labelOf(st: State, purpose: string): Record<string, string | undefined> {
-  return Object.fromEntries(st.notices.filter((n) => n.version === 1).map((n) => [n.language, (n.body.parent ?? n.body).purposes.find((x) => x.purpose === purpose)?.label]));
+/** The words a person saw: the parent section of the notice for a consent a parent gave, the main section for the student's own. */
+function labelOf(st: State, purpose: string, byParent: boolean): Record<string, string | undefined> {
+  return Object.fromEntries(st.notices.filter((n) => n.version === 1).map((n) => [n.language, ((byParent ? n.body.parent : undefined) ?? n.body).purposes.find((x) => x.purpose === purpose)?.label]));
 }
 
 function consentsOf(st: State, c: Child): unknown[] {
   const last = new Map<string, Consent>();
   for (const x of st.consents.filter((k) => k.leadId === c.leadId)) last.set(x.purpose, x);
   return [...last.values()].sort((a, b) => a.purpose.localeCompare(b.purpose)).map((k) => ({
-    purpose: k.purpose, state: k.kind === "withdrawn" ? "withdrawn" : c.superseded && k.channel !== "portal" ? "superseded" : "given", since: new Date().toISOString(), superseded_at: c.superseded && k.channel !== "portal" ? c.handedOverAt ?? null : null, given_by: c.relation, label: labelOf(st, k.purpose),
+    purpose: k.purpose, state: k.kind === "withdrawn" ? "withdrawn" : c.superseded && k.channel !== "portal" ? "superseded" : "given", since: new Date().toISOString(), superseded_at: c.superseded && k.channel !== "portal" ? c.handedOverAt ?? null : null, given_by: c.relation, label: labelOf(st, k.purpose, k.channel === "parent_path"),
   }));
 }
 
@@ -91,7 +92,7 @@ export function handedOverEnquiry(st: State, sub: string | undefined): unknown {
   const c = fp.children.find((x) => x.handedTo === sub);
   if (!c) return undefined;
   const o = owner(st, c);
-  return { lead_id: o.lead_id, enquiry_ref: o.enquiry_ref, first_name: o.first_name, contact_masked: o.contact_masked, programmes: o.programmes, consents: (o.consents as { purpose: string; state: string }[]).map((k) => ({ ...k, notice_version: 1 })) };
+  return { lead_id: o.lead_id, enquiry_ref: o.enquiry_ref, first_name: o.first_name, contact_masked: o.contact_masked, programmes: o.programmes, parent_linked: true, consents: (o.consents as { purpose: string; state: string }[]).map((k) => ({ ...k, notice_version: 1 })) };
 }
 
 const audit = (action: string, actor: string | undefined, leadId: string | null): void => {
@@ -294,9 +295,7 @@ export function staffParentRpc(st: State, name: string, args: Record<string, unk
       c.case.status = "open";
       c.case.recorded = null;
       c.case.requestedAt = null;
-      c.case.claimant = null;
-      c.case.claimantContact = null;
-      c.case.sealedMask = null;
+      // As the real function does: the claim stays the student's, with her sealed contact, so she can ask again.
       audit("identity_check_rejected", who.sub, c.leadId);
       return ok({ status: "rejected" });
     }

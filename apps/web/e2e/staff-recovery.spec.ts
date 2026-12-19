@@ -68,10 +68,14 @@ test("turning 18: a code alone moves nothing; a counsellor records, a different 
   // She asks for a counsellor to check her identity; it goes to staff and still moves nothing.
   await student.getByRole("button", { name: "Ask a counsellor instead" }).click();
   await expect(student).toHaveURL(/\/account$/);
-  await expect(student.getByTestId("claim-status")).toContainText("A counsellor is checking your identity");
+  await expect(student.getByTestId("claim-status")).toContainText("A counsellor is checking your identity. When they approve, the profile becomes yours on this page. If the request shows as open again, they could not confirm you: ask the admissions office.");
+  await expect(student.getByTestId("claim-status")).not.toContainText("will show the decision");
   s = await backendState();
   expect(s.parent.children[0]).toMatchObject({ handedTo: null, case: { status: "recovery", recorded: null } });
   await expectAccessible(student);
+  // The parent's page says the same two things about the same wait.
+  await page.goto("/account");
+  await expect(page.getByTestId("turning18")).toContainText("Maya asked for help confirming who they are. A counsellor is checking. When they approve, the profile becomes theirs and this page will say so. If the request shows as open again, the counsellor could not confirm them: ask the admissions office.");
 
   // The counsellor records how and which document, never a number. The form has two lists and one button: no text box.
   const cns = await staffAs(browser, page, "ravi@college.test");
@@ -117,7 +121,10 @@ test("turning 18: a code alone moves nothing; a counsellor records, a different 
 
   // The parent's account: a name and a reference only, no longer the child's consents.
   await page.goto("/account");
-  await expect(page.getByText(/^Maya Rao \(ref\. NA-[\w-]+\) took over this profile on \d{1,2} \w+ \d{4} and now decides for themselves/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Now deciding for themselves" })).toBeVisible();
+  await expect(page.getByText(/^Maya Rao \(ref\. NA-[\w-]+\) took over their own profile on \d{1,2} \w+ \d{4} and now decides for themselves/)).toBeVisible();
+  await expect(page.getByText(/You can still pay fees for them\.$/)).toBeVisible();
+  await expect(page.getByText(/took over this profile|pay fees for this profile/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Withdraw this consent/ })).toHaveCount(0);
   await expectAccessible(page);
 
@@ -125,12 +132,18 @@ test("turning 18: a code alone moves nothing; a counsellor records, a different 
   await student.goto("/account");
   await expect(student.getByTestId("enquiry-ref")).toHaveText(child.ref);
   await expect(student.getByText(/^Ended on \d{1,2} \w+ \d{4}, when the profile became yours$/)).toBeVisible();
+  await expect(student.getByTestId("parent-keeps")).toHaveText("Your parent or guardian keeps your name and your reference number here, and can pay fees for you. They cannot see anything else.");
+  // The consent the parent gave still reads in the parent's words.
+  await expect(student.getByText("Contact me about my child's enquiry", { exact: true })).toBeVisible();
   const own = student.getByRole("checkbox", { name: /Contact me about my enquiry/ });
   await expect(own).not.toBeChecked();
   await expectAccessible(student);
   await own.check();
   await student.getByRole("button", { name: "Save my choices" }).click();
   await expect(student.getByText("Saved. Thank you.")).toBeVisible();
+  // The consent Maya gave herself reads in the words she saw, not the parent's.
+  await expect(student.getByText("Contact me about my child's enquiry", { exact: true })).toHaveCount(0);
+  await expect(student.getByText("Contact me about my enquiry", { exact: true }).first()).toBeVisible();
   s = await backendState();
   expect(s.consents.filter((c) => c.leadId === child.leadId).map((c) => `${c.kind}:${c.channel}`)).toEqual(["given:parent_path", "given:portal"]);
 });
@@ -155,7 +168,11 @@ test("a person cannot approve the check they recorded, and a rejection sends the
   // A team lead can send it back: the claim returns to open, nothing moved, and the student can start again.
   const rejected = await tl.request.post("/staff/claims/action", { form: { action: "reject", case_id: child.leadId }, headers: { origin: APP }, maxRedirects: 0 });
   expect(rejected.headers().location).toContain("done=rejected");
-  expect((await backendState()).parent.children[0]).toMatchObject({ handedTo: null, case: { status: "open", claimant: null, recorded: null } });
+  expect((await backendState()).parent.children[0]).toMatchObject({ handedTo: null, case: { status: "open", claimant: expect.any(String), recorded: null } });
+  await student.goto("/account");
+  await expect(student.getByTestId("claim-status")).toContainText("Your request is open. Choose how to confirm who you are. You have until");
+  await expect(student.getByTestId("claim-status")).not.toContainText("DigiLocker");
+  await expect(student.getByTestId("claim-status")).not.toContainText("A counsellor is checking");
 });
 
 test("an administrator has no identity checks page, and a student with the wrong date of birth is told nothing about whose profile it is", async ({ page, browser }) => {
