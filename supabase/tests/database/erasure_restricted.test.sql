@@ -263,18 +263,20 @@ insert into classified (fn, how) values
   ('update_lead_contact', 'exercised'), ('log_interaction', 'exercised'), ('schedule_follow_up', 'exercised'), ('update_follow_up', 'exercised'),
   ('dismiss_duplicate', 'exercised'), ('merge_leads', 'exercised'), ('svc_run_assignment', 'exercised'),
   ('my_profiles', 'exercised'), ('give_consent', 'exercised'), ('my_day', 'exercised'), ('dismiss_suggestion', 'exercised'),
-  -- Exercised on a restricted profile in the files named: the messaging path (erasure_messaging.test.sql) and the turning-18 scan (erasure_handover.test.sql).
+  -- Exercised on a restricted profile in the files named: the messaging path (erasure_messaging.test.sql), and the turning-18 scan and the three lookups by
+  -- reference (claim a staff-made profile, start the claim at 18, add a child again) in erasure_handover.test.sql.
   ('queue_message', 'elsewhere'), ('lead_sends', 'elsewhere'), ('svc_claim_sends', 'elsewhere'), ('svc_cancel_blocked_sends', 'elsewhere'), ('svc_turning18_scan', 'elsewhere'),
+  ('svc_bind_lead', 'elsewhere'), ('svc_turning18_claim_start', 'elsewhere'), ('svc_parent_create_child', 'elsewhere'),
   -- Read leads only through app.leads under its policies (the same base as my_day above), which hide a restricted profile; they return counts or other people's rows.
   ('my_day_summary', 'policy'), ('team_strip', 'policy'), ('nba_dismissal_counts', 'policy'),
   -- Match contact indexes, which an approval clears (as the enquiry path does).
-  ('existing_contacts', 'by index'), ('svc_apply_inbound_message', 'by index'), ('svc_bind_lead', 'by index'), ('queue_reply', 'by index'),
+  ('existing_contacts', 'by index'), ('svc_apply_inbound_message', 'by index'), ('queue_reply', 'by index'),
   -- The turning-18 handover works on an open case, and an approved erasure deletes the case (erasure_handover.test.sql); the checks are on the case.
   ('approve_identity_check', 'case'), ('list_identity_checks', 'case'), ('record_identity_check', 'case'), ('reject_identity_check', 'case'),
-  ('svc_turning18_claim_digilocker', 'case'), ('svc_turning18_claim_seal', 'case'), ('svc_turning18_claim_start', 'case'), ('svc_turning18_pending', 'case'),
+  ('svc_turning18_claim_digilocker', 'case'), ('svc_turning18_claim_seal', 'case'), ('svc_turning18_pending', 'case'),
   ('svc_turning18_request_recovery', 'case'), ('svc_turning18_sent', 'case'),
-  -- The parent path makes accounts and profiles, or reads the settings. R1-M12 followup: a parent who types a restricted child's reference.
-  ('svc_parent_begin', 'parent path'), ('svc_parent_create_child', 'parent path'), ('svc_parent_link_open', 'parent path'), ('svc_parent_verify', 'parent path'),
+  -- The parent path makes accounts and profiles, or reads the settings.
+  ('svc_parent_begin', 'parent path'), ('svc_parent_link_open', 'parent path'), ('svc_parent_verify', 'parent path'),
   ('svc_record_verified_dob', 'parent path'), ('svc_erase_frozen', 'parent path'),
   -- Creates a profile, so there is no restricted one to ask about; the enquiry path matches on contact indexes, which an approval clears.
   ('create_lead', 'creates'), ('svc_adult_enquiry', 'creates'),

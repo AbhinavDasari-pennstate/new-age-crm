@@ -234,7 +234,7 @@ end
 $$;
 
 -- ---- the parent path and the handover at 18 (R1-M7), as an erasure leaves them -----------------------------------------------------------
--- Three of R1-M7's functions are redefined with one added condition each: the daily scan opens no handover case for a restricted profile, the
+-- Three of R1-M7's functions are redefined with one added condition each (three more follow below): the daily scan opens no handover case for a restricted profile, the
 -- list of a person's own profiles (api.my_profiles) does not show one, and the adult gives no new consent on one. restrict_family below
 -- closes the case a restricted profile already had, with the contact the student had sealed on it.
 
@@ -393,6 +393,273 @@ begin
 end
 $$;
 
+
+-- ---- the lookups by reference (R1-M7), as an erasure leaves them ------------------------------------------------------------------
+-- Three more of R1-M7's functions are redefined with one added condition each, so an erased or frozen profile is found by none of them and
+-- every one answers as it does for a reference that does not exist (no hint that the profile exists, nothing written): the claim of a
+-- staff-made profile by its reference (svc_bind_lead_impl), the start of the claim at 18 (svc_turning18_claim_start_impl, which would
+-- otherwise start on a case a direct restriction left behind), and the parent adding a child (svc_parent_create_child_impl, whose
+-- "already added" answer named an erased profile and its id: the same child added again is a new profile).
+
+create or replace function app.svc_bind_lead_impl(p_user_id uuid, p_enquiry_ref text, p_phone_bidx text, p_email_bidx text, p_dob date)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_tenant uuid := app.tenant_id();
+  v_has_phone boolean := p_phone_bidx is not null;
+  v_has_email boolean := p_email_bidx is not null;
+  v_lead app.leads;
+begin
+  perform set_config('app.job', 'bind', true);
+  if v_tenant is null or p_user_id is null or v_has_phone = v_has_email then
+    raise exception 'a bind needs a user and exactly one verified contact' using errcode = '22023';
+  end if;
+  if not exists (select 1 from auth.users u where u.id = p_user_id) then
+    raise exception 'unknown user' using errcode = '22023';
+  end if;
+  if p_dob is null or p_dob < date '1900-01-01' or p_dob > current_date then
+    raise exception 'date of birth is out of range' using errcode = '22023';
+  end if;
+  select * into v_lead from app.leads l
+  where l.tenant_id = v_tenant and l.enquiry_ref = upper(btrim(coalesce(p_enquiry_ref, ''))) and l.deleted_at is null
+    and l.restricted_at is null and l.frozen_at is null
+    and ((v_has_phone and l.phone_bidx = p_phone_bidx) or (v_has_email and l.email_bidx = p_email_bidx));
+  if not found then
+    return jsonb_build_object('status', 'not_found');
+  end if;
+  if exists (select 1 from app.account_holders h where h.id = p_user_id)
+     or exists (select 1 from app.staff_users s where s.id = p_user_id)
+     or exists (select 1 from app.account_profile_links k where k.lead_id = v_lead.id)
+     or exists (
+       select 1 from app.leads l join app.account_profile_links k on k.lead_id = l.id
+       where l.tenant_id = v_tenant and l.deleted_at is null
+         and ((v_has_phone and l.phone_bidx = p_phone_bidx) or (v_has_email and l.email_bidx = p_email_bidx))
+     ) then
+    return jsonb_build_object('status', 'taken');
+  end if;
+  -- A profile of a child is the parent path's alone.
+  if not app.is_adult(p_dob, null::date) or (v_lead.dob_declared is not null and not app.is_adult(v_lead.dob_declared, v_lead.dob_verified)) then
+    return jsonb_build_object('status', 'not_adult');
+  end if;
+  begin
+    insert into app.account_holders (id, tenant_id, name, kind, created_by)
+    values (p_user_id, v_tenant, btrim(coalesce(v_lead.first_name, '') || ' ' || coalesce(v_lead.last_name, '')), 'self', p_user_id);
+    insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view, can_pay, consent_giver, created_by)
+    values (v_tenant, p_user_id, v_lead.id, 'self', true, true, true, true, p_user_id);
+  exception when unique_violation then
+    return jsonb_build_object('status', 'taken');
+  end;
+  update app.leads set dob_declared = coalesce(dob_declared, p_dob), verified_at = coalesce(verified_at, now()), updated_at = now() where id = v_lead.id;
+  return jsonb_build_object('status', 'bound', 'lead_id', v_lead.id, 'enquiry_ref', v_lead.enquiry_ref);
+end
+$$;
+
+create or replace function app.svc_turning18_claim_start_impl(p_user_id uuid, p_enquiry_ref text, p_dob date, p_contact_masked text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_tenant uuid := app.tenant_id();
+  v_case app.handover_cases;
+  v_holder app.account_holders;
+begin
+  perform set_config('app.job', 'turning18', true);
+  if v_tenant is null or p_user_id is null or p_dob is null or p_dob < date '1900-01-01' or p_dob > current_date then
+    raise exception 'a claim needs a user and a date of birth' using errcode = '22023';
+  end if;
+  if p_contact_masked is null or btrim(p_contact_masked) = '' or length(p_contact_masked) > 100 then
+    raise exception 'a claim needs the masked copy of the contact the code went to' using errcode = '22023';
+  end if;
+  if not exists (select 1 from auth.users u where u.id = p_user_id) then
+    raise exception 'unknown user' using errcode = '22023';
+  end if;
+  if (select count(*) from app.audit_log a where a.action = 'access_denied' and a.detail ->> 'kind' = 'turning18_claim'
+        and a.detail ->> 'user' = p_user_id::text and a.at > now() - interval '1 hour') >= 5 then
+    return jsonb_build_object('status', 'rate_limited');
+  end if;
+  if exists (select 1 from app.staff_users s where s.id = p_user_id) then
+    return jsonb_build_object('status', 'taken');
+  end if;
+  select * into v_holder from app.account_holders h where h.id = p_user_id;
+  if found and (v_holder.kind <> 'self' or v_holder.deleted_at is not null) then
+    return jsonb_build_object('status', 'taken');
+  end if;
+  if found and exists (select 1 from app.account_profile_links k where k.account_holder_id = p_user_id) then
+    return jsonb_build_object('status', 'has_profile');
+  end if;
+  select c.* into v_case from app.handover_cases c join app.leads l on l.id = c.lead_id
+  where c.tenant_id = v_tenant and c.status in ('open', 'recovery') and l.deleted_at is null and l.restricted_at is null and l.frozen_at is null
+    and l.enquiry_ref = upper(btrim(coalesce(p_enquiry_ref, ''))) and (l.dob_declared = p_dob or l.dob_verified = p_dob);
+  if not found then
+    perform app.audit_denied('turning18_claim', 'no_match', 'handover_cases', null, '{}', jsonb_build_object('user', p_user_id));
+    return jsonb_build_object('status', 'not_found');
+  end if;
+  -- A check that staff already recorded is for the account that asked for it: nobody else attaches meanwhile.
+  if v_case.status = 'recovery' and v_case.student_account_id is distinct from p_user_id then
+    return jsonb_build_object('status', 'taken');
+  end if;
+  if not found or v_holder.id is null then
+    insert into app.account_holders (id, tenant_id, kind, created_by) values (p_user_id, v_tenant, 'self', p_user_id);
+  end if;
+  -- A new code means a new contact: whatever was sealed for an earlier one goes, and the caller seals this one next.
+  update app.handover_cases set student_account_id = p_user_id, student_contact_verified_at = now(), student_contact_masked = btrim(p_contact_masked),
+    student_phone_bidx = null, student_phone_masked = null, student_phone_enc = null, student_email_bidx = null, student_email_masked = null, student_email_enc = null, updated_at = now()
+  where id = v_case.id;
+  return jsonb_build_object('status', 'started', 'claim_status', v_case.status, 'lead_id', v_case.lead_id);
+end
+$$;
+
+create or replace function app.svc_parent_create_child_impl(
+  p_user_id uuid,
+  p_lead_id uuid,
+  p_link_ref text,
+  p_first_name text,
+  p_last_name text,
+  p_state text,
+  p_programme_ids uuid[],
+  p_child_dob date,
+  p_relation text,
+  p_notice_id uuid,
+  p_purposes text[],
+  p_phone_bidx text,
+  p_phone_masked text,
+  p_phone_enc bytea,
+  p_email_bidx text,
+  p_email_masked text,
+  p_email_enc bytea,
+  p_alt_phone_enc bytea
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_tenant uuid := app.tenant_id();
+  v_first text := btrim(coalesce(p_first_name, ''));
+  v_last text := nullif(btrim(coalesce(p_last_name, '')), '');
+  v_has_phone boolean := p_phone_bidx is not null;
+  v_has_email boolean := p_email_bidx is not null;
+  v_holder app.account_holders;
+  v_notice app.consent_notices;
+  v_purposes text[];
+  v_purpose text;
+  v_ref text;
+  v_method text;
+  v_vref text;
+  v_dup uuid;
+begin
+  perform set_config('app.job', 'parent_start', true);
+  if v_tenant is null or p_user_id is null or p_lead_id is null then
+    raise exception 'a parent start needs a college, a parent and a profile id' using errcode = '22023';
+  end if;
+  if p_relation is null or p_relation not in ('parent', 'legal_guardian') then
+    raise exception 'the relation is a parent or a legal guardian' using errcode = '22023';
+  end if;
+  if p_link_ref is not null and p_link_ref !~ '^[0-9a-f]{16}$' then
+    raise exception 'a parent link has a reference of 16 hexadecimal characters' using errcode = '22023';
+  end if;
+  if v_has_phone = v_has_email then
+    raise exception 'a parent start needs exactly one family contact' using errcode = '22023';
+  end if;
+  if (v_has_phone and (p_phone_masked is null or p_phone_enc is null)) or (v_has_email and (p_email_masked is null or p_email_enc is null)) then
+    raise exception 'contact is missing its masked copy or ciphertext' using errcode = '22023';
+  end if;
+  if v_first = '' or length(v_first) > 100 or length(coalesce(v_last, '')) > 100 or length(coalesce(p_state, '')) > 100 then
+    raise exception 'name or state is missing or too long' using errcode = '22023';
+  end if;
+  if p_child_dob is null or p_child_dob < date '1900-01-01' or p_child_dob > current_date then
+    raise exception 'the child''s date of birth is out of range' using errcode = '22023';
+  end if;
+  select coalesce(array_agg(distinct x order by x), '{}') into v_purposes from unnest(coalesce(p_purposes, '{}')) x;
+  -- The child's own number is kept only under the purpose that lets the college use it, and that purpose needs the number.
+  if ('contact_child_directly' = any (v_purposes)) <> (p_alt_phone_enc is not null) then
+    raise exception 'the child''s own number goes with the consent to contact the child directly, and the other way round' using errcode = '22023';
+  end if;
+
+  if not app.parent_path_open() then
+    return jsonb_build_object('status', 'closed');
+  end if;
+  select * into v_holder from app.account_holders h where h.id = p_user_id and h.tenant_id = v_tenant and h.kind = 'parent' and h.deleted_at is null;
+  if not found or not app.is_verified_parent(p_user_id) then
+    return jsonb_build_object('status', 'not_verified');
+  end if;
+  if app.is_adult(p_child_dob, null::date) then
+    return jsonb_build_object('status', 'child_is_adult');
+  end if;
+
+  select * into v_notice from app.consent_notices n where n.id = p_notice_id and n.tenant_id = v_tenant;
+  if not found then
+    raise exception 'unknown notice' using errcode = '22023';
+  end if;
+  if exists (select 1 from app.consent_notices n where n.tenant_id = v_tenant and n.language = v_notice.language and n.version > v_notice.version) then
+    return jsonb_build_object('status', 'notice_changed');
+  end if;
+  if not (v_notice.body ? 'parent') then
+    return jsonb_build_object('status', 'closed');
+  end if;
+  foreach v_purpose in array v_purposes loop
+    if not exists (select 1 from jsonb_array_elements(v_notice.body -> 'parent' -> 'purposes') p where p ->> 'purpose' = v_purpose) then
+      raise exception 'purpose is not listed in the notice to parents' using errcode = '22023';
+    end if;
+  end loop;
+  if not ('counselling_contact' = any (v_purposes)) then
+    return jsonb_build_object('status', 'counselling_required');
+  end if;
+  if exists (
+    select 1 from unnest(coalesce(p_programme_ids, '{}')) pid
+    where not exists (select 1 from app.programmes p where p.id = pid and p.tenant_id = v_tenant and p.listed and p.deleted_at is null)
+  ) or cardinality(coalesce(p_programme_ids, '{}')) > 3 then
+    return jsonb_build_object('status', 'programme_unavailable');
+  end if;
+
+  -- The same child added twice by the same parent is one profile.
+  select l.id into v_dup from app.leads l join app.account_profile_links k on k.lead_id = l.id
+  where k.account_holder_id = p_user_id and k.owner and l.deleted_at is null and l.restricted_at is null and l.frozen_at is null and l.dob_declared = p_child_dob and lower(l.first_name) = lower(v_first)
+  limit 1;
+  if v_dup is not null then
+    return jsonb_build_object('status', 'already_added', 'lead_id', v_dup);
+  end if;
+  if (select count(*) from app.account_profile_links k where k.account_holder_id = p_user_id and k.owner) >= 10 then
+    return jsonb_build_object('status', 'too_many');
+  end if;
+
+  if v_holder.digilocker_verified_at is not null then
+    v_method := 'digilocker';
+    v_vref := v_holder.digilocker_ref;
+  else
+    v_method := 'interim_declaration';
+    v_vref := v_holder.interim_ref;
+  end if;
+
+  -- One transaction: profile, contact, owner link and the parent's consent exist together or not at all. The family contact
+  -- is the parent's verified contact; the child's own number, when the parent allows it, is separate ciphertext.
+  insert into app.leads (id, tenant_id, first_name, last_name, phone_bidx, phone_masked, email_bidx, email_masked, state,
+                         interested_programme_ids, source, dob_declared, marketing_blocked, verified_at, created_by)
+  values (p_lead_id, v_tenant, v_first, v_last, p_phone_bidx, p_phone_masked, p_email_bidx, p_email_masked, nullif(btrim(p_state), ''),
+          coalesce(p_programme_ids, '{}'), 'parent_start', p_child_dob, true, now(), p_user_id)
+  returning enquiry_ref into v_ref;
+  insert into app.lead_contact (lead_id, tenant_id, phone_enc, email_enc, alt_phone_enc, created_by)
+  values (p_lead_id, v_tenant, p_phone_enc, p_email_enc, p_alt_phone_enc, p_user_id);
+  insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view, can_pay, consent_giver, created_by)
+  values (v_tenant, p_user_id, p_lead_id, p_relation, true, true, true, true, p_user_id);
+  foreach v_purpose in array v_purposes loop
+    insert into app.consents (tenant_id, lead_id, purpose, given_at, notice_id, channel, given_by, given_by_relation,
+                              verification_method, verification_ref, verified_at, created_by)
+    values (v_tenant, p_lead_id, v_purpose, now(), v_notice.id, 'parent_start', p_user_id, p_relation, v_method, v_vref, now(), p_user_id);
+  end loop;
+  if p_link_ref is not null then
+    update app.parent_starts set completed_at = now(), updated_at = now()
+    where tenant_id = v_tenant and link_ref = p_link_ref and completed_at is null;
+  end if;
+  return jsonb_build_object('status', 'created', 'enquiry_ref', v_ref, 'lead_id', p_lead_id);
+end
+$$;
 
 -- ---- 2. the person, whole -------------------------------------------------------------------------------------------------
 
