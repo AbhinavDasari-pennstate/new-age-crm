@@ -131,7 +131,8 @@ describe("loadModel on rbac.yaml", () => {
         }
       }
     }
-    expect(model.tables).toHaveLength(28);
+    // 28 before R1-M12, which added privacy_requests, retention_policies and privacy_notices.
+    expect(model.tables).toHaveLength(31);
   });
 
   it("lists only nav items whose permission the role holds", () => {

@@ -221,6 +221,22 @@ Staff pages under `/staff`: Leads (`/staff/leads`), Add lead (`/new`, date of bi
 
 **Speed at 50,000 leads.** A policy that calls `app.can()` per row costs about 100 microseconds a row, so a count over 50,000 leads took five seconds. The read policies on leads and tasks now read the caller's grants once per statement and test each row with a pure function; `lead_grants.test.sql` proves the answers equal `app.can()`'s. The Leads page takes its paging total from the counts instead of counting twice, and the nav badge calls `api.overdue_follow_ups()`, not the whole follow-up summary.
 
+## Consent, rights and retention (R1-M12)
+
+The person's side is `/account/privacy` (Privacy and Consent: what is held, what was agreed to with a one-tap Withdraw for each, a download of their own data, and a form to ask for a correction, erasure, a nominee or to complain) and the public one-tap link `/privacy/withdraw`, which the message footers will carry. The college's side is under `/staff/privacy`: the DPO's desk with its figures (`/staff/privacy`), Take a request (`/new`, identify by enquiry reference and a code sent to the contact on the profile), the request page (`/<id>`: export, correct, reply, send an erasure for approval, legal hold), Retention periods and, for the Director, Erasure approvals. Every reply shows the DPO's contact (`DPO_NAME`, `DPO_EMAIL`, `DPO_PHONE`).
+
+| Piece | Where |
+|---|---|
+| Tables (`privacy_requests`, `retention_policies`, `privacy_notices`), the two-person erasure, the restricted state | `20261219700100` to `20261219700400`; `rbac.yaml` has the tables and permissions |
+| Purge, 48 hour notice, the DPO's figures | `20261219700500_purge.sql` (`api.svc_purge_run`, service key only) |
+| One-tap withdrawal by signed link | `20261219700600_withdraw_by_link.sql`, `packages/core/src/privacy/withdraw-link.ts`, `apps/web/app/privacy/withdraw` |
+| Identification, access export | `packages/core/src/privacy` (`PrivacyIdentifier`, `openExport`), `apps/web/lib/privacy-server.ts` |
+| The purge job | `apps/worker/src/privacy-purge.ts`, started by `apps/worker/src/index.ts` when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set |
+
+An erasure is created by the DPO and approved by the Director (never the same person); on approval the profile is restricted at once (no list, search, export or API answer returns it) and hard-deleted only at the one-year floor, never under a legal hold. Retention periods ship blank, a blank period deletes nothing, and under 365 days is refused. The runbook, with the purge, the withdrawal link helper for the messaging milestone and what is not done, is `infra/runbooks/privacy.md`.
+
+**Tests.** pgTAP: `erasure_two_person`, `erasure_restricted`, `retention_floor`, `privacy_requests`, `purge`, `withdraw_link`. PostgREST integration (CI `postgrest-probe`): `purge.int.test.ts`, `privacy-identify.int.test.ts`, `access-export.int.test.ts`. Playwright: `privacy-self-service.spec.ts` (on the fake backend, `apps/web/e2e/support/fake-privacy.ts`, which mirrors the api functions; the real rules are proved in pgTAP).
+
 ## Logs, errors and analytics (R1-M2)
 
 Everything a service writes about itself carries ids, never personal data, and stays in ap-south-1 for 365 days. The setup steps, the checks and what is not verified yet are in `infra/runbooks/observability.md`.

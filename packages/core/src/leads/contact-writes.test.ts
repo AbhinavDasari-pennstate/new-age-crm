@@ -17,8 +17,15 @@ const sources = (dir: string): string[] =>
 
 // The builders: leads.ts for a staff-made lead, and the adult enquiry's service.ts, which passes what protectContact returned
 // (EnvelopeContactProtector) to the database function. The two fakes are the end-to-end stand-ins for the database: they receive
-// the arguments the builders made, as the real functions do, and build none.
-const ALLOWED = new Set(["packages/core/src/leads/leads.ts", "packages/core/src/enquiry/service.ts", "apps/web/e2e/support/fake-leads.ts", "apps/web/e2e/support/fake-backend.ts"]);
+// the arguments the builders made, as the real functions do, and build none. The privacy integration tests' support file (R1-M12) seeds
+// an enquiry the way service.ts does: it hands svc_adult_enquiry what EnvelopeContactProtector returned and builds no mask itself.
+const ALLOWED = new Set([
+  "packages/core/src/leads/leads.ts",
+  "packages/core/src/enquiry/service.ts",
+  "apps/web/e2e/support/fake-leads.ts",
+  "apps/web/e2e/support/fake-backend.ts",
+  "apps/worker/test/privacy-support.ts",
+]);
 
 describe("contact data is written through protectContact only", () => {
   it("finds the sources it is meant to check", () => {
