@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ENQUIRY_PURPOSES, defaultNotices, noticeProblem, publishNoticeSql } from "./notices";
 
 describe("the default notice", () => {
-  const n = defaultNotices("Test College");
+  const n = defaultNotices({ en: "Test College", hi: "टेस्ट कॉलेज" });
   it("is valid in both languages", () => {
     expect(noticeProblem(n.en)).toBeNull();
     expect(noticeProblem(n.hi)).toBeNull();
@@ -22,14 +22,16 @@ describe("the default notice", () => {
       expect(p.detail).not.toBe(n.en.purposes.find((e) => e.purpose === p.purpose)?.detail);
     }
   });
-  it("names the college and nothing personal", () => {
+  it("names the college in each language's own script and nothing personal", () => {
     expect(n.en.title).toContain("Test College");
+    expect(n.hi.title).toContain("टेस्ट कॉलेज");
+    expect(n.hi.title + n.hi.intro).not.toContain("Test College");
     expect(JSON.stringify(n)).not.toMatch(/@|\+91|\d{10}/);
   });
 });
 
 describe("noticeProblem", () => {
-  const ok = defaultNotices("C").en;
+  const ok = defaultNotices({ en: "C", hi: "सी" }).en;
   it.each([
     ["not an object", null, /object/],
     ["no title", { ...ok, title: "" }, /title/],
@@ -46,9 +48,10 @@ describe("noticeProblem", () => {
 
 describe("publishNoticeSql", () => {
   it("makes one call with both languages and escapes a quote in the college name", () => {
-    const sql = publishNoticeSql("St Mary's College");
+    const sql = publishNoticeSql({ en: "St Mary's College", hi: "सेंट मैरी कॉलेज" });
     expect(sql.startsWith("select api.svc_publish_consent_notice(")).toBe(true);
     expect(sql).toContain("St Mary''s College");
+    expect(sql).toContain("सेंट मैरी कॉलेज");
     expect((sql.match(/::jsonb/g) ?? []).length).toBe(2);
   });
 });

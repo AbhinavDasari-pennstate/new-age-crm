@@ -45,11 +45,14 @@ export function noticeProblem(body: unknown): string | null {
   return null;
 }
 
-export function defaultNotices(college: string): { en: NoticeBody; hi: NoticeBody } {
+/** The college's name as each notice says it: Latin in the English one, Devanagari in the Hindi one. */
+export type CollegeNames = { en: string; hi: string };
+
+export function defaultNotices(college: CollegeNames): { en: NoticeBody; hi: NoticeBody } {
   return {
     en: {
-      title: `How ${college} uses your details`,
-      intro: `You are asking ${college} to contact you about admission. This notice says what we collect, why, and how you can change your mind. Nothing is ticked for you.`,
+      title: `How ${college.en} uses your details`,
+      intro: `You are asking ${college.en} to contact you about admission. This notice says what we collect, why, and how you can change your mind. Nothing is ticked for you.`,
       withdrawal:
         "You can withdraw any consent at any time from your account page, as easily as you gave it. Withdrawing does not undo what we did before. The details of our Data Protection Officer are at the foot of every page.",
       fields: [
@@ -71,8 +74,8 @@ export function defaultNotices(college: string): { en: NoticeBody; hi: NoticeBod
       ],
     },
     hi: {
-      title: `${college} आपकी जानकारी का उपयोग कैसे करता है`,
-      intro: `आप ${college} से प्रवेश के बारे में संपर्क करने का अनुरोध कर रहे हैं। यह सूचना बताती है कि हम कौन-सी जानकारी लेते हैं, क्यों लेते हैं, और आप अपना निर्णय कैसे बदल सकते हैं। कोई भी विकल्प आपके लिए पहले से चुना हुआ नहीं है।`,
+      title: `${college.hi} आपकी जानकारी का उपयोग कैसे करता है`,
+      intro: `आप ${college.hi} से प्रवेश के बारे में संपर्क करने का अनुरोध कर रहे हैं। यह सूचना बताती है कि हम कौन-सी जानकारी लेते हैं, क्यों लेते हैं, और आप अपना निर्णय कैसे बदल सकते हैं। कोई भी विकल्प आपके लिए पहले से चुना हुआ नहीं है।`,
       withdrawal:
         "आप अपनी कोई भी सहमति कभी भी अपने खाते के पेज से उतनी ही आसानी से वापस ले सकते हैं जितनी आसानी से दी थी। वापस लेने से पहले किया गया काम नहीं बदलता। हमारे डेटा संरक्षण अधिकारी का संपर्क हर पेज के नीचे दिया है।",
       fields: [
@@ -97,7 +100,7 @@ export function defaultNotices(college: string): { en: NoticeBody; hi: NoticeBod
 }
 
 /** SQL for the college's operator to run once (and again for each new version): publishes both languages together. */
-export function publishNoticeSql(college: string): string {
+export function publishNoticeSql(college: CollegeNames): string {
   const n = defaultNotices(college);
   const lit = (o: unknown) => `'${JSON.stringify(o).replace(/'/g, "''")}'::jsonb`;
   return `select api.svc_publish_consent_notice(\n  ${lit(n.en)},\n  ${lit(n.hi)}\n);\n`;
