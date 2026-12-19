@@ -1,5 +1,6 @@
 import { ApiError, rpc, type OtpChannel, type OtpService, type Session } from "../auth";
 import { isAdultOn, isoToday, type IsoDate } from "../enquiry/age";
+import type { ContactProtector, ProtectedForDb } from "../enquiry/service";
 import { DigiLockerError, type DigiLockerVerifier } from "./digilocker";
 
 // Turning 18 (blueprint 7.0 "Turning 18", C-2). Two halves. The daily JOB opens a case on a child's 18th birthday, queues the
@@ -20,7 +21,9 @@ export interface Turning18Writer {
   pending(limit: number): Promise<PendingNotice[]>;
   markSent(noticeId: string): Promise<boolean>;
   eraseFrozen(on: IsoDate): Promise<number>;
-  claimStart(userId: string, enquiryRef: string, dob: IsoDate, contactMasked: string): Promise<{ status: ClaimStatus; claimStatus?: string }>;
+  claimStart(userId: string, enquiryRef: string, dob: IsoDate, contactMasked: string): Promise<{ status: ClaimStatus; claimStatus?: string; leadId?: string }>;
+  /** The contact the code went to, sealed the way a lead's contact is, to wait for the handover. */
+  claimSeal(userId: string, contact: ProtectedForDb): Promise<"sealed" | "not_started">;
   claimDigiLocker(userId: string, tokenRef: string, name: string, dob: IsoDate): Promise<ClaimDigiLockerStatus>;
   requestRecovery(userId: string): Promise<"requested" | "not_started">;
   recordVerifiedDob(leadId: string, dob: IsoDate, on: IsoDate): Promise<"recorded" | "frozen" | "not_found">;
@@ -78,6 +81,8 @@ export class ClaimService {
       digilocker: DigiLockerVerifier;
       endSession: (accessToken: string) => Promise<void>;
       mask: (contact: string) => string;
+      /** Seals the student's own contact for the handover. Needed by complete() only. */
+      protector?: ContactProtector;
       today?: () => IsoDate;
     },
   ) {}
@@ -94,9 +99,16 @@ export class ClaimService {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dob) || input.dob > today || !/^[A-Za-z0-9-]{4,40}$/.test(input.enquiryRef)) return { ok: false, reason: "invalid" };
     const verified = await this.deps.otp.verifyOtp({ channel: input.channel, identifier: input.contact, code: input.code });
     if (!verified.ok) return verified.reason === "locked" ? { ok: false, reason: "locked", retryAfterSeconds: verified.retryAfterSeconds } : { ok: false, reason: "invalid" };
+    if (!this.deps.protector) throw new Error("the claim needs the contact keys to seal the student's own contact");
     let out;
     try {
       out = await this.deps.writer.claimStart(verified.session.userId, input.enquiryRef, input.dob, this.deps.mask(input.contact));
+      if (out.status === "started") {
+        // The contact the code went to becomes the profile's own contact at the handover (the parent's leaves it), so it is kept now,
+        // sealed and bound to the profile, while the student is at the keyboard.
+        const sealed = await this.deps.protector.protect(out.leadId ?? "", input.channel === "email" ? { email: input.contact } : { phone: input.contact });
+        if ((await this.deps.writer.claimSeal(verified.session.userId, sealed)) !== "sealed") throw new Error("the claim could not seal the student's own contact");
+      }
     } catch (e) {
       await this.deps.endSession(verified.session.accessToken).catch(() => undefined);
       throw e;
@@ -169,10 +181,21 @@ export class PostgrestTurning18Writer implements Turning18Writer {
     if (typeof r?.erased !== "number") throw bad();
     return r.erased;
   }
-  async claimStart(userId: string, enquiryRef: string, dob: IsoDate, contactMasked: string): Promise<{ status: ClaimStatus; claimStatus?: string }> {
-    const r = await this.call<{ status?: unknown; claim_status?: unknown }>("svc_turning18_claim_start", { p_user_id: userId, p_enquiry_ref: enquiryRef, p_dob: dob, p_contact_masked: contactMasked });
-    if (r?.status === "started") return { status: "started", ...(isStr(r.claim_status) ? { claimStatus: r.claim_status } : {}) };
+  async claimStart(userId: string, enquiryRef: string, dob: IsoDate, contactMasked: string): Promise<{ status: ClaimStatus; claimStatus?: string; leadId?: string }> {
+    const r = await this.call<{ status?: unknown; claim_status?: unknown; lead_id?: unknown }>("svc_turning18_claim_start", { p_user_id: userId, p_enquiry_ref: enquiryRef, p_dob: dob, p_contact_masked: contactMasked });
+    if (r?.status === "started") {
+      if (!isStr(r.lead_id)) throw bad();
+      return { status: "started", leadId: r.lead_id, ...(isStr(r.claim_status) ? { claimStatus: r.claim_status } : {}) };
+    }
     if (r?.status === "not_found" || r?.status === "taken" || r?.status === "has_profile" || r?.status === "rate_limited") return { status: r.status };
+    throw bad();
+  }
+  async claimSeal(userId: string, c: ProtectedForDb): Promise<"sealed" | "not_started"> {
+    const r = await this.call<{ status?: unknown }>("svc_turning18_claim_seal", {
+      p_user_id: userId, p_phone_bidx: c.phone_bidx, p_phone_masked: c.phone_masked, p_phone_enc: c.phone_enc,
+      p_email_bidx: c.email_bidx, p_email_masked: c.email_masked, p_email_enc: c.email_enc,
+    });
+    if (r?.status === "sealed" || r?.status === "not_started") return r.status;
     throw bad();
   }
   async claimDigiLocker(userId: string, tokenRef: string, name: string, dob: IsoDate): Promise<ClaimDigiLockerStatus> {

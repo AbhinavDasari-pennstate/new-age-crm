@@ -1,6 +1,6 @@
 import { GoTrue, OtpService, PostgrestOtpGate, TurnstileVerifier } from "@newage/core/auth";
 import { ClaimService, HttpDigiLocker, NotConfiguredDigiLocker, ParentService, PostgrestParentWriter, PostgrestTurning18Writer, type DigiLockerVerifier } from "@newage/core/parent";
-import { EnquiryService, PostgrestEnquiryWriter, PostgrestPublicCatalogue } from "@newage/core/enquiry";
+import { EnquiryService, PostgrestEnquiryWriter, PostgrestPublicCatalogue, type ContactProtector } from "@newage/core/enquiry";
 import { contactProtector } from "./contact-crypto";
 import type { EnquiryConfig, OtpConfig } from "./config";
 import { maskIdentifier } from "./signed";
@@ -51,9 +51,11 @@ export async function parentService(cfg: EnquiryConfig): Promise<ParentService> 
   });
 }
 
-// The student's claim at 18: a code on their own contact, then DigiLocker or a staff check.
-export function claimService(cfg: OtpConfig): ClaimService {
+// The student's claim at 18: a code on their own contact, then DigiLocker or a staff check. Only the code step (complete) seals the
+// contact and so needs the contact keys: the other steps are built without them.
+export function claimService(cfg: OtpConfig, protector?: ContactProtector): ClaimService {
   return new ClaimService({
+    ...(protector ? { protector } : {}),
     otp: otpService(cfg),
     writer: new PostgrestTurning18Writer({ baseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey }),
     digilocker: digiLocker(cfg),

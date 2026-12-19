@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Turning18Job, type PendingNotice } from "@newage/core/parent";
-import { claims, digilocker, myProfiles, parentWriter, startChild, turning } from "./support/flows";
+import { maskEmail } from "@newage/core/crypto";
+import { claims, digilocker, myProfiles, parentWriter, sealClaimContact, startChild, turning } from "./support/flows";
 import { addDays, eighteenthBirthday, minorDob, newUser } from "./support/stack";
 
 // Roadmap R1-M7, turning 18, end to end through PostgREST and the product's own services, with a fake clock:
@@ -38,7 +39,8 @@ describe("turning 18 through PostgREST", () => {
 
     // The student proves their OWN contact by a code (the sign-in service did that) and names the profile. Nothing moves.
     const student = await newUser("student");
-    expect(await turning.claimStart(student.id, ref, dob, "s***@flows.example.test")).toMatchObject({ status: "started" });
+    expect(await turning.claimStart(student.id, ref, dob, "s***@f***.test")).toMatchObject({ status: "started", leadId });
+    await sealClaimContact(student.id, leadId, student.email);
     expect((await myProfiles(parent.id)).profiles[0]).toMatchObject({ lead_id: leadId, role: "owner" });
     expect((await myProfiles(student.id)).profiles).toEqual([]);
 
@@ -56,6 +58,8 @@ describe("turning 18 through PostgREST", () => {
     const studentView = await myProfiles(student.id);
     expect(studentView.profiles).toHaveLength(1);
     expect(studentView.profiles[0]).toMatchObject({ lead_id: leadId, role: "owner", relation: "self" });
+    // The profile's contact is now the student's own, not the number the parent gave: the student sees their own address.
+    expect(studentView.profiles[0]?.contact_masked).toBe(maskEmail(student.email));
     // The parent keeps a view-only link; it is no longer the owner and cannot see the profile's details.
     const parentView = await myProfiles(parent.id);
     expect(parentView.profiles).toHaveLength(1);
@@ -73,7 +77,7 @@ describe("turning 18 through PostgREST", () => {
     const { parent, leadId, ref } = await startChild({ dob });
     await new Turning18Job({ writer: turning }).run(eighteenthBirthday(dob));
     const student = await newUser("student");
-    expect(await turning.claimStart(student.id, ref, dob, "s***@flows.example.test")).toMatchObject({ status: "started" });
+    expect(await turning.claimStart(student.id, ref, dob, "s***@f***.test")).toMatchObject({ status: "started" });
     expect(await claims.requestStaffCheck(student.id)).toBe("requested");
     expect((await myProfiles(student.id)).claim).toMatchObject({ status: "recovery", recovery_requested: true });
     expect((await myProfiles(parent.id)).profiles[0]).toMatchObject({ lead_id: leadId, role: "owner" });

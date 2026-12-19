@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { otpConfig } from "../../../../../lib/config";
+import { enquiryConfig } from "../../../../../lib/config";
 import { sameOrigin, to, withQuery } from "../../../../../lib/http";
 import { parseLang } from "../../../../../lib/messages";
-import { CLAIM_COOKIE, isClaimKeep, PURPOSE_CLAIM } from "../../../../../lib/parent-flow";
+import { CLAIM_COOKIE, isClaimKeep, PURPOSE_CLAIM, PURPOSE_TYPED, TYPED_COOKIE, TYPED_SECONDS } from "../../../../../lib/parent-flow";
+import { contactProtector } from "../../../../../lib/contact-crypto";
 import { claimService } from "../../../../../lib/services";
 import { newSessionData, nowSeconds, setSession, setShortCookie } from "../../../../../lib/session-server";
-import { openValue } from "../../../../../lib/signed";
+import { openValue, sealValue } from "../../../../../lib/signed";
 
 // Step 2: the code on the student's own contact. Only now are the reference and the date of birth looked up. A wrong pair is
 // audited and counted by the database (five an hour); a pair that is right makes this account the claimant. It moves nothing:
@@ -14,7 +15,7 @@ import { openValue } from "../../../../../lib/signed";
 export async function POST(req: NextRequest): Promise<NextResponse> {
   let cfg;
   try {
-    cfg = otpConfig();
+    cfg = enquiryConfig();
   } catch {
     return new NextResponse("This is not set up on this server.", { status: 503 });
   }
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   let result;
   try {
-    result = await claimService(cfg).complete({ channel: keep.channel, contact: keep.contact, code, enquiryRef: keep.ref, dob: keep.dob });
+    result = await claimService(cfg, await contactProtector(cfg)).complete({ channel: keep.channel, contact: keep.contact, code, enquiryRef: keep.ref, dob: keep.dob });
   } catch {
     return back("unavailable");
   }
@@ -45,5 +46,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
   if (result.reason === "invalid") return back("invalid");
   if (result.reason === "locked") return back("locked", result.retryAfterSeconds);
-  return clear(to(cfg.appUrl, withQuery("/claim", { error: result.reason === "rate_limited" ? "rate_limited" : "nomatch", lang })));
+  // A refusal looks the same whatever the reason. The reference that was typed waits in a sealed cookie so the form is not emptied.
+  const res = clear(to(cfg.appUrl, withQuery("/claim", { error: result.reason === "rate_limited" ? "rate_limited" : "nomatch", lang })));
+  setShortCookie(res, TYPED_COOKIE, sealValue({ ref: keep.ref }, cfg.sessionSecret, PURPOSE_TYPED, now + TYPED_SECONDS), TYPED_SECONDS, "/claim", cfg);
+  return res;
 }

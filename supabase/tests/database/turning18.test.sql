@@ -5,8 +5,10 @@
 --   D. the DigiLocker match moves ownership in one transaction; a miss moves nothing and is audited and rate limited.
 --   E. what the handover does: the parent keeps an adult-linked view, old consents are superseded (not edited), the student gives their own.
 --   F. the one-transaction guarantee, and the way on without a match: staff recovery only.
+--   (C and D also prove that the student's own contact, sealed at the claim, replaces the parent's at the handover, and E that a
+--   consent a person gave for themselves is not worded as "my child's".)
 begin;
-select plan(105);
+select plan(123);
 
 create function pg_temp.call(p_role text, p_sub uuid, p_stmt text, p_aal text default null) returns text language plpgsql as $fn$
 declare v text;
@@ -136,6 +138,13 @@ select is((select count(*) from app.account_profile_links where account_holder_i
 select is((select owner::text || ':' || can_view::text || ':' || consent_giver::text from app.account_profile_links where lead_id = (select lead_id from asha) and account_holder_id = '55555555-5555-4555-8555-000000000001'), 'true:true:true', 'the parent still owns it');
 select is((select dob_verified is null from app.leads where first_name = 'Asha'), true, 'and no date of birth was verified');
 select is((select count(*) from app.consent_supersessions), 0::bigint, 'and no consent was retired');
+-- The contact the code went to is sealed for the handover: one contact, with its blind index, mask and ciphertext, in the shapes the profile accepts.
+select is(pg_temp.call('anon', null, $$ select api.svc_turning18_claim_seal('66666666-6666-4666-8666-000000000001', null, null, null, 'b', 's***@x***.example', decode('5e5e', 'hex')) ->> 'status' $$), 'error:42501', 'a visitor cannot seal a contact');
+select is(pg_temp.call('service_role', null, $$ select api.svc_turning18_claim_seal('66666666-6666-4666-8666-000000000001', 'bp', '98xxxxxx01', decode('0a', 'hex'), 'b', 's***@x***.example', decode('5e5e', 'hex')) ->> 'status' $$), 'error:22023', 'one contact only: a phone and an email together are refused');
+select is(pg_temp.call('service_role', null, $$ select api.svc_turning18_claim_seal('66666666-6666-4666-8666-000000000001', null, null, null, 'b', 's***@x.example', decode('5e5e', 'hex')) ->> 'status' $$), 'error:22023', 'a mask in a shape the profile does not accept is refused');
+select is(pg_temp.call('service_role', null, $$ select api.svc_turning18_claim_seal('66666666-6666-4666-8666-000000000005', null, null, null, 'b', 's***@x***.example', decode('5e5e', 'hex')) ->> 'status' $$), 'not_started', 'an account with no claim has nothing to seal for');
+select is(pg_temp.call('service_role', null, $$ select api.svc_turning18_claim_seal('66666666-6666-4666-8666-000000000001', null, null, null, 'bidx-s1', 's***@x***.example', decode('5e5e', 'hex')) ->> 'status' $$), 'sealed', 'the student''s own email is sealed against the profile');
+select is((select l.phone_masked || ':' || coalesce(l.email_masked, 'none') from app.leads l where l.first_name = 'Asha'), '98xxxxxx01:none', 'and until the handover the profile''s contact is still the parent''s');
 
 -- ---- D. the DigiLocker match ----------------------------------------------------------------------------------------
 select is(pg_temp.call('service_role', null, $$ select api.svc_turning18_claim_digilocker('66666666-6666-4666-8666-000000000005', 'tok-x', 'Asha Rao', current_date) ->> 'status' $$), 'not_started', 'an account that has not started a claim cannot finish one');
@@ -152,6 +161,13 @@ select is((select count(*) from app.account_profile_links where lead_id = (selec
 select is((select (dob_verified = dob_declared)::text || ':' || marketing_blocked::text from app.leads where first_name = 'Asha'), 'true:false', 'the date of birth is now verified and the minor''s marketing block is lifted');
 select is((select (digilocker_ref = 'tok-1')::text || ':' || (digilocker_verified_at is not null)::text || ':' || name from app.account_holders where id = '66666666-6666-4666-8666-000000000001'), 'true:true:Dr Asha Kumari Rao', 'the student''s account carries the DigiLocker verification');
 select is((select status || ':' || claimed_via || ':' || (claimed_at is not null)::text from app.handover_cases where lead_id = (select lead_id from asha)), 'claimed:digilocker:true', 'the case is closed as claimed through DigiLocker');
+select is((select l.phone_masked is null and l.phone_bidx is null and l.email_masked = 's***@x***.example' and l.email_bidx = 'bidx-s1' from app.leads l where l.first_name = 'Asha'), true, 'the profile''s contact is now the student''s own: the parent''s number left it');
+select is((select (c.email_enc = decode('5e5e', 'hex') and c.phone_enc is null and c.alt_phone_enc is null)::text from app.lead_contact c where c.lead_id = (select lead_id from asha)), 'true', 'and so did the sealed copy of it, and the number the parent gave for the child');
+select is((select (student_email_enc is null and student_phone_enc is null and student_email_masked is null)::text from app.handover_cases where lead_id = (select lead_id from asha)), 'true', 'the case keeps no second copy once the handover is done');
+select is(pg_temp.call('authenticated', '66666666-6666-4666-8666-000000000001', $$ select (api.my_profiles() -> 'profiles' -> 0 ->> 'contact_masked') $$), 's***@x***.example', 'the student sees their own address on their profile, not the parent''s');
+select is(pg_temp.call('authenticated', '66666666-6666-4666-8666-000000000001', $$ select (api.my_enquiry() ->> 'parent_linked') $$), 'true', 'the student''s page can say that the parent keeps a name, a reference and the right to pay');
+select is(pg_temp.call('authenticated', '55555555-5555-4555-8555-000000000001', $$ select (select (p ->> 'handed_over_at') is not null from jsonb_array_elements(api.my_profiles() -> 'profiles') p where p ->> 'first_name' = 'Asha') $$), 'true', 'the parent''s adult-linked view says when the student took over');
+select is(pg_temp.call('authenticated', '66666666-6666-4666-8666-000000000001', $$ select (select q ->> 'superseded_at' from jsonb_array_elements(api.my_enquiry() -> 'consents') q where q ->> 'state' = 'superseded' limit 1) is not null $$), 'true', 'and a retired consent says on which day it ended');
 select is((select count(*) from app.handover_notices n join app.handover_cases c on c.id = n.case_id where c.lead_id = (select lead_id from asha) and n.kind = 'claimed' and n.audience = 'parent'), 1::bigint, 'the parent account is told');
 select is(pg_temp.call('service_role', null, format($$ select api.svc_turning18_claim_digilocker('66666666-6666-4666-8666-000000000001', 'tok-1', 'Asha Rao', %L::date) ->> 'status' $$, (select dob from asha))), 'not_started', 'claiming it again does nothing');
 select is(pg_temp.call('authenticated', '55555555-5555-4555-8555-000000000001', $$ select (select p ->> 'role' from jsonb_array_elements(api.my_profiles() -> 'profiles') p where p ->> 'first_name' = 'Asha') $$), 'adult_linked', 'the parent can no longer open Asha''s profile: the switcher holds only the adult-linked view');
@@ -175,6 +191,9 @@ select is(pg_temp.call('authenticated', '66666666-6666-4666-8666-000000000001', 
 select is(pg_temp.call('authenticated', '66666666-6666-4666-8666-000000000001', format($$ select api.give_consent(%L::uuid, (select id from notices where language = 'en' order by version limit 1), array[]::text[]) ->> 'status' $$, (select lead_id from asha))), 'nothing_chosen', 'a consent needs a choice');
 select is(pg_temp.call('authenticated', '66666666-6666-4666-8666-000000000001', format($$ select api.give_consent(%L::uuid, (select id from notices where language = 'en' order by version limit 1), array['counselling_contact', 'marketing_email']) ->> 'status' $$, (select lead_id from asha))), 'given', 'the student gives consent of their own');
 select is((select string_agg(purpose || ':' || given_by_relation || ':' || channel, ',' order by purpose) from app.consents where lead_id = (select lead_id from asha) and given_by = '66666666-6666-4666-8666-000000000001'), 'counselling_contact:self:portal,marketing_email:self:portal', 'recorded as their own, on the portal');
+select is(app.consent_labels((select id from notices where language = 'en' order by version limit 1), 'counselling_contact', 'parent') ->> 'en', 'PEN counselling_contact', 'a consent a parent gave through a parent link reads in the parent''s words');
+select is(app.consent_labels((select id from notices where language = 'en' order by version limit 1), 'counselling_contact', 'self') ->> 'en', 'EN counselling_contact', 'and one a person gave for themselves reads as their own, never as ''my child''s''');
+select is(pg_temp.call('authenticated', '66666666-6666-4666-8666-000000000001', $$ select (select q -> 'label' ->> 'en' from jsonb_array_elements(api.my_profiles() -> 'profiles' -> 0 -> 'consents') q where q ->> 'purpose' = 'counselling_contact') $$), 'EN counselling_contact', 'so the student''s account page shows their own consent in their own words');
 select is((select app.outreach_allowed((select lead_id from asha), 'marketing_email')), true, 'and now what they chose may be used');
 select is((select app.outreach_allowed((select lead_id from asha), 'marketing_sms')), false, 'but nothing they did not choose');
 select is((select app.outreach_allowed((select lead_id from asha), 'contact_child_directly')), false, 'least of all the parent''s old consent to the child''s own number');
@@ -185,13 +204,16 @@ create temp table dev as select l.id as lead_id, l.enquiry_ref, l.dob_declared a
 grant select on dev to public;
 -- S4 already owns another profile, so the last step of the handover (the student's own link) cannot be made.
 update app.handover_cases set student_account_id = '66666666-6666-4666-8666-000000000004' where id = (select case_id from dev);
+select is(pg_temp.call('app_owner', null, format($$ select app.turning18_transfer_impl(%L::uuid, 'digilocker')::text $$, (select case_id from dev))), 'error:22023', 'a handover with no sealed contact of the student''s own refuses to start');
+update app.handover_cases set student_email_bidx = 'bidx-s4', student_email_masked = 's***@x***.example', student_email_enc = decode('5e5f', 'hex') where id = (select case_id from dev);
 select is(pg_temp.call('app_owner', null, format($$ select app.turning18_transfer_impl(%L::uuid, 'digilocker')::text $$, (select case_id from dev))), 'error:23505', 'a handover whose last step fails raises');
 select is((select owner::text || ':' || can_view::text || ':' || consent_giver::text from app.account_profile_links where lead_id = (select lead_id from dev) and account_holder_id = '55555555-5555-4555-8555-000000000001'), 'true:true:true', 'and the parent''s link was not taken: nothing moved without the rest');
 select is((select status from app.handover_cases where id = (select case_id from dev)), 'open', 'the case is still open');
 select is((select count(*) from app.consent_supersessions where lead_id = (select lead_id from dev)), 0::bigint, 'and no consent was retired');
-update app.handover_cases set student_account_id = null where id = (select case_id from dev);
+update app.handover_cases set student_account_id = null, student_email_bidx = null, student_email_masked = null, student_email_enc = null where id = (select case_id from dev);
 
 select is(pg_temp.call('service_role', null, format($$ select api.svc_turning18_claim_start('66666666-6666-4666-8666-000000000002', %L, %L::date, 's2***@x.example') ->> 'status' $$, (select enquiry_ref from dev), (select dob from dev))), 'started', 'S2 proves a contact of their own for Dev''s profile');
+select is(pg_temp.call('service_role', null, $$ select api.svc_turning18_claim_seal('66666666-6666-4666-8666-000000000002', null, null, null, 'bidx-s2', 's***@x***.example', decode('5e5e', 'hex')) ->> 'status' $$), 'sealed', 'S2''s own contact is sealed on the case; asking staff to check needs it');
 select is((select count(*) from app.account_profile_links where account_holder_id = '66666666-6666-4666-8666-000000000002'), 0::bigint, 'a code alone does not move ownership');
 select is(pg_temp.call('service_role', null, $$ select api.svc_turning18_request_recovery('66666666-6666-4666-8666-000000000005') ->> 'status' $$), 'not_started', 'an account with no claim cannot ask for help');
 select is(pg_temp.call('service_role', null, $$ select api.svc_turning18_request_recovery('66666666-6666-4666-8666-000000000002') ->> 'status' $$), 'requested', 'without a DigiLocker match the claim goes to staff recovery');

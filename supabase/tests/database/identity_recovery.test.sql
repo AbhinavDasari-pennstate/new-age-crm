@@ -84,6 +84,8 @@ begin
   for r in select * from kids order by first_name loop
     n := n + 1;
     perform pg_temp.call('service_role', null, format($x$ select api.svc_turning18_claim_start(%L::uuid, %L, %L::date, 's***@x.example') ->> 'status' $x$, ('66666666-6666-4666-8666-00000000000' || n)::uuid, r.enquiry_ref, r.dob));
+    -- The contact the code went to is sealed too: the handover makes it the profile's own.
+    perform pg_temp.call('service_role', null, format($x$ select api.svc_turning18_claim_seal(%L::uuid, null, null, null, %L, 's***@x***.example', decode('5e5e', 'hex')) ->> 'status' $x$, ('66666666-6666-4666-8666-00000000000' || n)::uuid, 'bidx-r' || n));
     if n <= 3 then
       perform pg_temp.call('service_role', null, format($x$ select api.svc_turning18_request_recovery(%L::uuid) ->> 'status' $x$, ('66666666-6666-4666-8666-00000000000' || n)::uuid));
     end if;

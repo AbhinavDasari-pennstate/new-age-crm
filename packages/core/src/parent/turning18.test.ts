@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FakeAuthBackend, FakeCaptcha, InMemoryOtpGate } from "../auth/fakes";
 import { OtpService } from "../auth/otp-service";
+import { FakeContactProtector } from "../enquiry/fakes";
 import { FakeDigiLocker } from "./fakes";
 import { ClaimService, PostgrestTurning18Writer, Turning18Job, type ClaimDigiLockerStatus, type ClaimStatus, type PendingNotice, type Turning18Writer } from "./turning18";
 
@@ -16,7 +17,9 @@ class MemoryWriter implements Turning18Writer {
   async pending() { return this.queue.filter((n) => !this.sent.includes(n.id)); }
   async markSent(id: string) { this.sent.push(id); return true; }
   async eraseFrozen(on: string) { this.erases.push(on); return 3; }
-  async claimStart(...a: unknown[]) { this.calls.push(["claimStart", ...a]); return { status: this.claimStartAnswer }; }
+  sealAnswer: "sealed" | "not_started" = "sealed";
+  async claimStart(...a: unknown[]) { this.calls.push(["claimStart", ...a]); return { status: this.claimStartAnswer, leadId: "lead-1" }; }
+  async claimSeal(...a: unknown[]) { this.calls.push(["claimSeal", ...a]); return this.sealAnswer; }
   async claimDigiLocker(...a: unknown[]) { this.calls.push(["claimDigiLocker", ...a]); return this.digilockerAnswer; }
   async requestRecovery() { return "requested" as const; }
   async recordVerifiedDob() { return "frozen" as const; }
@@ -62,7 +65,7 @@ function claims(digilocker = new FakeDigiLocker({ good: { tokenRef: "tok-1", nam
   const otp = new OtpService({ captcha: new FakeCaptcha(), gate: new InMemoryOtpGate(), auth, hashSecret: "test-secret" });
   const writer = new MemoryWriter();
   const ended: string[] = [];
-  const service = new ClaimService({ otp, writer, digilocker, endSession: async (t) => void ended.push(t), mask: () => "s***@x.example", today: () => "2030-05-06" });
+  const service = new ClaimService({ otp, writer, digilocker, endSession: async (t) => void ended.push(t), mask: () => "s***@x.example", protector: new FakeContactProtector(), today: () => "2030-05-06" });
   return { service, auth, writer, ended };
 }
 const own = { channel: "email" as const, contact: "student@example.com" };
@@ -81,9 +84,26 @@ describe("the student's claim", () => {
     expect(c.writer.calls).toEqual([]);
     const ok = await c.service.complete({ ...own, code: "123456", enquiryRef: "NA-30-000001", dob: "2012-05-05" });
     expect(ok).toMatchObject({ ok: true });
-    expect(c.writer.calls).toHaveLength(1);
+    expect(c.writer.calls.map((x) => x[0])).toEqual(["claimStart", "claimSeal"]);
     expect(JSON.stringify(c.writer.calls[0]!.slice(2))).not.toContain("student@example.com");
     expect(c.writer.calls[0]![4]).toBe("s***@x.example");
+  });
+  it("seals the student's own contact against the profile, in the shape the profile's own columns accept", async () => {
+    const c = claims();
+    await c.service.start({ ...own, ...ctx });
+    await c.service.complete({ ...own, code: "123456", enquiryRef: "NA-30-000001", dob: "2012-05-05" });
+    const [, userId, sealed] = c.writer.calls[1]! as [string, string, { email_masked: string | null; email_enc: string | null; phone_enc: string | null }];
+    expect(userId).toBeTruthy();
+    expect(sealed.email_masked).toBe("s***@e***.com");
+    expect(sealed.email_enc).toMatch(/^\\x[0-9a-f]+$/);
+    expect(sealed.phone_enc).toBeNull();
+  });
+  it("ends the session when the contact cannot be sealed, so no half claim is left", async () => {
+    const c = claims();
+    c.writer.sealAnswer = "not_started";
+    await c.service.start({ ...own, ...ctx });
+    await expect(c.service.complete({ ...own, code: "123456", enquiryRef: "NA-30-000001", dob: "2012-05-05" })).rejects.toThrow(/seal/);
+    expect(c.ended).toHaveLength(1);
   });
   it.each(["not_found", "taken", "has_profile", "rate_limited"] as const)("ends the session and hands over nothing on %s", async (answer) => {
     const c = claims();

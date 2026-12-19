@@ -13,11 +13,17 @@ export const turning = new PostgrestTurning18Writer(cfg);
 export const digilocker = new FakeDigiLocker({});
 const otp = new OtpService({ captcha: new FakeCaptcha(), gate: new InMemoryOtpGate(), auth: new FakeAuthBackend(), hashSecret: "flows-secret" });
 export const parents = new ParentService({ otp, writer: parentWriter, protector: new FakeContactProtector(), digilocker, endSession: async () => undefined });
-export const claims = new ClaimService({ otp, writer: turning, digilocker, endSession: async () => undefined, mask: () => "s***@flows.example.test" });
+export const protector = new FakeContactProtector();
+export const claims = new ClaimService({ otp, writer: turning, digilocker, endSession: async () => undefined, mask: () => "s***@f***.test", protector });
+
+/** What the claim step does after the code: sealed against the profile, so the handover can make it the profile's own contact. */
+export async function sealClaimContact(userId: string, leadId: string, email: string): Promise<void> {
+  expect(await turning.claimSeal(userId, await protector.protect(leadId, { email }))).toBe("sealed");
+}
 
 export type Profiles = {
   claim: { status: string; recovery_requested?: boolean } | null;
-  profiles: { lead_id: string; role: string; relation: string; consents?: { purpose: string; state: string }[]; turning18?: { status: string } | null; frozen?: unknown; can_pay: boolean }[];
+  profiles: { lead_id: string; role: string; relation: string; contact_masked?: string; consents?: { purpose: string; state: string }[]; turning18?: { status: string } | null; frozen?: unknown; can_pay: boolean }[];
 };
 export async function myProfiles(userId: string): Promise<Profiles> {
   const r = await call(userToken(userId), "my_profiles");

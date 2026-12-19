@@ -25,6 +25,14 @@ create table app.handover_cases (
   student_account_id uuid references app.account_holders (id),
   student_contact_verified_at timestamptz,
   student_contact_masked text,
+  -- The contact the student proved with the code, sealed the way a lead's contact is (a blind index, a mask and ciphertext bound to
+  -- the lead). It waits here until the handover, which makes it the profile's contact and clears it from here.
+  student_phone_bidx text,
+  student_phone_masked text,
+  student_phone_enc bytea,
+  student_email_bidx text,
+  student_email_masked text,
+  student_email_enc bytea,
   claimed_via text check (claimed_via in ('digilocker', 'staff_recovery')),
   claimed_at timestamptz,
   recovery_requested_at timestamptz,
@@ -42,7 +50,9 @@ create table app.handover_cases (
   check (recovery_approved_by is null or recovery_approved_by is distinct from recovery_recorded_by),
   check (recovery_approved_by is null or recovery_recorded_by is not null),
   check ((recovery_method is null) = (recovery_document_type is null) and (recovery_method is null) = (recovery_recorded_by is null)),
-  check (status <> 'claimed' or (claimed_via is not null and claimed_at is not null and student_account_id is not null))
+  check (status <> 'claimed' or (claimed_via is not null and claimed_at is not null and student_account_id is not null)),
+  -- One code, one contact.
+  check (num_nonnulls(student_phone_enc, student_email_enc) <= 1)
 );
 create index handover_cases_tenant_idx on app.handover_cases (tenant_id, status);
 
@@ -343,9 +353,45 @@ begin
   if not found or v_holder.id is null then
     insert into app.account_holders (id, tenant_id, kind, created_by) values (p_user_id, v_tenant, 'self', p_user_id);
   end if;
-  update app.handover_cases set student_account_id = p_user_id, student_contact_verified_at = now(), student_contact_masked = btrim(p_contact_masked), updated_at = now()
+  -- A new code means a new contact: whatever was sealed for an earlier one goes, and the caller seals this one next.
+  update app.handover_cases set student_account_id = p_user_id, student_contact_verified_at = now(), student_contact_masked = btrim(p_contact_masked),
+    student_phone_bidx = null, student_phone_masked = null, student_phone_enc = null, student_email_bidx = null, student_email_masked = null, student_email_enc = null, updated_at = now()
   where id = v_case.id;
-  return jsonb_build_object('status', 'started', 'claim_status', v_case.status);
+  return jsonb_build_object('status', 'started', 'claim_status', v_case.status, 'lead_id', v_case.lead_id);
+end
+$$;
+
+-- Step one and a half: the contact the code went to is sealed against the profile (the caller got the lead's id from the start, because the
+-- ciphertext is bound to it). Exactly one contact, with its three parts, in the shapes the profile's own columns accept.
+create function app.svc_turning18_claim_seal_impl(p_user_id uuid, p_phone_bidx text, p_phone_masked text, p_phone_enc bytea, p_email_bidx text, p_email_masked text, p_email_enc bytea)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_case app.handover_cases;
+begin
+  perform set_config('app.job', 'turning18', true);
+  if p_user_id is null or (p_phone_enc is null) = (p_email_enc is null)
+     or (p_phone_enc is null) <> (p_phone_bidx is null) or (p_phone_enc is null) <> (p_phone_masked is null)
+     or (p_email_enc is null) <> (p_email_bidx is null) or (p_email_enc is null) <> (p_email_masked is null) then
+    raise exception 'a claim seals one contact, with its blind index, mask and ciphertext together' using errcode = '22023';
+  end if;
+  if p_phone_masked is not null and p_phone_masked !~ '^\+?[0-9]{2}x+[0-9]{2}$' and p_phone_masked !~ '^x+$' then
+    raise exception 'that is not a masked phone' using errcode = '22023';
+  end if;
+  if p_email_masked is not null and p_email_masked !~ '^[^@[:space:]]\*\*\*@[^@[:space:]]\*\*\*(\.[^@[:space:]]+)?$' and p_email_masked <> '***' then
+    raise exception 'that is not a masked email' using errcode = '22023';
+  end if;
+  select * into v_case from app.handover_cases c where c.student_account_id = p_user_id and c.status in ('open', 'recovery') and c.tenant_id = app.tenant_id();
+  if not found then
+    return jsonb_build_object('status', 'not_started');
+  end if;
+  update app.handover_cases set student_phone_bidx = p_phone_bidx, student_phone_masked = p_phone_masked, student_phone_enc = p_phone_enc,
+    student_email_bidx = p_email_bidx, student_email_masked = p_email_masked, student_email_enc = p_email_enc, updated_at = now()
+  where id = v_case.id;
+  return jsonb_build_object('status', 'sealed');
 end
 $$;
 
@@ -364,6 +410,16 @@ begin
   if not found or c.status = 'claimed' or c.student_account_id is null then
     raise exception 'there is no open claim to complete' using errcode = '22023';
   end if;
+  if c.student_phone_enc is null and c.student_email_enc is null then
+    raise exception 'the student''s own contact is not sealed' using errcode = '22023';
+  end if;
+  -- The profile's contact becomes the student's own, and the parent's (and the number the parent gave for the child) leaves it: an adult's
+  -- profile does not reach them through someone else. The other channel is cleared, not kept.
+  update app.leads set phone_bidx = c.student_phone_bidx, phone_masked = c.student_phone_masked, email_bidx = c.student_email_bidx, email_masked = c.student_email_masked, updated_at = now()
+  where id = c.lead_id;
+  insert into app.lead_contact (lead_id, tenant_id, phone_enc, email_enc, alt_phone_enc, created_by)
+  values (c.lead_id, c.tenant_id, c.student_phone_enc, c.student_email_enc, null, c.student_account_id)
+  on conflict (lead_id) do update set phone_enc = excluded.phone_enc, email_enc = excluded.email_enc, alt_phone_enc = null, updated_at = now();
   -- The parent's link becomes the adult-linked view (blueprint 4.4): it can pay, and nothing else.
   update app.account_profile_links set owner = false, can_view = false, consent_giver = false, can_pay = true, updated_at = now()
   where lead_id = c.lead_id and account_holder_id = c.parent_account_id;
@@ -374,7 +430,9 @@ begin
   select k.id, k.tenant_id, k.lead_id, c.student_account_id from app.consents k
   where k.lead_id = c.lead_id and k.given_at is not null and not exists (select 1 from app.consent_supersessions s where s.consent_id = k.id);
   update app.leads set marketing_blocked = false, updated_at = now() where id = c.lead_id;
-  update app.handover_cases set status = 'claimed', claimed_via = p_via, claimed_at = now(), updated_at = now() where id = c.id;
+  update app.handover_cases set status = 'claimed', claimed_via = p_via, claimed_at = now(), student_contact_masked = coalesce(c.student_phone_masked, c.student_email_masked),
+    student_phone_bidx = null, student_phone_masked = null, student_phone_enc = null, student_email_bidx = null, student_email_masked = null, student_email_enc = null, updated_at = now()
+  where id = c.id;
   insert into app.handover_notices (tenant_id, case_id, audience, kind, due_on) values (c.tenant_id, c.id, 'parent', 'claimed', current_date) on conflict do nothing;
 end
 $$;
@@ -397,7 +455,8 @@ begin
   if p_user_id is null or v_ref is null or length(v_ref) > 200 or p_dob is null or btrim(coalesce(p_name, '')) = '' or length(p_name) > 200 then
     raise exception 'a DigiLocker claim needs the token id, the verified name and the verified date of birth' using errcode = '22023';
   end if;
-  select * into v_case from app.handover_cases c where c.student_account_id = p_user_id and c.status in ('open', 'recovery') and c.tenant_id = app.tenant_id();
+  select * into v_case from app.handover_cases c where c.student_account_id = p_user_id and c.status in ('open', 'recovery') and c.tenant_id = app.tenant_id()
+    and (c.student_phone_enc is not null or c.student_email_enc is not null);
   if not found then
     return jsonb_build_object('status', 'not_started');
   end if;
@@ -430,7 +489,8 @@ declare
   v_case app.handover_cases;
 begin
   perform set_config('app.job', 'turning18', true);
-  select * into v_case from app.handover_cases c where c.student_account_id = p_user_id and c.status in ('open', 'recovery') and c.tenant_id = app.tenant_id();
+  select * into v_case from app.handover_cases c where c.student_account_id = p_user_id and c.status in ('open', 'recovery') and c.tenant_id = app.tenant_id()
+    and (c.student_phone_enc is not null or c.student_email_enc is not null);
   if not found then
     return jsonb_build_object('status', 'not_started');
   end if;
@@ -626,8 +686,9 @@ $$;
 
 -- ---- the account: the switcher, and giving a consent of one's own ---------------------------------------------------------
 
--- The label of a purpose in both languages, from the notice version a consent was given under (parent section first).
-create function app.consent_labels(p_notice uuid, p_purpose text)
+-- The label of a purpose in both languages, from the notice version a consent was given under. The parent section's wording ("your child") is
+-- used only for a consent a parent gave through a parent link; a person's own consent reads as their own (the notice's main section).
+create function app.consent_labels(p_notice uuid, p_purpose text, p_given_by text default null)
 returns jsonb
 language sql
 stable
@@ -635,7 +696,8 @@ security definer
 set search_path = ''
 as $$
   select jsonb_object_agg(x.language, coalesce(
-    (select q ->> 'label' from jsonb_array_elements(x.body -> 'parent' -> 'purposes') q where q ->> 'purpose' = p_purpose),
+    case when p_given_by is not null and p_given_by <> 'self'
+         then (select q ->> 'label' from jsonb_array_elements(x.body -> 'parent' -> 'purposes') q where q ->> 'purpose' = p_purpose) end,
     (select q ->> 'label' from jsonb_array_elements(x.body -> 'purposes') q where q ->> 'purpose' = p_purpose)))
   from app.consent_notices n join app.consent_notices x on x.tenant_id = n.tenant_id and x.version = n.version
   where n.id = p_notice
@@ -683,12 +745,14 @@ begin
             select jsonb_agg(jsonb_build_object(
               'purpose', c.purpose,
               'state', case when c.withdrawn_at is not null then 'withdrawn' when exists (select 1 from app.consent_supersessions s where s.consent_id = c.id) then 'superseded' else 'given' end,
-              'since', coalesce(c.given_at, c.withdrawn_at), 'given_by', c.given_by_relation, 'label', app.consent_labels(c.notice_id, c.purpose)) order by c.purpose)
+              'since', coalesce(c.given_at, c.withdrawn_at), 'given_by', c.given_by_relation, 'label', app.consent_labels(c.notice_id, c.purpose, c.given_by_relation),
+              'superseded_at', (select s.superseded_at from app.consent_supersessions s where s.consent_id = c.id)) order by c.purpose)
             from (select distinct on (c2.purpose) c2.* from app.consents c2 where c2.lead_id = l.id order by c2.purpose, c2.seq desc) c
           ), '[]'::jsonb),
           'turning18', (select jsonb_build_object('status', t.status, 'window_ends_on', t.window_ends_on, 'recovery_requested', t.recovery_requested_at is not null) from app.handover_cases t where t.lead_id = l.id and t.status <> 'claimed'),
           'frozen', case when l.frozen_at is null then null else jsonb_build_object('erase_on', l.erase_after) end
-        ) else jsonb_build_object('lead_id', l.id, 'enquiry_ref', l.enquiry_ref, 'first_name', l.first_name, 'last_name', l.last_name, 'relation', k.relation, 'role', 'adult_linked', 'can_pay', k.can_pay)
+        ) else jsonb_build_object('lead_id', l.id, 'enquiry_ref', l.enquiry_ref, 'first_name', l.first_name, 'last_name', l.last_name, 'relation', k.relation, 'role', 'adult_linked', 'can_pay', k.can_pay,
+          'handed_over_at', (select t.claimed_at from app.handover_cases t where t.lead_id = l.id and t.status = 'claimed'))
         end order by k.linked_at, l.id)
       from app.account_profile_links k join app.leads l on l.id = k.lead_id
       where k.account_holder_id = v_uid and k.tenant_id = app.tenant_id() and l.deleted_at is null
@@ -772,12 +836,15 @@ begin
       from app.programmes p where p.id = any (v_lead.interested_programme_ids)
     ), '[]'::jsonb),
     'frozen', case when v_lead.frozen_at is null then null else jsonb_build_object('erase_on', v_lead.erase_after) end,
+    -- A parent who handed the profile over keeps the name, the reference and the right to pay fees; the page says so.
+    'parent_linked', exists (select 1 from app.account_profile_links k where k.lead_id = v_lead.id and not k.owner and k.relation <> 'self'),
     'consents', coalesce((
       select jsonb_agg(jsonb_build_object(
         'purpose', c.purpose,
         'state', case when c.withdrawn_at is not null then 'withdrawn' when exists (select 1 from app.consent_supersessions s where s.consent_id = c.id) then 'superseded' else 'given' end,
         'since', coalesce(c.given_at, c.withdrawn_at), 'notice_version', n.version,
-        'label', app.consent_labels(c.notice_id, c.purpose)
+        'superseded_at', (select s.superseded_at from app.consent_supersessions s where s.consent_id = c.id),
+        'label', app.consent_labels(c.notice_id, c.purpose, c.given_by_relation)
       ) order by c.purpose)
       from (select distinct on (c2.purpose) c2.* from app.consents c2 where c2.lead_id = v_lead.id order by c2.purpose, c2.seq desc) c
       join app.consent_notices n on n.id = c.notice_id
@@ -793,6 +860,8 @@ create function api.svc_turning18_pending(p_limit integer) returns jsonb languag
 create function api.svc_turning18_sent(p_notice uuid) returns jsonb language sql security definer set search_path = '' as $$ select app.svc_turning18_sent_impl(p_notice) $$;
 create function api.svc_turning18_claim_start(p_user_id uuid, p_enquiry_ref text, p_dob date, p_contact_masked text) returns jsonb language sql security definer set search_path = ''
   as $$ select app.svc_turning18_claim_start_impl(p_user_id, p_enquiry_ref, p_dob, p_contact_masked) $$;
+create function api.svc_turning18_claim_seal(p_user_id uuid, p_phone_bidx text, p_phone_masked text, p_phone_enc bytea, p_email_bidx text, p_email_masked text, p_email_enc bytea) returns jsonb language sql security definer set search_path = ''
+  as $$ select app.svc_turning18_claim_seal_impl(p_user_id, p_phone_bidx, p_phone_masked, p_phone_enc, p_email_bidx, p_email_masked, p_email_enc) $$;
 create function api.svc_turning18_claim_digilocker(p_user_id uuid, p_digilocker_ref text, p_name text, p_dob date) returns jsonb language sql security definer set search_path = ''
   as $$ select app.svc_turning18_claim_digilocker_impl(p_user_id, p_digilocker_ref, p_name, p_dob) $$;
 create function api.svc_turning18_request_recovery(p_user_id uuid) returns jsonb language sql security definer set search_path = '' as $$ select app.svc_turning18_request_recovery_impl(p_user_id) $$;
@@ -810,6 +879,7 @@ alter function api.svc_turning18_scan(date) owner to app_owner;
 alter function api.svc_turning18_pending(integer) owner to app_owner;
 alter function api.svc_turning18_sent(uuid) owner to app_owner;
 alter function api.svc_turning18_claim_start(uuid, text, date, text) owner to app_owner;
+alter function api.svc_turning18_claim_seal(uuid, text, text, bytea, text, text, bytea) owner to app_owner;
 alter function api.svc_turning18_claim_digilocker(uuid, text, text, date) owner to app_owner;
 alter function api.svc_turning18_request_recovery(uuid) owner to app_owner;
 alter function api.svc_record_verified_dob(uuid, date, date) owner to app_owner;
@@ -824,25 +894,25 @@ alter function api.give_consent(uuid, uuid, text[]) owner to app_owner;
 revoke all on function
   app.consent_in_force(uuid, text), app.outreach_allowed(uuid, text, date), app.student_reachable(uuid), app.name_tokens(text),
   app.svc_turning18_scan_impl(date), app.svc_turning18_pending_impl(integer), app.svc_turning18_sent_impl(uuid),
-  app.svc_turning18_claim_start_impl(uuid, text, date, text), app.turning18_transfer_impl(uuid, text), app.svc_turning18_claim_digilocker_impl(uuid, text, text, date),
+  app.svc_turning18_claim_start_impl(uuid, text, date, text), app.svc_turning18_claim_seal_impl(uuid, text, text, bytea, text, text, bytea), app.turning18_transfer_impl(uuid, text), app.svc_turning18_claim_digilocker_impl(uuid, text, text, date),
   app.svc_turning18_request_recovery_impl(uuid), app.record_identity_check_impl(uuid, text, text), app.approve_identity_check_impl(uuid), app.reject_identity_check_impl(uuid),
-  app.list_identity_checks_impl(), app.svc_record_verified_dob_impl(uuid, date, date), app.svc_erase_frozen_impl(date), app.consent_labels(uuid, text),
+  app.list_identity_checks_impl(), app.svc_record_verified_dob_impl(uuid, date, date), app.svc_erase_frozen_impl(date), app.consent_labels(uuid, text, text),
   app.my_profiles_impl(), app.give_consent_impl(uuid, uuid, text[]),
   api.svc_turning18_scan(date), api.svc_turning18_pending(integer), api.svc_turning18_sent(uuid), api.svc_turning18_claim_start(uuid, text, date, text),
-  api.svc_turning18_claim_digilocker(uuid, text, text, date), api.svc_turning18_request_recovery(uuid), api.svc_record_verified_dob(uuid, date, date), api.svc_erase_frozen(date),
+  api.svc_turning18_claim_seal(uuid, text, text, bytea, text, text, bytea), api.svc_turning18_claim_digilocker(uuid, text, text, date), api.svc_turning18_request_recovery(uuid), api.svc_record_verified_dob(uuid, date, date), api.svc_erase_frozen(date),
   api.record_identity_check(uuid, text, text), api.approve_identity_check(uuid), api.reject_identity_check(uuid), api.list_identity_checks(), api.my_profiles(), api.give_consent(uuid, uuid, text[])
   from public;
 grant execute on function
   app.consent_in_force(uuid, text), app.outreach_allowed(uuid, text, date), app.student_reachable(uuid), app.name_tokens(text),
   app.svc_turning18_scan_impl(date), app.svc_turning18_pending_impl(integer), app.svc_turning18_sent_impl(uuid),
-  app.svc_turning18_claim_start_impl(uuid, text, date, text), app.turning18_transfer_impl(uuid, text), app.svc_turning18_claim_digilocker_impl(uuid, text, text, date),
+  app.svc_turning18_claim_start_impl(uuid, text, date, text), app.svc_turning18_claim_seal_impl(uuid, text, text, bytea, text, text, bytea), app.turning18_transfer_impl(uuid, text), app.svc_turning18_claim_digilocker_impl(uuid, text, text, date),
   app.svc_turning18_request_recovery_impl(uuid), app.record_identity_check_impl(uuid, text, text), app.approve_identity_check_impl(uuid), app.reject_identity_check_impl(uuid),
-  app.list_identity_checks_impl(), app.svc_record_verified_dob_impl(uuid, date, date), app.svc_erase_frozen_impl(date), app.consent_labels(uuid, text),
+  app.list_identity_checks_impl(), app.svc_record_verified_dob_impl(uuid, date, date), app.svc_erase_frozen_impl(date), app.consent_labels(uuid, text, text),
   app.my_profiles_impl(), app.give_consent_impl(uuid, uuid, text[])
   to app_owner;
 grant execute on function
   api.svc_turning18_scan(date), api.svc_turning18_pending(integer), api.svc_turning18_sent(uuid), api.svc_turning18_claim_start(uuid, text, date, text),
-  api.svc_turning18_claim_digilocker(uuid, text, text, date), api.svc_turning18_request_recovery(uuid), api.svc_record_verified_dob(uuid, date, date), api.svc_erase_frozen(date)
+  api.svc_turning18_claim_seal(uuid, text, text, bytea, text, text, bytea), api.svc_turning18_claim_digilocker(uuid, text, text, date), api.svc_turning18_request_recovery(uuid), api.svc_record_verified_dob(uuid, date, date), api.svc_erase_frozen(date)
   to service_role;
 grant execute on function
   api.record_identity_check(uuid, text, text), api.approve_identity_check(uuid), api.reject_identity_check(uuid), api.list_identity_checks(), api.my_profiles(), api.give_consent(uuid, uuid, text[])
