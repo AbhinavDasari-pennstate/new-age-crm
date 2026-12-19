@@ -271,6 +271,26 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.parent_starts set updated_at = now()",
     deleteSql: `delete from app.parent_starts where id = '${ID.parentStart.ps1}'`, deleteRowId: ID.parentStart.ps1,
   },
+  handover_cases: {
+    selectMode: "ids", selectSql: "select id from app.handover_cases",
+    insertSql: `insert into app.handover_cases (tenant_id, lead_id, parent_account_id, opened_on, window_ends_on) values ('${tid("T1")}', '${ID.lead.L2}', '${ID.holder.GRD}', date '2027-01-01', date '2027-01-31')`,
+    insertRow: { tenant: T1, cols: { lead_id: ID.lead.L2 } },
+    updateSql: "update app.handover_cases set updated_at = now()",
+    deleteSql: `delete from app.handover_cases where id = '${ID.caseL4}'`, deleteRowId: ID.caseL4,
+  },
+  handover_notices: {
+    selectMode: "ids", selectSql: "select id from app.handover_notices",
+    insertSql: `insert into app.handover_notices (tenant_id, case_id, audience, kind, due_on) values ('${tid("T1")}', '${ID.caseL4}', 'parent', 'first', date '2027-01-01')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.handover_notices set updated_at = now()",
+    deleteSql: `delete from app.handover_notices where id = '${ID.noticeL4}'`, deleteRowId: ID.noticeL4,
+  },
+  consent_supersessions: {
+    selectMode: "ids", selectSql: "select consent_id from app.consent_supersessions",
+    insertSql: `insert into app.consent_supersessions (consent_id, tenant_id, lead_id) values ('${ID.consent.c1}', '${tid("T1")}', '${ID.lead.L1}')`,
+    insertRow: { tenant: T1, cols: { lead_id: ID.lead.L1 } },
+    updateSql: "update app.consent_supersessions set superseded_by = null",
+    deleteSql: `delete from app.consent_supersessions where consent_id = '${ID.consent.c3}'`, deleteRowId: ID.consent.c3,
+  },
   leads: {
     selectMode: "ids", selectSql: "select id from app.leads",
     insertSql: `insert into app.leads (tenant_id, enquiry_ref) values ('${tid("T1")}', 'NA-27-TMP001')`,

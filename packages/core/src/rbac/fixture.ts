@@ -31,6 +31,7 @@ export const ID = {
   notice: { n1: uuid("b", 1), nX: uuid("b", 2) },
   consent: { c1: uuid("f", 1), c2: uuid("f", 2), c3: uuid("f", 3), cX: uuid("f", 4) },
   parentStart: { ps1: uuid("0", 1), psX: uuid("0", 2) },
+  caseL4: uuid("0", 3), noticeL4: uuid("0", 4),
 };
 
 // A valid notice body (the database refuses one without its fields and purposes), as a SQL literal.
@@ -207,10 +208,21 @@ export function fixtureRows(): Record<string, Row[]> {
     { label: "PS1", id: ID.parentStart.ps1, tenant: "T1", cols: { id: ID.parentStart.ps1, tenant_id: t("T1"), link_ref: "00000000000000a1" } },
     { label: "PSX", id: ID.parentStart.psX, tenant: "T2", cols: { id: ID.parentStart.psX, tenant_id: t("T2"), link_ref: "00000000000000a2" } },
   ];
+  // L4 is the minor whose guardian owns the profile. The fixture gives it an open turning-18 case, with one notice waiting,
+  // and the retirement of its parent consent c3, so the three tables of the handover have a row each to be read or refused.
+  rows.handover_cases = [
+    { label: "CaseL4", id: ID.caseL4, tenant: "T1", cols: { id: ID.caseL4, tenant_id: t("T1"), lead_id: ID.lead.L4, parent_account_id: ID.holder.GRD, opened_on: raw("date '2027-01-01'"), window_ends_on: raw("date '2027-01-31'") } },
+  ];
+  rows.handover_notices = [
+    { label: "NoticeL4", id: ID.noticeL4, tenant: "T1", cols: { id: ID.noticeL4, tenant_id: t("T1"), case_id: ID.caseL4, audience: "parent", kind: "first", due_on: raw("date '2027-01-01'") } },
+  ];
+  rows.consent_supersessions = [
+    { label: "c3", id: ID.consent.c3, tenant: "T1", cols: { consent_id: ID.consent.c3, tenant_id: t("T1"), lead_id: ID.lead.L4 } },
+  ];
   return rows;
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "parent_starts"];
+export const INSERT_ORDER = ["tenants", "campuses", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";
