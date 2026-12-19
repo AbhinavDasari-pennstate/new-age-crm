@@ -4,6 +4,7 @@
 // merged lead leaves the lists. It proves nothing about the real database; the pgTAP files do.
 // Notes arrive as ciphertext from the app and go back out unchanged, as they do in the real tables.
 import { randomUUID } from "node:crypto";
+import type { FakeConversation } from "./fake-inbox";
 
 export type Who = { id: string; name: string; roles: string[]; aal: string };
 export type Lead = {
@@ -47,7 +48,7 @@ export type MyDayState = {
   pushes: { endpoint: string; staff_id: string; p256dh: string; auth: string; lang: string }[];
   imports: { id: string; source: string; consent_basis: string; status: string; rows: number; to_create: number; created: number; dropped_dob: number; duplicates: number; errors: number; without_consent: number; created_at: string; finished_at: string | null; by: string; error_rows: { row: number; reason: string }[] }[];
 };
-export type LeadsState = { leads: Lead[]; lines: Line[]; tasks: Task[]; stages: Stage[]; rules: Rule[]; views: View[]; audit: Audit[]; ref: number; templates: Tpl[]; sends: Send[]; inbound: Record<string, unknown>[]; myday: MyDayState };
+export type LeadsState = { leads: Lead[]; lines: Line[]; tasks: Task[]; stages: Stage[]; rules: Rule[]; views: View[]; audit: Audit[]; ref: number; templates: Tpl[]; sends: Send[]; inbound: Record<string, unknown>[]; myday: MyDayState; inbox: { conversations: FakeConversation[] } };
 
 const ago = (ms: number): string => new Date(Date.now() - ms).toISOString();
 const H = 3600_000;
@@ -75,7 +76,7 @@ export function freshLeads(): LeadsState {
     tpl("fee_reminder", { name: "Fee reminder", channel: "sms", body: "Dear {#var#}, your fee is due on {#var#}. Ref {{ref}}", variable_count: 2, dlt_template_id: "1107170000000000002", dlt_header: "NEWAGE", dlt_category: "service_implicit" }),
     tpl("open_day", { name: "Open day invitation", channel: "sms", category: "marketing", body: "Open day on {#var#}. Ref {{ref}}", variable_count: 1, consent_purpose: "marketing_sms" }),
   ];
-  return { leads, lines: [], tasks: [], stages: DEFAULT_STAGES.map((s) => ({ ...s, id: randomUUID() })), rules: [], views: [], audit: [], ref: 100, templates, sends: [], inbound: [], myday: { nba: [], dismissals: [], pushes: [], imports: [] } };
+  return { leads, lines: [], tasks: [], stages: DEFAULT_STAGES.map((s) => ({ ...s, id: randomUUID() })), rules: [], views: [], audit: [], ref: 100, templates, sends: [], inbound: [], myday: { nba: [], dismissals: [], pushes: [], imports: [] }, inbox: { conversations: [] } };
 }
 
 export const ok = (data: unknown) => ({ status: 200, data });

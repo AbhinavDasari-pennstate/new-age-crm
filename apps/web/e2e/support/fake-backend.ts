@@ -2,7 +2,7 @@
 // Google or Microsoft account, PostgREST (api.*), Cloudflare Turnstile and the SMS gateway. It runs on this
 // machine for the end-to-end tests only. It mimics the contracts the SQL tests prove; it proves nothing about
 // the real services. The OTP limits are the same code the unit tests use (InMemoryOtpGate).
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { hashIdentifier, signWebhook } from "@newage/core/auth";
 import { InMemoryOtpGate } from "@newage/core/auth-fakes";
@@ -10,7 +10,8 @@ import { CORS, parseEnvelope, readBody, type StoredEnvelope } from "@newage/core
 import { defaultNotices, isAdultOn, isoToday, type NoticeBody } from "@newage/core/enquiry";
 import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTILE_OK, appEnv } from "./env";
 import { accountParentRpc, handedOverEnquiry, parentState, publicParentRpc, resetParent, serviceParentRpc, setPath, staffParentRpc, turnEighteen } from "./fake-parent";
-import { freshLeads, leadRpc, type LeadsState, type Tpl } from "./fake-leads";
+import { arrive, deliverPending, inboxRpc, type FakeConversation } from "./fake-inbox";
+import { freshLeads, leadRpc, type Lead, type LeadsState, type Tpl } from "./fake-leads";
 import { mydayRpc, seedMyDay } from "./fake-myday";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
@@ -237,7 +238,7 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   if (name === "list_programmes") return json(res, 200, st.programmes);
   if (name === "list_intakes") return json(res, 200, st.intakes);
   const who = { id: c.sub ?? "", name: account?.email ?? "", roles: account?.roles ?? [], aal: c.aal ?? "aal1" };
-  const led = leadRpc(st.leads, name, args, who) ?? mydayRpc(st.leads, name, args, who);
+  const led = leadRpc(st.leads, name, args, who) ?? mydayRpc(st.leads, name, args, who) ?? inboxRpc(st.leads, name, args, who, Date.now() + skewMs);
   if (led) return json(res, led.status, led.data);
   if (!aal2) return fail(res, 403, "42501", "second factor required");
   const theirs = staffParentRpc(st, name, args, holder);
@@ -299,13 +300,26 @@ const server = createServer(async (req, res) => {
       const b = JSON.parse((await body(req)) || "{}") as { code?: string };
       return b.code === "dl-ok" ? json(res, 200, { token_ref: "dl-ref-1", name: digilocker.name, dob: digilocker.dob }) : fail(res, 403, "403", "declined");
     }
-    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, parent: parentState(), enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks, inbound: st.leads.inbound, sends: st.leads.sends, templates: st.leads.templates, myday: st.leads.myday });
+    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, parent: parentState(), enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks, inbound: st.leads.inbound, sends: st.leads.sends, templates: st.leads.templates, myday: st.leads.myday, inbox: st.leads.inbox.conversations });
     if (path === "/__test/third-duplicate") {
       // A third enquiry with the phone of the two duplicates (Neha Iyer): a pair can be merged and then the survivor is paired again.
       const x = st.leads.leads.find((l) => l.phone_bidx === "bidx-dup");
       if (x) st.leads.leads.push({ ...x, id: "00000000-0000-4000-8000-000000000008", enquiry_ref: "NA-26-000008", owner_id: null, team_id: null, duplicate_of: null, merged_at: null, programme_ids: [...x.programme_ids] });
       return json(res, 200, { ok: true });
     }
+    if (path === "/__test/inbox-seed") {
+      // Profiles and threads for a spec: the text of each message is already encrypted by the spec, bound to its conversation.
+      const seed = JSON.parse((await body(req)) || "{}") as { leads?: Partial<Lead>[]; conversations?: (Omit<FakeConversation, "messages" | "pending" | "last_inbound_at"> & { last_inbound_ago?: number; messages: { direction: "inbound" | "outbound"; body_enc: string; ago: number; status?: string; actor?: string; lead_id?: string | null; picked?: boolean }[] })[] };
+      for (const l of seed.leads ?? []) st.leads.leads.push({ ...st.leads.leads[0]!, id: l.id!, enquiry_ref: l.enquiry_ref!, first_name: l.first_name!, last_name: l.last_name ?? null, phone_masked: l.phone_masked ?? "98xxxxxx00", phone_bidx: l.phone_bidx!, owner_id: l.owner_id ?? null, team_id: null, stage: "new", sub_reason: null, duplicate_of: null, merged_at: null, not_duplicates: [], optIn: [] });
+      for (const c of seed.conversations ?? []) {
+        const msgs = c.messages.map((m) => ({ id: randomUUID(), direction: m.direction, kind: c.channel, body_enc: m.body_enc, delivery_status: m.status ?? null, failure_code: null, template_name: null, occurred_at: new Date(Date.now() + skewMs - m.ago).toISOString(), actor_id: m.actor ?? null, lead_id: m.lead_id ?? null, picked: m.picked ?? false }));
+        const last = Math.max(...msgs.filter((m) => m.direction === "inbound").map((m) => Date.parse(m.occurred_at)));
+        st.leads.inbox.conversations.push({ id: c.id, channel: c.channel, phone_bidx: c.phone_bidx, phone_masked: c.phone_masked, last_inbound_at: new Date(Number.isFinite(last) ? last : Date.now() + skewMs).toISOString(), unread_count: c.unread_count, assigned_to: c.assigned_to ?? null, selected_lead_id: c.selected_lead_id ?? null, messages: msgs, pending: [] });
+      }
+      return json(res, 200, { ok: true });
+    }
+    if (path === "/__test/inbox-arrive") return json(res, 200, { ok: arrive(st.leads, url.searchParams.get("conversation") ?? "", url.searchParams.get("body_enc") ?? "", Date.now() + skewMs) });
+    if (path === "/__test/inbox-deliver") return json(res, 200, { delivered: deliverPending(st.leads, () => url.searchParams.get("body_enc"), Date.now() + skewMs) });
     if (path === "/__test/myday-seed") { seedMyDay(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/message-line") {
       // What the worker would have written after a send or a reply: one message line on a lead's timeline, its text already encrypted by the spec.
