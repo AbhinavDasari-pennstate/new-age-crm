@@ -8,11 +8,15 @@ import { hashIdentifier, signWebhook } from "@newage/core/auth";
 import { InMemoryOtpGate } from "@newage/core/auth-fakes";
 import { defaultNotices, isAdultOn, isoToday, type NoticeBody } from "@newage/core/enquiry";
 import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTILE_OK, appEnv } from "./env";
+import { accountParentRpc, handedOverEnquiry, parentState, publicParentRpc, resetParent, serviceParentRpc, setPath, staffParentRpc, turnEighteen } from "./fake-parent";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
 const ACCOUNTS: Record<string, Account> = {
   admin: { id: "00000000-0000-4000-8000-0000000000a1", email: "admin@college.test", staff: true, roles: ["ADM"] },
   stranger: { id: "00000000-0000-4000-8000-0000000000b2", email: "stranger@college.test", staff: false, roles: [] },
+  // A counsellor and a team lead, for the identity check at 18: one records it, a different one approves.
+  counsellor: { id: "00000000-0000-4000-8000-0000000000a3", email: "ravi@college.test", staff: true, roles: ["CNS"] },
+  teamlead: { id: "00000000-0000-4000-8000-0000000000a4", email: "tara@college.test", staff: true, roles: ["TL"] },
 };
 const PEOPLE = [
   { id: ACCOUNTS.admin!.id, name: "Asha Admin", work_email: ACCOUNTS.admin!.email, status: "active", roles: [{ membership_id: "00000000-0000-4000-8000-0000000000c1", role: "ADM", team_id: null, valid_to: null }], mfa_enrolled: false, deleted_at: null },
@@ -92,9 +96,9 @@ const mask = (e: string): string => (e.indexOf("@") < 2 ? e : `${e[0]}***${e.sli
 type Factor = { id: string; userId: string; status: "unverified" | "verified" };
 type Programme = { id: string; slug: string | null; name: string; name_hi: string | null; level: string; duration_months: number | null; summary: Record<string, string>; fees: unknown[]; scholarships: unknown[]; requirements: unknown[]; eligibility_rule: Record<string, unknown>; entrance_basis: string | null; entrance_basis_hi: string | null; prospectus_file: string | null; listed: boolean };
 type Intake = { id: string; academic_year: string; opens_on: string | null; closes_on: string | null };
-type Enquiry = { userId: string; leadId: string; ref: string; firstName: string; lastName: string | null; state: string; programmeIds: string[]; dob: string; source: string; noticeId: string; bidx: string };
-type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string };
-type State = {
+export type Enquiry = { userId: string; leadId: string; ref: string; firstName: string; lastName: string | null; state: string; programmeIds: string[]; dob: string; source: string; noticeId: string; bidx: string };
+export type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string };
+export type State = {
   programmes: Programme[];
   intakes: Intake[];
   notices: { id: string; version: number; language: "en" | "hi"; body: NoticeBody }[];
@@ -174,9 +178,19 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
     return json(res, 200, adultEnquiry(args));
   }
   if (name === "log_access_denied") return json(res, 200, null);
+  const pub = publicParentRpc(st, name, args);
+  if (pub) return json(res, pub.status, pub.body);
+  if (name.startsWith("svc_parent_") || name.startsWith("svc_turning18_")) {
+    if (bearer !== SERVICE_KEY) return fail(res, 401, "42501", "permission denied");
+    const out = serviceParentRpc(st, name, args);
+    if (out) return json(res, out.status, out.body);
+  }
   if (bearer === ANON_KEY || !bearer) return fail(res, 401, "42501", "permission denied");
   const c = claimsOf(auth);
-  if (name === "my_enquiry") return json(res, 200, myEnquiry(c.sub));
+  const who = { sub: c.sub, roles: Object.values(ACCOUNTS).find((a) => a.id === c.sub)?.roles ?? [], aal: c.aal, isStaff: Object.values(ACCOUNTS).some((a) => a.id === c.sub && a.staff) };
+  const mine = accountParentRpc(st, name, args, who);
+  if (mine) return json(res, mine.status, mine.body);
+  if (name === "my_enquiry") return json(res, 200, handedOverEnquiry(st, c.sub) ?? myEnquiry(c.sub));
   if (name === "withdraw_consent") {
     const e = st.enquiries.find((x) => x.userId === c.sub && x.leadId === args.p_lead_id);
     if (!e) return json(res, 200, { status: "denied" });
@@ -202,6 +216,8 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   if (name === "list_programmes") return json(res, 200, st.programmes);
   if (name === "list_intakes") return json(res, 200, st.intakes);
   if (!aal2) return fail(res, 403, "42501", "second factor required");
+  const theirs = staffParentRpc(st, name, args, who);
+  if (theirs) return json(res, theirs.status, theirs.body);
   if (name === "save_programme" || name === "save_intake") {
     const p = args.p as Record<string, unknown>;
     st.saves.push({ name, p });
@@ -236,13 +252,28 @@ const server = createServer(async (req, res) => {
   try {
     if (path === "/__health") return json(res, 200, { ok: true });
     if (path === "/__test/advance") { skewMs += Number(url.searchParams.get("ms") ?? 0); return json(res, 200, { ok: true }); }
-    if (path === "/__test/reset") { st = fresh(); return json(res, 200, { ok: true }); }
+    if (path === "/__test/reset") { st = fresh(); resetParent(); digilocker = { name: "Meera Rao", dob: "1980-01-01" }; return json(res, 200, { ok: true }); }
+    // The college records its lawyer sign-off (and, optionally, a DigiLocker approval), as Setup does; with no sign-off the parent path is closed.
+    if (path === "/__test/parent-path") { setPath(url.searchParams.get("signoff") || null, url.searchParams.get("digilocker") || null); return json(res, 200, { ok: true }); }
+    // What the daily turning-18 job does for one child, so a spec need not wait eighteen years.
+    if (path === "/__test/turn-18") return json(res, 200, { ok: turnEighteen(url.searchParams.get("lead") ?? "") });
     if (path === "/__test/new-notice") {
       // The college publishes the next version of the notice (the same words, a new id), as the database does.
       for (const n of [...st.notices]) st.notices.push({ ...n, id: n.id.replace(/.$/, "9"), version: n.version + 1 });
       return json(res, 200, { ok: true });
     }
-    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes });
+    // The person DigiLocker will vouch for (name and date of birth), and the stand-in for DigiLocker itself, in the contract of
+    // core/parent/digilocker.ts. NOT the real service: it proves only that the pages and routes keep their side of that contract.
+    if (path === "/__test/digilocker") { digilocker = { name: url.searchParams.get("name") ?? digilocker.name, dob: url.searchParams.get("dob") ?? digilocker.dob }; return json(res, 200, { ok: true }); }
+    if (path === "/digilocker/authorize") {
+      res.writeHead(302, { Location: `${url.searchParams.get("redirect_uri")}?code=dl-ok&state=${encodeURIComponent(url.searchParams.get("state") ?? "")}` });
+      return void res.end();
+    }
+    if (path === "/digilocker/exchange") {
+      const b = JSON.parse((await body(req)) || "{}") as { code?: string };
+      return b.code === "dl-ok" ? json(res, 200, { token_ref: "dl-ref-1", name: digilocker.name, dob: digilocker.dob }) : fail(res, 403, "403", "declined");
+    }
+    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, parent: parentState(), enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes });
     if (path === "/__test/seed-factor") {
       // A staff member who already set up an authenticator, so the next sign-in asks for the code only.
       st.factors.push({ id: "00000000-0000-4000-8000-0000000000f1", userId: ACCOUNTS.admin!.id, status: "verified" });
@@ -335,7 +366,7 @@ const server = createServer(async (req, res) => {
       return json(res, 200, tokens({ id: `00000000-0000-4000-8000-${hashIdentifier("x", id).slice(0, 12)}`, email: id }, "aal1", rec.channel));
     }
 
-    const m = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(path);
+    const m = /^\/rest\/v1\/rpc\/([a-z0-9_]+)$/.exec(path);
     if (m) return await rpc(m[1] ?? "", JSON.parse((await body(req)) || "{}") as Record<string, unknown>, auth, res);
     fail(res, 404, "404", `no route ${path}`);
   } catch (e) {
@@ -343,5 +374,6 @@ const server = createServer(async (req, res) => {
   }
 });
 let provider = "google";
+let digilocker = { name: "Meera Rao", dob: "1980-01-01" };
 
 server.listen(FAKE_PORT, "127.0.0.1", () => console.log(`fake backend on ${FAKE_PORT}`));

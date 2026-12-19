@@ -13,7 +13,12 @@ export const advanceClock = async (ms: number): Promise<void> => {
 export const publishNewNotice = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/new-notice`);
 };
+export type ParentChild = {
+  leadId: string; ownerId: string; ref: string; firstName: string; lastName: string; dob: string; relation: string; programmeIds: string[]; purposes: string[];
+  case: { status: string; claimant: string | null; recorded: { method: string; documentType: string; by: string } | null } | null; handedTo: string | null; formerParent: string | null; superseded: boolean;
+};
 export type BackendState = {
+  parent: { path: { signoff: string | null; digilocker: string | null }; parents: { id: string; verified: boolean; method: string | null }[]; links: { ref: string; hint: string | null }[]; children: ParentChild[]; told: { to: string; leadId: string; kind: string }[]; audit: { action: string; actor: string; leadId: string | null }[] };
   outbox: { to: string; code: string }[]; sms: { to: string; senderId: string; templateId: string; text: string }[]; logouts: string[]; invites: unknown[]; factors: unknown[];
   enquiries: { userId: string; leadId: string; ref: string; firstName: string; dob: string; source: string; noticeId: string; bidx: string; programmeIds: string[] }[];
   consents: { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string }[];
@@ -21,6 +26,18 @@ export type BackendState = {
 };
 export const backendState = async (): Promise<BackendState> =>
   (await fetch(`${FAKE}/__test/state`)).json() as never;
+// The college records its lawyer sign-off, as Setup does. With none recorded the parent path is closed.
+export const openParentPath = async (signoff = "e2e-signoff-ref", digilocker = ""): Promise<void> => {
+  await fetch(`${FAKE}/__test/parent-path?signoff=${encodeURIComponent(signoff)}&digilocker=${encodeURIComponent(digilocker)}`);
+};
+// What the daily turning-18 job does for one child.
+export const turnEighteen = async (leadId: string): Promise<void> => {
+  await fetch(`${FAKE}/__test/turn-18?lead=${leadId}`);
+};
+// The person the DigiLocker stand-in will vouch for.
+export const digilockerPerson = async (name: string, dob: string): Promise<void> => {
+  await fetch(`${FAKE}/__test/digilocker?name=${encodeURIComponent(name)}&dob=${dob}`);
+};
 export const seedAuthenticator = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/seed-factor`);
 };
