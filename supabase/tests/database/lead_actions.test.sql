@@ -2,7 +2,7 @@
 -- sub-reason, assign, edit. Each is an api function; each runs under the caller's policies, and each leaves a line on the timeline
 -- and a row in audit_log. A refusal is returned with a code and written to audit_log; a minor writes nothing at all.
 begin;
-select plan(112);
+select plan(123);
 
 -- Call a statement that returns one value as an authenticated user. Nothing is undone: a later check may read what an earlier one wrote.
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
@@ -227,6 +227,25 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (
 select is((select count(*) from app.tasks where lead_id = '77777777-7777-4777-8777-000000000001' and status = 'open'), 0::bigint, 'leaves no open follow-up');
 select is((select string_agg(status || ':' || n, ',' order by status) from (select status, count(*) n from app.tasks where lead_id = '77777777-7777-4777-8777-000000000001' group by status) x), 'cancelled:1,done:1', 'it is cancelled, not done, so the one finished earlier is the only one counted as done');
 select is((select count(*) from app.audit_log where table_name = 'tasks' and action = 'update' and row_id = (select id::text from app.tasks where lead_id = '77777777-7777-4777-8777-000000000001' and status = 'cancelled')), 1::bigint, 'and the cancellation is in the audit log');
+
+-- ---- the same, with the narrowest role, and with merged duplicates (review round 4) ------------------------------------------------
+-- A tele-caller's grant is a queue (stage new): once the lead is in a closed stage it no longer matches, so the cancel must run while the
+-- lead is still in the caller's scope. A task on a lead merged into this one belongs to the survivor's history and is cancelled with it.
+insert into app.leads (id, tenant_id, enquiry_ref, first_name, last_name, phone_masked, owner_id, team_id, stage, interested_programme_ids, dob_declared, created_at) values
+  ('77777777-7777-4777-8777-000000000031', '11111111-1111-4111-8111-000000000001', 'NA-27-LA0031', 'Queue', 'One', '95xxxxxx31', null, '22222222-2222-4222-8222-000000000001', 'new', array['33333333-3333-4333-8333-000000000001']::uuid[], '2000-01-01', now() - interval '2 days'),
+  ('77777777-7777-4777-8777-000000000032', '11111111-1111-4111-8111-000000000001', 'NA-27-LA0032', 'Keep', 'Two', '95xxxxxx32', null, '22222222-2222-4222-8222-000000000001', 'new', array['33333333-3333-4333-8333-000000000001']::uuid[], '2000-01-02', now() - interval '2 days'),
+  ('77777777-7777-4777-8777-000000000033', '11111111-1111-4111-8111-000000000001', 'NA-27-LA0033', 'Dup', 'Three', '95xxxxxx33', null, '22222222-2222-4222-8222-000000000001', 'new', array['33333333-3333-4333-8333-000000000001']::uuid[], '2000-01-03', now() - interval '2 days');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000007', 'aal2', $$select (api.schedule_follow_up('77777777-7777-4777-8777-000000000031', now() + interval '1 day', null))->>'scheduled'$$), 'true', 'a tele-caller schedules a follow-up on a lead in their queue');
+select is((select count(*) from app.tasks where lead_id = '77777777-7777-4777-8777-000000000031' and status = 'open'), 1::bigint, 'it is open');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000007', 'aal2', $$select (api.change_stage(array['77777777-7777-4777-8777-000000000031']::uuid[], 'lost', 'fees'))->>'changed'$$), '1', 'and closes the lead, which takes it out of their queue');
+select is((select count(*) from app.tasks where lead_id = '77777777-7777-4777-8777-000000000031' and status = 'open'), 0::bigint, 'the follow-up is not left open');
+select is((select string_agg(status || ':' || n, ',' order by status) from (select status, count(*) n from app.tasks where lead_id = '77777777-7777-4777-8777-000000000031' group by status) x), 'cancelled:1', 'it is cancelled');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select count(*) from api.list_follow_ups('open') where lead_id = '77777777-7777-4777-8777-000000000031'$$), '0', 'and the team leader no longer sees it');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000007', 'aal2', $$select (api.schedule_follow_up('77777777-7777-4777-8777-000000000033', now() + interval '1 day', null))->>'scheduled'$$), 'true', 'a tele-caller schedules a follow-up on a lead that is later merged into another');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000032', '77777777-7777-4777-8777-000000000033', '{}'::jsonb))->>'merged'$$), 'true', 'the director merges the pair');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000007', 'aal2', $$select (api.change_stage(array['77777777-7777-4777-8777-000000000032']::uuid[], 'lost', 'fees'))->>'changed'$$), '1', 'the tele-caller closes the survivor');
+select is((select count(*) from app.tasks where lead_id in ('77777777-7777-4777-8777-000000000032', '77777777-7777-4777-8777-000000000033') and status = 'open'), 0::bigint, 'no follow-up is left open on it or on the lead merged into it');
+select is((select string_agg(status || ':' || n, ',' order by status) from (select status, count(*) n from app.tasks where lead_id = '77777777-7777-4777-8777-000000000033' group by status) x), 'cancelled:1', 'the one on the merged lead is cancelled');
 
 select * from finish();
 rollback;

@@ -570,13 +570,17 @@ begin
     continue when not app.can('lead.edit', app.lead_row_scope(l.id, l.owner_id, l.team_id, l.stage, l.interested_programme_ids));
     insert into app.interactions (tenant_id, lead_id, kind, detail, actor_id, created_by)
     values (app.tenant_id(), l.id, 'stage_change', jsonb_build_object('from', l.stage, 'to', s.code, 'sub_reason', v_sub), app.uid(), app.uid());
+    -- A lead that leaves the pipeline takes its open follow-ups with it, and those of the leads merged into it (a merged lead's tasks
+    -- belong to the survivor's history). Left open they would turn overdue for ever, and the only way out would be Mark done, which
+    -- counts as on time. They are cancelled, so the on-time figure is not touched. This runs before the stage moves, while the lead is
+    -- still in the caller's scope: a tele-caller's grant is a queue of stages, and a closed stage is not in it, so after the move the
+    -- policy on tasks would no longer let them update. If the move is refused below, the exception rolls the cancel back with it.
+    if s.kind = 'closed' then
+      update app.tasks set status = 'cancelled', updated_at = now()
+      where (lead_id = l.id or lead_id = any (app.merged_ids(l.id))) and status = 'open';
+    end if;
     if app.set_lead_stage(l.id, s.code, v_sub) then
       v_changed := v_changed + 1;
-      -- A lead that leaves the pipeline takes its open follow-up with it. Left open it would turn overdue for ever, and the only way out
-      -- would be Mark done, which counts as on time. The task is cancelled, so the on-time figure is not touched.
-      if s.kind = 'closed' then
-        update app.tasks set status = 'cancelled', updated_at = now() where lead_id = l.id and status = 'open';
-      end if;
     else
       raise exception 'stage change refused after its timeline line was written' using errcode = '42501';
     end if;
