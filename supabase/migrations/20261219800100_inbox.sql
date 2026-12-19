@@ -17,6 +17,9 @@
 -- profile's own scope (all, team, own, queue); a number no profile holds (an unknown sender) is, while its text is on hold, in the scope of
 -- the people who can both send and turn an enquiry into a lead. A thread with no live profile and no hold (its profiles are all deleted or
 -- restricted) and a purged thread are in nobody's.
+-- A restricted profile (R1-M12 approved erasure, or the freeze of a profile under 18) is not there: it is not live (erasure_state is not 'none'), so it
+-- holds no thread, cannot be picked, is not sent to (a reply that waits for it is cancelled), and its words are not shown in a thread that a
+-- sibling's number keeps alive. inbox_restricted.test.sql runs every function of this file against one.
 
 -- ---- what a line remembers about the pick ----------------------------------------------------------------------------------------------
 
@@ -111,7 +114,8 @@ as $$
   )
 $$;
 
--- May the caller send on this profile (live, and in the caller's scope)?
+-- May the caller send on this profile (live, not restricted or frozen, and in the caller's scope)? A restricted profile is not there (R1-M12): a
+-- pick never lands on it and its lines are never moved.
 create function app.can_send_on(p_lead_id uuid)
 returns boolean
 language sql
@@ -122,6 +126,7 @@ as $$
   select exists (
     select 1 from app.leads l
     where l.id = p_lead_id and l.tenant_id = app.tenant_id() and l.deleted_at is null and l.duplicate_of is null
+      and l.erasure_state = 'none' and l.restricted_at is null and l.frozen_at is null
       and app.can('comm.send', app.lead_row_scope(l.id, l.owner_id, l.team_id, l.stage, l.interested_programme_ids))
   )
 $$;
@@ -308,7 +313,12 @@ begin
   with keyed as materialized (
     select x as conv, li.occurred_at as last_at, li.direction as last_direction, li.body_enc as last_body, coalesce(li.occurred_at, x.last_inbound_at) as sort_at
     from app.conversations x
-    left join lateral (select i.occurred_at, i.direction, i.body_enc from app.interactions i where i.conversation_id = x.id order by i.occurred_at desc, i.id limit 1) li on true
+    -- The last line's words are not shown when it is filed on a restricted profile (a thread kept for a sibling who holds the same number).
+    left join lateral (
+      select i.occurred_at, i.direction,
+             case when i.lead_id is not null and exists (select 1 from app.leads r where r.id = i.lead_id and r.erasure_state <> 'none') then null else i.body_enc end as body_enc
+      from app.interactions i where i.conversation_id = x.id order by i.occurred_at desc, i.id limit 1
+    ) li on true
     where x.tenant_id = app.tenant_id() and x.text_purged_at is null
       and (p_filter is distinct from 'unread' or x.unread_count > 0)
       and (p_filter is distinct from 'mine' or x.assigned_to = app.uid())
@@ -410,7 +420,10 @@ begin
     from app.leads l where l.id = any (v_mine);
   select coalesce(jsonb_agg(m order by (m ->> 'occurred_at'), m ->> 'id'), '[]'::jsonb) into v_messages from (
     select jsonb_build_object(
-      'id', i.id, 'direction', i.direction, 'kind', i.kind, 'body_enc', case when i.body_enc is null then null else '\x' || encode(i.body_enc, 'hex') end,
+      'id', i.id, 'direction', i.direction, 'kind', i.kind,
+      -- The words of a line filed on a restricted profile stay out of a thread that a sibling's number keeps alive.
+      'body_enc', case when i.body_enc is null or (i.lead_id is not null and exists (select 1 from app.leads r where r.id = i.lead_id and r.erasure_state <> 'none')) then null
+                       else '\x' || encode(i.body_enc, 'hex') end,
       'delivery_status', i.delivery_status, 'failure_code', i.failure_code, 'template_name', (select t.name from app.templates t where t.id = i.template_id),
       'occurred_at', i.occurred_at, 'actor_name', case when i.actor_kind = 'staff' then app.staff_display_name(i.actor_id) end,
       'lead_id', case when i.lead_id = any (v_mine) then i.lead_id end,
@@ -1024,7 +1037,7 @@ $$;
 
 -- R1-M10's decision for a queued send, with one addition: a reply to a conversation that carries a template and a profile is a message to that
 -- person, so it needs the consent too, and a withdrawal (or a profile held or erased since) cancels it, in the cycle and again just before it leaves.
--- The automatic reply to an unknown sender (no profile) and free text inside the window have no consent to ask for and are decided as before.
+-- Free text on a profile has no consent to ask for but needs the profile to be live still. The automatic reply to an unknown sender (no profile) is decided as before.
 create or replace function app.queued_send_block_reason(s app.message_sends, p_now timestamptz)
 returns text
 language plpgsql
@@ -1038,8 +1051,20 @@ declare
 begin
   if s.conversation_id is not null then
     v_code := app.reply_block_reason(s.conversation_id, s.template_id, p_now);
-    if v_code is not null or s.template_id is null or s.lead_id is null then
+    if v_code is not null or s.lead_id is null then
       return v_code;
+    end if;
+    if s.template_id is null then
+      -- Free text has no consent to ask for, but the profile it is about must still be there: one restricted, frozen, deleted or merged since
+      -- the reply was queued is not written to (R1-M12: a restricted profile is not there).
+      if not exists (
+        select 1 from app.leads l
+        where l.id = s.lead_id and l.tenant_id = s.tenant_id and l.deleted_at is null and l.duplicate_of is null and l.erasure_state = 'none'
+          and l.restricted_at is null and l.frozen_at is null
+      ) then
+        return 'lead_unavailable';
+      end if;
+      return null;
     end if;
   end if;
   v_code := app.send_block_reason(s.lead_id, s.template_id, p_now);

@@ -267,6 +267,11 @@ insert into classified (fn, how) values
   -- reference (claim a staff-made profile, start the claim at 18, add a child again) in erasure_handover.test.sql.
   ('queue_message', 'elsewhere'), ('lead_sends', 'elsewhere'), ('svc_claim_sends', 'elsewhere'), ('svc_cancel_blocked_sends', 'elsewhere'), ('svc_turning18_scan', 'elsewhere'),
   ('svc_bind_lead', 'elsewhere'), ('svc_turning18_claim_start', 'elsewhere'), ('svc_parent_create_child', 'elsewhere'),
+  -- The Inbox (R1-M11): a thread is in scope only through a live profile that holds its number, so a thread whose profiles are all restricted, frozen or
+  -- erased is in nobody's list. inbox_restricted.test.sql runs every one of these (and queue_reply above) before and after, for the counsellor and the director.
+  ('list_conversations', 'elsewhere'), ('conversation_thread', 'elsewhere'), ('inbox_summary', 'elsewhere'), ('inbox_unread_count', 'elsewhere'),
+  ('conversation_assignees', 'elsewhere'), ('pick_conversation_profile', 'elsewhere'), ('assign_conversation', 'elsewhere'),
+  ('mark_conversation_read', 'elsewhere'), ('queue_reply_template', 'elsewhere'),
   -- Read leads only through app.leads under its policies (the same base as my_day above), which hide a restricted profile; they return counts or other people's rows.
   ('my_day_summary', 'policy'), ('team_strip', 'policy'), ('nba_dismissal_counts', 'policy'),
   -- Match contact indexes, which an approval clears (as the enquiry path does).

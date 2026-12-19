@@ -201,9 +201,9 @@ select is(pg_temp.inbound(6, 1, 'whatsapp', 'ph-sh', now() - interval '80 minute
 select is(pg_temp.lines(1), '2*,2*,2*,1', 'one live profile holds the number: it is attached by that rule, not as a pick');
 update app.leads set deleted_at = null where id = '77777777-7777-4777-8777-000000000002';
 update app.conversations set selected_lead_id = '77777777-7777-4777-8777-000000000002' where id = 'cccccccc-cccc-4ccc-8ccc-000000000001';
-update app.leads set erasure_state = 'restricted' where id = '77777777-7777-4777-8777-000000000002';
+update app.leads set erasure_state = 'restricted', restricted_at = now() where id = '77777777-7777-4777-8777-000000000002';
 select is(pg_temp.conv('44444444-4444-4444-8444-000000000005', 1, '{conversation,effective_lead_id}'), '77777777-7777-4777-8777-000000000001', 'a pick whose profile is held for erasure is not used');
-update app.leads set erasure_state = 'none' where id = '77777777-7777-4777-8777-000000000002';
+update app.leads set erasure_state = 'none', restricted_at = null where id = '77777777-7777-4777-8777-000000000002';
 update app.conversations set selected_lead_id = '77777777-7777-4777-8777-000000000001' where id = 'cccccccc-cccc-4ccc-8ccc-000000000001';
 
 -- ---- D. a reply ----------------------------------------------------------------------------------------------------------------------
