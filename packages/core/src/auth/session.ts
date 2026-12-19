@@ -69,7 +69,7 @@ export function openSession(cookie: string, secret: string, nowSeconds: number):
 // Activity moves the idle clock only. The absolute clock never slides.
 export const touchSession = (s: SessionData, nowSeconds: number): SessionData => ({ ...s, lastActive: nowSeconds });
 
-export type TokenClaims = { aal?: string; exp?: number; sub?: string; email?: string; amr?: { method?: string }[] };
+export type TokenClaims = { aal?: string; exp?: number; sub?: string; email?: string; phone?: string; amr?: { method?: string }[] };
 
 // Reads a token's claims WITHOUT checking its signature. Only for choosing what to show: every decision about
 // data is made by the database from the token it verifies itself.

@@ -14,7 +14,9 @@
     "./nav": "./src/rbac/nav.generated.ts",
     "./enquiry": "./src/enquiry/index.ts",
     "./enquiry-client": "./src/enquiry/client.ts",
-    "./enquiry-fakes": "./src/enquiry/fakes.ts"
+    "./enquiry-fakes": "./src/enquiry/fakes.ts",
+    "./parent": "./src/parent/index.ts",
+    "./parent-fakes": "./src/parent/fakes.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
