@@ -513,7 +513,7 @@ tables:
     insert: perm_wide:setup.manage + mfa
     update: perm_wide:setup.manage + mfa
     delete: perm_wide:setup.manage + mfa
-  # R1-M9. An import run: one upload, who ran it, the counts and the error rows (row numbers and reason codes, never contents).
+  # R1-M9 (blueprint 7.10, Imports). An import run: one upload, who ran it, the counts and the error rows (row numbers and reason codes, never contents).
   # The file itself is never stored here. Whoever holds lead.import (the director and the administrator) reads and works the runs.
   import_runs:
     class: P2
@@ -521,7 +521,7 @@ tables:
     insert: perm_wide:lead.import + mfa
     update: perm_wide:lead.import + mfa
     delete: none
-  # The Next best action rules, versioned. Every staff member reads them (My Day applies them); setup.manage publishes a new
+  # The Next best action rules, versioned (blueprint 7.1, My Day). Every staff member reads them (My Day applies them); setup.manage publishes a new
   # version. A version is never changed or deleted.
   nba_rule_sets:
     class: P1
@@ -529,14 +529,14 @@ tables:
     insert: perm_wide:setup.manage + mfa
     update: none
     delete: none
-  # A counsellor turning a suggestion down, with a reason from a fixed list. The signed-in person's own; Setup sees counts only.
+  # A counsellor turning a suggestion down (blueprint 7.1), with a reason from a fixed list. The signed-in person's own; Setup sees counts only.
   nba_dismissals:
     class: P2
     select: self:staff_id + staff + mfa
     insert: self:staff_id + staff + mfa
     update: none
     delete: none
-  # A staff device that asked for reminders. The signed-in person's own.
+  # A staff device that asked for reminders (blueprint section 5, Web Push). The signed-in person's own.
   push_subscriptions:
     class: P2
     select: self:staff_id + staff + mfa

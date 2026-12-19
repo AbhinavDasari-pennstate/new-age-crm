@@ -10,7 +10,8 @@ import { ID } from "@newage/core/rbac";
 // R1-M9 acceptance: a sheet of 10 adult rows, 5 minors and 5 rows with no date of birth writes exactly 10 leads; the uploaded file is
 // gone from the store when it ends; the error file holds row numbers and reasons only. It runs the import library as the web app does
 // (upload, mapping, dry run, import), against the real api.* functions through PostgREST, as the director with a second factor.
-// Needs the local stack and the probe fixture, like the PostgREST probe (see the postgrest-probe job in .github/workflows/ci.yml).
+// Needs the local stack and the probe fixture, like the PostgREST probe (see the postgrest-probe job in .github/workflows/ci.yml). It adds ten
+// leads the probe would see, so it runs after `pnpm test:int` with the load test (vitest.int-load.config.ts).
 const need = (name: string): string => {
   const v = process.env[name];
   if (!v) throw new Error(`${name} is not set. Run \`supabase start\` and export its status (see the postgrest-probe job in .github/workflows/ci.yml).`);
