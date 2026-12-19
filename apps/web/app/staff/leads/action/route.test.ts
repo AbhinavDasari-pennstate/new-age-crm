@@ -235,6 +235,23 @@ describe("send a message", () => {
   const TPL = "77777777-7777-4777-8777-777777777777";
   const templates = { json: [{ id: TPL, variable_count: 2 }] };
   const sendFields = { intent: "send", lead: LEAD, template: TPL, v1: "Asha", v2: "Friday" };
+  // Sending is switched on in these (the local provider, in test): the next test is the one where it is not.
+  beforeEach(() => {
+    vi.stubEnv("MESSAGING_PROVIDER", "local");
+    vi.stubEnv("APP_ENV", "test");
+  });
+
+  it("refuses at once, asking nothing of the database, when sending is not switched on", async () => {
+    for (const env of [{ MESSAGING_PROVIDER: "" }, { MESSAGING_PROVIDER: "none" }, { MESSAGING_PROVIDER: "local", APP_ENV: "production" }, { MESSAGING_PROVIDER: "twilio" }]) {
+      for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+      const f = fakeFetch({ list_templates: templates, queue_message: { json: { queued: true } } });
+      vi.stubGlobal("fetch", f.fetch);
+      expect(location(await POST(post(sendFields)))).toBe(`https://app.test/staff/leads/${LEAD}?error=sending_off`);
+      expect(f.calls).toEqual([]);
+      vi.stubEnv("MESSAGING_PROVIDER", "local");
+      vi.stubEnv("APP_ENV", "test");
+    }
+  });
 
   it("sends the values as ciphertext bound to the lead, with the count, and says it is queued", async () => {
     const f = fakeFetch({ list_templates: templates, queue_message: { json: { queued: true, id: OTHER } } });

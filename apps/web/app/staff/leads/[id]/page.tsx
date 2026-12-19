@@ -1,6 +1,6 @@
 import { fromPgBytea } from "@newage/core/crypto";
 import { openNote } from "@newage/core/leads";
-import { fieldNames } from "@newage/core/messaging";
+import { fieldNames, messagingOn, previewBody } from "@newage/core/messaging";
 import type { ReactNode } from "react";
 import { Notice } from "../../../../components/leads/notice";
 import { Pick, TextArea, TextBox } from "../../../../components/leads/field";
@@ -51,7 +51,15 @@ const MESSAGE_TITLE: Record<string, [CopyKey, CopyKey]> = { sms: ["tlSmsOut", "t
 const WHY: Record<string, CopyKey> = {
   no_opt_in: "whyNoOptIn", no_opt_in_for_number: "whyNoOptInNumber", withdrawn: "whyWithdrawn", minor_marketing: "whyMinor", marketing_blocked: "whyMarketing", template_unregistered: "whyUnregistered",
   contact_changed: "whyContact", no_contact: "whyContact", template_unavailable: "whyGone", lead_unavailable: "whyGone", dnd: "whyDnd",
+  dnd_not_configured: "whyDndMissing", dnd_unavailable: "whyDndMissing", no_provider: "whyNoProvider", dlt_rejected: "whyRejected", lease_expired: "whyMaybeGone",
 };
+const MESSAGE_FAIL: Record<string, CopyKey> = { sms: "tlSmsFail", whatsapp: "tlWaFail", email: "tlMailFail" };
+
+// A message that did not reach the person says so first, then why, then what to do: the person reading the page is deciding whether to call.
+function notDelivered(channel: string, template: string | null, code: string | null, lang: Lang): string {
+  const t = (k: CopyKey) => text(lang, k);
+  return `${t(MESSAGE_FAIL[channel] ?? "tlSmsFail")}${template ? `, ${template}` : ""}: ${t(WHY[code ?? ""] ?? "whyOther")}. ${t("callInstead")}`;
+}
 const SEND_STATE: Record<string, CopyKey> = { queued: "stQueued", sending: "stSending", failed: "stFailed", cancelled: "stCancelled" };
 const CHANNEL_WORD: Record<string, CopyKey> = { sms: "kSms", whatsapp: "kWhatsapp", email: "kEmail" };
 const DELIVERY: Record<string, CopyKey> = { queued: "stQueued", sent: "stSent", delivered: "stDelivered", read: "stRead", failed: "stFailed" };
@@ -64,6 +72,7 @@ function lineTitle(l: TimelineLine, lang: Lang, stages: Stage[], assignees: Map<
   const d = l.detail ?? {};
   const str = (k: string): string | null => (typeof d[k] === "string" ? (d[k] as string) : null);
   if (isMessage(l)) {
+    if (l.direction !== "inbound" && l.delivery_status === "failed") return notDelivered(l.kind, l.template_name, l.failure_code, lang);
     const [out, inn] = MESSAGE_TITLE[l.kind] as [CopyKey, CopyKey];
     const parts = [t(l.direction === "inbound" ? inn : out)];
     if (l.template_name) parts.push(l.template_name);
@@ -244,7 +253,11 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
   // Only templates a provider would accept, and not the two the system sends by itself. Each opens its own small form: the number of
   // values differs by template, and a plain form needs no script.
   const ready = templates.filter((t) => t.active && t.registered && t.system_use === null);
-  const sendForm = (
+  // Nothing goes out until a provider is configured: the panel says so and offers nothing, rather than a queue that never empties.
+  const sendingOn = messagingOn(process.env as Record<string, string | undefined>);
+  const sendForm = !sendingOn ? (
+    <p className="text-lead">{c("sendOff")}</p>
+  ) : (
     <div className="grid gap-3">
       <p className="text-note text-mut">{c("sendHint")}</p>
       {ready.length === 0 ? <p className="text-mut">{c("sendNone")}</p> : null}
@@ -258,7 +271,8 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
             <input type="hidden" name="intent" value="send" />
             <input type="hidden" name="lead" value={lead.id} />
             <input type="hidden" name="template" value={t.id} />
-            <p className="whitespace-pre-wrap text-mut" lang={t.language}>{t.body}</p>
+            <p className="whitespace-pre-wrap text-mut" lang={t.language}>{previewBody(t, lead.enquiry_ref)}</p>
+            {t.variable_count > 0 ? <p className="text-note text-mut">{c("sendPreview")}</p> : null}
             {Array.from({ length: t.variable_count }, (_, i) => (
               <TextBox key={i} label={fill(c("sendValue"), { n: i + 1 })} name={`v${i + 1}`} required maxLength={200} autoComplete="off" />
             ))}
@@ -434,11 +448,20 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
               <ul>
                 {pending.map((s) => (
                   <li key={s.id} className="mt-2">
-                    <p className="font-semibold">{s.template_name ?? c(CHANNEL_WORD[s.channel] ?? "kNote")}</p>
-                    <p className="text-note text-mut">
-                      {c(SEND_STATE[s.status] as CopyKey)}
-                      {s.cancel_code ? `, ${c(WHY[s.cancel_code] ?? "whyOther")}` : ""}, {fmtDM(s.created_at, lang)} {fmtTime(s.created_at, lang)}
-                    </p>
+                    {s.status === "failed" ? (
+                      <>
+                        <p className="font-semibold">{notDelivered(s.channel, s.template_name, s.cancel_code, lang)}</p>
+                        <p className="text-note text-mut">{fmtDM(s.created_at, lang)} {fmtTime(s.created_at, lang)}</p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-semibold">{s.template_name ?? c(CHANNEL_WORD[s.channel] ?? "kNote")}</p>
+                        <p className="text-note text-mut">
+                          {c(SEND_STATE[s.status] as CopyKey)}
+                          {s.cancel_code ? `, ${c(WHY[s.cancel_code] ?? "whyOther")}` : ""}, {fmtDM(s.created_at, lang)} {fmtTime(s.created_at, lang)}
+                        </p>
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
