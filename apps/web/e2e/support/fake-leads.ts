@@ -13,6 +13,8 @@ export type Lead = {
   created_at: string; last_activity_at: string | null; duplicate_of: string | null; merged_at: string | null; phone_bidx: string; not_duplicates: string[]; phone_enc: string | null;
   // Channels (and marketing_<channel>) this person agreed to be contacted on; the real check reads the consent ledger per number.
   optIn: string[];
+  // Held under 18 or approved for erasure: no thread of its number is anyone's.
+  restricted?: boolean;
 };
 type Line = { id: string; lead_id: string; kind: string; direction: string | null; outcome: string | null; duration_seconds: number | null; body_enc: string | null; detail: Record<string, unknown> | null; actor_id: string | null; actor_kind: string; occurred_at: string; delivery_status?: string | null; failure_code?: string | null; template_name?: string | null };
 export type Task = { id: string; lead_id: string; due_at: string; status: "open" | "done" | "cancelled"; assignee_id: string | null; note_enc: string | null; completed_at: string | null };

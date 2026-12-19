@@ -21,7 +21,7 @@ const open = async (page: Page, lang = "en"): Promise<void> => {
 async function pickAnaya(page: Page): Promise<void> {
   await open(page);
   await page.getByRole("radio", { name: /Anaya Verma/ }).check();
-  await page.getByRole("button", { name: "Use for new messages" }).click();
+  await page.getByRole("button", { name: "File on this profile" }).click();
   await expect(page.getByRole("status")).toHaveText("Profile picked.");
 }
 
@@ -63,8 +63,8 @@ test("free text goes inside the window and the box counts down; after 24 hours i
   const tpl = page.locator('details[data-template="application_update"]');
   await tpl.locator("summary").click();
   await expect(tpl.getByText("Hi [1], your application is [2]. Ref NA-26-000202")).toBeVisible();
-  await tpl.getByLabel("Value 1").fill("Anaya");
-  await tpl.getByLabel("Value 2").fill("under review");
+  await tpl.getByLabel("Text for [1]").fill("Anaya");
+  await tpl.getByLabel("Text for [2]").fill("under review");
   await expectAccessible(page);
   await shot(page, info.project.name, "window-closed-template-en");
   await tpl.getByRole("button", { name: "Send template" }).click();
@@ -105,7 +105,7 @@ test("the Hindi page says the same, and a Hindi template goes after the window",
   await signInAndEnrol(page, "ravi@college.test");
   await open(page, "hi");
   await page.getByRole("radio", { name: /Aarav Verma/ }).check();
-  await page.getByRole("button", { name: "नए संदेशों के लिए यही" }).click();
+  await page.getByRole("button", { name: "इसी प्रोफ़ाइल पर दर्ज करें" }).click();
   await expect(page.getByLabel("आपका संदेश")).toBeDisabled();
   await expect(page.getByText("24 घंटे की विंडो बंद हो गई है, इसलिए फ़्री टेक्स्ट नहीं जा सकता। टेम्पलेट भेजें।")).toBeVisible();
   await expectAccessible(page);

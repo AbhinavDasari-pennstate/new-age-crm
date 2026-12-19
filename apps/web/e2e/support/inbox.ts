@@ -8,6 +8,10 @@ export const ANAYA = "00000000-0000-4000-8000-000000000a02"; // the same parent'
 export const PARENT_CONV = "00000000-0000-4000-8000-000000000b01";
 export const OTHER_CONV = "00000000-0000-4000-8000-000000000b02";
 export const STRANGER_CONV = "00000000-0000-4000-8000-000000000b03";
+export const SMS_CONV = "00000000-0000-4000-8000-000000000b04";
+export const RESTRICTED_CONV = "00000000-0000-4000-8000-000000000b05";
+export const COLLEAGUE = "00000000-0000-4000-8000-0000000000a9"; // another counsellor, whom nobody signs in as
+export const FARHAN = "00000000-0000-4000-8000-000000000a04"; // a profile on an SMS number
 export const HINDI_QUESTION = "नमस्ते, बेटी की बीएससी भौतिकी की फ़ीस कितनी है और क्या हॉस्टल मिलेगा?";
 export const HOUR = 3600_000;
 
@@ -16,11 +20,12 @@ const post = async (path: string, body: unknown): Promise<void> => {
 };
 
 /** A parent with two children on one WhatsApp number, who has just written a question in Hindi. Both children are Ravi's. */
-export async function seedParentWithTwoChildren(o: { agoMs?: number } = {}): Promise<void> {
+export async function seedParentWithTwoChildren(o: { agoMs?: number; consent?: boolean } = {}): Promise<void> {
+  const optIn = o.consent === false ? [] : ["whatsapp", "sms"];
   await post("/__test/inbox-seed", {
     leads: [
-      { id: AARAV, enquiry_ref: "NA-26-000201", first_name: "Aarav", last_name: "Verma", phone_masked: "98xxxxxx41", phone_bidx: "bidx-verma", owner_id: COUNSELLOR_ID },
-      { id: ANAYA, enquiry_ref: "NA-26-000202", first_name: "Anaya", last_name: "Verma", phone_masked: "98xxxxxx41", phone_bidx: "bidx-verma", owner_id: COUNSELLOR_ID },
+      { id: AARAV, enquiry_ref: "NA-26-000201", first_name: "Aarav", last_name: "Verma", phone_masked: "98xxxxxx41", phone_bidx: "bidx-verma", owner_id: COUNSELLOR_ID, optIn },
+      { id: ANAYA, enquiry_ref: "NA-26-000202", first_name: "Anaya", last_name: "Verma", phone_masked: "98xxxxxx41", phone_bidx: "bidx-verma", owner_id: COUNSELLOR_ID, optIn },
     ],
     conversations: [
       {
@@ -48,10 +53,51 @@ export async function seedAnswered(): Promise<void> {
 }
 
 /** A number nobody on file holds: its text is kept for a few days and nobody answers it here. */
-export async function seedStranger(): Promise<void> {
+export async function seedStranger(o: { agoMs?: number } = {}): Promise<void> {
   await post("/__test/inbox-seed", {
-    conversations: [{ id: STRANGER_CONV, channel: "whatsapp", phone_bidx: "bidx-nobody", phone_masked: "70xxxxxx99", unread_count: 1, assigned_to: null, selected_lead_id: null, messages: [{ direction: "inbound", body_enc: await sealMessage("Hello, is admission still open?", STRANGER_CONV), ago: 2 * HOUR }] }],
+    conversations: [{ id: STRANGER_CONV, channel: "whatsapp", phone_bidx: "bidx-nobody", phone_masked: "70xxxxxx99", unread_count: 1, assigned_to: null, selected_lead_id: null, messages: [{ direction: "inbound", body_enc: await sealMessage("Hello, is admission still open?", STRANGER_CONV), ago: o.agoMs ?? 2 * HOUR }] }],
   });
+}
+
+/** The parent's thread when a colleague has already picked the other child: Ravi owns Anaya, the colleague owns Aarav, and the thread is on Aarav. */
+export async function seedColleaguePick(): Promise<void> {
+  await post("/__test/inbox-seed", {
+    leads: [
+      { id: AARAV, enquiry_ref: "NA-26-000201", first_name: "Aarav", last_name: "Verma", phone_masked: "98xxxxxx41", phone_bidx: "bidx-verma", owner_id: COLLEAGUE },
+      { id: ANAYA, enquiry_ref: "NA-26-000202", first_name: "Anaya", last_name: "Verma", phone_masked: "98xxxxxx41", phone_bidx: "bidx-verma", owner_id: COUNSELLOR_ID },
+    ],
+    conversations: [
+      {
+        id: PARENT_CONV, channel: "whatsapp", phone_bidx: "bidx-verma", phone_masked: "98xxxxxx41", unread_count: 1, assigned_to: null, selected_lead_id: AARAV,
+        messages: [{ direction: "inbound", body_enc: await sealMessage(HINDI_QUESTION, PARENT_CONV), ago: 20 * 60_000, lead_id: AARAV, picked: true }],
+      },
+    ],
+  });
+}
+
+/** A profile on an SMS number, who has written: only a template can answer an SMS. */
+export async function seedSmsThread(): Promise<void> {
+  await post("/__test/inbox-seed", {
+    leads: [{ id: FARHAN, enquiry_ref: "NA-26-000204", first_name: "Farhan", last_name: "Khan", phone_masked: "95xxxxxx64", phone_bidx: "bidx-sms", owner_id: COUNSELLOR_ID }],
+    conversations: [{ id: SMS_CONV, channel: "sms", phone_bidx: "bidx-sms", phone_masked: "95xxxxxx64", unread_count: 1, assigned_to: null, selected_lead_id: null, messages: [{ direction: "inbound", body_enc: await sealMessage("Fee kab tak bharni hai?", SMS_CONV), ago: HOUR, lead_id: FARHAN }] }],
+  });
+}
+
+/** A number whose only profile is held under 18: its thread is nobody's, and it is no stranger's either. */
+export async function seedRestricted(): Promise<void> {
+  await post("/__test/inbox-seed", {
+    leads: [{ id: "00000000-0000-4000-8000-000000000a05", enquiry_ref: "NA-26-000205", first_name: "Meghna", last_name: "Rao", phone_masked: "93xxxxxx21", phone_bidx: "bidx-held", owner_id: COUNSELLOR_ID, restricted: true }],
+    conversations: [{ id: RESTRICTED_CONV, channel: "whatsapp", phone_bidx: "bidx-held", phone_masked: "93xxxxxx21", unread_count: 1, assigned_to: null, selected_lead_id: null, hold: false, messages: [{ direction: "inbound", body_enc: await sealMessage("Hello", RESTRICTED_CONV), ago: HOUR }] }],
+  });
+}
+
+/** n strangers who have each written once, for the count in the navigation. */
+export async function seedManyStrangers(n: number): Promise<void> {
+  const conversations = await Promise.all(Array.from({ length: n }, async (_, i) => {
+    const id = `00000000-0000-4000-8000-${String(0xc000 + i).padStart(12, "0")}`;
+    return { id, channel: "whatsapp", phone_bidx: `bidx-bulk-${i}`, phone_masked: "70xxxxxx00", unread_count: 1, assigned_to: null, selected_lead_id: null, messages: [{ direction: "inbound", body_enc: await sealMessage("Hello", id), ago: HOUR }] };
+  }));
+  await post("/__test/inbox-seed", { conversations });
 }
 
 /** The parent writes again. */

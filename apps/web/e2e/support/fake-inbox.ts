@@ -2,6 +2,9 @@
 // on top. It mirrors the contracts that supabase/tests/database/{inbox,conversations_scope,first_response}.test.sql prove against the real
 // database (who sees which thread, the pick is shown on each message, the 24 hour window is strict, a template is the only way after it).
 // It proves nothing about the real database; the pgTAP files do. Text arrives as ciphertext from the app and goes back out unchanged.
+// What it mirrors from the fixes of the review: a stranger's thread (nobody holds the number) is in scope only while its text is on hold, and a
+// number whose profiles are all restricted is nobody's; a pick moves only the lines of profiles the caller may send on; a template reply to a
+// profile needs the profile's consent; the navigation count is the unread count, capped at 100.
 import { randomUUID } from "node:crypto";
 import { has, nameOf, type Lead, type LeadsState, type Tpl, type Who } from "./fake-leads";
 
@@ -12,6 +15,8 @@ export type FakeMessage = {
 export type FakePending = { id: string; status: "queued" | "sending" | "failed" | "cancelled"; cancel_code: string | null; created_at: string; template_name: string | null; text_enc: string | null; queued_by: string; lead_id: string | null; vars_enc: string | null };
 export type FakeConversation = {
   id: string; channel: "whatsapp" | "sms"; phone_bidx: string; phone_masked: string; last_inbound_at: string; unread_count: number; assigned_to: string | null; selected_lead_id: string | null;
+  // hold_until is set: a stranger's text kept for the enquiry that may follow.
+  hold: boolean;
   messages: FakeMessage[]; pending: FakePending[];
 };
 
@@ -27,9 +32,12 @@ const PEOPLE: Record<string, { name: string; roles: string[] }> = {
 const personName = (id: string | null): string | null => (id ? (PEOPLE[id]?.name ?? nameOf(id)) : null);
 
 const ok = (data: unknown) => ({ status: 200, data });
-const live = (st: LeadsState, c: FakeConversation): Lead[] => st.leads.filter((l) => !l.duplicate_of && l.phone_bidx === c.phone_bidx);
+const live = (st: LeadsState, c: FakeConversation): Lead[] => st.leads.filter((l) => !l.duplicate_of && !l.restricted && l.phone_bidx === c.phone_bidx);
+const onFile = (st: LeadsState, c: FakeConversation): boolean => st.leads.some((l) => !l.duplicate_of && l.phone_bidx === c.phone_bidx);
 const mine = (st: LeadsState, who: Who, c: FakeConversation): Lead[] => live(st, c).filter((l) => has(who, "DIR", "TL") || (has(who, "CNS") && l.owner_id === who.id));
-const inScope = (st: LeadsState, who: Who, c: FakeConversation): boolean => mine(st, who, c).length > 0 || (live(st, c).length === 0 && has(who, "DIR", "TL", "CNS", "TC"));
+const inScope = (st: LeadsState, who: Who, c: FakeConversation): boolean => mine(st, who, c).length > 0 || (c.hold && !onFile(st, c) && has(who, "DIR", "TL", "CNS", "TC"));
+// Can staff answer it: a profile holds the number and the text is not on hold (app.reply_target's test).
+const answerable = (st: LeadsState, c: FakeConversation): boolean => !c.hold && live(st, c).length > 0;
 const effective = (st: LeadsState, c: FakeConversation): string | null => {
   const l = live(st, c);
   if (c.selected_lead_id && l.some((x) => x.id === c.selected_lead_id)) return c.selected_lead_id;
@@ -55,7 +63,7 @@ function blockReason(st: LeadsState, c: FakeConversation, template: Tpl | null |
 // api.reply_target: who a reply is about, or why it cannot go.
 function target(st: LeadsState, who: Who, c: FakeConversation | undefined): { code: string | null; lead: string | null } {
   if (!c || !inScope(st, who, c)) return { code: "no_access", lead: null };
-  if (live(st, c).length === 0) return { code: "no_profile", lead: null };
+  if (!answerable(st, c)) return { code: "no_profile", lead: null };
   const e = effective(st, c);
   if (!e) return { code: "pick_profile", lead: null };
   if (!mine(st, who, c).some((l) => l.id === e)) return { code: "profile_not_yours", lead: null };
@@ -109,19 +117,23 @@ export function inboxRpc(st: LeadsState, name: string, a: Record<string, unknown
           return {
             id: c.id, channel: c.channel, phone_masked: c.phone_masked, unknown: lives.length === 0, candidates: lives.length, selected_lead_id: eff, selected_name: effLead ? fullName(effLead) : null, selected_ref: effLead?.enquiry_ref ?? null,
             assigned_to: c.assigned_to, assigned_name: personName(c.assigned_to), unread_count: c.unread_count, last_inbound_at: c.last_inbound_at, window_closes_at: closes === null ? null : new Date(closes).toISOString(),
-            window_open: closes !== null && nowMs < closes, awaiting_reply: lastWord(c), last_at: last?.occurred_at ?? c.last_inbound_at, last_direction: last?.direction ?? null, last_body_enc: last?.body_enc ?? null, server_now: iso,
+            window_open: closes !== null && nowMs < closes, awaiting_reply: lastWord(c), answerable: answerable(st, c), last_at: last?.occurred_at ?? c.last_inbound_at, last_direction: last?.direction ?? null, last_body_enc: last?.body_enc ?? null, server_now: iso,
           };
         })
-        .filter((r) => (filter === "unknown" ? r.unknown : filter === "closing" ? r.window_open && Date.parse(r.window_closes_at as string) - nowMs < 2 * 3600_000 && r.awaiting_reply : true))
+        .filter((r) => (filter === "unknown" ? r.unknown : filter === "closing" ? r.answerable && r.window_open && Date.parse(r.window_closes_at as string) - nowMs < 2 * 3600_000 && r.awaiting_reply : true))
         .sort((x, y) => y.last_at.localeCompare(x.last_at));
       return ok(rows);
     }
     case "inbox_summary": {
       if (!staff || !aal2 || !sender) return ok(null);
       const cs = st.inbox.conversations.filter((c) => inScope(st, who, c));
-      const closing = cs.filter((c) => c.channel === "whatsapp" && nowMs < Date.parse(c.last_inbound_at) + WINDOW_MS && Date.parse(c.last_inbound_at) + WINDOW_MS - nowMs < 2 * 3600_000 && lastWord(c)).length;
+      const closing = cs.filter((c) => answerable(st, c) && c.channel === "whatsapp" && nowMs < Date.parse(c.last_inbound_at) + WINDOW_MS && Date.parse(c.last_inbound_at) + WINDOW_MS - nowMs < 2 * 3600_000 && lastWord(c)).length;
       const replies = firstReplies(cs);
       return ok({ now: iso, unread: cs.filter((c) => c.unread_count > 0).length, closing, first_reply_minutes: median(replies), replied_today: replies.length });
+    }
+    case "inbox_unread_count": {
+      if (!staff || !aal2 || !sender) return ok(null);
+      return ok(Math.min(100, st.inbox.conversations.filter((c) => c.unread_count > 0 && inScope(st, who, c)).length));
     }
     case "conversation_thread": {
       const c = conv(a.p_conversation_id);
@@ -131,8 +143,8 @@ export function inboxRpc(st: LeadsState, name: string, a: Record<string, unknown
       const eff = effective(st, c);
       const t = target(st, who, c);
       const closes = c.channel === "whatsapp" ? Date.parse(c.last_inbound_at) + WINDOW_MS : null;
-      const free = lives.length === 0 ? "no_profile" : eff === null ? "pick_profile" : t.code === "profile_not_yours" ? "profile_not_yours" : blockReason(st, c, undefined, nowMs);
-      const tpl = lives.length === 0 ? "no_profile" : eff === null ? "pick_profile" : t.code === "profile_not_yours" ? "profile_not_yours" : null;
+      const free = !answerable(st, c) ? "no_profile" : eff === null ? "pick_profile" : t.code === "profile_not_yours" ? "profile_not_yours" : blockReason(st, c, undefined, nowMs);
+      const tpl = !answerable(st, c) ? "no_profile" : eff === null ? "pick_profile" : t.code === "profile_not_yours" ? "profile_not_yours" : null;
       const lead = (id: string | null): Lead | undefined => (id ? mineLeads.find((l) => l.id === id) : undefined);
       return ok({
         now: iso,
@@ -172,8 +184,10 @@ export function inboxRpc(st: LeadsState, name: string, a: Record<string, unknown
       if (!mine(st, who, c).some((l) => l.id === lead)) return ok({ picked: false, code: "no_access" });
       c.selected_lead_id = lead;
       const move = a.p_move_earlier === true;
-      for (const m of c.messages) if (m.lead_id === null || (move && m.picked)) { m.lead_id = lead; m.picked = true; }
-      if (move) for (const p of c.pending) if (p.status === "queued") p.lead_id = lead;
+      // Lines and waiting replies on a profile the caller may not send on stay where they are: nobody takes another person's lines.
+      const yours = new Set(mine(st, who, c).map((l) => l.id));
+      for (const m of c.messages) if (m.lead_id === null || (move && m.picked && yours.has(m.lead_id))) { m.lead_id = lead; m.picked = true; }
+      if (move) for (const p of c.pending) if (p.status === "queued" && (p.lead_id === null || yours.has(p.lead_id))) p.lead_id = lead;
       return ok({ picked: true, lead_id: lead });
     }
     case "assign_conversation": {
@@ -209,6 +223,8 @@ export function inboxRpc(st: LeadsState, name: string, a: Record<string, unknown
       const tpl = st.templates.find((x) => x.id === a.p_template_id);
       const why = blockReason(st, c, tpl ?? null, nowMs);
       if (why) return ok({ queued: false, code: why });
+      // A template to a profile is a message to that person: their agreement for this channel, as every send needs it.
+      if (!st.leads.find((l) => l.id === t.lead)?.optIn.includes((tpl as Tpl).channel)) return ok({ queued: false, code: "no_opt_in" });
       if (a.p_var_count !== (tpl as Tpl).variable_count || ((tpl as Tpl).variable_count > 0 && !hex(a.p_vars_enc))) return ok({ queued: false, code: "bad_variables" });
       c.pending.push({ id: randomUUID(), status: "queued", cancel_code: null, created_at: iso, template_name: (tpl as Tpl).name, text_enc: null, queued_by: who.id, lead_id: t.lead, vars_enc: hex(a.p_vars_enc) });
       return ok({ queued: true, id: c.pending[c.pending.length - 1]?.id });
@@ -227,7 +243,7 @@ export function deliverPending(st: LeadsState, text: (p: FakePending) => string 
       p.status = "sending";
       c.messages.push({
         id: randomUUID(), direction: "outbound", kind: c.channel, body_enc: text(p), delivery_status: "sent", failure_code: null, template_name: p.template_name, occurred_at: new Date(nowMs).toISOString(),
-        actor_id: p.queued_by, lead_id: p.lead_id, picked: p.lead_id !== null,
+        actor_id: p.queued_by, lead_id: p.lead_id, picked: p.lead_id !== null && live(st, c).length > 1,
       });
       c.pending = c.pending.filter((x) => x !== p);
       n += 1;
