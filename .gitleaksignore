@@ -1,0 +1,4 @@
+# One known test value, not a secret: the e2e BLIND_INDEX_KEY_WRAPPED in commit 64c205c (r1-m8-leads),
+# wrapped by the dummy LOCAL_KEY_ROOT. Later commits derive it at run time. Ignoring this one
+# fingerprint avoids rewriting pushed history; every other finding still fails the scan.
+64c205c02e3e1d6d5b6a6acc1c3ea6b2a93e95ef:apps/web/e2e/support/env.ts:generic-api-key:39
