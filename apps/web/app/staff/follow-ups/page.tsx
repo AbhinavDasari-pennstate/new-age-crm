@@ -59,7 +59,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
           margin={
             <MarginNote strong={fmtTime(f.due_at, lang)}>
               {view !== "today" ? <span className="block">{fmtDM(f.due_at, lang)}</span> : null}
-              {late ? <span className="block text-note text-hot">{lateText(f.due_at, now, lang)}</span> : null}
+              {late ? <span className="block text-note font-semibold text-mar-ink">{lateText(f.due_at, now, lang)}</span> : null}
             </MarginNote>
           }
           columnClassName="border-t border-line py-3"

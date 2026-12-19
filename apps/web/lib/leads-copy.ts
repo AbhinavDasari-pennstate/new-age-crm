@@ -138,7 +138,7 @@ const C = {
   actSchedule: ["Schedule follow-up", "फ़ॉलो-अप तय करें"],
   actStage: ["Change stage", "चरण बदलें"],
   revealCancel: ["Cancel", "रद्द करें"],
-  stageOf: ["Stage {n} of {m}", "चरण {n}/{m}"],
+  stageOf: ["Stage {n}/{m}", "चरण {n}/{m}"],
   stageStrip: ["Stages", "चरण"],
   outcomeNone: ["Not recorded", "दर्ज नहीं"],
   programmesField: ["Programmes of interest", "रुचि के कार्यक्रम"],

@@ -274,7 +274,7 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
               <li
                 key={s.code}
                 aria-current={i === stageIndex ? "step" : undefined}
-                className={cn("min-w-[4.5rem] flex-1 border-t-2 pt-1.5 pr-3 text-small", i <= stageIndex ? "border-pri" : "border-line", i === stageIndex ? "font-semibold text-ink" : i < stageIndex ? "text-ink" : "text-mut")}
+                className={cn("min-w-[4.5rem] flex-1 border-t-2 pt-1.5 pr-2 text-small sm:pr-3", i <= stageIndex ? "border-pri" : "border-line", i === stageIndex ? "font-semibold text-ink" : i < stageIndex ? "text-ink" : "text-mut")}
               >
                 {lang === "hi" ? s.name_hi : s.name_en}
               </li>
@@ -284,7 +284,7 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
       ) : null}
 
       <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr]">
-        <div className="order-2 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+        <div className="order-2 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:pr-8">
           <MarginRow columnClassName="pt-2">
             <h2 className="flex items-baseline gap-2 border-t border-line pt-3 font-serif text-section font-semibold text-pri">
               {c("register")}
