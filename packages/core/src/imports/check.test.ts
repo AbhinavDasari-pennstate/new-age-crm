@@ -127,6 +127,13 @@ describe("checkRows", () => {
     expect(r.counts.without_consent).toBe(2);
     const noColumn = await checkRows(rows(["A One", "9876543201", "", "01/01/2000", "", "", "yes"]), { ...MAP, consent: undefined } as Mapping, "s", await deps());
     expect(noColumn.counts.without_consent).toBe(1);
+    // What the person who runs the import says about consent decides: none ignores the column, signed covers every row.
+    const sheet = rows(["A One", "9876543201", "", "01/01/2000", "", "", "yes"], ["B Two", "9876543202", "", "01/01/2000", "", "", "no"]);
+    const none = await checkRows(sheet, MAP, "s", { ...(await deps()), basis: "none" });
+    expect(none.counts.without_consent).toBe(2);
+    const signed = await checkRows(sheet, MAP, "s", { ...(await deps()), basis: "signed" });
+    expect(signed.counts.without_consent).toBe(0);
+    expect(signed.kept.every((k) => k.consent)).toBe(true);
   });
 
   it("ignores wholly empty rows, and splits a full name at its last space", async () => {

@@ -9,15 +9,9 @@ import type { Mapping } from "./mapping";
 // encrypted, indexed and masked (the arguments the database function will be given), so the plain phone and email do not wait
 // in storage either.
 
-export type ImportReason =
-  | "no_adult_dob"
-  | "name_missing"
-  | "contact_missing"
-  | "phone_invalid"
-  | "email_invalid"
-  | "duplicate_in_file"
-  | "already_a_lead"
-  | "create_failed";
+/** The reasons a row is left out, as the error file and the database know them (the database refuses any other word). */
+export const IMPORT_REASONS = ["no_adult_dob", "name_missing", "contact_missing", "phone_invalid", "email_invalid", "duplicate_in_file", "already_a_lead", "create_failed"] as const;
+export type ImportReason = (typeof IMPORT_REASONS)[number];
 
 export type RowError = { row: number; reason: ImportReason };
 
@@ -26,8 +20,13 @@ export type CheckCounts = { rows: number; to_create: number; dropped_dob: number
 /** A row cleared to be written. `row` is the number the spreadsheet shows beside it; `args` are the arguments of api.create_lead. */
 export type KeptRow = { row: number; consent: boolean; args: Record<string, unknown> };
 
+/** What the person who ran the import says about consent: none (ignore any column), the sheet's own column, or signed forms for every row. */
+export type ConsentBasis = "none" | "column" | "signed";
+
 export type CheckDeps = {
   today: Date;
+  /** Default: the sheet's own consent column. */
+  basis?: ConsentBasis;
   programmes: { id: string; name: string }[];
   protect: (leadId: string, c: ContactInput) => Promise<ProtectedContact>;
   newId: () => string;
@@ -114,7 +113,8 @@ export async function checkRows(rows: string[][], m: Mapping, source: string, d:
       .split(/[,;/|]/)
       .map((p) => programmeId.get(key(p)))
       .filter((p): p is string => p !== undefined);
-    const consent = m.consent !== undefined && YES.has(clean(row, m.consent).toLowerCase());
+    const basis = d.basis ?? "column";
+    const consent = basis === "signed" || (basis === "column" && m.consent !== undefined && YES.has(clean(row, m.consent).toLowerCase()));
     kept.push({
       row: no,
       consent,

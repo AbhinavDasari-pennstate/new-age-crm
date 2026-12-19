@@ -4,8 +4,8 @@ export { guessMapping, IMPORT_FIELDS, mappingProblem, parseMapping } from "./map
 export type { ImportField, Mapping, MappingProblem } from "./mapping";
 export { IMPORT_LIMITS, readSheet } from "./sheet";
 export type { Sheet, SheetError } from "./sheet";
-export { checkRows } from "./check";
-export type { CheckCounts, CheckDeps, CheckResult, ImportReason, KeptRow, RowError } from "./check";
+export { checkRows, IMPORT_REASONS } from "./check";
+export type { CheckCounts, CheckDeps, CheckResult, ConsentBasis, ImportReason, KeptRow, RowError } from "./check";
 export { checkImport, errorReportCsv, finishImport, importKeys, purgeImports, REASON_LABELS, sourceHeaders, uploadSource } from "./flow";
 export type { Checked, CreateResult, Finished, Uploaded } from "./flow";
 export { dirImportStore, memoryImportStore, s3ImportStore } from "./store";
