@@ -53,7 +53,7 @@ describe("the browser error loader", () => {
 
   it("does not fetch the SDK when the college has no error tracker (the server answers no)", async () => {
     const load = vi.fn();
-    const p = page({ ok: false });
+    const p = page({ ok: false, body: CONFIG });
     armBrowserErrorTracking(p.win, load);
     p.fire("error", { error: new Error("x") });
     await settle();
