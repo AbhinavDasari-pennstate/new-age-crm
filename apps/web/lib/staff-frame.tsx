@@ -5,6 +5,7 @@ import { LanguageToggle } from "../components/ui/language-toggle";
 import { MarginRow } from "../components/ui/margin";
 import type { NavGroup } from "../components/shell/staff-nav";
 import { StaffShell, staffShellLabels, type StaffShellLabels } from "../components/shell/staff-shell";
+import { trackStaffView } from "./analytics";
 import type { Lang } from "./messages";
 import { LogOut } from "./portal";
 
@@ -55,7 +56,9 @@ export const languageToggle = toggle;
 export function StaffFrame({ session, roles, current, title, wide, children }: { session: SessionData; roles: string[]; current: "/staff" | "/staff/users" | "/staff/setup"; title: string; wide?: boolean; children: ReactNode }) {
   const lang = staffLang(session);
   const t = FRAME[lang];
-  const email = decodeClaims(session.accessToken).email ?? "";
+  const claims = decodeClaims(session.accessToken);
+  const email = claims.email ?? "";
+  trackStaffView(claims.sub, current);
   const name = email.split("@")[0] || "Staff";
   const manage = canManageUsers(roles);
   const setupItems = [

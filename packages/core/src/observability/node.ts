@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/node";
 import { createLogger, isId, isRouteTemplate, type Logger } from "./logger";
 import { nodeSentryOptions } from "./sentry";
 import { stdoutSink } from "./stdout";
+import { environmentOf, whereFrom } from "./where";
 import { activeTraceIds, initTracing, type Tracing } from "./trace";
 
 // What a Node service (the web server and the worker) calls once at start-up. It builds the logger, starts the traces, and
@@ -10,20 +11,6 @@ import { activeTraceIds, initTracing, type Tracing } from "./trace";
 
 type Env = Record<string, string | undefined>;
 export type ServerService = "web" | "worker";
-
-const ENVIRONMENTS = ["dev", "test", "preview", "staging", "production"];
-
-function environmentOf(env: Env): string | undefined {
-  const e = env.NEWAGE_ENV ?? env.APP_ENV;
-  return e && ENVIRONMENTS.includes(e) ? e : undefined;
-}
-
-/** The environment and college that ride on every line this process writes, from its environment variables. */
-export function whereFrom(env: Env): { environment?: string; collegeId?: string } {
-  const environment = environmentOf(env);
-  const college = env.COLLEGE_ID ?? env.COLLEGE_SLUG;
-  return { ...(environment ? { environment } : {}), ...(college && /^[a-z][a-z0-9-]{1,18}[a-z0-9]$/.test(college) ? { collegeId: college } : {}) };
-}
 
 export function createServerLogger(env: Env, service: ServerService, sink: (line: string) => void = stdoutSink): Logger {
   return createLogger({ sink, correlate: activeTraceIds, base: { service, ...whereFrom(env) } });
@@ -106,3 +93,4 @@ export const getServerObservability = (): ServerObservability | undefined => sta
 
 export { activeTraceIds, initTracing, withSpan } from "./trace";
 export { stdoutSink } from "./stdout";
+export { whereFrom } from "./where";

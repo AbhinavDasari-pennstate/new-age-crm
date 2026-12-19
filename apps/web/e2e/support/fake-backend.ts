@@ -109,12 +109,13 @@ type State = {
   factors: Factor[];
   outbox: { to: string; code: string }[];
   sms: { to: string; senderId: string; templateId: string; text: string }[];
+  analytics: { api_key: string; event: string; distinct_id: string; properties: Record<string, unknown> }[];
   logouts: string[];
   invites: unknown[];
 };
 // A spec moves the sign-in gate's clock forward instead of waiting out the resend cooldown.
 let skewMs = 0;
-const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], logouts: [], invites: [] });
+const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], analytics: [], logouts: [], invites: [] });
 let st = fresh();
 
 function tokens(user: { id: string; email: string }, aal: "aal1" | "aal2", provider: string, refreshToken?: string) {
@@ -242,11 +243,16 @@ const server = createServer(async (req, res) => {
       for (const n of [...st.notices]) st.notices.push({ ...n, id: n.id.replace(/.$/, "9"), version: n.version + 1 });
       return json(res, 200, { ok: true });
     }
-    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes });
+    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes });
     if (path === "/__test/seed-factor") {
       // A staff member who already set up an authenticator, so the next sign-in asks for the code only.
       st.factors.push({ id: "00000000-0000-4000-8000-0000000000f1", userId: ACCOUNTS.admin!.id, status: "verified" });
       return json(res, 200, { ok: true });
+    }
+    if (path === "/__analytics/capture/") {
+      // The college's own analytics server: PostHog's capture call. What it receives is what a spec checks.
+      st.analytics.push(JSON.parse(await body(req)) as State["analytics"][number]);
+      return json(res, 200, { status: 1 });
     }
     if (path === "/turnstile/api.js") { res.writeHead(200, { "Content-Type": "text/javascript" }); return void res.end(TURNSTILE_JS); }
     if (path === "/turnstile/siteverify") {

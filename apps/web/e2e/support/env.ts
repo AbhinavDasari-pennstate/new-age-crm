@@ -34,6 +34,10 @@ export const appEnv: Record<string, string> = {
   SMS_GATEWAY_URL: `${FAKE}/sms/send`,
   SMS_GATEWAY_KEY: "e2e-gateway-key",
   APP_ENV: "test",
+  // The college's own analytics server is the fake backend, so a spec can see exactly what the app sends it.
+  ANALYTICS_PROVIDER: "posthog",
+  ANALYTICS_URL: `${FAKE}/__analytics`,
+  ANALYTICS_KEY: "e2e-analytics-key",
   COLLEGE_NAME_HI: "न्यू एज",
   DPO_NAME: "Dr Meera Rao",
   DPO_EMAIL: "dpo@newage.test",

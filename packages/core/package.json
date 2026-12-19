@@ -23,7 +23,9 @@
     "./pii-corpus": "./src/observability/pii-corpus.ts",
     "./observability-browser-loader": "./src/observability/browser-loader.ts",
     "./observability-browser-config": "./src/observability/browser-config.ts",
-    "./supabase-drain": "./src/observability/supabase-drain.ts"
+    "./supabase-drain": "./src/observability/supabase-drain.ts",
+    "./analytics": "./src/observability/analytics.ts",
+    "./public-counts": "./src/observability/public-counts.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

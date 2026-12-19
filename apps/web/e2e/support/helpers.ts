@@ -14,6 +14,7 @@ export const publishNewNotice = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/new-notice`);
 };
 export type BackendState = {
+  analytics: { api_key: string; event: string; distinct_id: string; properties: Record<string, unknown> }[];
   outbox: { to: string; code: string }[]; sms: { to: string; senderId: string; templateId: string; text: string }[]; logouts: string[]; invites: unknown[]; factors: unknown[];
   enquiries: { userId: string; leadId: string; ref: string; firstName: string; dob: string; source: string; noticeId: string; bidx: string; programmeIds: string[] }[];
   consents: { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string }[];

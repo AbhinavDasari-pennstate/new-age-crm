@@ -6,7 +6,13 @@ import type { Instrumentation } from "next";
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { initServerObservability } = await import("@newage/core/observability-node");
-  initServerObservability(process.env, "web");
+  const obs = initServerObservability(process.env, "web");
+  // A wrong analytics address turns analytics off (lib/analytics.ts); this says so, by error class, in the log.
+  try {
+    (await import("@newage/core/analytics")).analyticsFromEnv(process.env);
+  } catch (err) {
+    obs.log.error("analytics.init_failed", { err });
+  }
 }
 
 export const onRequestError: Instrumentation.onRequestError = async (err, request, context) => {
