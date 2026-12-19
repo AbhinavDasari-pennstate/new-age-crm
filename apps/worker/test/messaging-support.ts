@@ -59,12 +59,16 @@ export async function createLead(keys: { env: Envelope; bidx: BlindIndexer }, ph
   return id;
 }
 
-type TemplateRow = { id: string; system_use: string | null; active: boolean; channel: string; language: string };
+type TemplateRow = { id: string; system_use: string | null; active: boolean; channel: string; language: string; registered: boolean };
 /** The active template of this system use for WhatsApp in English: the college's own if it has one, else one the administrator enters now. */
 export async function ensureSystemTemplate(use: "unknown_sender_reply" | "otp_fallback"): Promise<string> {
   const have = await rpc<TemplateRow[]>(tokens.admin, "list_templates", {});
   const found = have.json.find((t) => t.system_use === use && t.active && t.channel === "whatsapp" && t.language === "en");
-  if (found) return found.id;
+  // A college's own template that is not registered for WhatsApp would be picked by the database and then refused, and no reply would go: say so here.
+  if (found) {
+    if (!found.registered) throw new Error(`the active ${use} template for WhatsApp is not registered (approval status); this test needs one that can be sent`);
+    return found.id;
+  }
   const otp = use === "otp_fallback";
   const code = `int_${use}_${randomBytes(3).toString("hex")}`;
   const r = await rpc<{ saved: boolean; id?: string; code?: string }>(tokens.admin, "save_template", {
@@ -86,6 +90,44 @@ export async function ensureSystemTemplate(use: "unknown_sender_reply" | "otp_fa
 export async function settleFixture(api: MessagingApi): Promise<void> {
   await api.finishEvent(ID.event.e1, "fixture");
   await api.cancelBlockedSends();
+}
+
+/**
+ * The worker's calls that decide whether a reply goes out, each with its outcome, so a red cycle says where it stopped: whether the inbound step queued a reply
+ * (reply_queued), whether the send step claimed anything, and what the database answered when the sender recorded the send or failed to. No number, text or key
+ * is written; a failed call shows its class, code and status only (the same facts onCycleError logs).
+ */
+export function traced(api: MessagingApi): { api: MessagingApi; trace: string[]; note: () => string } {
+  const trace: string[] = [];
+  const show: Record<string, (r: unknown) => string> = {
+    applyMessage: (r) => { const a = r as { status: string; unknown?: boolean; reply_queued?: boolean }; return `${a.status} unknown=${a.unknown} reply_queued=${a.reply_queued}`; },
+    claimSends: (r) => { const a = r as { purpose: string; channel: string; attempts: number; template: { system_use: string | null } | null }[]; return `${a.length} claimed ${JSON.stringify(a.map((j) => `${j.channel}/${j.purpose}/attempt ${j.attempts}/${j.template?.system_use ?? "no system use"}`))}`; },
+    markSent: (r) => (r as { status: string }).status,
+    markFailed: (r) => (r as { status: string }).status,
+    cancelBlockedSends: (r) => JSON.stringify(r),
+    purgeUnknownSenders: (r) => JSON.stringify(r),
+  };
+  const wrapped = new Proxy(api, {
+    get(target, name) {
+      const f = Reflect.get(target, name) as unknown;
+      if (typeof f !== "function") return f;
+      const bound = (f as (...a: unknown[]) => Promise<unknown>).bind(target);
+      const out = show[String(name)];
+      if (!out) return bound;
+      return async (...args: unknown[]) => {
+        try {
+          const r = await bound(...args);
+          trace.push(`${String(name)}: ${out(r)}`);
+          return r;
+        } catch (err) {
+          const e = err as { name?: string; code?: string; status?: number };
+          trace.push(`${String(name)} threw ${e.name ?? "Error"} code=${e.code ?? "none"} status=${e.status ?? "none"}`);
+          throw err;
+        }
+      };
+    },
+  });
+  return { api: wrapped, trace, note: () => `what the worker saw:\n  ${trace.join("\n  ")}` };
 }
 
 /** What the job's steps failed with, for the CI log: the step and the error's class and code, never its message. */

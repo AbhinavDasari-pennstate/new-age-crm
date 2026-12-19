@@ -1,7 +1,7 @@
 import { LocalProvider, runMessagingCycle, whatsappMessageBody, handleMessagingWebhook } from "@newage/core/messaging";
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ensureSystemTemplate, freshNumber, onCycleError, runKeys, serviceApi, settleFixture } from "./messaging-support";
+import { ensureSystemTemplate, freshNumber, onCycleError, runKeys, serviceApi, settleFixture, traced } from "./messaging-support";
 
 // R1-M10 acceptance (blueprint 7.22): a message from a number that has no profile gets one utility reply, however many more it sends, and
 // its text is purged after seven days. Every step runs at a time the test chooses (the fake clock: the p_now of the service functions), so
@@ -17,7 +17,8 @@ describe("a message from a number nobody knows", () => {
     const keys = await runKeys();
     const local = new LocalProvider({ webhookSecret: randomBytes(24).toString("hex") });
     const providers = local.providers();
-    const api = serviceApi();
+    const seen = traced(serviceApi());
+    const api = seen.api;
     const templateId = await ensureSystemTemplate("unknown_sender_reply");
     expect(templateId).toMatch(/^[0-9a-f-]{36}$/);
     await settleFixture(api);
@@ -33,9 +34,10 @@ describe("a message from a number nobody knows", () => {
     // Day 0: the first message. One cycle applies it and sends the reply.
     await say("Hello, I want to ask about fees", T0);
     const first = await cycle(T0);
-    expect(first.errors).toEqual([]);
-    expect(first.inbound).toMatchObject({ applied: 1, failed: 0 });
-    expect(first.sends).toMatchObject({ sent: 1, failed: 0 });
+    // Each check says, when it fails, what the worker saw (whether a reply was queued, what was claimed, what the database said to the sender's record of it).
+    expect(first.errors, seen.note()).toEqual([]);
+    expect(first.inbound, seen.note()).toMatchObject({ applied: 1, failed: 0 });
+    expect(first.sends, seen.note()).toMatchObject({ sent: 1, failed: 0, unrecorded: 0 });
     expect(local.sent.filter((m) => m.to === phone)).toEqual([expect.objectContaining({ channel: "whatsapp", to: phone })]);
 
     // Days 0 to 6: more messages from the same number. No second reply, ever.

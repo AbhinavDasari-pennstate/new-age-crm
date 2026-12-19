@@ -24,6 +24,17 @@ describe("the local provider's WhatsApp codec", () => {
     expect(() => wa.parse(JSON.stringify({ object: "page" }))).toThrow();
     expect(() => wa.parse(JSON.stringify({ object: "whatsapp_business_account", entry: [{ changes: [{ value: { messages: [{ from: "919876543210", type: "text" }] } }] }] }))).toThrow();
   });
+  it("never gives two messages the same id, even from two instances", async () => {
+    // A real provider's ids are unique for good. The database keeps one timeline line per (channel, provider id), so a stand-in that counted from 1
+    // each time it was made would have its first message refused as a duplicate by the next run's database, and the send would be left unrecorded.
+    const ids = new Set<string>();
+    for (let i = 0; i < 3; i += 1) {
+      const p = new LocalProvider({ webhookSecret: testSecret() }).providers();
+      ids.add((await p.whatsapp!.sendText({ to: "+919876543210", text: "Hi" })).id);
+      ids.add((await p.email!.send({ to: "a@b.org", subject: "S", text: "T" })).id);
+    }
+    expect(ids.size).toBe(6);
+  });
   it("is refused a secret that is too short", () => {
     expect(() => new LocalProvider({ webhookSecret: "short" })).toThrow();
   });

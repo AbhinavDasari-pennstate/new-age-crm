@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { signWebhook, verifyWebhook } from "../auth/send-sms-hook";
 import { normalisePhone } from "../crypto/contact";
 import type { GatewayMessage } from "../auth/ports";
@@ -92,6 +92,9 @@ export class LocalProvider {
   /** When true the register cannot be reached. */
   dndDown = false;
   private n = 0;
+  // Ids are unique for good, as a real provider's are: the database keeps one timeline line per (channel, provider id), and a second instance that counted from 1
+  // again would have its first message refused as a duplicate of the last run's.
+  private readonly run = randomBytes(4).toString("hex");
   private fail: Partial<Record<Channel, ProviderError[]>> = {};
 
   constructor(private readonly cfg: { webhookSecret: string; registeredSms?: Record<string, string> }) {
@@ -107,7 +110,7 @@ export class LocalProvider {
     const queued = this.fail[channel]?.shift();
     if (queued) throw queued;
     this.n += 1;
-    return `local-${channel}-${this.n}`;
+    return `local-${channel}-${this.run}-${this.n}`;
   }
 
   // ---- signing, for tests and the demo: what a provider would put on a request ----
