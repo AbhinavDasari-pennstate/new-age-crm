@@ -7,12 +7,14 @@ import { fromPgBytea, maskEmail, maskPhone, type Envelope } from "../crypto";
 // types it. A wrong pair is refused and recorded as access_denied without the reference in the row. Everything outside is a port, so the
 // tests run with fakes and nothing real is called.
 
-export type ContactLookup = { found: false } | { found: true; leadId: string; phoneEnc: string | null; emailEnc: string | null };
+/** `notPermitted`: the database refused because the asker does not hold the DPO's permission (and has recorded it). */
+export type ContactLookup = { found: false; notPermitted?: true } | { found: true; leadId: string; phoneEnc: string | null; emailEnc: string | null };
 export type IdentifyAnswer = { identified: true; leadId: string } | { identified: false; code: string };
 
 export interface PrivacyStore {
-  /** The profile's contact ciphertext (bytea as text), or not found. A restricted or unknown reference both answer "not found". */
-  contactOf(ref: string): Promise<ContactLookup>;
+  /** The profile's contact ciphertext (bytea as text), or not found. A restricted or unknown reference both answer "not found". The
+   *  database checks that `actor` holds the DPO's permission before it hands any contact over. */
+  contactOf(actor: string, ref: string): Promise<ContactLookup>;
   /** Records the outcome. `verified` false is a wrong pair: it is logged as access_denied. */
   identify(actor: string, ref: string, verified: boolean): Promise<IdentifyAnswer>;
 }
@@ -32,6 +34,7 @@ export interface CodePort {
 export type StartResult =
   | { status: "sent"; channel: OtpChannel; masked: string }
   | { status: "unknown" }
+  | { status: "not_permitted" }
   | { status: "no_contact" }
   | { status: "rate_limited" | "locked"; retryAfterSeconds: number }
   | { status: "failed" };
@@ -41,9 +44,9 @@ export class PrivacyIdentifier {
   constructor(private readonly deps: { store: PrivacyStore; opener: ContactOpener; codes: CodePort }) {}
 
   /** The contact the code goes to: the phone when there is one, else the email. */
-  private async contact(ref: string): Promise<{ leadId: string; channel: OtpChannel; value: string } | "unknown" | "no_contact"> {
-    const found = await this.deps.store.contactOf(ref);
-    if (!found.found) return "unknown";
+  private async contact(actor: string, ref: string): Promise<{ leadId: string; channel: OtpChannel; value: string } | "unknown" | "not_permitted" | "no_contact"> {
+    const found = await this.deps.store.contactOf(actor, ref);
+    if (!found.found) return found.notPermitted ? "not_permitted" : "unknown";
     if (found.phoneEnc) return { leadId: found.leadId, channel: "sms", value: await this.deps.opener.open("phone", found.leadId, found.phoneEnc) };
     if (found.emailEnc) return { leadId: found.leadId, channel: "email", value: await this.deps.opener.open("email", found.leadId, found.emailEnc) };
     return "no_contact";
@@ -51,7 +54,9 @@ export class PrivacyIdentifier {
 
   /** Sends the code. A reference that names no live profile is recorded as a wrong pair, as a wrong code would be. */
   async start(actor: string, ref: string, ip: string | null): Promise<StartResult> {
-    const c = await this.contact(ref);
+    const c = await this.contact(actor, ref);
+    // A refusal for the asker is already recorded by the database, once; nothing is sent and nothing more is written.
+    if (c === "not_permitted") return { status: "not_permitted" };
     if (c === "unknown") {
       await this.deps.store.identify(actor, ref, false);
       return { status: "unknown" };
@@ -65,7 +70,8 @@ export class PrivacyIdentifier {
 
   /** Checks the code the person read out. Right: the profile is identified. Wrong: refused and logged as access_denied. */
   async finish(actor: string, ref: string, code: string): Promise<FinishResult> {
-    const c = await this.contact(ref);
+    const c = await this.contact(actor, ref);
+    if (c === "not_permitted") return { status: "refused" };
     if (c === "unknown" || c === "no_contact") {
       await this.deps.store.identify(actor, ref, false);
       return { status: "refused" };
@@ -87,10 +93,11 @@ const call = <T>(cfg: Cfg, name: string, args: Record<string, unknown>): Promise
 export class PostgrestPrivacyStore implements PrivacyStore {
   constructor(private readonly cfg: Cfg) {}
 
-  async contactOf(ref: string): Promise<ContactLookup> {
-    const rows = await call<{ profile_found?: boolean; lead_id?: string | null; phone_enc?: string | null; email_enc?: string | null }[]>(this.cfg, "svc_privacy_contact", { p_enquiry_ref: ref });
+  async contactOf(actor: string, ref: string): Promise<ContactLookup> {
+    const rows = await call<{ profile_found?: boolean; lead_id?: string | null; phone_enc?: string | null; email_enc?: string | null; code?: string }[]>(this.cfg, "svc_privacy_contact", { p_actor: actor, p_enquiry_ref: ref });
     const r = Array.isArray(rows) ? rows[0] : undefined;
     if (!r) throw new ApiError("The profile lookup gave an answer that makes no sense", 502, "bad_response");
+    if (r.code === "not_permitted") return { found: false, notPermitted: true };
     if (r.profile_found !== true || typeof r.lead_id !== "string") return { found: false };
     return { found: true, leadId: r.lead_id, phoneEnc: r.phone_enc ?? null, emailEnc: r.email_enc ?? null };
   }

@@ -2,15 +2,17 @@ import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { FakeAuthBackend, FakeCaptcha, InMemoryOtpGate } from "../auth/fakes";
 import { OtpService } from "../auth/otp-service";
-import { OtpCodePort, PrivacyIdentifier, type CheckResult, type CodePort, type ContactLookup, type ContactOpener, type IdentifyAnswer, type PrivacyStore, type SendResult } from "./identify";
+import { OtpCodePort, PostgrestPrivacyStore, PrivacyIdentifier, type CheckResult, type CodePort, type ContactLookup, type ContactOpener, type IdentifyAnswer, type PrivacyStore, type SendResult } from "./identify";
 
 const LEAD = "77777777-7777-4777-8777-000000000001";
 const DPO = "44444444-4444-4444-8444-000000000004";
 
 class Store implements PrivacyStore {
   identified: { actor: string; ref: string; verified: boolean }[] = [];
+  asked: { actor: string; ref: string }[] = [];
   constructor(private readonly lookup: (ref: string) => ContactLookup) {}
-  async contactOf(ref: string): Promise<ContactLookup> {
+  async contactOf(actor: string, ref: string): Promise<ContactLookup> {
+    this.asked.push({ actor, ref });
     return this.lookup(ref);
   }
   async identify(actor: string, ref: string, verified: boolean): Promise<IdentifyAnswer> {
@@ -42,6 +44,24 @@ describe("PrivacyIdentifier", () => {
     const r = await d.start(DPO, "NA-27-000001", "203.0.113.1");
     expect(r).toEqual({ status: "sent", channel: "sms", masked: "98xxxxxx10" });
     expect(codes.sent).toEqual([{ channel: "sms", identifier: "+919876543210" }]);
+  });
+
+  it("names who is asking when it looks for the contact, at both steps, so the database can check they are the DPO", async () => {
+    const store = new Store(known("+919876543210", null));
+    const d = new PrivacyIdentifier({ store, opener, codes: new Codes() });
+    await d.start(DPO, "NA-27-000001", null);
+    await d.finish(DPO, "NA-27-000001", "482916");
+    expect(store.asked).toEqual([{ actor: DPO, ref: "NA-27-000001" }, { actor: DPO, ref: "NA-27-000001" }]);
+  });
+
+  it("sends no code when the database says the asker is not the DPO, and does not record a second refusal", async () => {
+    const store = new Store(() => ({ found: false, notPermitted: true }));
+    const codes = new Codes();
+    const d = new PrivacyIdentifier({ store, opener, codes });
+    expect(await d.start(DPO, "NA-27-000001", null)).toEqual({ status: "not_permitted" });
+    expect(await d.finish(DPO, "NA-27-000001", "482916")).toEqual({ status: "refused" });
+    expect(codes.sent).toEqual([]);
+    expect(store.identified).toEqual([]);
   });
 
   it("falls back to the email when the profile has no phone", async () => {
@@ -92,6 +112,29 @@ describe("PrivacyIdentifier", () => {
     const locked = new PrivacyIdentifier({ store, opener, codes: new Codes("1", { ok: true }, { ok: false, reason: "locked", retryAfterSeconds: 900 }) });
     expect(await locked.finish(DPO, "NA-27-000001", "1")).toEqual({ status: "locked", retryAfterSeconds: 900 });
     expect(store.identified).toEqual([]);
+  });
+});
+
+describe("PostgrestPrivacyStore.contactOf", () => {
+  const store = (rows: unknown) => {
+    const calls: { url: string; body: Record<string, unknown> }[] = [];
+    const fetch = (async (url: string, init: { body: string }) => {
+      calls.push({ url, body: JSON.parse(init.body) as Record<string, unknown> });
+      return new Response(JSON.stringify(rows), { status: 200 });
+    }) as unknown as typeof globalThis.fetch;
+    return { calls, store: new PostgrestPrivacyStore({ baseUrl: "https://db.test", serviceKey: "k", fetch }) };
+  };
+
+  it("sends who is asking along with the reference", async () => {
+    const s = store([{ profile_found: true, lead_id: LEAD, phone_enc: "\\x01", email_enc: null, code: "ok" }]);
+    expect(await s.store.contactOf(DPO, "NA-27-000001")).toEqual({ found: true, leadId: LEAD, phoneEnc: "\\x01", emailEnc: null });
+    expect(s.calls[0]?.url).toBe("https://db.test/rest/v1/rpc/svc_privacy_contact");
+    expect(s.calls[0]?.body).toEqual({ p_actor: DPO, p_enquiry_ref: "NA-27-000001" });
+  });
+
+  it("tells a refusal from a profile that is not there", async () => {
+    expect(await store([{ profile_found: false, lead_id: null, phone_enc: null, email_enc: null, code: "not_permitted" }]).store.contactOf(DPO, "NA-27-000001")).toEqual({ found: false, notPermitted: true });
+    expect(await store([{ profile_found: false, lead_id: null, phone_enc: null, email_enc: null, code: "unknown" }]).store.contactOf(DPO, "NA-27-000001")).toEqual({ found: false });
   });
 });
 
