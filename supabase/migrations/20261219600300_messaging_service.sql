@@ -250,6 +250,11 @@ begin
   v_leads := app.live_leads_for_phone(p_phone_bidx);
   v_unknown := cardinality(v_leads) = 0;
   select * into c from app.conversations x where x.tenant_id = v_tenant and x.channel = p_channel and x.phone_bidx = p_phone_bidx for update;
+  -- The text arrives encrypted with a conversation id bound in. If the thread already exists under another id (the caller could not
+  -- know), nothing is written and the caller encrypts again for the right id.
+  if found and c.id <> p_conversation_id then
+    return jsonb_build_object('status', 'wrong_conversation', 'conversation_id', c.id);
+  end if;
   if not found then
     v_holders := coalesce((select array_agg(distinct a.account_holder_id) from app.account_profile_links a where a.tenant_id = v_tenant and a.lead_id = any (v_leads)), '{}'::uuid[]);
     insert into app.conversations (id, tenant_id, channel, phone_bidx, phone_masked, phone_enc, account_holder_id, first_inbound_at, last_inbound_at, hold_until, unread_count)

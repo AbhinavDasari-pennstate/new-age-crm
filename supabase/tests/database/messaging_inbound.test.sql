@@ -7,7 +7,7 @@
 --   D. api.svc_purge_unknown_senders: adoption before purge; text, raw event and number dropped at seven days
 --   E. who may call
 begin;
-select plan(57);
+select plan(62);
 
 create function pg_temp.val(p_role text, p_stmt text) returns text language plpgsql as $fn$
 declare v text; v_state text;
@@ -86,6 +86,14 @@ select is((select count(*) from app.interactions where provider_message_id = 'wa
 select is((select unread_count from app.conversations where phone_bidx = 'known-1'), 1, 'and still one unread');
 select is((select processed_at from app.inbound_events where id = 'eeeeeeee-eeee-4eee-8eee-000000000004') is not null, true, 'the redelivered event is closed as processed');
 select is((select last_inbound_at from app.conversations where phone_bidx = 'known-1'), timestamptz '2027-01-10 10:00+00', 'the service window runs from the message time');
+-- A thread that exists under another id than the caller guessed: nothing is written, the caller is told the id to bind to.
+insert into app.inbound_events (id, tenant_id, provider, event_id, kind, phone_bidx, payload_enc) values ('eeeeeeee-eeee-4eee-8eee-000000000008', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'wamid.EEE', 'message', 'known-1', decode('00', 'hex'));
+select is((pg_temp.apply(8, 9, 'whatsapp', 'wamid.EEE', 'known-1', timestamptz '2027-01-10 10:30+00', timestamptz '2027-01-10 10:30:05+00') ->> 'conversation_id'), 'cccccccc-cccc-4ccc-8ccc-000000000001', 'a message for a thread that exists under another id is answered with that id');
+select is((select count(*) from app.interactions where provider_message_id = 'wamid.EEE'), 0::bigint, 'and nothing was written');
+select is((select processed_at from app.inbound_events where id = 'eeeeeeee-eeee-4eee-8eee-000000000008'), null, 'the event stays open');
+select is((pg_temp.apply(8, 1, 'whatsapp', 'wamid.EEE', 'known-1', timestamptz '2027-01-10 10:30+00', timestamptz '2027-01-10 10:30:05+00') ->> 'status'), 'applied', 'sent again with the right id it is applied');
+select is((select unread_count from app.conversations where phone_bidx = 'known-1'), 2, 'and counted');
+
 -- A number two profiles hold is not attached to either.
 insert into app.inbound_events (id, tenant_id, provider, event_id, kind, phone_bidx, payload_enc) values ('eeeeeeee-eeee-4eee-8eee-000000000007', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'wamid.CCC', 'message', 'shared-1', decode('00', 'hex'));
 select is((pg_temp.apply(7, 3, 'whatsapp', 'wamid.CCC', 'shared-1', timestamptz '2027-01-10 11:00+00', timestamptz '2027-01-10 11:00:05+00') ->> 'status'), 'applied', 'a message from a number two profiles hold is applied');

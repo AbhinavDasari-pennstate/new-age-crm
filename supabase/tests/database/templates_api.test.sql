@@ -3,7 +3,7 @@
 --   B. api.list_templates: every staff member reads, a visitor does not
 --   C. the timeline carries a message's delivery state and the template it came from
 begin;
-select plan(32);
+select plan(38);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text, p_role text default 'authenticated') returns text
 language plpgsql as $fn$
@@ -97,6 +97,15 @@ insert into app.interactions (tenant_id, conversation_id, kind, direction, body_
   ('11111111-1111-4111-8111-000000000001', 'cccccccc-cccc-4ccc-8ccc-000000000001', 'whatsapp', 'inbound', decode('0708', 'hex'), 'wamid.NOLEAD');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select count(*)::text from api.lead_timeline('77777777-7777-4777-8777-000000000001') where kind = 'whatsapp'$$), '1', 'a line with no profile is on no timeline: staff pick the profile in the inbox (R1-M11)');
 select is((select count(*) from pg_proc p where p.pronamespace = 'api'::regnamespace and p.proname in ('save_template', 'list_templates') and not (p.prosecdef and pg_get_userbyid(p.proowner) = 'app_owner')), 0::bigint, 'both are security definer functions owned by app_owner');
+
+-- ---- D. the templates the system sends ---------------------------------------------------------------------------------------------
+
+select is(api.svc_system_template('otp_fallback', 'whatsapp')::jsonb, null, 'with none configured, the code fallback has no template');
+select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"otp_wa","name":"Code","channel":"whatsapp","language":"en","category":"authentication","body":"Your code is {{1}}","wa_template_name":"otp_wa","wa_approval_status":"submitted","system_use":"otp_fallback"}')::jsonb ->> 'saved', 'true', 'the administrator enters it');
+select is(api.svc_system_template('otp_fallback', 'whatsapp')::jsonb, null, 'a template Meta has not approved is not returned');
+select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', (select id::text from app.templates where code = 'otp_wa'), '{"code":"otp_wa","name":"Code","channel":"whatsapp","language":"en","category":"authentication","body":"Your code is {{1}}","wa_template_name":"otp_wa","wa_approval_status":"approved","system_use":"otp_fallback"}')::jsonb ->> 'saved', 'true', 'approved');
+select is(api.svc_system_template('otp_fallback', 'whatsapp')::jsonb ->> 'wa_template_name', 'otp_wa', 'it is returned for the hook');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.svc_system_template('otp_fallback', 'whatsapp'))::text$$), 'error:42501', 'only the service role asks');
 
 select * from finish();
 rollback;
