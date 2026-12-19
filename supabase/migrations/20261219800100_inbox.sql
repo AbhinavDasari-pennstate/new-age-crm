@@ -7,14 +7,16 @@
 --     earlier messages where they were or take them along.
 --   * api.queue_reply had no screen and no profile: it now needs the pick, writes the profile on the send (so the sent line lands on that
 --     profile's timeline, counts as a contact and shows in api.lead_sends), and a template reply exists for outside the window.
--- Nothing of R1-M10's guards is loosened: reply_block_reason, queued_send_block_reason, the claim re-check and the cancel step are
--- untouched; two functions are replaced (apply_inbound_message_impl, mark_sent_impl) and each keeps its text but for the lines named below.
+-- Nothing of R1-M10's guards is loosened: reply_block_reason, the claim re-check and the cancel step are untouched; queued_send_block_reason
+-- gains one more reason (a template reply to a profile needs its consent); three functions are replaced (apply_inbound_message_impl,
+-- mark_sent_impl, queue_reply_impl) and each keeps its text but for the lines named below.
 --
 -- conversations, interactions with no profile and message_sends say no to every role, so every read and write below is an app function owned
 -- by the migration role behind an api function owned by app_owner; each checks the caller (staff, second factor, scope) itself.
 -- A thread is in the caller's scope when the caller may send (comm.send) on at least one live profile that holds its number, with that
--- profile's own scope (all, team, own, queue); a number no live profile holds (an unknown sender) is in the scope of the people who can both
--- send and turn an enquiry into a lead. A purged thread is in nobody's.
+-- profile's own scope (all, team, own, queue); a number no profile holds (an unknown sender) is, while its text is on hold, in the scope of
+-- the people who can both send and turn an enquiry into a lead. A thread with no live profile and no hold (its profiles are all deleted or
+-- restricted) and a purged thread are in nobody's.
 
 -- ---- what a line remembers about the pick ----------------------------------------------------------------------------------------------
 
@@ -143,9 +145,12 @@ as $$
           and app.staff_can_send_lead(app.uid(), l)
       )
       or (
-        not exists (
+        -- A stranger: the text is held for the enquiry that may follow (R1-M10), and nobody, not even a restricted profile, holds the number. A
+        -- number whose profiles are all restricted or deleted is not a stranger: its thread is nobody's.
+        c.hold_until is not null
+        and not exists (
           select 1 from app.leads l
-          where l.tenant_id = c.tenant_id and l.phone_bidx = c.phone_bidx and l.deleted_at is null and l.duplicate_of is null and l.erasure_state = 'none'
+          where l.tenant_id = c.tenant_id and l.phone_bidx = c.phone_bidx and l.deleted_at is null and l.duplicate_of is null
         )
         and app.staff_holds(app.uid(), 'comm.send') and app.staff_holds(app.uid(), 'lead.create')
       )
@@ -170,7 +175,8 @@ begin
   end if;
   v_live := app.live_leads_for_phone(c.phone_bidx);
   if cardinality(v_live) = 0 then
-    return app.staff_holds(p_staff, 'lead.create');
+    return c.hold_until is not null and app.staff_holds(p_staff, 'lead.create')
+      and not exists (select 1 from app.leads l where l.tenant_id = c.tenant_id and l.phone_bidx = c.phone_bidx and l.deleted_at is null and l.duplicate_of is null);
   end if;
   return exists (select 1 from app.leads l where l.id = any (v_live) and app.staff_can_send_lead(p_staff, l));
 end
@@ -281,7 +287,7 @@ create function app.list_conversations_impl(p_filter text, p_limit integer)
 returns table (
   id uuid, channel text, phone_masked text, unknown boolean, candidates integer, selected_lead_id uuid, selected_name text, selected_ref text,
   assigned_to uuid, assigned_name text, unread_count integer, last_inbound_at timestamptz, window_closes_at timestamptz, window_open boolean,
-  awaiting_reply boolean, last_at timestamptz, last_direction text, last_body_enc text, server_now timestamptz
+  awaiting_reply boolean, answerable boolean, last_at timestamptz, last_direction text, last_body_enc text, server_now timestamptz
 )
 language plpgsql
 stable
@@ -310,31 +316,36 @@ begin
     order by coalesce(li.occurred_at, x.last_inbound_at) desc, x.id
   ), page as (
     select (k.conv).id, (k.conv).tenant_id, (k.conv).channel, (k.conv).phone_masked, (k.conv).phone_bidx, (k.conv).assigned_to, (k.conv).unread_count,
-           (k.conv).last_inbound_at, (k.conv).selected_lead_id, k.last_at, k.last_direction, k.last_body, k.sort_at
+           (k.conv).last_inbound_at, (k.conv).selected_lead_id, (k.conv).hold_until, k.last_at, k.last_direction, k.last_body, k.sort_at
     from keyed k
     where case p_filter
             when 'unknown' then cardinality(app.live_leads_for_phone((k.conv).phone_bidx)) = 0
-            when 'closing' then app.conversation_awaiting_ids((k.conv).id, (k.conv).tenant_id, (k.conv).phone_bidx)
+            -- A window that shuts is a reason to hurry only where staff can answer: not a stranger's thread, not one still on hold.
+            when 'closing' then (k.conv).hold_until is null and cardinality(app.live_leads_for_phone((k.conv).phone_bidx)) > 0
+                                and app.conversation_awaiting_ids((k.conv).id, (k.conv).tenant_id, (k.conv).phone_bidx)
             else true
           end
       and app.conversation_in_scope(k.conv)
     limit least(greatest(coalesce(p_limit, 100), 1), 200)
   ), shaped as (
     select m.id, m.channel, m.phone_masked,
-           cardinality(app.live_leads_for_phone(m.phone_bidx)) = 0 as unknown,
-           cardinality(app.live_leads_for_phone(m.phone_bidx)) as candidates,
+           v.n = 0 as unknown,
+           v.n as candidates,
            app.conversation_lead_ids(m.selected_lead_id, m.phone_bidx) as eff,
            m.assigned_to, m.unread_count, m.last_inbound_at,
            case when m.channel = 'whatsapp' then m.last_inbound_at + interval '24 hours' end as closes,
            app.conversation_awaiting_ids(m.id, m.tenant_id, m.phone_bidx) as awaiting,
+           -- The test app.reply_target makes: a stranger's thread or one still on hold is read-only.
+           (m.hold_until is null and v.n > 0) as answerable,
            m.last_at, m.last_direction, m.last_body, m.sort_at
     from page m
+    cross join lateral (select cardinality(app.live_leads_for_phone(m.phone_bidx)) as n) v
   )
   select s.id, s.channel, s.phone_masked, s.unknown, s.candidates::integer,
          s.eff, case when s.eff is not null and app.can_send_on(s.eff) then (select trim(concat_ws(' ', l.first_name, l.last_name)) from app.leads l where l.id = s.eff) end,
          case when s.eff is not null and app.can_send_on(s.eff) then (select l.enquiry_ref from app.leads l where l.id = s.eff) end,
          s.assigned_to, app.staff_display_name(s.assigned_to), s.unread_count, s.last_inbound_at, s.closes, coalesce(v_now < s.closes, false),
-         s.awaiting, s.sort_at, s.last_direction, case when s.last_body is null then null else '\x' || encode(s.last_body, 'hex') end, v_now
+         s.awaiting, s.answerable, s.sort_at, s.last_direction, case when s.last_body is null then null else '\x' || encode(s.last_body, 'hex') end, v_now
   from shaped s
   order by s.sort_at desc, s.id;
 end
@@ -469,13 +480,15 @@ begin
     where o.tenant_id = app.tenant_id() and o.occurred_at >= v_day_start and o.direction = 'outbound' and o.kind in ('call', 'whatsapp', 'sms', 'email')
       and app.counts_as_response(o.kind, o.direction, o.delivery_status, o.actor_kind)
   ), mine as (
-    select x.id, x.tenant_id, x.phone_bidx, x.channel, x.unread_count, x.last_inbound_at
+    select x.id, x.tenant_id, x.phone_bidx, x.channel, x.unread_count, x.last_inbound_at, x.hold_until
     from app.conversations x
     where x.id in (select id from cand) and x.tenant_id = app.tenant_id() and x.text_purged_at is null and app.conversation_in_scope(x)
   ), counts as (
     select count(*) filter (where m.unread_count > 0)::integer as unread,
+           -- Only where staff can answer (not a stranger's thread, not one still on hold): the same rule as the Closing soon filter.
            count(*) filter (where m.channel = 'whatsapp' and v_now < m.last_inbound_at + interval '24 hours'
                               and m.last_inbound_at + interval '24 hours' - v_now < interval '2 hours'
+                              and m.hold_until is null and cardinality(app.live_leads_for_phone(m.phone_bidx)) > 0
                               and app.conversation_awaiting_ids(m.id, m.tenant_id, m.phone_bidx))::integer as closing
     from mine m
   ), resp as (
@@ -496,6 +509,29 @@ begin
   )
   select c.unread, c.closing, f.replied, f.median into v_unread, v_closing, v_replied, v_median from counts c, firsts f;
   return jsonb_build_object('now', v_now, 'unread', v_unread, 'closing', v_closing, 'first_reply_minutes', v_median, 'replied_today', v_replied);
+end
+$$;
+
+-- The count beside Inbox in the navigation, which every staff page asks for: the threads with something unread that the caller may open,
+-- and no more than 100 of them (the navigation shows 99+), so a page never pays for every thread. The number on the Inbox page is exact.
+create function app.inbox_unread_count_impl()
+returns integer
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not app.is_staff() or app.mfa_ok() is not true or not app.staff_holds(app.uid(), 'comm.send') then
+    return null;
+  end if;
+  return (
+    select count(*)::integer from (
+      select 1 from app.conversations x
+      where x.tenant_id = app.tenant_id() and x.text_purged_at is null and x.unread_count > 0 and app.conversation_in_scope(x)
+      limit 100
+    ) q
+  );
 end
 $$;
 
@@ -525,11 +561,14 @@ begin
     update app.conversations set selected_lead_id = p_lead_id, updated_at = v_now where id = c.id;
   end if;
   -- Every message with no profile takes the pick. With p_move_earlier the messages an earlier pick put on a profile come along, and so do the
-  -- replies still waiting; a message that matched one profile by itself (no picked_at) stays where it is.
+  -- replies still waiting; a message that matched one profile by itself (no picked_at) stays where it is. A line or a reply goes only if the
+  -- caller may send on the profile it is on now: nobody takes another person's lines to their own profile.
   update app.interactions set lead_id = p_lead_id, picked_at = v_now, picked_by = app.uid()
-  where conversation_id = c.id and tenant_id = c.tenant_id and lead_id is distinct from p_lead_id and (lead_id is null or (coalesce(p_move_earlier, false) and picked_at is not null));
+  where conversation_id = c.id and tenant_id = c.tenant_id and lead_id is distinct from p_lead_id
+    and (lead_id is null or (coalesce(p_move_earlier, false) and picked_at is not null and app.can_send_on(lead_id)));
   if coalesce(p_move_earlier, false) then
-    update app.message_sends set lead_id = p_lead_id, updated_at = v_now where conversation_id = c.id and tenant_id = c.tenant_id and status = 'queued' and lead_id is distinct from p_lead_id;
+    update app.message_sends set lead_id = p_lead_id, updated_at = v_now
+    where conversation_id = c.id and tenant_id = c.tenant_id and status = 'queued' and lead_id is distinct from p_lead_id and (lead_id is null or app.can_send_on(lead_id));
   end if;
   return jsonb_build_object('picked', true, 'lead_id', p_lead_id);
 end
@@ -600,8 +639,9 @@ end
 $$;
 
 -- R1-M10's function with one change: the send names the profile the thread is about (the pick, or the only live profile that holds the
--- number), so the sent line goes on that profile's timeline and the profile's list of sends shows it.
-create or replace function app.queue_reply_impl(p_conversation_id uuid, p_text_enc bytea)
+-- number, as app.reply_target found it just before), so the sent line goes on that profile's timeline and the profile's list of sends shows it.
+drop function app.queue_reply_impl(uuid, bytea);
+create function app.queue_reply_impl(p_conversation_id uuid, p_text_enc bytea, p_lead_id uuid)
 returns uuid
 language plpgsql
 security definer
@@ -613,13 +653,13 @@ declare
 begin
   select * into c from app.conversations x where x.id = p_conversation_id and x.tenant_id = app.tenant_id();
   insert into app.message_sends (tenant_id, lead_id, conversation_id, channel, free_text_enc, var_count, purpose, dest_bidx, queued_by, created_by)
-  values (c.tenant_id, app.conversation_lead(c), c.id, c.channel, p_text_enc, 0, 'service_reply', c.phone_bidx, app.uid(), app.uid())
+  values (c.tenant_id, p_lead_id, c.id, c.channel, p_text_enc, 0, 'service_reply', c.phone_bidx, app.uid(), app.uid())
   returning id into v_id;
   return v_id;
 end
 $$;
 
-create function app.queue_reply_template_impl(p_conversation_id uuid, p_template_id uuid, p_vars_enc bytea, p_var_count integer)
+create function app.queue_reply_template_impl(p_conversation_id uuid, p_template_id uuid, p_vars_enc bytea, p_var_count integer, p_lead_id uuid)
 returns uuid
 language plpgsql
 security definer
@@ -631,7 +671,7 @@ declare
 begin
   select * into c from app.conversations x where x.id = p_conversation_id and x.tenant_id = app.tenant_id();
   insert into app.message_sends (tenant_id, lead_id, conversation_id, channel, template_id, vars_enc, var_count, purpose, dest_bidx, queued_by, created_by)
-  values (c.tenant_id, app.conversation_lead(c), c.id, c.channel, p_template_id, case when p_var_count > 0 then p_vars_enc end, p_var_count, 'service_reply', c.phone_bidx, app.uid(), app.uid())
+  values (c.tenant_id, p_lead_id, c.id, c.channel, p_template_id, case when p_var_count > 0 then p_vars_enc end, p_var_count, 'service_reply', c.phone_bidx, app.uid(), app.uid())
   returning id into v_id;
   return v_id;
 end
@@ -738,7 +778,8 @@ end
 $$;
 
 -- app.mark_sent_impl of 20261219600300, changed in one place: the line of a reply to a conversation is stamped picked_at (and picked_by, the
--- person who wrote it) when the send names a profile, so a later change of the pick can move it with the rest of the thread.
+-- person who wrote it) when the send names a profile and the number is held by more than one, so a later change of the pick can move it with
+-- the rest of the thread.
 create or replace function app.mark_sent_impl(p_send_id uuid, p_provider text, p_provider_message_id text, p_body_enc bytea, p_now timestamptz)
 returns jsonb
 language plpgsql
@@ -764,7 +805,10 @@ begin
   if v_lead is null then
     v_lead := (select l[1] from (select app.live_leads_for_phone(c.phone_bidx) as l from app.conversations c where c.id = s.conversation_id) q where cardinality(l) = 1);
   end if;
-  v_stamp := s.conversation_id is not null and s.lead_id is not null;
+  -- Stamped as chosen only where there was a choice: two or more live profiles held the number. A one-profile thread's line is that profile's by
+  -- the number, and a pick made later must never take it away.
+  v_stamp := s.conversation_id is not null and s.lead_id is not null
+    and cardinality(app.live_leads_for_phone((select c.phone_bidx from app.conversations c where c.id = s.conversation_id))) > 1;
   insert into app.interactions (tenant_id, lead_id, conversation_id, kind, direction, body_enc, template_id, provider_message_id, delivery_status, delivery_updated_at,
                                 actor_id, actor_kind, occurred_at, picked_at, picked_by)
   values (s.tenant_id, v_lead, s.conversation_id, s.channel, 'outbound', p_body_enc, s.template_id, p_provider_message_id, 'sent', v_now,
@@ -784,7 +828,7 @@ create function api.list_conversations(p_filter text default 'all', p_limit inte
 returns table (
   id uuid, channel text, phone_masked text, unknown boolean, candidates integer, selected_lead_id uuid, selected_name text, selected_ref text,
   assigned_to uuid, assigned_name text, unread_count integer, last_inbound_at timestamptz, window_closes_at timestamptz, window_open boolean,
-  awaiting_reply boolean, last_at timestamptz, last_direction text, last_body_enc text, server_now timestamptz
+  awaiting_reply boolean, answerable boolean, last_at timestamptz, last_direction text, last_body_enc text, server_now timestamptz
 )
 language sql
 stable
@@ -919,13 +963,13 @@ begin
     perform app.audit_denied('send_refused', v_code, 'message_sends', p_conversation_id::text);
     return jsonb_build_object('queued', false, 'code', v_code);
   end if;
-  v_id := app.queue_reply_impl(p_conversation_id, p_text_enc);
+  v_id := app.queue_reply_impl(p_conversation_id, p_text_enc, t.lead_id);
   return jsonb_build_object('queued', true, 'id', v_id);
 end
 $$;
 
 -- An approved template into a conversation: the way to answer once the window has shut (and the only way on SMS). Utility and
--- authentication templates only; the values arrive as ciphertext bound to the conversation.
+-- authentication templates only, to a profile that gave the consent the template needs; the values arrive as ciphertext bound to the conversation.
 create function api.queue_reply_template(p_conversation_id uuid, p_template_id uuid, p_vars_enc bytea, p_var_count integer)
 returns jsonb
 language plpgsql
@@ -952,12 +996,62 @@ begin
     perform app.audit_denied('send_refused', v_code, 'message_sends', p_conversation_id::text);
     return jsonb_build_object('queued', false, 'code', v_code);
   end if;
+  -- A template to a profile is a message to that person: their consent for the template's purpose, as every send needs it (the guard the queue,
+  -- the cancel step and the claim all ask). reply_target named the profile, so it is never null here.
+  v_code := app.send_block_reason(t.lead_id, p_template_id, now());
+  if v_code is not null then
+    perform app.audit_denied('send_refused', v_code, 'message_sends', p_conversation_id::text);
+    return jsonb_build_object('queued', false, 'code', v_code);
+  end if;
   select x.variable_count into v_vars from app.templates x where x.id = p_template_id and x.tenant_id = app.tenant_id();
   if p_var_count is distinct from v_vars or (v_vars > 0 and (p_vars_enc is null or octet_length(p_vars_enc) = 0)) then
     return jsonb_build_object('queued', false, 'code', 'bad_variables');
   end if;
-  v_id := app.queue_reply_template_impl(p_conversation_id, p_template_id, p_vars_enc, p_var_count);
+  v_id := app.queue_reply_template_impl(p_conversation_id, p_template_id, p_vars_enc, p_var_count, t.lead_id);
   return jsonb_build_object('queued', true, 'id', v_id);
+end
+$$;
+
+create function api.inbox_unread_count()
+returns integer
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select app.inbox_unread_count_impl()
+$$;
+
+-- R1-M10's decision for a queued send, with one addition: a reply to a conversation that carries a template and a profile is a message to that
+-- person, so it needs the consent too, and a withdrawal (or a profile held or erased since) cancels it, in the cycle and again just before it leaves.
+-- The automatic reply to an unknown sender (no profile) and free text inside the window have no consent to ask for and are decided as before.
+create or replace function app.queued_send_block_reason(s app.message_sends, p_now timestamptz)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_code text;
+  v_now_bidx text;
+begin
+  if s.conversation_id is not null then
+    v_code := app.reply_block_reason(s.conversation_id, s.template_id, p_now);
+    if v_code is not null or s.template_id is null or s.lead_id is null then
+      return v_code;
+    end if;
+  end if;
+  v_code := app.send_block_reason(s.lead_id, s.template_id, p_now);
+  if v_code is not null then
+    return v_code;
+  end if;
+  select case when s.channel = 'email' then l.email_bidx else l.phone_bidx end into v_now_bidx from app.leads l where l.id = s.lead_id;
+  -- The consent covers the number the profile holds now. A send queued for another number is not that number's.
+  if v_now_bidx is distinct from s.dest_bidx then
+    return 'contact_changed';
+  end if;
+  return null;
 end
 $$;
 
@@ -971,7 +1065,7 @@ begin
   foreach f in array array[
     'api.list_conversations(text, integer)', 'api.conversation_thread(uuid)', 'api.inbox_summary()', 'api.conversation_assignees(uuid)',
     'api.pick_conversation_profile(uuid, uuid, boolean)', 'api.assign_conversation(uuid, uuid)', 'api.mark_conversation_read(uuid)',
-    'api.queue_reply(uuid, bytea)', 'api.queue_reply_template(uuid, uuid, bytea, integer)'
+    'api.queue_reply(uuid, bytea)', 'api.queue_reply_template(uuid, uuid, bytea, integer)', 'api.inbox_unread_count()'
   ]
   loop
     execute format('alter function %s owner to app_owner', f);
@@ -987,7 +1081,8 @@ revoke all on function
   app.counts_as_response(text, text, text, text), app.first_response_at(uuid), app.reply_target(uuid),
   app.list_conversations_impl(text, integer), app.conversation_thread_impl(uuid), app.inbox_summary_impl(),
   app.pick_conversation_profile_impl(uuid, uuid, boolean), app.assign_conversation_impl(uuid, uuid), app.conversation_assignees_impl(uuid),
-  app.mark_conversation_read_impl(uuid), app.queue_reply_template_impl(uuid, uuid, bytea, integer)
+  app.mark_conversation_read_impl(uuid), app.queue_reply_template_impl(uuid, uuid, bytea, integer, uuid), app.queue_reply_impl(uuid, bytea, uuid),
+  app.inbox_unread_count_impl()
 from public;
 grant execute on function
   app.staff_holds(uuid, text), app.staff_can_send_lead(uuid, app.leads), app.can_send_on(uuid), app.conversation_in_scope(app.conversations),
@@ -995,5 +1090,6 @@ grant execute on function
   app.counts_as_response(text, text, text, text), app.first_response_at(uuid), app.reply_target(uuid),
   app.list_conversations_impl(text, integer), app.conversation_thread_impl(uuid), app.inbox_summary_impl(),
   app.pick_conversation_profile_impl(uuid, uuid, boolean), app.assign_conversation_impl(uuid, uuid), app.conversation_assignees_impl(uuid),
-  app.mark_conversation_read_impl(uuid), app.queue_reply_template_impl(uuid, uuid, bytea, integer)
+  app.mark_conversation_read_impl(uuid), app.queue_reply_template_impl(uuid, uuid, bytea, integer, uuid), app.queue_reply_impl(uuid, bytea, uuid),
+  app.inbox_unread_count_impl()
 to app_owner;

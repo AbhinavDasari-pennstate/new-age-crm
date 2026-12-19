@@ -1,7 +1,8 @@
 -- R1-M11 acceptance (the database half of inbox.spec.ts): each role sees only the threads in scope.
 -- A thread belongs to the account holder, so it is in scope for a person who may send on at least one live profile that holds its
--- number (comm.send, with the profile's scope: all, team, own, queue); a number no live profile holds is an unknown sender, and
--- only the roles that can turn an enquiry into a lead (comm.send and lead.create) see its text. conversations, interactions and
+-- number (comm.send, with the profile's scope: all, team, own, queue); a number no profile holds is an unknown sender, and while its
+-- text is on hold only the roles that can turn an enquiry into a lead (comm.send and lead.create) see it. A thread whose profiles are
+-- all restricted or deleted, and is not on hold, is in nobody's scope. conversations, interactions and
 -- message_sends say no to every role, so the only way in is api.list_conversations, api.conversation_thread and api.inbox_summary.
 --   A. who sees which thread (every R1 role, a session without the second factor, an applicant, a visitor)
 --   B. the same set from app.staff_in_conversation_scope, which the assignment check uses: it must never disagree with the lists
@@ -9,7 +10,7 @@
 --   D. the four filters and the three numbers
 --   E. who may call, and what the tables say
 begin;
-select plan(55);
+select plan(65);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -91,13 +92,18 @@ insert into app.leads (id, tenant_id, enquiry_ref, first_name, last_name, phone_
   ('77777777-7777-4777-8777-000000000007', '11111111-1111-4111-8111-000000000001', 'NA-27-CS0007', 'Gita', 'Menon', '94xxxxxx07', 'ph-sh', '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', array['33333333-3333-4333-8333-000000000001']::uuid[], '2011-07-07', null),
   ('77777777-7777-4777-8777-000000000008', '11111111-1111-4111-8111-000000000001', 'NA-27-CS0008', 'Hari', 'Menon', '94xxxxxx07', 'ph-sh', '44444444-4444-4444-8444-000000000010', '22222222-2222-4222-8222-000000000002', 'new', array['33333333-3333-4333-8333-000000000002']::uuid[], '2012-08-08', null),
   ('77777777-7777-4777-8777-000000000009', '11111111-1111-4111-8111-000000000001', 'NA-27-CS0009', 'Indu', 'Pillai', '93xxxxxx09', 'ph-del', '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', array['33333333-3333-4333-8333-000000000001']::uuid[], '2001-09-09', now() - interval '1 day');
+-- 10 and 11 are held under 18 (restricted): the profile of a self-registered minor nobody has vouched for.
+insert into app.leads (id, tenant_id, enquiry_ref, first_name, last_name, phone_masked, phone_bidx, owner_id, team_id, stage, interested_programme_ids, dob_declared, erasure_state, frozen_at) values
+  ('77777777-7777-4777-8777-000000000010', '11111111-1111-4111-8111-000000000001', 'NA-27-CS0010', 'Jaya', 'Rao', '92xxxxxx10', 'ph-res', '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', array['33333333-3333-4333-8333-000000000001']::uuid[], '2012-10-10', 'restricted', now()),
+  ('77777777-7777-4777-8777-000000000011', '11111111-1111-4111-8111-000000000001', 'NA-27-CS0011', 'Kiran', 'Rao', '92xxxxxx11', 'ph-res2', '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', array['33333333-3333-4333-8333-000000000001']::uuid[], '2012-11-11', 'restricted', now());
 insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view) values
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000007', 'parent', true, true),
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000008', 'parent', true, true);
 
--- Eight threads. 1 is lead 1's, 2 lead 2's (answer due in an hour), 3 lead 3's (the window is shut), 4 lead 5's on SMS, 5 is the
--- parent's number that lead 7 and 8 share, 6 is an unknown sender, 7 a number whose only profile was deleted (so unknown), 8 an
--- unknown sender whose text was purged.
+-- Eleven threads. 1 is lead 1's, 2 lead 2's (answer due in an hour), 3 lead 3's (the window is shut), 4 lead 5's on SMS, 5 is the
+-- parent's number that lead 7 and 8 share, 6 is an unknown sender on hold, 7 a number whose only profile was deleted (no hold), 8 an
+-- unknown sender whose text was purged, 9 the number of a restricted profile (no hold), a an unknown sender on hold whose window
+-- shuts within two hours, b a number on hold that a restricted profile now holds.
 insert into app.conversations (id, tenant_id, channel, phone_bidx, phone_masked, phone_enc, account_holder_id, first_inbound_at, last_inbound_at, unread_count, hold_until, text_purged_at) values
   ('cccccccc-cccc-4ccc-8ccc-000000000001', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'ph-1', '98xxxxxx01', decode('aa01', 'hex'), null, now() - interval '2 days', now() - interval '1 hour', 2, null, null),
   ('cccccccc-cccc-4ccc-8ccc-000000000002', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'ph-2', '98xxxxxx02', decode('aa02', 'hex'), null, now() - interval '2 days', now() - interval '23 hours', 1, null, null),
@@ -106,7 +112,10 @@ insert into app.conversations (id, tenant_id, channel, phone_bidx, phone_masked,
   ('cccccccc-cccc-4ccc-8ccc-000000000005', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'ph-sh', '94xxxxxx07', decode('aa07', 'hex'), '55555555-5555-4555-8555-000000000001', now() - interval '2 days', now() - interval '3 hours', 3, null, null),
   ('cccccccc-cccc-4ccc-8ccc-000000000006', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'ph-unk', '90xxxxxx00', decode('aa00', 'hex'), null, now() - interval '30 minutes', now() - interval '30 minutes', 1, now() + interval '6 days', null),
   ('cccccccc-cccc-4ccc-8ccc-000000000007', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'ph-del', '93xxxxxx09', decode('aa09', 'hex'), null, now() - interval '1 day', now() - interval '5 hours', 0, null, null),
-  ('cccccccc-cccc-4ccc-8ccc-000000000008', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'ph-gone', 'xxxx', ''::bytea, null, now() - interval '9 days', now() - interval '8 days', 0, now() - interval '1 day', now() - interval '1 day');
+  ('cccccccc-cccc-4ccc-8ccc-000000000008', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'ph-gone', 'xxxx', ''::bytea, null, now() - interval '9 days', now() - interval '8 days', 0, now() - interval '1 day', now() - interval '1 day'),
+  ('cccccccc-cccc-4ccc-8ccc-000000000009', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'ph-res', '92xxxxxx10', decode('aa10', 'hex'), null, now() - interval '2 days', now() - interval '4 hours', 2, null, null),
+  ('cccccccc-cccc-4ccc-8ccc-00000000000a', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'ph-unk2', '90xxxxxx02', decode('aa12', 'hex'), null, now() - interval '23 hours', now() - interval '23 hours', 0, now() + interval '6 days', null),
+  ('cccccccc-cccc-4ccc-8ccc-00000000000b', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'ph-res2', '92xxxxxx11', decode('aa11', 'hex'), null, now() - interval '5 hours', now() - interval '5 hours', 1, now() + interval '2 days', null);
 insert into app.interactions (tenant_id, lead_id, conversation_id, kind, direction, body_enc, actor_kind, occurred_at)
 select '11111111-1111-4111-8111-000000000001', case c.phone_bidx when 'ph-1' then '77777777-7777-4777-8777-000000000001'::uuid when 'ph-2' then '77777777-7777-4777-8777-000000000002'::uuid
          when 'ph-3' then '77777777-7777-4777-8777-000000000003'::uuid when 'ph-5' then '77777777-7777-4777-8777-000000000005'::uuid end,
@@ -115,20 +124,20 @@ from app.conversations c where c.phone_bidx <> 'ph-gone';
 
 -- ---- A. who sees which thread -------------------------------------------------------------------------------------------------
 
-select is(pg_temp.convs('44444444-4444-4444-8444-000000000001', 'aal2'), 'c1,c2,c3,c4,c5,c6,c7', 'the director sees every thread, the unknown senders too, and not a purged one');
+select is(pg_temp.convs('44444444-4444-4444-8444-000000000001', 'aal2'), 'c1,c2,c3,c4,c5,c6,ca', 'the director sees every thread, the unknown senders on hold too, and not a purged one, nor one whose profile was deleted or restricted');
 select is(pg_temp.convs('44444444-4444-4444-8444-000000000003', 'aal2'), 'c1,c2,c3,c4,c5', 'the DPO sees the threads of profiles, and not the text of a stranger');
-select is(pg_temp.convs('44444444-4444-4444-8444-000000000004', 'aal2'), 'c1,c2,c4,c5,c6,c7', 'a team leader sees the threads of the team''s profiles and the strangers, not another team''s');
-select is(pg_temp.convs('44444444-4444-4444-8444-000000000005', 'aal2'), 'c1,c5,c6,c7', 'a counsellor sees the threads of their own profiles (one of two on a shared number is enough) and the strangers');
-select is(pg_temp.convs('44444444-4444-4444-8444-000000000006', 'aal2'), 'c2,c6,c7', 'another counsellor sees theirs');
-select is(pg_temp.convs('44444444-4444-4444-8444-000000000007', 'aal2'), 'c1,c2,c5,c6,c7', 'a tele-caller sees the threads of profiles in the queue: stage new, programme 1');
-select is(pg_temp.convs('44444444-4444-4444-8444-000000000009', 'aal2'), 'c3,c5,c6,c7', 'the other team''s leader sees the shared number through the child on their team');
-select is(pg_temp.convs('44444444-4444-4444-8444-000000000010', 'aal2'), 'c3,c5,c6,c7', 'and so does the other team''s counsellor');
+select is(pg_temp.convs('44444444-4444-4444-8444-000000000004', 'aal2'), 'c1,c2,c4,c5,c6,ca', 'a team leader sees the threads of the team''s profiles and the strangers, not another team''s');
+select is(pg_temp.convs('44444444-4444-4444-8444-000000000005', 'aal2'), 'c1,c5,c6,ca', 'a counsellor sees the threads of their own profiles (one of two on a shared number is enough) and the strangers on hold, not the thread of their own profile that is restricted (c9)');
+select is(pg_temp.convs('44444444-4444-4444-8444-000000000006', 'aal2'), 'c2,c6,ca', 'another counsellor sees theirs');
+select is(pg_temp.convs('44444444-4444-4444-8444-000000000007', 'aal2'), 'c1,c2,c5,c6,ca', 'a tele-caller sees the threads of profiles in the queue: stage new, programme 1');
+select is(pg_temp.convs('44444444-4444-4444-8444-000000000009', 'aal2'), 'c3,c5,c6,ca', 'the other team''s leader sees the shared number through the child on their team');
+select is(pg_temp.convs('44444444-4444-4444-8444-000000000010', 'aal2'), 'c3,c5,c6,ca', 'and so does the other team''s counsellor');
 select is(pg_temp.convs('44444444-4444-4444-8444-000000000002', 'aal2'), 'none', 'the administrator sees no thread: nobody there is theirs to answer');
 select is(pg_temp.convs('44444444-4444-4444-8444-000000000008', 'aal2'), 'none', 'the leadership viewer sees none');
 select is(pg_temp.convs('55555555-5555-4555-8555-000000000001', 'aal1'), 'none', 'a parent signed in to the portal sees no staff inbox, though their own number wrote');
 select is(pg_temp.convs('44444444-4444-4444-8444-000000000005', 'aal1'), 'none', 'a counsellor without the second factor sees none');
 select is(pg_temp.convs(null, null), 'error:42501', 'a visitor cannot call it');
-select is(pg_temp.convs('44444444-4444-4444-8444-000000000005', 'aal2', 'bogus'), 'c1,c5,c6,c7', 'an unknown filter is the whole list, never a wider one');
+select is(pg_temp.convs('44444444-4444-4444-8444-000000000005', 'aal2', 'bogus'), 'c1,c5,c6,ca', 'an unknown filter is the whole list, never a wider one');
 -- The page is cut by the latest activity among the threads the caller may open: a thread they may not open never takes a place in it.
 create function pg_temp.page(p_sub uuid, p_limit int) returns text
 language sql as $fn$
@@ -136,7 +145,7 @@ language sql as $fn$
 $fn$;
 select is(pg_temp.page('44444444-4444-4444-8444-000000000001', 2), 'c6,c1', 'the director''s first two are the latest two: the stranger who wrote half an hour ago, then c1');
 select is(pg_temp.page('44444444-4444-4444-8444-000000000005', 3), 'c6,c1,c5', 'a counsellor''s first three skip c4 (two hours ago, not theirs) and take c5 (three hours ago, theirs): a thread they cannot open takes no place');
-select is(pg_temp.page('44444444-4444-4444-8444-000000000005', 100), 'c6,c1,c5,c7', 'and a page of a hundred is every thread they may open, newest activity first');
+select is(pg_temp.page('44444444-4444-4444-8444-000000000005', 100), 'c6,c1,c5,ca', 'and a page of a hundred is every thread they may open, newest activity first');
 
 -- ---- B. the assignment check agrees with the lists ------------------------------------------------------------------------------
 
@@ -147,7 +156,7 @@ from (values ('44444444-4444-4444-8444-000000000001'::uuid), ('44444444-4444-444
              ('44444444-4444-4444-8444-000000000005'), ('44444444-4444-4444-8444-000000000006'), ('44444444-4444-4444-8444-000000000007'), ('44444444-4444-4444-8444-000000000008'),
              ('44444444-4444-4444-8444-000000000009'), ('44444444-4444-4444-8444-000000000010')) s(sid)
 cross join (select id, right(id::text, 1) as n from app.conversations) c;
-select is((select count(*) from agree), 80::bigint, 'ten people against eight threads');
+select is((select count(*) from agree), 110::bigint, 'ten people against eleven threads');
 select is((select count(*) from agree where mirror is distinct from listed), 0::bigint, 'the check that decides who a thread may be given to says yes for exactly the people who see it in their list');
 select is((select count(*) from agree where mirror), (select count(*) from agree where listed), 'and the same number of times');
 select is(app.staff_in_conversation_scope('44444444-4444-4444-8444-000000000005', 'cccccccc-cccc-4ccc-8ccc-000000000008'), false, 'a purged thread is in nobody''s scope');
@@ -171,12 +180,15 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (
 select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select jsonb_array_length((api.conversation_thread('cccccccc-cccc-4ccc-8ccc-000000000005'))::jsonb -> 'candidates')::text$$), '2', 'the director sees both');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.conversation_thread('cccccccc-cccc-4ccc-8ccc-000000000006'))::jsonb -> 'conversation' ->> 'free_text_block'$$), 'no_profile', 'a stranger''s thread cannot be answered by staff: the one automatic reply is all it gets');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.conversation_thread('cccccccc-cccc-4ccc-8ccc-000000000003'))::text$$), null, 'a counsellor does not get the thread of a profile on another team');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.conversation_thread('cccccccc-cccc-4ccc-8ccc-000000000009'))::text$$), null, 'nor the thread of their own profile that is held under 18: a thread with no live profile and no hold is nobody''s, not a stranger''s');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.conversation_thread('cccccccc-cccc-4ccc-8ccc-000000000007'))::text$$), null, 'the director gets nothing for the thread whose only profile was deleted');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.conversation_thread('cccccccc-cccc-4ccc-8ccc-00000000000b'))::text$$), null, 'nor for one still on hold that a restricted profile holds: the person is on file, so it is no stranger''s');
 
 -- ---- D. filters and the three numbers ---------------------------------------------------------------------------------------------
 
 select is(pg_temp.convs('44444444-4444-4444-8444-000000000001', 'aal2', 'unread'), 'c1,c2,c4,c5,c6', 'unread: the threads with something nobody opened');
 select is(pg_temp.convs('44444444-4444-4444-8444-000000000001', 'aal2', 'closing'), 'c2', 'closing: a WhatsApp window open for less than two more hours with the last word the person''s (c2: 23 hours ago)');
-select is(pg_temp.convs('44444444-4444-4444-8444-000000000001', 'aal2', 'unknown'), 'c6,c7', 'unknown: the strangers');
+select is(pg_temp.convs('44444444-4444-4444-8444-000000000001', 'aal2', 'unknown'), 'c6,ca', 'unknown: the strangers whose text is on hold (a number whose profile was deleted or restricted is not one: nobody may open it)');
 select is(pg_temp.convs('44444444-4444-4444-8444-000000000001', 'aal2', 'mine'), 'none', 'mine: nothing is assigned to the director');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.inbox_summary())::jsonb ->> 'unread'$$), '5', 'the director has five unread threads');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.inbox_summary())::jsonb ->> 'closing'$$), '1', 'one window closing');
@@ -185,6 +197,18 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000006', 'aal2', $$select (
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.inbox_summary())::jsonb ->> 'closing'$$), '0', 'the other is not');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (api.inbox_summary())::text$$), null, 'the administrator has no numbers');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.inbox_summary())::jsonb ->> 'first_reply_minutes'$$), null, 'nobody has answered yet today, so there is no median');
+-- The navigation asks for the count alone, on every page: the same number as the summary's unread, without the rest, and no more than 100.
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select api.inbox_unread_count()::text$$), '5', 'the count alone: the director''s five');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select api.inbox_unread_count()::text$$), '3', 'a counsellor''s three');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select api.inbox_unread_count()::text$$), null, 'none for a person who answers nothing');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal1', $$select api.inbox_unread_count()::text$$), null, 'none without the second factor');
+select is(pg_temp.val(null, null, $$select api.inbox_unread_count()::text$$), 'error:42501', 'and a visitor cannot ask');
+insert into app.conversations (id, tenant_id, channel, phone_bidx, phone_masked, phone_enc, first_inbound_at, last_inbound_at, unread_count, hold_until)
+select ('dddddddd-dddd-4ddd-8ddd-' || lpad(n::text, 12, '0'))::uuid, '11111111-1111-4111-8111-000000000001', 'whatsapp', 'ph-bulk-' || n, '91xxxxxx00', decode('bb01', 'hex'),
+       now() - interval '20 minutes', now() - interval '20 minutes', 1, now() + interval '6 days'
+from generate_series(1, 105) n;
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select api.inbox_unread_count()::text$$), '100', 'with more than a hundred unread it says 100 and stops counting: the navigation shows 99+, and a page never pays for every thread');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.inbox_summary())::jsonb ->> 'unread'$$), '110', 'the page itself counts them all');
 
 -- ---- E. who may call ------------------------------------------------------------------------------------------------------------
 
@@ -192,12 +216,12 @@ select is(pg_temp.val('55555555-5555-4555-8555-000000000001', 'aal1', $$select (
 select is(pg_temp.val(null, null, $$select (api.conversation_thread('cccccccc-cccc-4ccc-8ccc-000000000005'))::text$$), 'error:42501', 'a visitor cannot open one');
 select is(pg_temp.val(null, null, $$select (api.inbox_summary())::text$$), 'error:42501', 'nor read the numbers');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select count(*)::text from app.conversations$$), 'error:42501', 'a counsellor cannot read the table: the schema app is closed to every client role');
-select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('staff_in_conversation_scope', 'conversation_in_scope', 'list_conversations_impl', 'conversation_thread_impl', 'inbox_summary_impl')
+select is((select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('staff_in_conversation_scope', 'conversation_in_scope', 'list_conversations_impl', 'conversation_thread_impl', 'inbox_summary_impl', 'inbox_unread_count_impl')
            and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('service_role', p.oid, 'execute'))), 0::bigint, 'no client role can execute the app functions behind the inbox');
-select is((select count(*) from pg_proc p where p.pronamespace = 'api'::regnamespace and p.proname in ('list_conversations', 'conversation_thread', 'inbox_summary', 'pick_conversation_profile', 'assign_conversation', 'conversation_assignees', 'mark_conversation_read', 'queue_reply', 'queue_reply_template')
+select is((select count(*) from pg_proc p where p.pronamespace = 'api'::regnamespace and p.proname in ('list_conversations', 'conversation_thread', 'inbox_summary', 'pick_conversation_profile', 'assign_conversation', 'conversation_assignees', 'mark_conversation_read', 'queue_reply', 'queue_reply_template', 'inbox_unread_count')
            and has_function_privilege('anon', p.oid, 'execute')), 0::bigint, 'a visitor can execute none of the api functions of the inbox');
-select is((select count(*) from pg_proc p where p.pronamespace = 'api'::regnamespace and p.proname in ('list_conversations', 'conversation_thread', 'inbox_summary', 'pick_conversation_profile', 'assign_conversation', 'conversation_assignees', 'mark_conversation_read', 'queue_reply', 'queue_reply_template')
-           and pg_get_userbyid(p.proowner) = 'app_owner' and p.prosecdef), 9::bigint, 'all nine are security definer functions owned by app_owner');
+select is((select count(*) from pg_proc p where p.pronamespace = 'api'::regnamespace and p.proname in ('list_conversations', 'conversation_thread', 'inbox_summary', 'pick_conversation_profile', 'assign_conversation', 'conversation_assignees', 'mark_conversation_read', 'queue_reply', 'queue_reply_template', 'inbox_unread_count')
+           and pg_get_userbyid(p.proowner) = 'app_owner' and p.prosecdef), 10::bigint, 'all ten are security definer functions owned by app_owner');
 
 select * from finish();
 rollback;

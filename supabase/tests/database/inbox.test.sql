@@ -10,8 +10,10 @@
 --   E. a template reply outside the window, and what a template reply may not be
 --   F. assign, unassign, read
 --   G. the numbers: unread, closing, the median first reply
+--   H. a pick never takes another person's lines; the lines of a one-profile thread are not marked as picked; the stranger's automatic
+--      reply still goes (a template reply with a profile needs that profile's consent, the automatic one has none)
 begin;
-select plan(127);
+select plan(158);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -84,6 +86,15 @@ insert into app.templates (id, tenant_id, code, name, channel, language, categor
   ('bbbbbbbb-bbbb-4bbb-8bbb-000000000002', '11111111-1111-4111-8111-000000000001', 'wa_offer', 'Offer', 'whatsapp', 'en', 'marketing', 'Hi {{1}}, offer. Ref {{ref}}', 1, 'marketing_whatsapp', null, null, null, 'wa_offer', 'approved'),
   ('bbbbbbbb-bbbb-4bbb-8bbb-000000000003', '11111111-1111-4111-8111-000000000001', 'sms_update', 'Fee reminder', 'sms', 'en', 'utility', 'Dear {#var#}. Ref {{ref}}', 1, 'counselling_contact', '1107170000000000002', 'NEWAGE', 'service_implicit', null, null),
   ('bbbbbbbb-bbbb-4bbb-8bbb-000000000004', '11111111-1111-4111-8111-000000000001', 'wa_draft', 'Draft', 'whatsapp', 'en', 'utility', 'Hi {{1}}. Ref {{ref}}', 1, 'counselling_contact', null, null, null, 'wa_draft', 'submitted');
+insert into app.templates (id, tenant_id, code, name, channel, language, category, body, variable_count, consent_purpose, wa_template_name, wa_approval_status, system_use) values
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000005', '11111111-1111-4111-8111-000000000001', 'wa_unknown', 'Unknown sender', 'whatsapp', 'en', 'utility', 'Thanks for writing. Please send an enquiry.', 0, 'counselling_contact', 'wa_unknown', 'approved', 'unknown_sender_reply');
+insert into app.consent_notices (id, tenant_id, version, language, body) values
+  ('aaaaaaaa-aaaa-4aaa-8aaa-000000000001', '11111111-1111-4111-8111-000000000001', 1, 'en',
+   '{"title":"t","intro":"i","withdrawal":"w","fields":[{"key":"name","label":"Name"}],"purposes":[{"purpose":"counselling_contact","label":"l","detail":"d","required":true}]}');
+create function pg_temp.consent(p_lead int, p_purpose text, p_given boolean) returns void language sql as $fn$
+  insert into app.consents (tenant_id, lead_id, purpose, given_at, withdrawn_at, notice_id, channel)
+  values ('11111111-1111-4111-8111-000000000001', ('77777777-7777-4777-8777-00000000000' || p_lead)::uuid, p_purpose, case when p_given then now() end, case when not p_given then now() end, 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'staff')
+$fn$;
 
 create function pg_temp.inbound(p_n int, p_conv int, p_channel text, p_bidx text, p_at timestamptz) returns text language plpgsql as $fn$
 declare
@@ -104,7 +115,7 @@ create function pg_temp.conv(p_sub uuid, p_conv int, p_path text) returns text l
   select pg_temp.val(p_sub, 'aal2', format($$select (api.conversation_thread('cccccccc-cccc-4ccc-8ccc-0000000000%s'))::jsonb #>> %L$$, lpad(p_conv::text, 2, '0'), p_path::text))
 $fn$;
 create function pg_temp.pick(p_sub uuid, p_conv int, p_lead int, p_move boolean default false, p_aal text default 'aal2') returns text language sql as $fn$
-  select pg_temp.val(p_sub, p_aal, format($$select (api.pick_conversation_profile('cccccccc-cccc-4ccc-8ccc-0000000000%s', '77777777-7777-4777-8777-00000000000%s', %L))::jsonb ->> 'code'$$, lpad(p_conv::text, 2, '0'), p_lead, p_move))
+  select pg_temp.val(p_sub, p_aal, format($$select (api.pick_conversation_profile('cccccccc-cccc-4ccc-8ccc-0000000000%s', '77777777-7777-4777-8777-0000000000%s', %L))::jsonb ->> 'code'$$, lpad(p_conv::text, 2, '0'), lpad(p_lead::text, 2, '0'), p_move))
 $fn$;
 create function pg_temp.reply(p_sub uuid, p_conv int, p_aal text default 'aal2') returns text language sql as $fn$
   select pg_temp.val(p_sub, p_aal, format($$select (api.queue_reply('cccccccc-cccc-4ccc-8ccc-0000000000%s', decode('beef', 'hex')))::jsonb ->> 'code'$$, lpad(p_conv::text, 2, '0')))
@@ -243,6 +254,10 @@ update app.conversations set hold_until = null, account_holder_id = '55555555-55
 
 -- ---- E. a template reply ------------------------------------------------------------------------------------------------------------
 
+-- A template reply to a profile is a message to that person: it needs their consent for the template's purpose, as every send does. Gita
+-- (1) and Farhan (6) have given it; Hari (2) has not.
+select pg_temp.consent(1, 'counselling_contact', true);
+select pg_temp.consent(6, 'counselling_contact', true);
 update app.conversations set last_inbound_at = now() - interval '25 hours' where id = 'cccccccc-cccc-4ccc-8ccc-000000000001';
 select is(pg_temp.reply('44444444-4444-4444-8444-000000000005', 1), 'window_closed', 'after the window free text is refused');
 select is(pg_temp.tpl('44444444-4444-4444-8444-000000000005', 1, 1), null, 'an approved utility template goes');
@@ -263,6 +278,17 @@ select is(pg_temp.pick('44444444-4444-4444-8444-000000000005', 1, 1, true), null
 select is((select count(*) from app.message_sends where status = 'queued' and template_id is not null), 2::bigint, 'two template replies wait');
 select is(jsonb_array_length(api.svc_claim_sends(10, now())::jsonb), 2, 'the worker claims the two templates, and the free text queued before the window shut is not among them: the check before it leaves cancelled it');
 select is((select cancel_code from app.message_sends where status = 'cancelled' and free_text_enc is not null limit 1), 'window_closed', 'with the reason');
+-- The consent is read when the template is queued and again just before it leaves: a withdrawal cancels a reply that waits.
+select is(pg_temp.tpl('44444444-4444-4444-8444-000000000005', 1, 1), null, 'a template reply is queued for a profile that consented');
+select pg_temp.consent(1, 'counselling_contact', false);
+select is((api.svc_cancel_blocked_sends(now())::jsonb ->> 'cancelled'), '1', 'the parent withdraws; the next cycle cancels the reply that waits');
+select is((select cancel_code from app.message_sends where status = 'cancelled' and template_id is not null limit 1), 'withdrawn', 'with the reason a withdrawal gives');
+select is(pg_temp.tpl('44444444-4444-4444-8444-000000000005', 1, 1), 'withdrawn', 'and a new template reply to that profile is refused');
+select is((select count(*) from app.message_sends where status = 'queued'), 0::bigint, 'nothing waits');
+select is(pg_temp.pick('44444444-4444-4444-8444-000000000005', 1, 2), null, 'staff move the thread to Hari, who never consented');
+select is(pg_temp.tpl('44444444-4444-4444-8444-000000000005', 1, 1), 'no_opt_in', 'a template reply to him is refused');
+select is(pg_temp.reply('44444444-4444-4444-8444-000000000005', 1), 'window_closed', 'free text is a different rule: refused here only because the window is shut');
+select is(pg_temp.pick('44444444-4444-4444-8444-000000000005', 1, 1, true), null, 'back to Gita');
 
 -- ---- F. assign, unassign, read ------------------------------------------------------------------------------------------------------
 
@@ -313,6 +339,42 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (
 insert into app.interactions (tenant_id, lead_id, conversation_id, kind, direction, body_enc, actor_kind, occurred_at) values
   ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000004', 'cccccccc-cccc-4ccc-8ccc-000000000002', 'whatsapp', 'inbound', decode('05', 'hex'), 'system', (select t0 from day) + interval '1 hour');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.inbox_summary())::jsonb ->> 'closing'$$), '1', 'with the person''s message last and half an hour of the window left it is');
+
+-- ---- H. a pick never reaches another person's lines ---------------------------------------------------------------------------------------
+
+insert into app.leads (id, tenant_id, enquiry_ref, first_name, last_name, phone_masked, phone_bidx, owner_id, team_id, stage, interested_programme_ids, dob_declared) values
+  ('77777777-7777-4777-8777-000000000007', '11111111-1111-4111-8111-000000000001', 'NA-27-IB0007', 'Jai', 'Rao', '92xxxxxx07', 'ph-x', '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', '{}', '2012-01-01'),
+  ('77777777-7777-4777-8777-000000000008', '11111111-1111-4111-8111-000000000001', 'NA-27-IB0008', 'Kavya', 'Rao', '92xxxxxx07', 'ph-x', '44444444-4444-4444-8444-000000000006', '22222222-2222-4222-8222-000000000001', 'new', '{}', '2013-01-01'),
+  ('77777777-7777-4777-8777-000000000009', '11111111-1111-4111-8111-000000000001', 'NA-27-IB0009', 'Lata', 'Rao', '92xxxxxx09', 'ph-y', '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', '{}', '2012-02-02');
+-- Two children on one number, one for each counsellor. The first counsellor picks hers, writes, and the reply goes.
+select is(pg_temp.inbound(7, 4, 'whatsapp', 'ph-x', now() - interval '3 hours'), 'applied', 'a message from a number two counsellors'' children share');
+select is(pg_temp.pick('44444444-4444-4444-8444-000000000005', 4, 7), null, 'the first counsellor picks her child');
+select is(pg_temp.inbound(8, 4, 'whatsapp', 'ph-x', now() - interval '2 hours'), 'applied', 'a second message follows the pick');
+select is(pg_temp.reply('44444444-4444-4444-8444-000000000005', 4), null, 'she answers');
+create temp table claimed_h as select api.svc_claim_sends(10, now())::jsonb as r;
+select is((api.svc_mark_sent((select (r -> 0 ->> 'id')::uuid from claimed_h), 'fake', 'prov-h1', decode('beef', 'hex'), now())::jsonb ->> 'status'), 'sent', 'it goes');
+select is((select (picked_at is not null)::text from app.interactions where provider_message_id = 'prov-h1'), 'true', 'the sent line is marked as hers: two profiles hold the number, so she chose');
+select is(pg_temp.reply('44444444-4444-4444-8444-000000000005', 4), null, 'she writes another that waits');
+select is(pg_temp.pick('44444444-4444-4444-8444-000000000006', 4, 8, true), null, 'the second counsellor, who can open the thread through her own child, picks hers and asks to move the earlier messages');
+select is(pg_temp.lines(4), '7*,7*,7*', 'the lines the first counsellor chose stay on her child: a person cannot take what is not theirs to send on');
+select is((select lead_id::text from app.message_sends where conversation_id = 'cccccccc-cccc-4ccc-8ccc-000000000004' and status = 'queued'), '77777777-7777-4777-8777-000000000007', 'and so does her reply that waits');
+select is(app.first_response_at('77777777-7777-4777-8777-000000000007') is not null, true, 'her child still has the first response');
+select is((select selected_lead_id from app.conversations where id = 'cccccccc-cccc-4ccc-8ccc-000000000004'), '77777777-7777-4777-8777-000000000008'::uuid, 'the thread is now about the second child');
+-- A thread with one profile: the lines are not marked as picked, so a later pick cannot move them.
+select is(pg_temp.inbound(9, 5, 'whatsapp', 'ph-y', now() - interval '1 hour'), 'applied', 'a message from a number one profile holds');
+select is(pg_temp.reply('44444444-4444-4444-8444-000000000005', 5), null, 'a reply is queued');
+create temp table claimed_h2 as select api.svc_claim_sends(10, now())::jsonb as r;
+select is((api.svc_mark_sent((select (e ->> 'id')::uuid from claimed_h2, jsonb_array_elements(r) e where e ->> 'conversation_id' = 'cccccccc-cccc-4ccc-8ccc-000000000005'), 'fake', 'prov-h2', decode('beef', 'hex'), now())::jsonb ->> 'status'), 'sent', 'and sent');
+select is((select (picked_at is not null)::text from app.interactions where provider_message_id = 'prov-h2'), 'false', 'its line is not marked as picked: nobody chose the profile, the number did');
+insert into app.leads (id, tenant_id, enquiry_ref, first_name, last_name, phone_masked, phone_bidx, owner_id, team_id, stage, interested_programme_ids, dob_declared) values
+  ('77777777-7777-4777-8777-000000000010', '11111111-1111-4111-8111-000000000001', 'NA-27-IB0010', 'Manu', 'Rao', '92xxxxxx09', 'ph-y', '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', '{}', '2014-03-03');
+select is(pg_temp.pick('44444444-4444-4444-8444-000000000005', 5, 10, true), null, 'a sibling joins the number and staff pick the sibling, moving the earlier messages');
+select is(pg_temp.lines(5), '9,9', 'the two lines that belonged to the first profile by the number stay with it');
+-- A stranger's first message still gets the one automatic reply, and the check on consent leaves it alone: there is no profile to consent.
+select is(pg_temp.inbound(10, 6, 'whatsapp', 'ph-z', now()), 'applied', 'a stranger writes');
+select is((select count(*) from app.message_sends where conversation_id = 'cccccccc-cccc-4ccc-8ccc-000000000006' and lead_id is null and template_id = 'bbbbbbbb-bbbb-4bbb-8bbb-000000000005'), 1::bigint, 'the one automatic reply is queued');
+select is((api.svc_cancel_blocked_sends(now())::jsonb ->> 'cancelled'), '0', 'the cancel step leaves it');
+select is((select count(*) from jsonb_array_elements(api.svc_claim_sends(10, now())::jsonb) e where e ->> 'conversation_id' = 'cccccccc-cccc-4ccc-8ccc-000000000006'), 1::bigint, 'and the worker claims it');
 
 select * from finish();
 rollback;
