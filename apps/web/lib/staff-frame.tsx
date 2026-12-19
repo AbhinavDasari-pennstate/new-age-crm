@@ -33,9 +33,9 @@ const SHELL_HI: StaffShellLabels = {
   ask: "New Age से पूछें",
 };
 
-const FRAME: Record<Lang, { shell: StaffShellLabels; home: string; staffHome: string; setup: string; users: string; programmes: string; programmesShort: string; claims: string; claimsShort: string; people: string; parentPath: string; noRole: string; language: string; signOut: string }> = {
-  en: { shell: staffShellLabels, home: "Home", staffHome: "Staff home", setup: "Setup", users: "Users and Roles", programmes: "Programmes and Intakes", programmesShort: "Programmes", claims: "Identity checks", claimsShort: "Identity", people: "People", parentPath: "Parent-led enquiries", noRole: "No role yet", language: "Language", signOut: "Sign out on this device" },
-  hi: { shell: SHELL_HI, home: "होम", staffHome: "स्टाफ़ होम", setup: "सेटअप", users: "उपयोगकर्ता और भूमिकाएँ", programmes: "कार्यक्रम और सत्र", programmesShort: "कार्यक्रम", claims: "पहचान की जाँच", claimsShort: "पहचान", people: "लोग", parentPath: "अभिभावक की ओर से पूछताछ", noRole: "अभी कोई भूमिका नहीं", language: "भाषा", signOut: "इस डिवाइस पर साइन आउट करें" },
+const FRAME: Record<Lang, { shell: StaffShellLabels; home: string; staffHome: string; setup: string; users: string; programmes: string; programmesShort: string; claims: string; claimsShort: string; people: string; parentPath: string; parentPathShort: string; usersShort: string; noRole: string; language: string; signOut: string }> = {
+  en: { shell: staffShellLabels, home: "Home", staffHome: "Staff home", setup: "Setup", users: "Users and Roles", programmes: "Programmes and Intakes", programmesShort: "Programmes", claims: "Identity checks", claimsShort: "Identity", people: "People", parentPath: "Parent-led enquiries", parentPathShort: "Parents", usersShort: "Users", noRole: "No role yet", language: "Language", signOut: "Sign out on this device" },
+  hi: { shell: SHELL_HI, home: "होम", staffHome: "स्टाफ़ होम", setup: "सेटअप", users: "उपयोगकर्ता और भूमिकाएँ", programmes: "कार्यक्रम और सत्र", programmesShort: "कार्यक्रम", claims: "पहचान की जाँच", claimsShort: "पहचान", people: "लोग", parentPath: "अभिभावक की ओर से पूछताछ", parentPathShort: "अभिभावक", usersShort: "उपयोगकर्ता", noRole: "अभी कोई भूमिका नहीं", language: "भाषा", signOut: "इस डिवाइस पर साइन आउट करें" },
 };
 
 export const frameText = (lang: Lang) => FRAME[lang];
@@ -83,7 +83,7 @@ export function StaffFrame({ session, roles, current, title, wide, children }: {
       searchAction="/staff"
       actions={toggle(current, lang, t.language)}
       // A bottom tab is a third of a phone wide, so the long Setup name gets a short one there.
-      bottomNav={groups.flatMap((g) => g.items).map((i) => ({ ...i, label: i.href === "/staff/setup" ? t.programmesShort : i.href === "/staff/claims" ? t.claimsShort : i.label, current: i.href === current }))}
+      bottomNav={groups.flatMap((g) => g.items).map((i) => ({ ...i, label: i.href === "/staff/setup" ? t.programmesShort : i.href === "/staff/claims" ? t.claimsShort : i.href === "/staff/setup/parent-path" ? t.parentPathShort : i.href === "/staff/users" ? t.usersShort : i.label, current: i.href === current }))}
     >
       {children}
       <MarginRow columnClassName="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3">

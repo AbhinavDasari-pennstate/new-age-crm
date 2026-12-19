@@ -13,6 +13,7 @@ describe("parseMyEnquiry", () => {
       leadId: "l1", enquiryRef: "NA-27-000123", firstName: "Asha", contactMasked: "98xxxxxx10",
       programmes: [{ slug: "bsc-physics", name: { en: "BSc Physics", hi: "बीएससी भौतिकी" } }],
       consents: [{ purpose: "counselling_contact", state: "given", since: "2026-12-19T10:00:00Z", noticeVersion: 1, label: { en: "Contact me", hi: "मुझसे संपर्क करें" } }],
+      frozen: null,
     });
   });
   it("is null for no enquiry or a shape it does not know", () => {
@@ -22,6 +23,12 @@ describe("parseMyEnquiry", () => {
     const r = parseMyEnquiry({ ...good, consents: [good.consents[0], { purpose: "x", state: "maybe", since: "s" }, null], programmes: [{ name: {} }] });
     expect(r?.consents).toHaveLength(1);
     expect(r?.programmes).toEqual([]);
+  });
+  it("reads a consent the handover replaced, and a profile held for want of a parent", () => {
+    const r = parseMyEnquiry({ ...good, consents: [{ ...good.consents[0], state: "superseded" }], frozen: { erase_on: "2027-01-03" } });
+    expect(r?.consents[0]?.state).toBe("superseded");
+    expect(r?.frozen).toEqual({ eraseOn: "2027-01-03" });
+    expect(parseMyEnquiry({ ...good, frozen: { nope: 1 } })?.frozen).toBeNull();
   });
   it("falls back to the purpose name when a label is missing", () => {
     expect(parseMyEnquiry({ ...good, consents: [{ ...good.consents[0], label: null }] })?.consents[0]?.label).toEqual({ en: "counselling_contact", hi: "counselling_contact" });

@@ -1,5 +1,5 @@
 import { ApiError } from "@newage/core/auth";
-import { formatDate } from "@newage/core/enquiry-client";
+import { formatDate, formatDateShort } from "@newage/core/enquiry-client";
 import { Button } from "../../../components/ui/button";
 import { MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
 import { StatusText } from "../../../components/ui/status-text";
@@ -45,8 +45,9 @@ const COPY = {
     record: "Record that I checked",
     recorded: (m: string, d: string, when: string) => `Checked ${m}, ${d}, on ${when}.`,
     waiting: "Waiting for a team lead to approve. It cannot be the person who recorded it.",
-    approve: "Approve: the profile becomes the student's",
-    reject: "Reject: send it back",
+    approve: "Approve",
+    reject: "Reject",
+    decide: "Approving makes the profile the student's and tells the parent. Rejecting sends the claim back and the student can ask again.",
     none: "Nothing to check.",
     done: { recorded: "Recorded. A team lead now needs to approve.", approved: "Approved. The profile now belongs to the student, and the parent has been told.", rejected: "Rejected. The student can ask again." } as Record<string, string>,
     errors: {
@@ -77,8 +78,9 @@ const COPY = {
     record: "दर्ज करें कि मैंने जाँच लिया",
     recorded: (m: string, d: string, when: string) => `${when} को जाँचा: ${m}, ${d}।`,
     waiting: "टीम लीड की मंज़ूरी की प्रतीक्षा है। यह वही व्यक्ति नहीं हो सकता जिसने दर्ज किया।",
-    approve: "मंज़ूर करें: प्रोफ़ाइल छात्र की हो जाएगी",
-    reject: "अस्वीकार करें: वापस भेजें",
+    approve: "मंज़ूर करें",
+    reject: "अस्वीकार करें",
+    decide: "मंज़ूर करने पर प्रोफ़ाइल छात्र की हो जाती है और माता-पिता को बताया जाता है। अस्वीकार करने पर अनुरोध वापस जाता है और छात्र फिर से माँग सकता है।",
     none: "जाँचने के लिए कुछ नहीं।",
     done: { recorded: "दर्ज हो गया। अब एक टीम लीड को मंज़ूर करना है।", approved: "मंज़ूर हो गया। प्रोफ़ाइल अब छात्र की है, और माता-पिता को बता दिया गया है।", rejected: "अस्वीकार हो गया। छात्र फिर से अनुरोध कर सकता है।" } as Record<string, string>,
     errors: {
@@ -153,7 +155,7 @@ export default async function Claims({ searchParams }: { searchParams: Promise<{
           <ul>
             {checks.map((k) => (
               <li key={k.case_id} data-testid="identity-check">
-                <MarginRow margin={<MarginNote strong={k.requested_at ? formatDate(k.requested_at.slice(0, 10), lang).replace(/ \d{4}$/, "") : ""} />} marginClassName="pt-[9px]" columnClassName="border-t border-rule py-2">
+                <MarginRow margin={k.requested_at ? <MarginNote strong={formatDate(k.requested_at.slice(0, 10), lang).replace(/ \d{4}$/, "")} short={formatDateShort(k.requested_at.slice(0, 10), lang)} /> : undefined} marginClassName="pt-[9px]" columnClassName="border-t border-rule py-2">
                   <p className="text-lead font-semibold">
                     {k.first_name} {k.last_name ?? ""} <span className="text-body font-normal text-mut tabular-nums">{k.enquiry_ref}</span>
                   </p>
@@ -194,6 +196,9 @@ export default async function Claims({ searchParams }: { searchParams: Promise<{
                         {c.record}
                       </Button>
                     </form>
+                  ) : null}
+                  {k.can_approve ? (
+                    <p className="mt-2 text-body text-mut">{c.decide}</p>
                   ) : null}
                   {k.can_approve ? (
                     <div className="mt-2 flex flex-wrap gap-3">

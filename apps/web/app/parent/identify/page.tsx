@@ -47,7 +47,8 @@ export default async function ParentIdentify({ searchParams }: { searchParams: P
   if (method === "closed") redirect(link(lang, "/parent/start"));
   const c = COPY[lang];
   const error = lookup(IDENTIFY_ERRORS, q.error, lang);
-  const dobError = q.error === "invalid" || q.error === "not_adult" ? error : undefined;
+  // The date of birth boxes exist only for the declaration; with DigiLocker the message stands on its own.
+  const dobError = method !== "digilocker" && (q.error === "invalid" || q.error === "not_adult") ? error : undefined;
   return (
     <PublicFrame lang={lang} path="/parent/identify">
       <MarginRow>

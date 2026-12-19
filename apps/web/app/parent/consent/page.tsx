@@ -18,7 +18,7 @@ const COPY: Record<Lang, { relation: string; parent: string; guardian: string; n
 export default async function ParentConsent({ searchParams }: { searchParams: Promise<{ error?: string; lang?: string }> }) {
   const q = await searchParams;
   const lang = parseLang(q.lang);
-  await parentPage(lang);
+  await parentPage(lang, { verified: true });
   const notice = await loadParentNotice(lang);
   const c = COPY[lang];
   if (!notice) {

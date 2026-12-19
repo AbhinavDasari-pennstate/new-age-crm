@@ -120,7 +120,7 @@ export function ParentAccount({ lang, me, child, added, withdraw }: { lang: Lang
                       {p.firstName}
                     </span>
                   ) : (
-                    <a className="inline-grid min-h-11 content-center text-lead text-pri underline underline-offset-4" href={`/account?child=${p.leadId}${lang === "hi" ? "&lang=hi" : ""}`}>
+                    <a className="inline-grid min-h-11 min-w-11 content-center text-lead text-pri underline underline-offset-4" href={`/account?child=${p.leadId}${lang === "hi" ? "&lang=hi" : ""}`}>
                       {p.firstName}
                     </a>
                   )}

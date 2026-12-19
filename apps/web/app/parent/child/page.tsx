@@ -52,7 +52,7 @@ const COPY: Record<Lang, Copy> = {
 export default async function ParentChild({ searchParams }: { searchParams: Promise<{ error?: string; lang?: string; programme?: string }> }) {
   const q = await searchParams;
   const lang = parseLang(q.lang);
-  const { consent } = await parentPage(lang);
+  const { consent } = await parentPage(lang, { verified: true });
   const kept = await consent();
   if (!kept) redirect(link(lang, "/parent/consent"));
   const data = await loadCatalogue();
