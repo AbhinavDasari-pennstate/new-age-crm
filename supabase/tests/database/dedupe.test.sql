@@ -2,7 +2,7 @@
 -- duplicate_of and takes the merged lead out of every list, count, export and follow-up figure, its history follows it to the
 -- survivor, and the people who may merge are the people who hold lead.merge on both leads.
 begin;
-select plan(54);
+select plan(57);
 
 -- Call a statement that returns one value as an authenticated user. Nothing is undone: a later check may read what an earlier one wrote.
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
@@ -159,6 +159,9 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (
 select is(pg_temp.refs('44444444-4444-4444-8444-000000000001', 'aal2'), 'NA-27-DD0001,NA-27-DD0003,NA-27-DD0004,NA-27-DD0005', 'the list no longer has it');
 select is(pg_temp.refs('44444444-4444-4444-8444-000000000006', 'aal2'), 'none', 'and its former owner no longer has it');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select jsonb_array_length(api.export_leads_masked() -> 'rows')::text$$), '4', 'nor does the export');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.export_leads_masked(3))->>'code'$$), 'too_many', 'an export of more rows than its limit is refused whole, not cut off at the limit');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select jsonb_array_length(api.export_leads_masked(4) -> 'rows')::text$$), '4', 'one that fits the limit exactly is given');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select jsonb_array_length(api.export_leads_masked(1, '{"q":"farah"}'::jsonb) -> 'rows')::text$$), '1', 'the filters of the page narrow the view before the limit counts it');
 select is(pg_temp.pairs('44444444-4444-4444-8444-000000000001'), '01-03:phone', 'nor is it in any pair');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.duplicate_summary())::text$$), '{"open_pairs": 1, "merged_this_week": 1}', 'the page header says one open pair and one merge this week');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000002', '77777777-7777-4777-8777-000000000001', '{}'::jsonb))->>'code'$$), 'already_merged', 'a lead that was merged cannot be merged again, nor take a lead');

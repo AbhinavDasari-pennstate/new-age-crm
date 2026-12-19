@@ -421,13 +421,18 @@ as $$
   offset greatest(coalesce(p_offset, 0), 0)
 $$;
 
-create or replace function api.export_leads_masked(p_limit integer default 1000)
+-- The masked file: the leads the caller may export (the right, a second factor, the scope of the permission), narrowed by the
+-- filters of the page it was asked from. A view with more rows than p_limit (never more than 5,000) is refused whole, with the
+-- code too_many: a file that stops at the limit looks like the full list. It replaces the one-argument version of R1-M2.
+drop function api.export_leads_masked(integer);
+create function api.export_leads_masked(p_limit integer default 1000, p_filters jsonb default '{}'::jsonb)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
+  v_cap integer := least(greatest(coalesce(p_limit, 1000), 0), 5000);
   v_rows jsonb;
   v_n integer;
 begin
@@ -440,16 +445,23 @@ begin
     return jsonb_build_object('granted', false, 'code', 'mfa_required');
   end if;
 
-  select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at, x.id), '[]'::jsonb), count(*)::integer into v_rows, v_n
-  from (
-    select l.id, l.enquiry_ref, l.first_name, l.last_name, l.phone_masked, l.email_masked, l.state, l.city, l.stage,
-           l.owner_id, l.team_id, l.created_at
-    from app.leads l
-    where l.deleted_at is null and l.duplicate_of is null
-      and app.can('lead.export_masked', app.lead_row_scope(l.id, l.owner_id, l.team_id, l.stage, l.interested_programme_ids))
-    order by l.created_at, l.id
-    limit least(greatest(coalesce(p_limit, 1000), 0), 5000)
-  ) x;
+  -- One row more than the limit is read, to tell a view that fits from one that does not.
+  execute format($q$
+    select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at, x.id), '[]'::jsonb), count(*)::integer
+    from (
+      select l.id, l.enquiry_ref, l.first_name, l.last_name, l.phone_masked, l.email_masked, l.state, l.city, l.stage,
+             l.owner_id, l.team_id, l.created_at
+      from app.leads l
+      where %s
+        and app.can('lead.export_masked', app.lead_row_scope(l.id, l.owner_id, l.team_id, l.stage, l.interested_programme_ids))
+      order by l.created_at, l.id
+      limit %s
+    ) x
+  $q$, app.lead_where(p_filters), v_cap + 1) into v_rows, v_n;
+  if v_n > v_cap then
+    perform app.audit_denied('export', 'too_many', 'leads');
+    return jsonb_build_object('granted', false, 'code', 'too_many');
+  end if;
 
   perform app.audit_event(
     'privileged_read', 'leads', null,
@@ -459,6 +471,9 @@ begin
   return jsonb_build_object('granted', true, 'code', 'ok', 'rows', v_rows);
 end
 $$;
+alter function api.export_leads_masked(integer, jsonb) owner to app_owner;
+revoke all on function api.export_leads_masked(integer, jsonb) from public;
+grant execute on function api.export_leads_masked(integer, jsonb) to authenticated;
 
 do
 $$
