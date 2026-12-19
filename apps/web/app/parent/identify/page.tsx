@@ -2,11 +2,14 @@ import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { MarginRow } from "../../../components/ui/margin";
 import { parseLang, type Lang } from "../../../lib/messages";
-import { DobFields, H1, Say } from "../../../lib/page-bits";
-import { IDENTIFY_ERRORS, lookup } from "../../../lib/parent-copy";
+import { admissionsContact } from "../../../lib/config";
+import { AdmissionsLinks, DobFields, H1, Say } from "../../../lib/page-bits";
+import { asksOffice, IDENTIFY_ERRORS, lookup } from "../../../lib/parent-copy";
+import { readTyped, TYPED_COOKIE } from "../../../lib/parent-flow";
 import { parentPage } from "../../../lib/parent-page";
 import { link, PublicFrame } from "../../../lib/public-frame";
 import { loadParentMethod } from "../../../lib/public-data";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +50,8 @@ export default async function ParentIdentify({ searchParams }: { searchParams: P
   if (method === "closed") redirect(link(lang, "/parent/start"));
   const c = COPY[lang];
   const error = lookup(IDENTIFY_ERRORS, q.error, lang);
+  // After a refusal the name that was typed is still there; a first visit (no error) starts empty.
+  const typed = q.error ? readTyped((await cookies()).get(TYPED_COOKIE)?.value) : {};
   // The date of birth boxes exist only for the declaration; with DigiLocker the message stands on its own.
   const dobError = method !== "digilocker" && (q.error === "invalid" || q.error === "not_adult") ? error : undefined;
   return (
@@ -55,6 +60,7 @@ export default async function ParentIdentify({ searchParams }: { searchParams: P
         <H1>{c.title}</H1>
         <p className="mt-2 mb-3 text-lead text-mut">{c.lede}</p>
         {error && !dobError ? <Say tone="hot" alert>{error}</Say> : null}
+        {asksOffice(q.error) ? <AdmissionsLinks contact={admissionsContact()} /> : null}
       </MarginRow>
       <MarginRow columnClassName="pt-1.5">
         {method === "digilocker" ? (
@@ -70,7 +76,7 @@ export default async function ParentIdentify({ searchParams }: { searchParams: P
           <form method="post" action="/api/v1/parent/identify">
             <input type="hidden" name="lang" value={lang} />
             <div className="grid gap-3.5">
-              <Input name="name" label={c.name} autoComplete="name" maxLength={200} required />
+              <Input name="name" label={c.name} autoComplete="name" maxLength={200} required defaultValue={typed.name} />
               <DobFields lang={lang} legend={c.dob} hint={c.dobHint} error={dobError} />
               <label className="flex min-h-11 items-start gap-3 py-2">
                 <input type="checkbox" name="declaration" value="yes" required className="mt-0.5 size-6 flex-none accent-[var(--na-pri)]" />

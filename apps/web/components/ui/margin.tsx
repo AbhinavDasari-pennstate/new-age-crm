@@ -91,7 +91,7 @@ export function PageHeader({ title, sub, actions, hideTitleOnPhone, margin }: { 
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div>
           <h1 className={cn("font-serif text-title-sm font-semibold tracking-[-0.025em] md:text-title", hideTitleOnPhone && "hidden md:block")}>{title}</h1>
-          {sub ? <p className="mt-0.5 mb-1 font-serif text-lead text-mut md:text-field">{sub}</p> : null}
+          {sub ? <p className="mt-0.5 mb-1 text-lead text-mut md:text-field">{sub}</p> : null}
         </div>
         {actions ? <div className="flex flex-wrap gap-2 pb-2.5">{actions}</div> : null}
       </div>

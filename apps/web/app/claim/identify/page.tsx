@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
 import { Button } from "../../../components/ui/button";
 import { MarginRow } from "../../../components/ui/margin";
-import { baseConfig } from "../../../lib/config";
+import { admissionsContact, baseConfig } from "../../../lib/config";
 import { parseLang, type Lang } from "../../../lib/messages";
 import { parseMyProfiles } from "../../../lib/my-profiles";
-import { H1, Say } from "../../../lib/page-bits";
-import { CLAIM_ERRORS, lookup } from "../../../lib/parent-copy";
+import { AdmissionsLinks, H1, Say } from "../../../lib/page-bits";
+import { asksOffice, CLAIM_ERRORS, lookup } from "../../../lib/parent-copy";
 import { link, PublicFrame } from "../../../lib/public-frame";
 import { digiLocker } from "../../../lib/services";
 import { api, requireSession } from "../../../lib/session-server";
@@ -19,7 +19,7 @@ const COPY: Record<Lang, Copy> = {
     lede: "Your code is right and your request is open. Nothing has changed yet. To take over the profile, the college must be sure you are the person it was started for.",
     dl: "Confirm with DigiLocker",
     dlLede: "DigiLocker shares your name and date of birth from your government documents. If they match this profile, it becomes yours at once.",
-    staff: "Ask a counsellor to check my identity",
+    staff: "Ask a counsellor instead",
     staffLede: "You show an identity document to a counsellor, in person or on a video call. The counsellor writes down which kind of document it was, never its number, and a team lead approves.",
     or: "or",
   },
@@ -28,7 +28,7 @@ const COPY: Record<Lang, Copy> = {
     lede: "आपका कोड सही है और आपका अनुरोध खुल गया है। अभी कुछ नहीं बदला। प्रोफ़ाइल अपने नाम करने के लिए कॉलेज को पक्का होना चाहिए कि आप वही व्यक्ति हैं जिसके लिए इसे शुरू किया गया था।",
     dl: "DigiLocker से पुष्टि करें",
     dlLede: "DigiLocker आपके सरकारी दस्तावेज़ों से आपका नाम और जन्मतिथि साझा करता है। यदि वे इस प्रोफ़ाइल से मेल खाते हैं, तो प्रोफ़ाइल तुरंत आपकी हो जाती है।",
-    staff: "काउंसलर से मेरी पहचान जँचवाएँ",
+    staff: "काउंसलर से जँचवाएँ",
     staffLede: "आप किसी काउंसलर को पहचान का कोई दस्तावेज़ दिखाते हैं, आमने-सामने या वीडियो कॉल पर। काउंसलर बस यह लिखता है कि दस्तावेज़ किस तरह का था, उसका नंबर कभी नहीं, और एक टीम लीड मंज़ूर करता है।",
     or: "या",
   },
@@ -50,6 +50,7 @@ export default async function ClaimIdentify({ searchParams }: { searchParams: Pr
         <H1>{c.title}</H1>
         <p className="mt-2 mb-3 text-lead text-mut">{c.lede}</p>
         {error ? <Say tone="hot" alert>{error}</Say> : null}
+        {asksOffice(q.error) ? <AdmissionsLinks contact={admissionsContact()} /> : null}
       </MarginRow>
       <MarginRow columnClassName="pt-1.5">
         {dl ? (

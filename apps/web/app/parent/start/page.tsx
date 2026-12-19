@@ -3,8 +3,8 @@ import { Input } from "../../../components/ui/input";
 import { MarginRow } from "../../../components/ui/margin";
 import { admissionsContact, enquiryConfig, type Admissions } from "../../../lib/config";
 import { parseLang, type Lang } from "../../../lib/messages";
-import { H1, Say } from "../../../lib/page-bits";
-import { lookup, START_ERRORS } from "../../../lib/parent-copy";
+import { AdmissionsLinks, H1, Say } from "../../../lib/page-bits";
+import { asksOffice, lookup, START_ERRORS } from "../../../lib/parent-copy";
 import { hintOf, linkRefOf } from "../../../lib/parent-flow";
 import { loadParentPath, pageTitle } from "../../../lib/public-data";
 import { link, PublicFrame } from "../../../lib/public-frame";
@@ -31,7 +31,7 @@ const COPY: Record<Lang, Copy> = {
     },
     browse: "See the programmes",
     title: "Start an enquiry for your child",
-    lede: "Your child asked you to do this. We first check your contact and that you are an adult. Nothing about your child is stored until you have read the notice and agreed, on the last step.",
+    lede: "This link was sent so that you can start an enquiry for your child. We first check your contact and that you are an adult. Nothing about your child is stored until you have read the notice and agreed, on the last step.",
     contact: "Your mobile number or email address",
     contactHint: "We send a one-time code to it. There is no password.",
     send: "Send me a code",
@@ -45,7 +45,7 @@ const COPY: Record<Lang, Copy> = {
     },
     browse: "कार्यक्रम देखें",
     title: "अपने बच्चे के लिए पूछताछ शुरू करें",
-    lede: "आपके बच्चे ने आपसे यह करने को कहा है। हम पहले आपका संपर्क और यह जाँचते हैं कि आप वयस्क हैं। आखिरी चरण में सूचना पढ़कर आपके सहमत होने तक आपके बच्चे के बारे में कुछ भी सहेजा नहीं जाता।",
+    lede: "यह लिंक इसलिए भेजा गया है कि आप अपने बच्चे के लिए पूछताछ शुरू कर सकें। हम पहले आपका संपर्क और यह जाँचते हैं कि आप वयस्क हैं। आखिरी चरण में सूचना पढ़कर आपके सहमत होने तक आपके बच्चे के बारे में कुछ भी सहेजा नहीं जाता।",
     contact: "आपका मोबाइल नंबर या ईमेल पता",
     contactHint: "हम उस पर एक बार का कोड भेजेंगे। कोई पासवर्ड नहीं है।",
     send: "मुझे कोड भेजें",
@@ -80,25 +80,11 @@ export default async function ParentStart({ searchParams }: { searchParams: Sear
   const path = cfg ? await loadParentPath() : null;
   if (!cfg || !path?.open) {
     const a = admissionsContact();
-    const linkClass = "inline-grid min-h-11 content-center text-pri underline underline-offset-4";
     return frame(
       <MarginRow>
         <H1>{c.closedTitle}</H1>
         <p className={a ? "mt-2 mb-1 text-lead text-mut" : "mt-2 mb-3 text-lead text-mut"}>{c.help(a)}</p>
-        {a ? (
-          <p className="mb-3 flex flex-col">
-            {a.phone ? (
-              <a className={linkClass} href={`tel:${a.phone.replace(/[^\d+]/g, "")}`}>
-                {a.phone}
-              </a>
-            ) : null}
-            {a.email ? (
-              <a className={linkClass} href={`mailto:${a.email}`}>
-                {a.email}
-              </a>
-            ) : null}
-          </p>
-        ) : null}
+        <AdmissionsLinks contact={a} />
         <Button variant="primary" asChild>
           <a href={link(lang, "/programmes")}>{c.browse}</a>
         </Button>
@@ -112,6 +98,7 @@ export default async function ParentStart({ searchParams }: { searchParams: Sear
       <H1>{c.title}</H1>
       <p className="mt-2 mb-3 text-lead text-mut">{c.lede}</p>
       {error && !field ? <Say tone="hot" alert>{error}</Say> : null}
+      {asksOffice(q.error) ? <AdmissionsLinks contact={admissionsContact()} /> : null}
       <form method="post" action="/api/v1/parent/start">
         <input type="hidden" name="lang" value={lang} />
         {linkRef ? <input type="hidden" name="r" value={linkRef} /> : null}

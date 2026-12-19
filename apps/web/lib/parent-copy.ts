@@ -61,6 +61,10 @@ export const CLAIM_ERRORS: Record<string, Pair> = {
   method_unavailable: IDENTIFY_ERRORS.method_unavailable!,
 };
 
+/** The refusals whose words say to ask the admissions office: the page shows the office's phone and email beside them. */
+const OFFICE_CODES = new Set(["taken", "declined", "method_unavailable", "too_many", "nomatch"]);
+export const asksOffice = (code: string | undefined): boolean => !!code && OFFICE_CODES.has(code);
+
 export const lookup = (table: Record<string, Pair>, code: string | undefined, lang: Lang, wait?: string): string | null => {
   const p = code ? table[code] : undefined;
   if (!p) return null;

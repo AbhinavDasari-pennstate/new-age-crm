@@ -3,8 +3,9 @@ import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { MarginRow } from "../../../components/ui/margin";
 import { parseLang, type Lang } from "../../../lib/messages";
-import { DobFields, H1, Say } from "../../../lib/page-bits";
-import { CHILD_ERRORS, lookup } from "../../../lib/parent-copy";
+import { admissionsContact } from "../../../lib/config";
+import { AdmissionsLinks, DobFields, H1, Say } from "../../../lib/page-bits";
+import { asksOffice, CHILD_ERRORS, lookup } from "../../../lib/parent-copy";
 import { parentPage } from "../../../lib/parent-page";
 import { loadCatalogue, UNAVAILABLE } from "../../../lib/public-data";
 import { link, PublicFrame } from "../../../lib/public-frame";
@@ -77,6 +78,7 @@ export default async function ParentChild({ searchParams }: { searchParams: Prom
         <H1>{c.title}</H1>
         <p className="mt-2 mb-3 text-lead text-mut">{c.lede}</p>
         {error && !field ? <Say tone="hot" alert>{error}</Say> : null}
+        {asksOffice(q.error) ? <AdmissionsLinks contact={admissionsContact()} /> : null}
       </MarginRow>
       <MarginRow columnClassName="pt-1.5">
         <form method="post" action="/api/v1/parent/child">

@@ -1,4 +1,5 @@
 import { Button } from "../../../components/ui/button";
+import { Icon } from "../../../components/ui/icon";
 import { MarginRow } from "../../../components/ui/margin";
 import { StatusText } from "../../../components/ui/status-text";
 import { parseLang, type Lang } from "../../../lib/messages";
@@ -39,8 +40,11 @@ export default async function ParentConsent({ searchParams }: { searchParams: Pr
           <input type="hidden" name="notice_id" value={notice.id} />
           <H1>{notice.title}</H1>
           <p className="mt-2 mb-2 text-lead text-mut">{notice.intro}</p>
-          <details className="mb-3">
-            <summary className="inline-grid min-h-11 cursor-pointer content-center text-lead font-semibold text-pri">{c.collects}</summary>
+          <details className="group mb-3">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-lead font-semibold text-pri">
+              {c.collects}
+              <Icon name="chevron" className="transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+            </summary>
             <ul className="list-disc pl-5 text-lead">
               {notice.fields.map((f) => (
                 <li key={f.key}>{f.label}</li>

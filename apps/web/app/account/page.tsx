@@ -4,7 +4,8 @@ import { MarginHeading, MarginNote, MarginRow } from "../../components/ui/margin
 import { StatusText } from "../../components/ui/status-text";
 import { parseMyEnquiry } from "../../lib/my-enquiry";
 import { parseMyProfiles } from "../../lib/my-profiles";
-import { Say } from "../../lib/page-bits";
+import { admissionsContact, baseConfig } from "../../lib/config";
+import { AdmissionsLinks, Say } from "../../lib/page-bits";
 import { loadNotice } from "../../lib/public-data";
 import { ParentAccount } from "./parent-view";
 import { parseLang, type Lang } from "../../lib/messages";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 type Copy = {
   title: string; none: string; enquire: string; thanks: string; reference: string; referenceHint: string; programmes: string; noProgramme: string; contact: string;
-  consents: string; consentsLede: string; given: string; withdrawn: string; superseded: string; frozen: (d: string) => string; giveTitle: string; giveLede: string; give: string; givenNow: string; giveFailed: string; claimTitle: string; claimOpen: (d: string) => string; claimRecovery: string; claimGo: string; since: (d: string, v: number) => string; withdraw: string; withdrawnNow: string; notGiven: string; denied: string; unavailable: string;
+  consents: string; consentsLede: string; given: string; withdrawn: string; superseded: (d: string | null) => string; parentKeeps: string; withdrawnNext: string; frozen: (d: string) => string; giveTitle: string; giveLede: string; give: string; givenNow: string; giveFailed: string; claimTitle: string; claimOpen: (d: string) => string; claimRecovery: string; claimRecoveryHow: string; claimGo: string; since: (d: string, v: number) => string; withdraw: string; withdrawnNow: string; notGiven: string; denied: string; unavailable: string;
 };
 const COPY: Record<Lang, Copy> = {
   en: {
@@ -32,7 +33,9 @@ const COPY: Record<Lang, Copy> = {
     consentsLede: "You can take back any of these at any time. We then stop, and keep a record that you did.",
     given: "Agreed",
     withdrawn: "Withdrawn",
-    superseded: "Ended when you turned 18",
+    superseded: (d) => (d ? `Ended on ${d}, when the profile became yours` : "Ended when the profile became yours"),
+    withdrawnNext: "If you did this by mistake, or want the college to answer you again, ask the admissions office. They will help you start again.",
+    parentKeeps: "Your parent or guardian keeps your name and your reference number here, and can pay fees for you. They cannot see anything else.",
     frozen: (d) => `Your profile is on hold. Your date of birth, once checked, shows that you are under 18, and no parent or guardian is linked to it. Nobody at the college can see it. It will be erased on ${d} unless a parent or guardian starts it for you.`,
     giveTitle: "Agree for yourself",
     giveLede: "Your parent or guardian agreed for you before. Those agreements ended when you turned 18. Choose what you agree to now. Nothing is ticked for you.",
@@ -41,7 +44,8 @@ const COPY: Record<Lang, Copy> = {
     giveFailed: "That did not save. Choose at least the first box, or try again in a few minutes.",
     claimTitle: "Taking over your profile",
     claimOpen: (d) => `Your request is open. Confirm who you are with DigiLocker, or ask a counsellor to check your identity. You have until ${d}.`,
-    claimRecovery: "A counsellor is checking your identity. You will be told what is decided.",
+    claimRecovery: "A counsellor is checking your identity. This page will show the decision.",
+    claimRecoveryHow: "To finish, show an identity document to a counsellor. Visit the admissions office, or call to arrange a video call.",
     claimGo: "Choose how to confirm",
     since: (d, v) => `since ${d}, notice version ${v}`,
     withdraw: "Withdraw this consent",
@@ -64,7 +68,9 @@ const COPY: Record<Lang, Copy> = {
     consentsLede: "आप इनमें से कोई भी कभी भी वापस ले सकते हैं। फिर हम रुक जाते हैं, और इसका रिकॉर्ड रखते हैं।",
     given: "सहमत",
     withdrawn: "वापस ली गई",
-    superseded: "18 साल के होने पर समाप्त हुई",
+    superseded: (d) => (d ? `${d} को समाप्त हुई, जब प्रोफ़ाइल आपकी हो गई` : "प्रोफ़ाइल आपकी होने पर समाप्त हुई"),
+    withdrawnNext: "यदि यह गलती से हुआ, या आप चाहते हैं कि कॉलेज आपको फिर जवाब दे, तो प्रवेश कार्यालय से पूछें। वे आपको दोबारा शुरू करने में मदद करेंगे।",
+    parentKeeps: "आपके माता-पिता या अभिभावक के पास यहाँ आपका नाम और संदर्भ संख्या रहती है, और वे आपके लिए फ़ीस भर सकते हैं। इसके अलावा वे कुछ नहीं देख सकते।",
     frozen: (d) => `आपकी प्रोफ़ाइल रोकी गई है। जाँच के बाद आपकी जन्मतिथि बताती है कि आप 18 साल से कम के हैं, और इससे कोई माता-पिता या अभिभावक नहीं जुड़ा है। कॉलेज में कोई इसे नहीं देख सकता। यदि कोई माता-पिता या अभिभावक इसे आपके लिए शुरू नहीं करते, तो यह ${d} को मिटा दी जाएगी।`,
     giveTitle: "अपनी ओर से सहमति दें",
     giveLede: "पहले आपके माता-पिता या अभिभावक ने आपकी ओर से सहमति दी थी। 18 साल के होते ही वे सहमतियाँ समाप्त हो गईं। अब चुनें कि आप किस पर सहमत हैं। कोई भी विकल्प आपके लिए पहले से चुना हुआ नहीं है।",
@@ -73,7 +79,8 @@ const COPY: Record<Lang, Copy> = {
     giveFailed: "यह सहेजा नहीं जा सका। कम से कम पहला बॉक्स चुनें, या कुछ मिनट बाद दोबारा कोशिश करें।",
     claimTitle: "आपकी प्रोफ़ाइल आपके पास आ रही है",
     claimOpen: (d) => `आपका अनुरोध खुला है। DigiLocker से अपनी पहचान की पुष्टि करें, या किसी काउंसलर से अपनी पहचान जँचवाएँ। आपके पास ${d} तक का समय है।`,
-    claimRecovery: "एक काउंसलर आपकी पहचान जाँच रहा है। जो तय होगा, आपको बताया जाएगा।",
+    claimRecovery: "एक काउंसलर आपकी पहचान जाँच रहा है। फ़ैसला इसी पेज पर दिखेगा।",
+    claimRecoveryHow: "पूरा करने के लिए किसी काउंसलर को पहचान का दस्तावेज़ दिखाएँ। प्रवेश कार्यालय आएँ, या वीडियो कॉल तय करने के लिए फ़ोन करें।",
     claimGo: "पुष्टि का तरीका चुनें",
     since: (d, v) => `${d} से, सूचना संस्करण ${v}`,
     withdraw: "यह सहमति वापस लें",
@@ -96,7 +103,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
   if (me?.kind === "parent") {
     return (
       <SignInFrame lang={lang} path="/account" query={{ child: q.child, added: q.added }} explicitLang>
-        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} />
+        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} appUrl={baseConfig().appUrl} admissions={admissionsContact()} />
       </SignInFrame>
     );
   }
@@ -123,6 +130,12 @@ export default async function Account({ searchParams }: { searchParams: Search }
             <StatusText tone={q.withdraw === "done" || q.give === "done" ? "ok" : "warn"}>{note}</StatusText>
           </p>
         ) : null}
+        {q.withdraw === "done" ? (
+          <>
+            <p className="mt-1 mb-1 text-body text-mut">{c.withdrawnNext}</p>
+            <AdmissionsLinks contact={admissionsContact()} />
+          </>
+        ) : null}
         {failed ? (
           <p role="status" className="mt-2 text-lead">
             <StatusText tone="warn">{c.unavailable}</StatusText>
@@ -136,7 +149,14 @@ export default async function Account({ searchParams }: { searchParams: Search }
             <p className="mb-3 text-lead" data-testid="claim-status">
               {me.claim.recoveryRequested ? c.claimRecovery : c.claimOpen(formatDate(me.claim.windowEndsOn.slice(0, 10), lang))}
             </p>
-            {me.claim.recoveryRequested ? null : (
+            {me.claim.recoveryRequested ? (
+              <>
+                <p className="mb-1 text-lead" data-testid="claim-how">
+                  {c.claimRecoveryHow}
+                </p>
+                <AdmissionsLinks contact={admissionsContact()} />
+              </>
+            ) : (
               <Button variant="primary" asChild>
                 <a href={lang === "hi" ? "/claim/identify?lang=hi" : "/claim/identify"}>{c.claimGo}</a>
               </Button>
@@ -174,6 +194,13 @@ export default async function Account({ searchParams }: { searchParams: Search }
               </ul>
             )}
           </MarginRow>
+          {mine.parentLinked ? (
+            <MarginRow columnClassName="pt-1">
+              <p className="text-body text-mut" data-testid="parent-keeps">
+                {c.parentKeeps}
+              </p>
+            </MarginRow>
+          ) : null}
           <MarginHeading>{c.consents}</MarginHeading>
           <MarginRow>
             <p className="mb-2 text-body text-mut">{c.consentsLede}</p>
@@ -183,8 +210,8 @@ export default async function Account({ searchParams }: { searchParams: Search }
               <p className="py-1 text-lead">
                 <b className="font-semibold">{k.label[lang]}</b>
                 <br />
-                <StatusText tone={k.state === "given" ? "ok" : "muted"}>{k.state === "given" ? c.given : k.state === "withdrawn" ? c.withdrawn : c.superseded}</StatusText>
-                <span className="text-body text-mut"> {c.since(formatDate(k.since.slice(0, 10), lang), k.noticeVersion)}</span>
+                <StatusText tone={k.state === "given" ? "ok" : "muted"}>{k.state === "given" ? c.given : k.state === "withdrawn" ? c.withdrawn : c.superseded(k.supersededAt ? formatDate(k.supersededAt.slice(0, 10), lang) : null)}</StatusText>
+                {k.state === "superseded" ? null : <span className="text-body text-mut"> {c.since(formatDate(k.since.slice(0, 10), lang), k.noticeVersion)}</span>}
               </p>
               {k.state === "given" ? (
                 <form method="post" action="/api/v1/account/consent/withdraw">

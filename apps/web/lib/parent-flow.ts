@@ -14,11 +14,15 @@ import { openValue } from "./signed";
 //            to the account, so a contact typed into a later form can never be paired with someone else's session.
 //   na_parn  after the parent consented: the notice, the choices and the relation, for this one child.
 //   na_clm   the student's claim: their own contact, the profile's reference and date of birth, until the code is right.
+//   na_typf  after a refusal: the name or the reference that was typed, so the form is not emptied. Never in an address.
 export const PARENT_COOKIE = "na_par";
 export const PARENT_CONTACT_COOKIE = "na_parc";
 export const PARENT_CONSENT_COOKIE = "na_parn";
 export const CLAIM_COOKIE = "na_clm";
 // The state of a DigiLocker round trip (NOT VERIFIED against the real service), bound to the account that started it.
+export const TYPED_COOKIE = "na_typf";
+export const PURPOSE_TYPED = "typed-form";
+export const TYPED_SECONDS = 300;
 export const DIGILOCKER_COOKIE = "na_dl";
 export const PURPOSE_DIGILOCKER = "digilocker";
 export const PARENT_SECONDS = 900;
@@ -36,6 +40,8 @@ export type ParentKeep = { channel: "sms" | "email"; contact: string; linkRef: s
 export type ParentContact = { sub: string; channel: "sms" | "email"; contact: string; linkRef: string | null };
 export type TypedChild = { firstName: string; lastName: string; state: string; programmeId: string; dob: string; childPhone: string };
 export type ParentConsent = { sub: string; noticeId: string; purposes: ParentPurpose[]; relation: ParentRelation; typed?: TypedChild };
+/** What a refused form hands back to itself: a name (the adult check) or a reference (the claim), nothing more. */
+export type Typed = { name?: string; ref?: string };
 export type ClaimKeep = { channel: "sms" | "email"; contact: string; ref: string; dob: string };
 
 export function isParentKeep(v: unknown): v is ParentKeep {
@@ -52,6 +58,11 @@ export function isParentConsent(v: unknown): v is ParentConsent {
     !!o && text(o.sub) && text(o.noticeId) && Array.isArray(o.purposes) && o.purposes.every((p) => PARENT_PURPOSES.includes(p as ParentPurpose)) &&
     (o.relation === "parent" || o.relation === "legal_guardian")
   );
+}
+export function readTyped(raw: string | undefined): Typed {
+  const v = openValue<unknown>(raw, baseConfig().sessionSecret, PURPOSE_TYPED, nowSeconds());
+  const o = obj(v);
+  return { ...(o && text(o.name) ? { name: o.name.slice(0, 200) } : {}), ...(o && text(o.ref) ? { ref: o.ref.slice(0, 40) } : {}) };
 }
 export function isClaimKeep(v: unknown): v is ClaimKeep {
   const o = obj(v);

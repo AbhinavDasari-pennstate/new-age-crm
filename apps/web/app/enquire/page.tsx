@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { AgeGate, type AgeGateCopy } from "../../components/public/age-gate";
 import { Button } from "../../components/ui/button";
+import { Icon } from "../../components/ui/icon";
 import { Input } from "../../components/ui/input";
 import { MarginRow } from "../../components/ui/margin";
 import { StatusText } from "../../components/ui/status-text";
@@ -154,8 +155,11 @@ export default async function Enquire({ searchParams }: { searchParams: Search }
       <h1 className="mt-1.5 font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]">{programmeName ? c.headingFor(programmeName) : c.heading}</h1>
       <h2 className="mt-3 font-serif text-section font-semibold text-pri">{notice.body.title}</h2>
       <p className="mt-2 mb-2 text-lead text-mut">{notice.body.intro}</p>
-      <details className="mb-3">
-        <summary className="inline-grid min-h-11 cursor-pointer content-center text-lead font-semibold text-pri">{c.collects}</summary>
+      <details className="group mb-3">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-lead font-semibold text-pri">
+          {c.collects}
+          <Icon name="chevron" className="transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+        </summary>
         <ul className="list-disc pl-5 text-lead">
           {notice.body.fields.map((f) => (
             <li key={f.key}>{f.label}</li>
