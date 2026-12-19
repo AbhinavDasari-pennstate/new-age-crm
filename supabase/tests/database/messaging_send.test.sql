@@ -202,7 +202,7 @@ select is((select status || ':' || cancel_code from app.message_sends where conv
 
 -- ---- F. staff reads, who may call ----------------------------------------------------------------------------------------------------
 
-select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select count(*)::text from api.lead_sends('77777777-7777-4777-8777-000000000001')$$), '10', 'the owner reads the sends of their own profile');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select count(*)::text from api.lead_sends('77777777-7777-4777-8777-000000000001')$$), '11', 'the owner reads the sends of their own profile, a reply into a conversation too since R1-M11 names the profile on it');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select count(*)::text from api.lead_sends('77777777-7777-4777-8777-000000000001')$$), '0', 'another team''s counsellor sees none');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (select string_agg(distinct status, ',' order by status) from api.lead_sends('77777777-7777-4777-8777-000000000001'))$$), 'cancelled,failed,sent', 'with the state each ended in');
 select is(pg_temp.val(null, null, $$select (api.svc_claim_sends(1))::text$$, 'anon'), 'error:42501', 'a visitor cannot claim');
