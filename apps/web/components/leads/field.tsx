@@ -40,7 +40,7 @@ export function TextArea({ label, hint, className, ...rest }: { label: string; h
     <label className={cn("block", className)}>
       <span className="mb-1 block text-small font-semibold">{label}</span>
       <textarea
-        className="min-h-[88px] w-full rounded-na border border-edge bg-paper px-2.5 py-2 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--na-focus)]"
+        className="min-h-[88px] w-full rounded-na border border-edge bg-paper px-2.5 py-2 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--na-focus)] disabled:cursor-not-allowed disabled:opacity-55"
         {...rest}
       />
       {hint ? <span className="mt-1 block text-note text-mut">{hint}</span> : null}

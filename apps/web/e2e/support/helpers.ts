@@ -30,6 +30,7 @@ export type BackendState = {
   inbound: { provider: string; event_id: string; kind: string; phone_bidx: string | null; payload_enc: string }[];
   sends: { id: string; lead_id: string; channel: string; status: string; cancel_code: string | null; vars_enc: string | null }[];
   templates: { id: string; code: string; name: string; channel: string; variable_count: number; active: boolean }[];
+  inbox: { id: string; unread_count: number; selected_lead_id: string | null; assigned_to: string | null; messages: { id: string; direction: string; lead_id: string | null; picked: boolean }[]; pending: { id: string; status: string; lead_id: string | null; template_name: string | null; text_enc: string | null; vars_enc: string | null }[] }[];
   myday: { nba: { version: number; rules: { code: string; enabled: boolean }[]; params: Record<string, number>; note: string | null }[]; dismissals: { lead_id: string; staff_id: string; rule: string; version: number; reason: string }[]; pushes: { endpoint: string; staff_id: string; p256dh: string; auth: string; lang: string }[]; imports: { id: string; source: string; status: string; rows: number; to_create: number; created: number; dropped_dob: number; error_rows: { row: number; reason: string }[] }[] };
 };
 export const backendState = async (): Promise<BackendState> =>

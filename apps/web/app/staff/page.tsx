@@ -5,7 +5,7 @@ import type { Lang } from "../../lib/messages";
 import { aalOf, api, requireSession } from "../../lib/session-server";
 import { mtext } from "../../lib/myday-copy";
 import { importsOn } from "../../lib/import-store";
-import { canImport, canManageUsers, canOpenMyDay, canSetup, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
+import { canCheckIdentity, canImport, canManageUsers, canOpenMyDay, canSetup, frameText, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +66,13 @@ export default async function StaffHome() {
           <p className="mt-3">
             <Button variant="primary" asChild>
               <a href="/staff/my-day">{mtext(lang, "navMyDay")}</a>
+            </Button>
+          </p>
+        ) : null}
+        {canCheckIdentity(roles) ? (
+          <p className="mt-3">
+            <Button variant="secondary" asChild>
+              <a href="/staff/claims">{frameText(lang).claims}</a>
             </Button>
           </p>
         ) : null}

@@ -8,6 +8,8 @@ import { StaffShell, staffShellLabels, type StaffShellLabels } from "../componen
 import { Button, IconLink } from "../components/ui/button";
 import { trackStaffView } from "./analytics";
 import type { Lang } from "./messages";
+import { inboxUnreadCount } from "./inbox-api";
+import { itext } from "./inbox-copy";
 import { overdueFollowUps } from "./leads-api";
 import { copy, text, type CopyKey } from "./leads-copy";
 import { mtext, type MyDayKey } from "./myday-copy";
@@ -76,10 +78,12 @@ export const languageToggle = toggle;
 type Label = (lang: Lang) => string;
 const L = (k: CopyKey): Label => (lang) => text(lang, k);
 const M = (k: MyDayKey): Label => (lang) => mtext(lang, k);
+const I: Label = (lang) => itext(lang, "navInbox");
 const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: Label; short?: Label }> = {
   my_day: { href: "/staff/my-day", icon: "calendar", label: M("navMyDay"), short: M("navMyDayShort") },
   leads: { href: "/staff/leads", icon: "user", label: L("navLeads") },
   follow_ups: { href: "/staff/follow-ups", icon: "flag", label: L("navFollowUps") },
+  inbox: { href: "/staff/inbox", icon: "inbox", label: I },
   duplicates: { href: "/staff/duplicates", icon: "doc", label: L("navDuplicates") },
   imports: { href: "/staff/imports", icon: "doc", label: M("navImports") },
   stages_rules: { href: "/staff/setup/stages", icon: "matrix", label: L("navStages") },
@@ -123,13 +127,22 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       overdue = undefined;
     }
   }
+  // The Inbox count is the threads with something unread that this person can open (up to 100, shown as 99+), or nothing when it cannot be read.
+  let unread: number | undefined;
+  if (hasItem(roles, "inbox")) {
+    try {
+      unread = (await inboxUnreadCount(session)) ?? undefined;
+    } catch {
+      unread = undefined;
+    }
+  }
   const privacy = (id: string): NavItem[] => {
     const p = PRIVACY_PAGES[id];
     return p && hasItem(roles, id) ? [{ label: ptext(lang, p.label), href: p.href, icon: p.icon }] : [];
   };
   const item = (id: string): NavItem[] => {
     const p = PAGES[id];
-    return p && hasItem(roles, id) ? [{ label: p.label(lang), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue ? { count: overdue, urgent: true } : {}) }] : [];
+    return p && hasItem(roles, id) ? [{ label: p.label(lang), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue ? { count: overdue, urgent: true } : {}), ...(id === "inbox" && unread ? { count: unread > 99 ? "99+" : unread } : {}) }] : [];
   };
   // Programmes and Intakes is the Setup home; it sits first in the Setup group.
   const programmes: NavItem[] = canSetup(roles) ? [{ label: t.programmes, href: "/staff/setup", icon: "doc" as const }] : [];
@@ -138,15 +151,19 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   const people: NavItem[] = canCheckIdentity(roles) ? [{ label: t.claims, href: "/staff/claims", icon: "user" as const }] : [];
   const groups: NavGroup[] = [
     { label: t.home, items: [...item("my_day"), { label: t.staffHome, href: "/staff", icon: "home" as const }] },
-    { label: c("groupLeads"), items: ["leads", "follow_ups", "duplicates", "imports"].flatMap(item) },
+    { label: c("groupLeads"), items: ["leads", "inbox", "follow_ups", "duplicates", "imports"].flatMap(item) },
     { label: ptext(lang, "groupPrivacy"), items: ["consent_requests", "erasure_approvals", "retention_periods"].flatMap(privacy) },
     { label: t.people, items: people },
     { label: t.setup, items: [...programmes, ...["stages_rules", "nba_rules", "templates"].flatMap(item), ...parentPath, ...["users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
-  // The phone bar holds up to five places with one short word each: Home, My Day, Leads, Follow-ups, Identity checks, Setup and Users. A person whose roles hold more than five loses Users first, then Setup, which comes last: both have a button on Staff home, while Identity checks has none. Setup opens the setup home
+  // The phone bar holds up to five places with one short word each: Home, My Day, Leads, Inbox, Follow-ups, Identity checks, Setup and Users. A person
+  // whose roles hold more than five loses Users first, then the last of the rest. Inbox comes before Follow-ups for everyone who answers messages
+  // (a counsellor, team lead, tele-caller or director), and Identity checks then has a button on Staff home instead. An administrator's phone is for
+  // Identity checks, Setup and Users, so for a person who holds that role Inbox comes after Identity checks (R1-M7 pinned that bar). Setup opens the setup home
   // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
   const setupHref = canSetup(roles) ? "/staff/setup" : canOpenStages(roles) ? "/staff/setup/stages" : null;
-  const phonePlaces = ["home", "my_day", "leads", "follow_ups", "identity_checks", "consent_requests", "erasure_approvals", "setup", "users_roles"]
+  const inboxFirst = !roles.includes("ADM");
+  const phonePlaces = ["home", "my_day", "leads", ...(inboxFirst ? ["inbox"] : []), "follow_ups", "identity_checks", ...(inboxFirst ? [] : ["inbox"]), "consent_requests", "erasure_approvals", "setup", "users_roles"]
     .flatMap((id) => {
       if (id === "home") return [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
       if (id === "identity_checks") return canCheckIdentity(roles) ? [{ label: t.claimsShort, href: "/staff/claims", icon: "user" as const }] : [];
