@@ -1,4 +1,4 @@
-import { Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
+import { Duration, RemovalPolicy, Stack, Tags, type StackProps } from "aws-cdk-lib";
 import * as cloudtrail from "aws-cdk-lib/aws-cloudtrail";
 import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import * as cwActions from "aws-cdk-lib/aws-cloudwatch-actions";
@@ -10,6 +10,7 @@ import * as sns from "aws-cdk-lib/aws-sns";
 import * as subs from "aws-cdk-lib/aws-sns-subscriptions";
 import type { Construct } from "constructs";
 import { REGION } from "./college-config";
+import { ALERTS_TOPIC_NAME, LOG_ARCHIVE_TAG } from "./observability";
 
 export const TRAIL_RETENTION_DAYS = 365;
 export const BREAK_GLASS_ROLE_NAME = "newage-break-glass";
@@ -49,6 +50,7 @@ export class BaselineStack extends Stack {
       removalPolicy: RemovalPolicy.RETAIN,
       lifecycleRules: [{ id: "expire-after-365-days", expiration: Duration.days(TRAIL_RETENTION_DAYS) }],
     });
+    Tags.of(trailBucket).add(LOG_ARCHIVE_TAG.key, LOG_ARCHIVE_TAG.value);
     const trailLogs = new logs.LogGroup(this, "TrailLogs", { logGroupName: TRAIL_LOG_GROUP, retention: logs.RetentionDays.ONE_YEAR, removalPolicy: RemovalPolicy.RETAIN });
     new cloudtrail.Trail(this, "Trail", {
       bucket: trailBucket,
@@ -88,7 +90,9 @@ export class BaselineStack extends Stack {
     }));
     breakGlassLog.grantWrite(this.breakGlassRole);
 
-    const alerts = new sns.Topic(this, "Alerts", { displayName: "New Age break-glass and IAM user alerts" });
+    // A fixed name, so a college stack finds this topic without a cross-stack export (observability.ts). The topic carries the
+    // break-glass and IAM user alerts and each college's error-rate alarm: one on-call list, two named people at least.
+    const alerts = new sns.Topic(this, "Alerts", { topicName: ALERTS_TOPIC_NAME, displayName: "New Age alerts: break-glass, IAM users and error rates" });
     for (const email of props.notifyEmails) alerts.addSubscription(new subs.EmailSubscription(email));
 
     const alarmOn = (id: string, pattern: logs.IFilterPattern, description: string) => {

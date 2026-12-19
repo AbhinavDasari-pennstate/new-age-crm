@@ -135,7 +135,7 @@ select is((select count(*) from app.audit_log where action = 'truncate' and tabl
 select is((select count(*) from app.audit_log a where a::text ilike '%zebra%'), 0::bigint, 'no audit row carries a field value (the first name Zebra)');
 select is(
   (select fields from app.audit_log where table_name = 'leads' and action = 'insert' and row_id = '77777777-7777-4777-8777-000000000001'),
-  (select array_agg(c order by c) from unnest(array['created_at', 'enquiry_ref', 'erasure_state', 'first_name', 'id', 'interested_programme_ids', 'legal_hold', 'marketing_blocked', 'owner_id', 'phone_masked', 'stage', 'tenant_id', 'updated_at', 'utm']) c),
+  (select array_agg(c order by c) from unnest(array['created_at', 'enquiry_ref', 'erasure_state', 'first_name', 'id', 'interested_programme_ids', 'legal_hold', 'marketing_blocked', 'not_duplicates', 'owner_id', 'phone_masked', 'stage', 'tenant_id', 'updated_at', 'utm']) c),
   'an insert records the names of the columns that hold a value'
 );
 select is(
@@ -414,7 +414,7 @@ select is((select count(*) from pg_trigger where tgrelid = 'app.audit_log'::regc
 select is(
   (select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'app' and t.tgname in ('audit_write', 'audit_truncate') and not t.tgisinternal and t.tgenabled = 'A'),
-  48::bigint, 'and there is a write and a truncate trigger on all 24 audited tables, each enabled always'
+  60::bigint, 'and there is a write and a truncate trigger on all 30 audited tables, each enabled always'
 );
 
 select * from finish();

@@ -18,6 +18,34 @@ describe("lint-infra", () => {
     expect(found[0]?.message).toMatch(/30 days/);
     expect(found[1]?.message).toMatch(/forever/);
   });
+  it("flags a log archive bucket that expires before 365 days or never", () => {
+    const found = lintTemplate("s", fixture("infra-log-archive-expiry"));
+    expect(found.map((f) => f.rule)).toEqual(["log-archive-lifecycle", "log-archive-lifecycle"]);
+    expect(found[0]?.message).toMatch(/90 days/);
+    expect(found[1]?.message).toMatch(/never/);
+  });
+  it("holds a log archive to a whole-bucket 365 day rule: a prefix rule, a disabled rule or 400 days do not count", () => {
+    const archive = (rules: unknown[] | undefined) => ({ Resources: { A: { Type: "AWS::S3::Bucket", Properties: { BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: "aws:kms" } }] }, PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }, Tags: [{ Key: "newage:purpose", Value: "log-archive" }], ...(rules ? { LifecycleConfiguration: { Rules: rules } } : {}) } } } });
+    const rulesOf = (t: object) => lintTemplate("s", t).map((f) => f.rule);
+    expect(rulesOf(archive([{ Status: "Enabled", ExpirationInDays: 365 }]))).toEqual([]);
+    expect(rulesOf(archive([{ Status: "Enabled", ExpirationInDays: 365, Prefix: "logs/" }]))).toEqual(["log-archive-lifecycle"]);
+    expect(rulesOf(archive([{ Status: "Disabled", ExpirationInDays: 365 }]))).toEqual(["log-archive-lifecycle"]);
+    expect(rulesOf(archive([{ Status: "Enabled", ExpirationInDays: 400 }]))).toEqual(["log-archive-lifecycle"]);
+    expect(rulesOf(archive([{ Status: "Enabled", ExpirationInDays: 365, TagFilters: [{ Key: "a", Value: "b" }] }]))).toEqual(["log-archive-lifecycle"]);
+  });
+  it("holds every whole-bucket expiry of a log archive to 365: a second, shorter rule beside the right one fails", () => {
+    const archive = (rules: unknown[]) => ({ Resources: { A: { Type: "AWS::S3::Bucket", Properties: { BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: "aws:kms" } }] }, PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }, Tags: [{ Key: "newage:purpose", Value: "log-archive" }], LifecycleConfiguration: { Rules: rules } } } } });
+    const found = lintTemplate("s", archive([{ Status: "Enabled", ExpirationInDays: 365 }, { Status: "Enabled", ExpirationInDays: 30 }]));
+    expect(found.map((f) => f.rule)).toEqual(["log-archive-lifecycle"]);
+    expect(found[0]?.message).toMatch(/365, 30 days/);
+    expect(lintTemplate("s", archive([{ Status: "Enabled", ExpirationInDays: 30 }, { Status: "Enabled", ExpirationInDays: 365 }])).map((f) => f.rule)).toEqual(["log-archive-lifecycle"]);
+    // A disabled shorter rule does nothing, and a rule limited to a prefix is not a whole-bucket rule: neither changes the answer.
+    expect(lintTemplate("s", archive([{ Status: "Enabled", ExpirationInDays: 365 }, { Status: "Disabled", ExpirationInDays: 30 }, { Status: "Enabled", ExpirationInDays: 30, Prefix: "tmp/" }]))).toEqual([]);
+  });
+  it("leaves other buckets alone: the documents bucket expires its quarantine at 30 days", () => {
+    const t = { Resources: { D: { Type: "AWS::S3::Bucket", Properties: { BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: "aws:kms" } }] }, PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }, LifecycleConfiguration: { Rules: [{ Status: "Enabled", Prefix: "quarantine/", ExpirationInDays: 30 }] } } } } };
+    expect(lintTemplate("s", t)).toEqual([]);
+  });
   it("flags wildcard actions and an administrator policy outside the break-glass role", () => {
     expect(rules("infra-wildcard-admin").sort()).toEqual(["admin-outside-break-glass", "wildcard-action"]);
   });

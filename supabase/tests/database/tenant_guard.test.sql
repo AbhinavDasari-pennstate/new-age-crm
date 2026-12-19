@@ -83,6 +83,9 @@ insert into app.settings (singleton, tenant_id) values (true, '11111111-1111-411
 insert into app.campuses (id, tenant_id, name) values
   ('cccccccc-cccc-4ccc-8ccc-000000000001', '11111111-1111-4111-8111-000000000001', 'Main'),
   ('cccccccc-cccc-4ccc-8ccc-000000000002', '11111111-1111-4111-8111-000000000002', 'Other');
+insert into app.sub_processors (id, tenant_id, sort_order, vendor, purpose, data_classes, processing_location, country, residency) values
+  ('ffffffff-ffff-4fff-8fff-000000000011', '11111111-1111-4111-8111-000000000001', 1, 'Provider', 'Mail', array['email_address'], 'India', 'India', 'india'),
+  ('ffffffff-ffff-4fff-8fff-000000000012', '11111111-1111-4111-8111-000000000002', 1, 'Other Provider', 'Mail', array['email_address'], 'India', 'India', 'india');
 insert into app.departments (id, tenant_id, name) values
   ('dddddddd-dddd-4ddd-8ddd-000000000001', '11111111-1111-4111-8111-000000000001', 'Computing'),
   ('dddddddd-dddd-4ddd-8ddd-000000000002', '11111111-1111-4111-8111-000000000002', 'Other');
@@ -132,6 +135,23 @@ insert into app.lead_contact (lead_id, tenant_id, phone_enc) values
 insert into app.lead_sensitive (lead_id, tenant_id, category_declared) values
   ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 'general'),
   ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000002', 'general');
+-- R1-M8: every new tenant table holds a row of the other college that looks as reachable as it can be (the home college's
+-- team, programme, lead owner and staff id), next to the home college's own row.
+insert into app.stages (tenant_id, code, name_en, name_hi, position, kind) values
+  ('11111111-1111-4111-8111-000000000001', 'new', 'New', 'New', 10, 'open'),
+  ('11111111-1111-4111-8111-000000000002', 'new', 'New', 'New', 10, 'open');
+insert into app.assignment_rules (tenant_id, name, team_id, programme_ids) values
+  ('11111111-1111-4111-8111-000000000001', 'Home rule', '22222222-2222-4222-8222-000000000001', array['33333333-3333-4333-8333-000000000001']::uuid[]),
+  ('11111111-1111-4111-8111-000000000002', 'Other rule', '22222222-2222-4222-8222-000000000001', array['33333333-3333-4333-8333-000000000001']::uuid[]);
+insert into app.interactions (tenant_id, lead_id, kind, actor_id) values
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'note', '44444444-4444-4444-8444-000000000006'),
+  ('11111111-1111-4111-8111-000000000002', '77777777-7777-4777-8777-000000000002', 'note', '44444444-4444-4444-8444-000000000006');
+insert into app.tasks (tenant_id, lead_id, due_at, assignee_id) values
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', now() + interval '1 day', '44444444-4444-4444-8444-000000000006'),
+  ('11111111-1111-4111-8111-000000000002', '77777777-7777-4777-8777-000000000002', now() + interval '1 day', '44444444-4444-4444-8444-000000000006');
+insert into app.saved_views (tenant_id, owner_id, team_id, name) values
+  ('11111111-1111-4111-8111-000000000001', '44444444-4444-4444-8444-000000000006', '22222222-2222-4222-8222-000000000001', 'Home view'),
+  ('11111111-1111-4111-8111-000000000002', '44444444-4444-4444-8444-000000000006', '22222222-2222-4222-8222-000000000001', 'Other view');
 insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view) values
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000001', 'self', true, true),
   ('11111111-1111-4111-8111-000000000002', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000002', 'self', true, true);
@@ -154,7 +174,7 @@ select ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.reln
 select is(
   (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r'
-   and c.relname not in ('campuses', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'consent_notices', 'parent_starts', 'handover_cases', 'handover_notices', 'consent_supersessions', 'settings', 'audit_log')),
+   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'consent_notices', 'parent_starts', 'handover_cases', 'handover_notices', 'consent_supersessions', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views')),
   null, 'every tenant table is covered by the fixture above'
 );
 

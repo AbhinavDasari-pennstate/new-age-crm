@@ -132,8 +132,8 @@ describe("loadModel on rbac.yaml", () => {
         }
       }
     }
-    // Parent starts and the three tables of the turning-18 handover (R1-M7) join the 22 before them.
-    expect(model.tables).toHaveLength(26);
+    // Main's 28 tables, plus the parent starts and the three tables of the turning-18 handover (R1-M7).
+    expect(model.tables).toHaveLength(32);
   });
 
   it("lists only nav items whose permission the role holds", () => {
@@ -156,15 +156,21 @@ describe("parseRule", () => {
       terms: [{ type: "self", column: "id" }, { type: "perm_wide", code: "user.manage" }],
       mfa: true,
       notSelf: [],
+      staff: false,
     });
-    expect(parseRule("any", "x")).toEqual({ terms: [{ type: "any" }], mfa: false, notSelf: [] });
+    expect(parseRule("any", "x")).toEqual({ terms: [{ type: "any" }], mfa: false, notSelf: [], staff: false });
     expect(parseRule("via:leads.lead_id", "x").terms).toEqual([{ type: "via", table: "leads", column: "lead_id" }]);
   });
   it("reads a not_self guard after the mfa suffix, in either order", () => {
-    const want = { terms: [{ type: "perm_wide", code: "user.manage" }], mfa: true, notSelf: ["staff_user_id"] };
+    const want = { terms: [{ type: "perm_wide", code: "user.manage" }], mfa: true, notSelf: ["staff_user_id"], staff: false };
     expect(parseRule("perm_wide:user.manage + mfa + not_self:staff_user_id", "x")).toEqual(want);
     expect(parseRule("perm_wide:user.manage + not_self:staff_user_id + mfa", "x")).toEqual(want);
     expect(parseRule("perm_wide:user.manage + not_self:staff_user_id", "x")).toEqual({ ...want, mfa: false });
+  });
+  it("reads a team term and a staff suffix", () => {
+    expect(parseRule("self:owner_id or team:team_id", "x").terms).toEqual([{ type: "self", column: "owner_id" }, { type: "team", column: "team_id" }]);
+    expect(parseRule("self:owner_id + staff", "x")).toEqual({ terms: [{ type: "self", column: "owner_id" }], mfa: false, notSelf: [], staff: true });
+    expect(() => parseRule("any + staff + staff", "t.insert")).toThrow(/t\.insert: repeated rule suffix staff/);
   });
   it("rejects a guard it does not know, a guard with no column and a repeated suffix", () => {
     expect(() => parseRule("any + whenever", "t.insert")).toThrow(/t\.insert: unknown rule suffix whenever/);

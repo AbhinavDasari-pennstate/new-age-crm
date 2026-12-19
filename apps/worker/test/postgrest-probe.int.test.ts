@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { ID, loadModel, namedIds, principals, probeMismatches, type Observation, type Principal } from "@newage/core/rbac";
 
 // The PostgREST probe (blueprint 4.5 item 9): every principal calls the real PostgREST with its own
@@ -32,15 +32,28 @@ function tokenFor(p: Principal): string {
   return mint({ aud: "authenticated", role: "authenticated", sub: p.sub, aal: p.aal ?? "aal1", iat: now, exp: now + 300 });
 }
 
+// Timing, for the log only: how long each kind of request took, so a slow run shows where the time went. Nothing here changes what is called or checked.
+const timing = new Map<string, { n: number; ms: number; max: number; slow: number }>();
+const started = performance.now();
+
 async function call(token: string, path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<{ status: number; json: unknown }> {
+  const t0 = performance.now();
   const res = await fetch(`${apiUrl}/rest/v1/${path}`, {
     method: init.method ?? "GET",
     headers: { apikey: anonKey, Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...init.headers },
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
   const text = await res.text();
+  const ms = performance.now() - t0;
+  const t = timing.get(path) ?? { n: 0, ms: 0, max: 0, slow: 0 };
+  timing.set(path, { n: t.n + 1, ms: t.ms + ms, max: Math.max(t.max, ms), slow: t.slow + (res.status >= 500 ? 1 : 0) });
   return { status: res.status, json: text ? (JSON.parse(text) as unknown) : null };
 }
+
+afterAll(() => {
+  const rows = [...timing].sort((a, b) => b[1].ms - a[1].ms).map(([path, t]) => `${path}: ${t.n} calls, ${Math.round(t.ms)} ms in all, ${Math.round(t.ms / t.n)} ms each, slowest ${Math.round(t.max)} ms${t.slow ? `, ${t.slow} with status 5xx` : ""}`);
+  console.log(`[timing] postgrest probe: ${Math.round(performance.now() - started)} ms from load to the last test; ${[...timing.values()].reduce((a, t) => a + t.n, 0)} requests\n[timing] ${rows.join("\n[timing] ")}`);
+});
 const denied = (status: number) => status === 401 || status === 403;
 const byCode = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 

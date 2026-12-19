@@ -23,8 +23,10 @@ export async function runTurning18(env: Env, on?: string): Promise<DailyResult> 
   return new Turning18Job({ writer: new PostgrestTurning18Writer({ baseUrl, serviceKey }) }).run(on);
 }
 
-export async function runJob(name: string | undefined, env: Env, on?: string): Promise<string> {
-  if (!isJob(name)) return `usage: worker <${JOBS.join("|")}> [YYYY-MM-DD]`;
-  const r = await runTurning18(env, on);
-  return `turning18: ${r.casesOpened} opened, ${r.reminders} reminders, ${r.erased} erased, ${r.queued} notices queued`;
+/** What a run reports: the usage text for a name that is no job, or the counts the job returned. */
+export type JobReport = { usage: string } | { job: JobName; result: DailyResult };
+
+export async function runJob(name: string | undefined, env: Env, on?: string): Promise<JobReport> {
+  if (!isJob(name)) return { usage: `usage: worker <${JOBS.join("|")}> [YYYY-MM-DD]` };
+  return { job: name, result: await runTurning18(env, on) };
 }

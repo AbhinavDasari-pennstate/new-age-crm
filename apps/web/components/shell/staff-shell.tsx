@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
-import { Button, IconButton } from "../ui/button";
+import { Button, IconButton, IconLink } from "../ui/button";
 import { Icon } from "../ui/icon";
 import { columnCell, marginCell, marginGrid, MarginPage } from "../ui/margin";
 import { BottomNav, type BottomNavItem } from "./bottom-nav";
@@ -52,6 +52,9 @@ export function StaffShell({
   bottomNav,
   wide,
   searchAction = "/search",
+  phoneSearchHref,
+  showAsk = true,
+  userFoot,
   children,
 }: {
   lang?: string;
@@ -73,6 +76,12 @@ export function StaffShell({
   // Use the wide margin (tables and reports).
   wide?: boolean;
   searchAction?: string;
+  // Where the phone's search button goes. Without it the button is a placeholder, as in the design gallery.
+  phoneSearchHref?: string;
+  // The Ask New Age button. A real screen hides it until Ask has something to answer with.
+  showAsk?: boolean;
+  // Under the person's name in the sidebar (sign out).
+  userFoot?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -116,14 +125,17 @@ export function StaffShell({
             </ul>
           ))}
         </nav>
-        <div className="mt-auto flex items-center gap-2.5 border-t border-line px-2.5 pt-[18px] pb-2.5 text-small leading-[1.3]">
-          <span aria-hidden="true" className="grid size-[34px] flex-none place-items-center rounded-full bg-tint font-semibold text-tint-ink">
-            {user.initials}
-          </span>
-          <span>
-            <b className="block font-semibold">{user.name}</b>
-            <span className="block text-note text-nav-mut">{user.role}</span>
-          </span>
+        <div className="mt-auto border-t border-line px-2.5 pt-[18px] pb-2.5 text-small leading-[1.3]">
+          <div className="flex items-center gap-2.5">
+            <span aria-hidden="true" className="grid size-[34px] flex-none place-items-center rounded-full bg-tint font-semibold text-tint-ink">
+              {user.initials}
+            </span>
+            <span>
+              <b className="block font-semibold">{user.name}</b>
+              <span className="block text-note text-nav-mut">{user.role}</span>
+            </span>
+          </div>
+          {userFoot ? <div className="mt-2">{userFoot}</div> : null}
         </div>
       </aside>
 
@@ -143,11 +155,11 @@ export function StaffShell({
             </form>
             <div className="flex-1" />
             <div className="hidden items-center gap-2.5 md:flex">
-              <Button icon="ask">{labels.ask}</Button>
+              {showAsk ? <Button icon="ask">{labels.ask}</Button> : null}
               {actions}
             </div>
             <div className="flex items-center gap-2 md:hidden">
-              <IconButton icon="search" label={labels.search} />
+              {phoneSearchHref ? <IconLink icon="search" label={labels.search} href={phoneSearchHref} /> : <IconButton icon="search" label={labels.search} />}
               {phoneActions}
             </div>
           </div>

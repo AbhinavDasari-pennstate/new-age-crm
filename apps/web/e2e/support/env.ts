@@ -1,5 +1,7 @@
 // One place for the addresses and secrets the end-to-end run uses. They are test values for a fake backend on
 // this machine; nothing here opens a real service.
+import { createCipheriv, createHmac, randomBytes } from "node:crypto";
+
 // Another session on this machine may hold the usual ports; E2E_APP_PORT and E2E_FAKE_PORT move the run.
 import path from "node:path";
 
@@ -13,6 +15,22 @@ export const SERVICE_KEY = "e2e-service-key";
 export const ANON_KEY = "e2e-anon-key";
 export const TOTP_CODE = "123456";
 export const TURNSTILE_OK = "e2e-ok-token";
+
+const COLLEGE_SLUG = "e2e-college";
+
+// The blind-index key, wrapped under the local root the way LocalKeyProvider wraps a data key (a key per college from the
+// root, AES-256-GCM, the college and purpose as associated data). The root is the one the app derives from the session
+// secret in dev and test (localContactRoot in lib/config.ts). Made fresh when the run starts, so no wrapped key is stored
+// in the repository; env.test.ts opens the result with the real provider and the app's own derivation.
+function wrappedBlindIndexKey(): string {
+  const root = createHmac("sha256", SESSION_SECRET).update("local-contact-root").digest();
+  const wrapKey = createHmac("sha256", root).update(`wrap|${COLLEGE_SLUG}`).digest();
+  const nonce = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", wrapKey, nonce);
+  c.setAAD(Buffer.from(`college=${COLLEGE_SLUG};purpose=blind-index`));
+  const body = Buffer.concat([c.update(randomBytes(32)), c.final()]);
+  return Buffer.concat([nonce, body, c.getAuthTag()]).toString("base64");
+}
 
 export const appEnv: Record<string, string> = {
   PORT: String(APP_PORT),
@@ -33,7 +51,18 @@ export const appEnv: Record<string, string> = {
   DLT_TEMPLATE_TEXT: "{#var#} is your New Age sign-in code.",
   SMS_GATEWAY_URL: `${FAKE}/sms/send`,
   SMS_GATEWAY_KEY: "e2e-gateway-key",
+  // Contact data is encrypted for the college. Test values only: the blind-index key wrapped for college "e2e-college" under
+  // the local root the app derives from SESSION_SECRET (dev and test builds only).
+  COLLEGE_SLUG,
+  BLIND_INDEX_KEY_WRAPPED: wrappedBlindIndexKey(),
   APP_ENV: "test",
+  // The college's own analytics server is the fake backend, so a spec can see exactly what the app sends it.
+  // The college's own error tracker is the fake backend too: the browser and the server both send their errors there.
+  GLITCHTIP_DSN: `http://e2ekey@127.0.0.1:${FAKE_PORT}/__glitchtip/1`,
+  RELEASE: "sha-e2e0e2e",
+  ANALYTICS_PROVIDER: "posthog",
+  ANALYTICS_URL: `${FAKE}/__analytics`,
+  ANALYTICS_KEY: "e2e-analytics-key",
   COLLEGE_NAME_HI: "न्यू एज",
   DPO_NAME: "Dr Meera Rao",
   DPO_EMAIL: "dpo@newage.test",

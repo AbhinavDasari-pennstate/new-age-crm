@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { admissionsContact, baseConfig, ConfigError, otpConfig, smsHookConfig } from "./config";
+import { admissionsContact, baseConfig, ConfigError, cryptoConfig, localContactRoot, otpConfig, smsHookConfig } from "./config";
 
 const BASE = { SUPABASE_URL: "https://x.supabase.test", SUPABASE_ANON_KEY: "anon", SESSION_SECRET: "s".repeat(32), APP_URL: "https://app.example/" };
 
@@ -35,5 +35,18 @@ describe("config", () => {
   it("falls back to one trusted hop when the setting is not a number", () => {
     expect(baseConfig({ ...BASE, TRUSTED_PROXY_HOPS: "two" }).trustedHops).toBe(1);
     expect(baseConfig({ ...BASE, TRUSTED_PROXY_HOPS: "0" }).trustedHops).toBe(0);
+  });
+  it("reads the contact encryption settings, and keeps the local root key out of staging and production", () => {
+    const C = { APP_ENV: "dev", COLLEGE_SLUG: "stjohns", BLIND_INDEX_KEY_WRAPPED: Buffer.alloc(60, 1).toString("base64"), SESSION_SECRET: "s".repeat(32) };
+    expect(cryptoConfig(C)).toMatchObject({ appEnv: "dev", college: "stjohns" });
+    // the same root the enquiry derives, so a phone number gives the same blind index on both sides
+    expect(cryptoConfig(C).localRoot).toEqual(localContactRoot("s".repeat(32)));
+    expect(cryptoConfig(C).blindIndexKeyWrapped).toHaveLength(60);
+    expect(() => cryptoConfig({})).toThrow(/APP_ENV, COLLEGE_SLUG, BLIND_INDEX_KEY_WRAPPED/);
+    expect(() => cryptoConfig({ ...C, APP_ENV: "qa" })).toThrow(/APP_ENV must be/);
+    expect(() => cryptoConfig({ ...C, COLLEGE_SLUG: "St Johns" })).toThrow(/COLLEGE_SLUG/);
+    expect(cryptoConfig({ ...C, APP_ENV: "staging" }).localRoot).toBeUndefined();
+    expect(cryptoConfig({ ...C, APP_ENV: "production" }).localRoot).toBeUndefined();
+    expect(cryptoConfig({ ...C, SESSION_SECRET: undefined }).localRoot).toBeUndefined();
   });
 });

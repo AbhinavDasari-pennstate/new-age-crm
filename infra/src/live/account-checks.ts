@@ -5,6 +5,8 @@ import type { Aws } from "./aws-cli";
 // offline with fake answers; it only means something when run against a real account.
 
 export const REQUIRED_RETENTION_DAYS = 365;
+/** The name infra/src/college-config.ts bucketNames() gives a college's log archive. */
+const ARCHIVE_BUCKET = /^newage-[a-z0-9-]+-(?:preview|staging|production)-logs-\d{12}$/;
 export type CheckResult = { ok: boolean; lines: string[] };
 
 export function checkNoIamUsers(aws: Aws): CheckResult {
@@ -41,6 +43,16 @@ export function checkRetention(aws: Aws): CheckResult {
       if (g?.retentionInDays === REQUIRED_RETENTION_DAYS) lines.push(`trail log group ${groupName}: ${REQUIRED_RETENTION_DAYS} days`);
       else fail(`trail log group ${groupName}: retention is ${g?.retentionInDays ?? "never expire"}, needs ${REQUIRED_RETENTION_DAYS}`);
     }
+  }
+
+  // Every college's log archive bucket (infra/src/observability.ts) keeps its files exactly 365 days: every whole-bucket rule says 365, and there is at least one, so a second, shorter rule cannot delete files early.
+  const archives = ((aws(["s3api", "list-buckets"]).Buckets ?? []) as { Name: string }[]).map((b) => b.Name).filter((n) => ARCHIVE_BUCKET.test(n));
+  if (archives.length === 0) fail("no log archive bucket exists, so there is nothing to report on");
+  for (const bucket of archives) {
+    const rules = (aws(["s3api", "get-bucket-lifecycle-configuration", "--bucket", bucket]).Rules ?? []) as { Status: string; Expiration?: { Days?: number }; Filter?: { Prefix?: string; Tag?: unknown; And?: unknown }; Prefix?: string }[];
+    const whole = rules.filter((r) => r.Status === "Enabled" && !r.Prefix && !r.Filter?.Prefix && !r.Filter?.Tag && !r.Filter?.And).map((r) => r.Expiration?.Days);
+    if (whole.length > 0 && whole.every((d) => d === REQUIRED_RETENTION_DAYS)) lines.push(`log archive ${bucket}: expires after ${REQUIRED_RETENTION_DAYS} days`);
+    else fail(`log archive ${bucket}: expiry is ${whole.join(",") || "not set"}, needs ${REQUIRED_RETENTION_DAYS}`);
   }
 
   const groups = (aws(["logs", "describe-log-groups", "--log-group-name-prefix", "/newage/"]).logGroups ?? []) as { logGroupName: string; retentionInDays?: number }[];

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createHmac } from "node:crypto";
-import { decodeClaims, openSession, sealSession, sessionPolicy, touchSession, type SessionData } from "./session";
+import { decodeClaims, isStaffSso, openSession, sealSession, sessionPolicy, touchSession, type SessionData } from "./session";
 
 const SECRET = "session-secret-for-tests";
 const T0 = 1_800_000_000;
@@ -108,5 +108,14 @@ describe("decodeClaims", () => {
   it("returns an empty object for anything else", () => {
     expect(decodeClaims("nonsense")).toEqual({});
     expect(decodeClaims("a.!!!.c")).toEqual({});
+  });
+});
+
+describe("isStaffSso (R1-M4 follow-up 15)", () => {
+  it("is true for college SSO and nothing else", () => {
+    expect(isStaffSso({ app_metadata: { provider: "google" } })).toBe(true);
+    expect(isStaffSso({ app_metadata: { provider: "azure" } })).toBe(true);
+    for (const provider of ["email", "phone", "github", "", undefined]) expect(isStaffSso({ app_metadata: { provider } })).toBe(false);
+    expect(isStaffSso({})).toBe(false);
   });
 });

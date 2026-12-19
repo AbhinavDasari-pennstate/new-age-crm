@@ -1,0 +1,21 @@
+{
+  "Resources": {
+    "ShortArchive": {
+      "Type": "AWS::S3::Bucket",
+      "Properties": {
+        "BucketEncryption": { "ServerSideEncryptionConfiguration": [{ "ServerSideEncryptionByDefault": { "SSEAlgorithm": "aws:kms" } }] },
+        "PublicAccessBlockConfiguration": { "BlockPublicAcls": true, "BlockPublicPolicy": true, "IgnorePublicAcls": true, "RestrictPublicBuckets": true },
+        "Tags": [{ "Key": "newage:purpose", "Value": "log-archive" }],
+        "LifecycleConfiguration": { "Rules": [{ "Id": "expire", "Status": "Enabled", "ExpirationInDays": 90 }] }
+      }
+    },
+    "KeepsForever": {
+      "Type": "AWS::S3::Bucket",
+      "Properties": {
+        "BucketEncryption": { "ServerSideEncryptionConfiguration": [{ "ServerSideEncryptionByDefault": { "SSEAlgorithm": "aws:kms" } }] },
+        "PublicAccessBlockConfiguration": { "BlockPublicAcls": true, "BlockPublicPolicy": true, "IgnorePublicAcls": true, "RestrictPublicBuckets": true },
+        "Tags": [{ "Key": "newage:purpose", "Value": "log-archive" }]
+      }
+    }
+  }
+}

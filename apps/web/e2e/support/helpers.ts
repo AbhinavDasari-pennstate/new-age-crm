@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
-import { FAKE } from "./env";
+import { FAKE, TOTP_CODE } from "./env";
 
 export const resetBackend = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/reset`);
@@ -19,10 +19,13 @@ export type ParentChild = {
 };
 export type BackendState = {
   parent: { path: { signoff: string | null; digilocker: string | null }; parents: { id: string; verified: boolean; method: string | null }[]; links: { ref: string; hint: string | null }[]; children: ParentChild[]; told: { to: string; leadId: string; kind: string }[]; audit: { action: string; actor: string; leadId: string | null }[] };
+  analytics: { api_key: string; event: string; distinct_id: string; properties: Record<string, unknown> }[];
+  glitchtip: { path: string; raw: string; header: Record<string, unknown>; items: { type: string; payload: unknown }[] }[];
   outbox: { to: string; code: string }[]; sms: { to: string; senderId: string; templateId: string; text: string }[]; logouts: string[]; invites: unknown[]; factors: unknown[];
   enquiries: { userId: string; leadId: string; ref: string; firstName: string; dob: string; source: string; noticeId: string; bidx: string; programmeIds: string[] }[];
   consents: { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string }[];
   enquiryCalls: Record<string, unknown>[]; saves: { name: string; p: Record<string, unknown> }[]; programmes: { slug: string | null; name: string; listed: boolean }[];
+  audit: { action: string; table: string; row_id: string | null; detail: Record<string, unknown> }[]; leads: Record<string, unknown>[]; timeline: Record<string, unknown>[]; tasks: Record<string, unknown>[];
 };
 export const backendState = async (): Promise<BackendState> =>
   (await fetch(`${FAKE}/__test/state`)).json() as never;
@@ -37,6 +40,12 @@ export const turnEighteen = async (leadId: string): Promise<void> => {
 // The person the DigiLocker stand-in will vouch for.
 export const digilockerPerson = async (name: string, dob: string): Promise<void> => {
   await fetch(`${FAKE}/__test/digilocker?name=${encodeURIComponent(name)}&dob=${dob}`);
+};
+export const clearStages = async (): Promise<void> => {
+  await fetch(`${FAKE}/__test/clear-stages`);
+};
+export const addThirdDuplicate = async (): Promise<void> => {
+  await fetch(`${FAKE}/__test/third-duplicate`);
 };
 export const seedAuthenticator = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/seed-factor`);
@@ -64,7 +73,8 @@ export async function expectAccessible(page: Page): Promise<void> {
   // Nothing may spill out of its box: a narrow margin column with a long word in it breaks mid-word and the rest lands on the page colour.
   const clipped = await page.evaluate(() =>
     [...document.querySelectorAll("body *")]
-      .filter((el) => !["INPUT", "SELECT", "TEXTAREA", "svg"].includes(el.tagName) && el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1 && (el.textContent ?? "").trim() !== "")
+      // A row that is meant to scroll sideways (the quick tabs on a phone) is not a spill.
+      .filter((el) => !["INPUT", "SELECT", "TEXTAREA", "svg"].includes(el.tagName) && !["auto", "scroll"].includes(getComputedStyle(el).overflowX) && el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1 && (el.textContent ?? "").trim() !== "")
       .map((el) => `${el.tagName.toLowerCase()} "${(el.textContent ?? "").trim().slice(0, 30)}"`),
   );
   expect(clipped, "text spills out of its box").toEqual([]);
@@ -76,4 +86,13 @@ export async function signInAsStaff(page: Page, account = "admin@college.test", 
   await page.goto("/staff/sign-in");
   await page.getByRole("link", { name: `Sign in with ${provider}` }).click();
   await page.getByRole("link", { name: account }).click();
+}
+
+// College sign-in, then the authenticator step, so the session is at the second factor and can write.
+export async function signInAndEnrol(page: Page, account = "admin@college.test"): Promise<void> {
+  await signInAsStaff(page, account);
+  await expect(page).toHaveURL(/\/staff\/mfa$/);
+  await page.getByLabel("6 digit code").fill(TOTP_CODE);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/staff$/);
 }

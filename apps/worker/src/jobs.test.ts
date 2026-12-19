@@ -8,8 +8,8 @@ describe("the worker's jobs", () => {
     expect(isJob(undefined)).toBe(false);
   });
   it("says how to use it for an unknown name, and runs nothing", async () => {
-    expect(await runJob("sendmail", {})).toMatch(/^usage: worker <turning18>/);
-    expect(await runJob(undefined, {})).toMatch(/^usage/);
+    expect(await runJob("sendmail", {})).toEqual({ usage: expect.stringMatching(/^usage: worker <turning18>/) });
+    expect(await runJob(undefined, {})).toHaveProperty("usage");
   });
   it("names what is missing, never a value, when it is not set up", async () => {
     await expect(runTurning18({})).rejects.toThrow("Missing configuration: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY");

@@ -6,17 +6,19 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { hashIdentifier, signWebhook } from "@newage/core/auth";
 import { InMemoryOtpGate } from "@newage/core/auth-fakes";
+import { CORS, parseEnvelope, readBody, type StoredEnvelope } from "@newage/core/observability-fakes";
 import { defaultNotices, isAdultOn, isoToday, type NoticeBody } from "@newage/core/enquiry";
 import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTILE_OK, appEnv } from "./env";
 import { accountParentRpc, handedOverEnquiry, parentState, publicParentRpc, resetParent, serviceParentRpc, setPath, staffParentRpc, turnEighteen } from "./fake-parent";
+import { freshLeads, leadRpc, type LeadsState } from "./fake-leads";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
 const ACCOUNTS: Record<string, Account> = {
   admin: { id: "00000000-0000-4000-8000-0000000000a1", email: "admin@college.test", staff: true, roles: ["ADM"] },
-  stranger: { id: "00000000-0000-4000-8000-0000000000b2", email: "stranger@college.test", staff: false, roles: [] },
-  // A counsellor and a team lead, for the identity check at 18: one records it, a different one approves.
   counsellor: { id: "00000000-0000-4000-8000-0000000000a3", email: "ravi@college.test", staff: true, roles: ["CNS"] },
-  teamlead: { id: "00000000-0000-4000-8000-0000000000a4", email: "tara@college.test", staff: true, roles: ["TL"] },
+  stranger: { id: "00000000-0000-4000-8000-0000000000b2", email: "stranger@college.test", staff: false, roles: [] },
+  // A team lead beside the counsellor above, for the identity check at 18: one records it, a different one approves.
+  teamlead: { id: "00000000-0000-4000-8000-0000000000a5", email: "tara@college.test", staff: true, roles: ["TL"] },
 };
 const PEOPLE = [
   { id: ACCOUNTS.admin!.id, name: "Asha Admin", work_email: ACCOUNTS.admin!.email, status: "active", roles: [{ membership_id: "00000000-0000-4000-8000-0000000000c1", role: "ADM", team_id: null, valid_to: null }], mfa_enrolled: false, deleted_at: null },
@@ -113,12 +115,15 @@ export type State = {
   factors: Factor[];
   outbox: { to: string; code: string }[];
   sms: { to: string; senderId: string; templateId: string; text: string }[];
+  analytics: { api_key: string; event: string; distinct_id: string; properties: Record<string, unknown> }[];
+  glitchtip: StoredEnvelope[];
   logouts: string[];
   invites: unknown[];
+  leads: LeadsState;
 };
 // A spec moves the sign-in gate's clock forward instead of waiting out the resend cooldown.
 let skewMs = 0;
-const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], logouts: [], invites: [] });
+const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], analytics: [], glitchtip: [], logouts: [], invites: [], leads: freshLeads() });
 let st = fresh();
 
 function tokens(user: { id: string; email: string }, aal: "aal1" | "aal2", provider: string, refreshToken?: string) {
@@ -215,6 +220,8 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   // Reading the lists needs a staff account only; changing them needs the second factor (like the real functions).
   if (name === "list_programmes") return json(res, 200, st.programmes);
   if (name === "list_intakes") return json(res, 200, st.intakes);
+  const led = leadRpc(st.leads, name, args, { id: c.sub ?? "", name: account?.email ?? "", roles: account?.roles ?? [], aal: c.aal ?? "aal1" });
+  if (led) return json(res, led.status, led.data);
   if (!aal2) return fail(res, 403, "42501", "second factor required");
   const theirs = staffParentRpc(st, name, args, who);
   if (theirs) return json(res, theirs.status, theirs.body);
@@ -273,11 +280,30 @@ const server = createServer(async (req, res) => {
       const b = JSON.parse((await body(req)) || "{}") as { code?: string };
       return b.code === "dl-ok" ? json(res, 200, { token_ref: "dl-ref-1", name: digilocker.name, dob: digilocker.dob }) : fail(res, 403, "403", "declined");
     }
-    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, parent: parentState(), enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes });
+    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, parent: parentState(), enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks });
+    if (path === "/__test/third-duplicate") {
+      // A third enquiry with the phone of the two duplicates (Neha Iyer): a pair can be merged and then the survivor is paired again.
+      const x = st.leads.leads.find((l) => l.phone_bidx === "bidx-dup");
+      if (x) st.leads.leads.push({ ...x, id: "00000000-0000-4000-8000-000000000008", enquiry_ref: "NA-26-000008", owner_id: null, team_id: null, duplicate_of: null, merged_at: null, programme_ids: [...x.programme_ids] });
+      return json(res, 200, { ok: true });
+    }
+    if (path === "/__test/clear-stages") { st.leads.stages = []; return json(res, 200, { ok: true }); }
     if (path === "/__test/seed-factor") {
       // A staff member who already set up an authenticator, so the next sign-in asks for the code only.
       st.factors.push({ id: "00000000-0000-4000-8000-0000000000f1", userId: ACCOUNTS.admin!.id, status: "verified" });
       return json(res, 200, { ok: true });
+    }
+    if (path.startsWith("/__glitchtip/")) {
+      // The college's own error tracker (GlitchTip): the Sentry envelope endpoint, with the cross-origin headers a browser needs.
+      if (req.method === "OPTIONS") { res.writeHead(204, CORS); return void res.end(); }
+      st.glitchtip.push(parseEnvelope(await readBody(req), path));
+      res.writeHead(200, { ...CORS, "Content-Type": "application/json" });
+      return void res.end('{"id":"fake"}');
+    }
+    if (path === "/__analytics/capture/") {
+      // The college's own analytics server: PostHog's capture call. What it receives is what a spec checks.
+      st.analytics.push(JSON.parse(await body(req)) as State["analytics"][number]);
+      return json(res, 200, { status: 1 });
     }
     if (path === "/turnstile/api.js") { res.writeHead(200, { "Content-Type": "text/javascript" }); return void res.end(TURNSTILE_JS); }
     if (path === "/turnstile/siteverify") {

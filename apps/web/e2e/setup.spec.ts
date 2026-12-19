@@ -106,3 +106,22 @@ test("the setup form cannot be posted from another site", async ({ page, request
   expect(res.status()).toBeGreaterThanOrEqual(300);
   expect((await backendState()).saves).toEqual([]);
 });
+
+// Slop re-check item 3 and the CI failure on the phone bar: one Setup tab (not Programmes plus Stages), and Stages and Rules is one link away.
+test("the phone bar has one Setup tab, and the setup page links Stages and Rules", async ({ page }, info) => {
+  await fullStaff(page);
+  if (info.project.name === "mobile-390") {
+    const bar = page.getByRole("navigation", { name: "Sections" });
+    await expect(bar.getByRole("link")).toHaveText(["Staff home", "Leads", "Setup", "Users"]) // the administrator has no Follow-ups page; Duplicates is reached from Leads;
+    // Every word fits its tab: nothing is cut off, whatever the platform's font.
+    for (const link of await bar.getByRole("link").all()) expect(await link.evaluate((el) => el.scrollWidth - el.clientWidth), "a tab's text is cut off").toBeLessThanOrEqual(0);
+    await bar.getByRole("link", { name: "Setup" }).click();
+  } else {
+    await page.goto("/staff/setup");
+  }
+  await expect(page).toHaveURL(/\/staff\/setup$/);
+  await page.getByRole("link", { name: "Stages and rules for leads" }).click();
+  await expect(page).toHaveURL(/\/staff\/setup\/stages$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Stages and Rules" })).toBeVisible();
+  if (info.project.name === "mobile-390") await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Setup" })).toHaveAttribute("aria-current", "page");
+});
