@@ -10,7 +10,7 @@ import { Icon } from "../../../../components/ui/icon";
 import { MarginNote, MarginRow, PageHeader } from "../../../../components/ui/margin";
 import { StatusText } from "../../../../components/ui/status-text";
 import { cn } from "../../../../lib/cn";
-import { fmtDM, fmtTime, lateText, toInputValue } from "../../../../lib/dates";
+import { fmtDate, fmtDM, fmtTime, lateText, toInputValue } from "../../../../lib/dates";
 import { fullName, getLead, leadFollowUps, leadTimeline, listAssignees, listProgrammes, listStages, type LeadDetail, type Stage, type TimelineLine } from "../../../../lib/leads-api";
 import { leadSends, listTemplates, type LeadSend, type Template } from "../../../../lib/messaging-api";
 import { contactCrypto } from "../../../../lib/leads-crypto";
@@ -166,7 +166,10 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
 
   const sectionPad = "pr-[var(--col-pr)] max-lg:pl-[calc(var(--mw)+var(--col-pl))] lg:pl-0";
   const canAct = lead.can_edit && !merged;
-  const canReveal = lead.can_see_contact || lead.can_reveal;
+  // Whoever could call or reveal still sees that the person said no: a line with the date, where the buttons were.
+  const mayReach = lead.can_see_contact || lead.can_reveal;
+  const callsOff = mayReach && lead.contact_withdrawn_at ? fill(c("callsOff"), { date: fmtDate(lead.contact_withdrawn_at, lang) }) : null;
+  const canReveal = mayReach && !callsOff;
   // The strip is the way forward: the closed stage (Not pursuing, Lost) is where a lead leaves it, not a step on it.
   const steps = active.filter((s) => s.kind !== "closed");
   const stageIndex = steps.findIndex((s) => s.code === lead.stage);
@@ -339,17 +342,18 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
         </p>
       </MarginRow>
 
-      {canReveal || panels.length > 0 ? (
+      {canReveal || callsOff || panels.length > 0 ? (
         <MarginRow columnClassName="pt-1 pb-3">
           <LeadActions
             leadId={lead.id}
             canReveal={canReveal}
+            withdrawnLine={callsOff}
             hasEmail={Boolean(lead.email_masked)}
             withReason={!lead.can_see_contact}
             panels={panels}
             labels={{
               reveal: c("actReveal"), whatsapp: c("actWhatsapp"), email: c("actEmail"), call: c("actCall"), reason: c("revealReason"), confirm: c("revealGo"), cancel: c("revealCancel"), hide: c("hide"), note: c("revealNote"),
-              errors: Object.fromEntries(["failed", "reason_short", "no_access", "not_permitted", "mfa_required", "no_value", "crypto", "bad_input", "rate_limited", "daily_limit"].map((k) => [k, errorNotice(k, lang) ?? c("errFailed")])),
+              errors: Object.fromEntries(["failed", "reason_short", "no_access", "not_permitted", "mfa_required", "no_value", "contact_withdrawn", "crypto", "bad_input", "rate_limited", "daily_limit"].map((k) => [k, errorNotice(k, lang) ?? c("errFailed")])),
             }}
           />
         </MarginRow>

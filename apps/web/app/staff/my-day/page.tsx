@@ -6,8 +6,9 @@ import { Figures } from "../../../components/ui/figures";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
 import { MarginItem, MarginList } from "../../../components/ui/margin-list";
 import { vapidPublicKey } from "../../../lib/config";
-import { fmtDM, fmtTime, lateText } from "../../../lib/dates";
+import { fmtDate, fmtDM, fmtTime, lateText } from "../../../lib/dates";
 import { fullName } from "../../../lib/leads-api";
+import { text as leadsText } from "../../../lib/leads-copy";
 import { myDay, mySummary, teamStrip, type MyDayRow } from "../../../lib/myday-api";
 import { doneText, errorText, mcopy, mfill, type MyDayKey } from "../../../lib/myday-copy";
 import { api, requireStaff } from "../../../lib/session-server";
@@ -83,9 +84,14 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
     const rule: RuleCode | null = s?.rule ?? null;
     return (
       <>
-        <Button variant="primary" icon="phone" asChild>
-          <a href={`/staff/leads/${row.lead_id}#contact`}>{c("actCallNow")}</a>
-        </Button>
+        {/* A person who took back "Contact me about my enquiry" is not called: a line with the date stands where Call now was. */}
+        {row.contact_withdrawn_at ? (
+          <p data-testid="calls-off" className="col-span-full flex min-h-11 items-center text-ink md:basis-full">{mfill(leadsText(lang, "callsOff"), { date: fmtDate(row.contact_withdrawn_at, lang) })}</p>
+        ) : (
+          <Button variant="primary" icon="phone" asChild>
+            <a href={`/staff/leads/${row.lead_id}#contact`}>{c("actCallNow")}</a>
+          </Button>
+        )}
         <Button asChild>
           <a href={`/staff/leads/${row.lead_id}#outcome`}>{c("actLogOutcome")}</a>
         </Button>
@@ -175,7 +181,7 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
                       value={x.row.lead_id}
                       margin={margin(x)}
                       name={fullName(x.row)}
-                      line={sentence(x.s, x.row, lang)}
+                      line={x.row.contact_withdrawn_at ? c("sugNothing") : sentence(x.s, x.row, lang)}
                       context={x.row.programmes ?? undefined}
                       detail={[x.row.phone_masked, x.row.enquiry_ref].filter(Boolean).join(" · ")}
                       actions={actions(x)}

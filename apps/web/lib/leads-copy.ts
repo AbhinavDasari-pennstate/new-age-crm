@@ -191,6 +191,9 @@ const C = {
   hide: ["Hide", "छिपाएँ"],
   revealNote: ["Every time you reveal a number, it is written to the audit log.", "हर बार नंबर दिखाने पर यह ऑडिट लॉग में दर्ज होता है।"],
   revealReason: ["Reason for revealing", "दिखाने का कारण"],
+  // The person took back "Contact me about my enquiry" (R1 gate): this line stands where Call and Reveal were. The Hindi is a draft for a native reader.
+  callsOff: ["They withdrew 'Contact me about my enquiry' on {date}. Calls are off.", "उन्होंने {date} को 'मेरी पूछताछ के बारे में मुझसे संपर्क करें' वापस ले लिया। कॉल बंद हैं।"],
+  errContactWithdrawn: ["They withdrew 'Contact me about my enquiry'. Calls are off.", "उन्होंने 'मेरी पूछताछ के बारे में मुझसे संपर्क करें' वापस ले लिया। कॉल बंद हैं।"],
   revealWithReason: ["Reveal with a reason", "कारण बताकर दिखाएँ"],
   callNow: ["Call", "कॉल करें"],
   contactChange: ["Change phone or email", "फ़ोन या ईमेल बदलें"],
@@ -478,7 +481,7 @@ const ERRORS: Record<string, CopyKey> = {
   bad_input: "errBadInput", not_permitted: "errNotPermitted", forbidden: "errNotPermitted", no_access: "errNoAccess", mfa_required: "errMfa", bad_phone: "errPhone", bad_email: "errEmail",
   contact_required: "errContactRequired", name_required: "errName", dob_required: "errDob", sub_reason_required: "errSubReason", unknown_stage: "errUnknownStage",
   bulk_not_permitted: "errBulk", bad_owner: "errBadOwner", bad_assignee: "errBadOwner", already_merged: "errAlreadyMerged", duplicate: "errTaken", check: "errCode",
-  bad_sub_reason: "errSubReasonForm", bad_team: "errBadTeam", no_file: "errNoFile", crypto: "errCrypto", failed: "errFailed", reason_short: "errReasonShort", no_value: "errNoValue",
+  bad_sub_reason: "errSubReasonForm", bad_team: "errBadTeam", no_file: "errNoFile", crypto: "errCrypto", failed: "errFailed", reason_short: "errReasonShort", no_value: "errNoValue", contact_withdrawn: "errContactWithdrawn",
   no_opt_in: "errNoOptIn", no_opt_in_for_number: "errNoOptIn", withdrawn: "errWithdrawn", minor_marketing: "errMinorMarketing", marketing_blocked: "errMarketingBlocked",
   template_unregistered: "errUnregistered", template_unavailable: "errTplGone", no_contact: "errNoContact", bad_variables: "errVariables", bad_words: "errTplWords", needs_reference: "errTplRef", no_reference: "errNoRef", needs_withdraw_link: "errTplWithdraw", withdraw_link_not_allowed: "errTplWithdrawNo", no_withdraw_link: "errNoWithdraw", sending_off: "errSendingOff", tpl_dlt_id: "errTplDltId", tpl_dlt_header: "errTplDltHeader", tpl_wa_name: "errTplWaName", tpl_code: "errTplCodeForm",
   tpl_name: "errTplNameLen", tpl_subject: "errTplSubjectLen", tpl_body: "errTplBodyLen", tpl_dlt_class: "errTplDltClass", tpl_system: "errTplSystemUse", tpl_duplicate: "errTplDuplicate",
