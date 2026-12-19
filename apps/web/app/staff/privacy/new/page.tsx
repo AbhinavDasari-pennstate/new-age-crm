@@ -1,7 +1,6 @@
 import { cookies } from "next/headers";
 import { Notice } from "../../../../components/leads/notice";
 import { Pick, TextArea, TextBox } from "../../../../components/leads/field";
-import { DpoContact } from "../../../../components/privacy/dpo-contact";
 import { Button } from "../../../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../../components/ui/margin";
 import { baseConfig } from "../../../../lib/config";
@@ -18,7 +17,7 @@ type Who = { kind: string; roles?: string[] };
 // Taking a request over the phone or at the desk. The person gives their enquiry reference; a code goes to the contact already on that
 // profile (the DPO sees a mask, never the number); the person reads it out. Only then can the request be recorded, and a wrong pair is
 // refused and logged. The reference lives in a sealed cookie for fifteen minutes, not in the address.
-export default async function NewRequest({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
+export default async function NewRequest({ searchParams }: { searchParams: Promise<{ done?: string; error?: string; wait?: string }> }) {
   const session = await requireStaff();
   const lang = staffLang(session);
   const t = pcopy(lang);
@@ -38,7 +37,7 @@ export default async function NewRequest({ searchParams }: { searchParams: Promi
   return (
     <StaffFrame session={session} roles={roles} current="/staff/privacy" title={t("newTitle")}>
       <PageHeader title={t("newTitle")} sub={t("newSub")} hideTitleOnPhone />
-      <Notice done={privacyDone(q.done, lang)} error={privacyError(q.error, lang)} />
+      <Notice done={privacyDone(q.done, lang)} error={privacyError(q.error, lang, { waitMinutes: q.wait && /^\d{1,4}$/.test(q.wait) ? Number(q.wait) : undefined })} />
       <MarginHeading>{step === "start" ? t("stepOne") : step === "code" ? t("stepTwo") : t("stepThree")}</MarginHeading>
       {step === "start" ? (
         <MarginRow margin={<MarginNote strong="1" />} columnClassName="pb-4">
@@ -82,7 +81,6 @@ export default async function NewRequest({ searchParams }: { searchParams: Promi
           {startOver}
         </MarginRow>
       ) : null}
-      <DpoContact lang={lang} />
     </StaffFrame>
   );
 }

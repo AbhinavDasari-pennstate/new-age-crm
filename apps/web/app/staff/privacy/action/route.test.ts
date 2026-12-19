@@ -50,10 +50,29 @@ describe("POST /staff/privacy/action: identifying a person", () => {
   });
 
   it("says why a code could not be sent", async () => {
-    for (const status of ["unknown", "no_contact", "rate_limited", "locked"]) {
-      identifier.start.mockResolvedValueOnce({ status, retryAfterSeconds: 60 });
+    for (const status of ["unknown", "no_contact", "not_permitted"]) {
+      identifier.start.mockResolvedValueOnce({ status });
       expect(location(await POST(post({ intent: "identify_start", ref: REF })))).toBe(`https://app.test/staff/privacy/new?error=${status}`);
     }
+  });
+
+  it("says how long to wait when the limit or a lockout stops a code, in whole minutes from the seconds it was told", async () => {
+    identifier.start.mockResolvedValueOnce({ status: "rate_limited", retryAfterSeconds: 61 });
+    expect(location(await POST(post({ intent: "identify_start", ref: REF })))).toBe("https://app.test/staff/privacy/new?wait=2&error=rate_limited");
+    identifier.start.mockResolvedValueOnce({ status: "locked", retryAfterSeconds: 900 });
+    expect(location(await POST(post({ intent: "identify_start", ref: REF })))).toBe("https://app.test/staff/privacy/new?wait=15&error=locked");
+    identifier.finish.mockResolvedValueOnce({ status: "locked", retryAfterSeconds: 5 });
+    const code = held({ actor: ACTOR, ref: REF, step: "code", masked: "m" });
+    expect(location(await POST(post({ intent: "identify_check", code: "1" }, { origin: "https://app.test", cookie: cookie(code) })))).toBe("https://app.test/staff/privacy/new?wait=1&error=locked");
+  });
+
+  it("does not send a code for a session that is not the DPO's: the database's refusal ends it", async () => {
+    // The real identifier asks the database, naming who is asking; here the refusal it relays is the whole of the path.
+    identifier.start.mockResolvedValueOnce({ status: "not_permitted" });
+    const res = await POST(post({ intent: "identify_start", ref: REF }));
+    expect(location(res)).toBe("https://app.test/staff/privacy/new?error=not_permitted");
+    expect(identifier.start).toHaveBeenCalledWith(ACTOR, REF, null);
+    expect(res.headers.get("set-cookie")).toBeNull();
   });
 
   it("identifies on the right code, and on a wrong one refuses without moving on", async () => {
@@ -108,10 +127,19 @@ describe("POST /staff/privacy/action: recording and answering", () => {
     const f = fakeFetch({ list_privacy_requests: { json: [row("grievance")] }, respond_privacy_request: { json: { responded: true } } });
     vi.stubGlobal("fetch", f.fetch);
     expect(location(await POST(post({ intent: "respond", request: REQ, outcome: "resolved", reply: "We have looked into it." })))).toBe(`https://app.test/staff/privacy/${REQ}?done=replied`);
+    // The request is looked up by its id, so an old one is found however many newer ones there are.
+    expect(JSON.parse(f.calls[0]?.body ?? "{}")).toEqual({ p_status: null, p_limit: 1, p_id: REQ });
     const sent = JSON.parse(f.calls[1]?.body ?? "{}");
     expect(sent).toMatchObject({ p_request_id: REQ, p_outcome: "resolved" });
     expect(sent.p_response_enc).toMatch(/^\\x[0-9a-f]+$/);
     expect(JSON.stringify(sent)).not.toContain("looked into it");
+  });
+
+  it("does not offer a correction as a plain reply: only the correction itself closes a request as corrected", async () => {
+    const f = fakeFetch({ list_privacy_requests: { json: [row("correction")] } });
+    vi.stubGlobal("fetch", f.fetch);
+    expect(location(await POST(post({ intent: "respond", request: REQ, outcome: "corrected" })))).toBe(`https://app.test/staff/privacy/${REQ}?error=bad_outcome`);
+    expect(f.calls.length).toBe(1);
   });
 
   it("refuses an outcome that does not fit the kind of request, an overlong reply and a request nobody can see", async () => {
@@ -144,7 +172,7 @@ describe("POST /staff/privacy/action: the director, holds and retention", () => 
     vi.stubGlobal("fetch", f.fetch);
     expect(location(await POST(post({ intent: "decide", request: REQ, decision: "approve" })))).toBe("https://app.test/staff/privacy/approvals?done=approved");
     expect(JSON.parse(f.calls[0]?.body ?? "{}")).toEqual({ p_request_id: REQ, p_approve: true });
-    expect(location(await POST(post({ intent: "decide", request: REQ, decision: "refuse" })))).toBe("https://app.test/staff/privacy/approvals?done=refused");
+    expect(location(await POST(post({ intent: "decide", request: REQ, decision: "refuse" })))).toBe("https://app.test/staff/privacy/approvals?done=returned");
     expect(JSON.parse(f.calls[1]?.body ?? "{}")).toEqual({ p_request_id: REQ, p_approve: false });
     vi.stubGlobal("fetch", fakeFetch({ decide_erasure: { json: { decided: false, code: "same_person" } } }).fetch);
     expect(location(await POST(post({ intent: "decide", request: REQ, decision: "approve" })))).toBe("https://app.test/staff/privacy/approvals?error=same_person");
@@ -166,7 +194,7 @@ describe("POST /staff/privacy/action: the director, holds and retention", () => 
     expect(location(await POST(post({ intent: "retention", rule: "non_converted_lead", days: "" })))).toBe("https://app.test/staff/privacy/retention?done=retention");
     expect(f.calls.map((c) => JSON.parse(c.body))).toEqual([{ p_rule_key: "non_converted_lead", p_period_days: 730 }, { p_rule_key: "non_converted_lead", p_period_days: null }]);
     vi.stubGlobal("fetch", fakeFetch({ set_retention_period: { json: { saved: false, code: "below_floor" } } }).fetch);
-    expect(location(await POST(post({ intent: "retention", rule: "non_converted_lead", days: "30" })))).toBe("https://app.test/staff/privacy/retention?error=below_floor");
+    expect(location(await POST(post({ intent: "retention", rule: "non_converted_lead", days: "30" })))).toBe("https://app.test/staff/privacy/retention?tried=30&error=below_floor");
     expect(location(await POST(post({ intent: "retention", rule: "non_converted_lead", days: "abc" })))).toBe("https://app.test/staff/privacy/retention?error=bad_input");
     expect(location(await POST(post({ intent: "retention", rule: "x'; --", days: "400" })))).toBe("https://app.test/staff/privacy/retention?error=bad_input");
   });

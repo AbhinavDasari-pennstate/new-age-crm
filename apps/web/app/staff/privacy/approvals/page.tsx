@@ -4,7 +4,7 @@ import { MarginNote, MarginRow, PageHeader } from "../../../../components/ui/mar
 import { StatusText } from "../../../../components/ui/status-text";
 import { fmtDM } from "../../../../lib/dates";
 import { erasureApprovals } from "../../../../lib/privacy-api";
-import { pcopy, privacyDone, privacyError } from "../../../../lib/privacy-copy";
+import { pcopy, pfill, privacyDone, privacyError } from "../../../../lib/privacy-copy";
 import { api, requireStaff } from "../../../../lib/session-server";
 import { StaffFrame, staffLang } from "../../../../lib/staff-frame";
 
@@ -40,13 +40,13 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
           {list.map((a) => (
             <li key={a.request_id}>
               <MarginRow margin={<MarginNote strong={fmtDM(a.due_at, lang)}>{t("dueBy")}</MarginNote>} marginClassName="pt-3" columnClassName="border-t border-line py-3">
-                <p className="font-serif text-name font-semibold tabular-nums" data-testid="approval-ref">{a.enquiry_ref}</p>
+                <p className="font-sans text-name font-semibold tabular-nums" data-testid="approval-ref">{a.enquiry_ref}</p>
                 <p className="text-mut">
-                  {t("appFirst")} {a.first_approver_name ?? "-"}, {a.profiles} {t("appProfiles")}
+                  {t("appFirst")} {a.first_approver_name ?? "-"}, {a.profiles === 1 ? t("appProfilesOne") : pfill(t("appProfiles"), { n: a.profiles })}
                 </p>
                 {a.legal_hold ? <p className="text-lead"><StatusText tone="hot">{t("appHold")}</StatusText></p> : null}
                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-                  {(["approve", "refuse"] as const).map((d) => (
+                  {(a.legal_hold ? (["refuse"] as const) : (["approve", "refuse"] as const)).map((d) => (
                     <form key={d} method="post" action="/staff/privacy/action">
                       <input type="hidden" name="intent" value="decide" />
                       <input type="hidden" name="request" value={a.request_id} />

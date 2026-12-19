@@ -1,5 +1,4 @@
 import { Notice } from "../../../components/leads/notice";
-import { DpoContact } from "../../../components/privacy/dpo-contact";
 import { Button } from "../../../components/ui/button";
 import { Figures, type Figure } from "../../../components/ui/figures";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
@@ -33,7 +32,7 @@ export default async function Privacy({ searchParams }: { searchParams: Promise<
         { value: kpis.overdue, label: t("kpiOverdue"), urgent: kpis.overdue > 0 },
         { value: kpis.median_days_to_close ?? "-", label: t("kpiMedian") },
         { value: kpis.erasures_awaiting_second, label: t("kpiAwaiting") },
-        { value: kpis.withdrawals_not_applied, label: t("kpiNotApplied"), compare: t("kpiNotAppliedHint"), urgent: kpis.withdrawals_not_applied > 0 },
+        { value: kpis.withdrawals_not_applied ?? "-", label: t("kpiNotApplied"), compare: kpis.withdrawals_not_applied === null ? t("kpiNotYet") : t("kpiNotAppliedHint"), urgent: (kpis.withdrawals_not_applied ?? 0) > 0 },
         { value: kpis.parent_starts_not_completed ?? "-", label: t("kpiParent"), compare: kpis.parent_starts_not_completed === null ? t("kpiNotYet") : undefined },
         { value: kpis.profiles_frozen_by_verified_dob ?? "-", label: t("kpiFrozen"), compare: kpis.profiles_frozen_by_verified_dob === null ? t("kpiNotYet") : undefined },
       ]
@@ -100,14 +99,13 @@ export default async function Privacy({ searchParams }: { searchParams: Promise<
                 </a>
                 <p className="text-mut">
                   {statusName(r.status, lang)}
-                  {outcomeName(r.outcome, lang) ? `, ${outcomeName(r.outcome, lang)}` : ""}
+                  {r.status !== "rejected" && outcomeName(r.outcome, lang) ? `, ${outcomeName(r.outcome, lang)}` : ""}
                 </p>
               </MarginRow>
             </li>
           ))}
         </ul>
       )}
-      <DpoContact lang={lang} />
     </StaffFrame>
   );
 }

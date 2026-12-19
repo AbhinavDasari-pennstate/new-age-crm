@@ -21,9 +21,12 @@ const REF = /^NA-\d{2}-\d{6}$/;
 type Reply = { code?: string } & Record<string, unknown>;
 
 async function requestById(c: StaffPost, id: string): Promise<RequestRow | null> {
-  const rows = await c.call<RequestRow[]>("list_privacy_requests", { p_status: null, p_limit: 500 });
-  return Array.isArray(rows) ? (rows.find((r) => r.id === id) ?? null) : null;
+  const rows = await c.call<RequestRow[]>("list_privacy_requests", { p_status: null, p_limit: 1, p_id: id });
+  return Array.isArray(rows) ? (rows[0] ?? null) : null;
 }
+
+/** How long to wait, in whole minutes, as a number in the address: the page words it. */
+const minutes = (seconds: number): number => Math.max(1, Math.ceil(seconds / 60));
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   return staffPost(req, async (c) => {
@@ -48,7 +51,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           const ref = c.get("ref").toUpperCase();
           if (!REF.test(ref) || !isEnquiryRef(ref)) return fail(NEW, "unknown");
           const r = await ids.start(actor, ref, requestIp(req.headers, c.cfg.trustedHops));
-          if (r.status !== "sent") return fail(NEW, r.status === "failed" ? "failed" : r.status);
+          if (r.status === "rate_limited" || r.status === "locked") return c.go(`${NEW}?wait=${minutes(r.retryAfterSeconds)}`, { error: r.status });
+          if (r.status !== "sent") return fail(NEW, r.status);
           const res = done(NEW, "code_sent");
           setShortCookie(res, IDENTIFIED_COOKIE, sealValue({ actor, ref, step: "code", masked: r.masked }, c.cfg.sessionSecret, IDENTIFIED_PURPOSE, nowSeconds() + IDENTIFIED_SECONDS), IDENTIFIED_SECONDS, "/staff/privacy", c.cfg);
           return res;
@@ -56,7 +60,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         const held = openValue<unknown>(req.cookies.get(IDENTIFIED_COOKIE)?.value, c.cfg.sessionSecret, IDENTIFIED_PURPOSE, nowSeconds());
         if (!isIdentified(held) || held.actor !== actor || held.step !== "code") return fail(NEW, "expired");
         const r = await ids.finish(actor, held.ref, c.get("code"));
-        if (r.status === "locked") return fail(NEW, "locked");
+        if (r.status === "locked") return c.go(`${NEW}?wait=${minutes(r.retryAfterSeconds)}`, { error: "locked" });
         if (r.status !== "identified") return fail(NEW, "wrong_code");
         const res = done(NEW, "identified");
         setShortCookie(res, IDENTIFIED_COOKIE, sealValue({ actor, ref: held.ref, step: "ok", leadId: r.leadId }, c.cfg.sessionSecret, IDENTIFIED_PURPOSE, nowSeconds() + IDENTIFIED_SECONDS), IDENTIFIED_SECONDS, "/staff/privacy", c.cfg);
@@ -91,7 +95,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         }
         const reply = c.get("reply");
         if (reply.length > 4000) return fail(page, "too_long");
-        const text = [reply, dpoFooter(c.lang)].filter(Boolean).join("\n\n");
+        const text = [reply, dpoFooter()].filter(Boolean).join("\n\n");
         const sealed = await sealRequestText(row.lead_id, text);
         if (intent === "respond") {
           const outcome = c.get("outcome");
@@ -110,7 +114,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         const approve = c.get("decision") === "approve";
         if (!id || (c.get("decision") !== "approve" && c.get("decision") !== "refuse")) return fail("/staff/privacy/approvals", "bad_input");
         const r = await c.call<Reply & { decided?: boolean }>("decide_erasure", { p_request_id: id, p_approve: approve });
-        return r.decided ? done("/staff/privacy/approvals", approve ? "approved" : "refused") : refused("/staff/privacy/approvals", r);
+        // A director's refusal does not close the request: it goes back to the DPO, who replies to the person the usual way.
+        return r.decided ? done("/staff/privacy/approvals", approve ? "approved" : "returned") : refused("/staff/privacy/approvals", r);
       }
 
       // ---- a legal hold --------------------------------------------------------------------------------------------------------
@@ -128,7 +133,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         const days = raw === "" ? null : Number(raw);
         if (!/^[a-z_]{3,60}$/.test(rule) || (days !== null && (!Number.isInteger(days) || days < 0 || days > 36500))) return fail("/staff/privacy/retention", "bad_input");
         const r = await c.call<Reply & { saved?: boolean }>("set_retention_period", { p_rule_key: rule, p_period_days: days });
-        return r.saved ? done("/staff/privacy/retention", "retention") : refused("/staff/privacy/retention", r);
+        // A period under the floor comes back with what was typed, so the page can say which number was too short.
+        const page = r.code === "below_floor" && days !== null ? `/staff/privacy/retention?tried=${days}` : "/staff/privacy/retention";
+        return r.saved ? done("/staff/privacy/retention", "retention") : refused(page, r);
       }
       return fail(HOME, "bad_input");
     } catch (e) {

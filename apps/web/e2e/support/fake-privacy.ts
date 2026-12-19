@@ -43,16 +43,19 @@ function restrict(e: Env, id: string, by: string): string[] {
     const l = lead(e, m);
     if (!l) continue;
     l.restricted = true;
+    // The contact ciphertext goes at once, as the real approval deletes it.
+    l.phone_enc = null;
+    l.email_enc = null;
     for (const purpose of new Set(e.consents.filter((c) => c.leadId === m).map((c) => c.purpose))) {
       const last = latest(e, [m], purpose);
       if (last?.kind === "given") e.consents.push({ leadId: m, purpose, kind: "withdrawn", noticeId: last.noticeId, channel: "erasure" });
     }
     audit(e, "update", "leads", m, { erasure_state: "restricted", by });
   }
-  return ["restricted"];
+  return ["restricted", "contact_deleted"];
 }
 
-const view = (r: Req) => ({ id: r.id, kind: r.kind, lead_id: r.lead_id, enquiry_ref: r.enquiry_ref, status: r.status, raised_by: r.raised_by, verification_method: r.verification_method, received_at: r.received_at, due_at: r.due_at, outcome: r.outcome, closed_at: r.closed_at, first_approved_at: r.first_approved_at, details_enc: r.details_enc, response_enc: r.response_enc, actions_taken: r.actions_taken });
+const view = (r: Req, legal_hold: boolean | null = null) => ({ legal_hold, id: r.id, kind: r.kind, lead_id: r.lead_id, enquiry_ref: r.enquiry_ref, status: r.status, raised_by: r.raised_by, verification_method: r.verification_method, received_at: r.received_at, due_at: r.due_at, outcome: r.outcome, closed_at: r.closed_at, first_approved_at: r.first_approved_at, details_enc: r.details_enc, response_enc: r.response_enc, actions_taken: r.actions_taken });
 const newReq = (e: Env, o: Partial<Req> & Pick<Req, "kind" | "lead_id" | "enquiry_ref" | "raised_by" | "verification_method">): Req => {
   const r: Req = { id: randomUUID(), status: "open", requester_id: null, received_at: new Date().toISOString(), due_at: new Date(Date.now() + 90 * 86_400_000).toISOString(), outcome: null, closed_at: null, first_approver_id: null, first_approver_name: null, created_by: null, first_approved_at: null, details_enc: null, response_enc: null, actions_taken: [], ...o };
   e.p.requests.push(r);
@@ -63,10 +66,15 @@ const newReq = (e: Env, o: Partial<Req> & Pick<Req, "kind" | "lead_id" | "enquir
 /** The functions the web server calls with the service key (no person's token). `dpoIds` are the staff accounts that hold the DPO role. */
 export function privacyService(e: Env, name: string, a: Record<string, unknown>, dpoIds: string[]): Out {
   if (name === "svc_privacy_contact") {
+    // Only the DPO may have a code sent to a person's contact: any other staff member is refused, and it is recorded.
+    if (!dpoIds.includes(String(a.p_actor))) {
+      audit(e, "access_denied", null, null, { kind: "privacy_identify", code: "not_permitted", by: a.p_actor ?? null });
+      return ok([{ profile_found: false, lead_id: null, phone_enc: null, email_enc: null, code: "not_permitted" }]);
+    }
     const l = live(e, String(a.p_enquiry_ref));
-    if (!l) return ok([{ profile_found: false, lead_id: null, phone_enc: null, email_enc: null }]);
-    audit(e, "privileged_read", "lead_contact", l.id, { kind: "privacy_identify" });
-    return ok([{ profile_found: true, lead_id: l.id, phone_enc: l.phone_enc, email_enc: l.email_enc ?? null }]);
+    if (!l) return ok([{ profile_found: false, lead_id: null, phone_enc: null, email_enc: null, code: "unknown" }]);
+    audit(e, "privileged_read", "lead_contact", l.id, { kind: "privacy_identify", by: a.p_actor });
+    return ok([{ profile_found: true, lead_id: l.id, phone_enc: l.phone_enc, email_enc: l.email_enc ?? null, code: "ok" }]);
   }
   if (name === "svc_privacy_identify") {
     const l = live(e, String(a.p_enquiry_ref));
@@ -131,9 +139,14 @@ export function privacyRpc(e: Env, name: string, a: Record<string, unknown>, who
       return ok({ created: true, request_id: r.id });
     }
     case "list_privacy_requests": {
-      const rows = who.staff ? (has(who, "DPO") && aal2(who) ? p.requests : []) : p.requests.filter((r) => r.requester_id === who.id);
-      const f = a.p_status ? rows.filter((r) => r.status === a.p_status) : rows;
-      return ok([...f].sort((x, y) => y.received_at.localeCompare(x.received_at)).map(view));
+      const asDpo = who.staff && has(who, "DPO") && aal2(who);
+      const rows = who.staff ? (asDpo ? p.requests : []) : p.requests.filter((r) => r.requester_id === who.id);
+      const f = rows.filter((r) => (!a.p_status || r.status === a.p_status) && (!a.p_id || r.id === a.p_id));
+      const waiting = (r: Req): boolean => r.status === "open" || r.status === "awaiting_second";
+      // The ones still waiting first, the most urgent first, then the closed ones, newest first; only the DPO is told about a legal hold.
+      const sorted = [...f].sort((x, y) => Number(waiting(y)) - Number(waiting(x)) || (waiting(x) ? x.due_at.localeCompare(y.due_at) : y.received_at.localeCompare(x.received_at)));
+      const limit = typeof a.p_limit === "number" ? Math.min(a.p_limit, 500) : 100;
+      return ok(sorted.slice(0, limit).map((r) => view(r, asDpo ? family(e, r.lead_id).some((id) => p.holds.includes(id)) : null)));
     }
     case "privacy_export": {
       const id = String(a.p_lead_id);
@@ -181,8 +194,8 @@ export function privacyRpc(e: Env, name: string, a: Record<string, unknown>, who
           open_requests: open.length, due_in_14_days: open.filter((r) => Date.parse(r.due_at) < Date.now() + 14 * 86_400_000 && Date.parse(r.due_at) >= Date.now()).length,
           overdue: open.filter((r) => Date.parse(r.due_at) < Date.now()).length, median_days_to_close: days.length ? Math.round((days[Math.floor(days.length / 2)] ?? 0) * 10) / 10 : null,
           withdrawals_by_purpose: byPurpose, erasures_awaiting_second: p.requests.filter((r) => r.kind === "erasure" && r.status === "awaiting_second").length,
-          // Nothing is scheduled to send until the messaging milestone, so no withdrawal is waiting to be applied.
-          withdrawals_not_applied: 0, parent_starts_not_completed: null, profiles_frozen_by_verified_dob: null,
+          // There is no messaging queue to look at until that milestone: the figure is not measured, and says so.
+          withdrawals_not_applied: null, parent_starts_not_completed: null, profiles_frozen_by_verified_dob: null,
         },
       });
     }
@@ -200,6 +213,7 @@ export function privacyRpc(e: Env, name: string, a: Record<string, unknown>, who
     case "respond_privacy_request": {
       if (!dpo || !aal2(who)) return refused("privacy_respond", "privacy_requests", { responded: false });
       const r = p.requests.find((x) => x.id === a.p_request_id);
+      if (!["fulfilled", "not_corrected", "recorded", "resolved", "refused"].includes(String(a.p_outcome))) return ok({ responded: false, code: "bad_outcome" });
       if (!r) return ok({ responded: false, code: "unknown_request" });
       if (r.status !== "open") return ok({ responded: false, code: "not_open" });
       if (r.kind === "erasure" && a.p_outcome !== "refused") return ok({ responded: false, code: "erasure_needs_two" });
@@ -251,8 +265,10 @@ export function privacyRpc(e: Env, name: string, a: Record<string, unknown>, who
         return ok({ decided: false, code: "same_person" });
       }
       if (a.p_approve !== true) {
-        Object.assign(r, { status: "rejected", outcome: "refused", closed_at: new Date().toISOString() });
-        return ok({ decided: true, request_id: r.id, status: "rejected" });
+        // A refusal by the second person does not close the request: it goes back to the DPO, open.
+        Object.assign(r, { status: "open", first_approver_id: null, first_approver_name: null, first_approved_at: null, actions_taken: [...r.actions_taken, "returned_by_director"] });
+        audit(e, "update", "privacy_requests", r.id, { status: "open" });
+        return ok({ decided: true, request_id: r.id, status: "open" });
       }
       const done = restrict(e, r.lead_id, who.id);
       Object.assign(r, { status: "approved", actions_taken: done });

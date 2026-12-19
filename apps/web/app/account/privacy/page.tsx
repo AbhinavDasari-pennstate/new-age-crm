@@ -1,6 +1,5 @@
 import { Notice } from "../../../components/leads/notice";
 import { Pick, TextArea } from "../../../components/leads/field";
-import { DpoContact } from "../../../components/privacy/dpo-contact";
 import { Button } from "../../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow } from "../../../components/ui/margin";
 import { StatusText } from "../../../components/ui/status-text";
@@ -56,11 +55,14 @@ export default async function AccountPrivacy({ searchParams }: { searchParams: S
       {profiles.length === 0 && !failed ? (
         <MarginRow columnClassName="pt-3">
           <p className="text-lead text-mut">{t("myNone")}</p>
+          <p>
+            <a href={lang === "hi" ? "/enquire?lang=hi" : "/enquire"} className="inline-flex min-h-11 items-center text-pri underline underline-offset-4">{t("myMakeEnquiry")}</a>
+          </p>
         </MarginRow>
       ) : null}
       {profiles.map((p) => (
         <section key={p.lead_id} aria-label={`${p.first_name ?? ""} ${p.enquiry_ref}`.trim()}>
-          <MarginHeading>{p.first_name ? `${p.first_name}, ${p.enquiry_ref}` : p.enquiry_ref}</MarginHeading>
+          <MarginHeading>{p.first_name ?? <span className="font-sans tabular-nums">{p.enquiry_ref}</span>}</MarginHeading>
           <MarginRow margin={<span className="block pt-1 font-semibold text-mar-ink">{t("myRef")}</span>} columnClassName="pb-2">
             <p className="text-lead tabular-nums">{p.enquiry_ref}</p>
             {p.contact_masked ? (
@@ -83,6 +85,7 @@ export default async function AccountPrivacy({ searchParams }: { searchParams: S
                 <StatusText tone={k.state === "given" ? "ok" : "muted"}>{k.state === "given" ? t("given") : t("withdrawn")}</StatusText>
                 <span className="text-body text-mut"> {pfill(t("since"), { date: fmtDate(k.since, lang) })}</span>
               </p>
+              {k.state === "given" && p.can_withdraw && k.purpose.startsWith("marketing_") ? <p className="mb-1 text-body text-mut">{t("myStopsOnly")}</p> : null}
               {k.state === "given" && p.can_withdraw ? (
                 <form method="post" action="/api/v1/account/consent/withdraw">
                   <input type="hidden" name="lead_id" value={p.lead_id} />
@@ -141,7 +144,7 @@ export default async function AccountPrivacy({ searchParams }: { searchParams: S
                   <li key={r.id} className="border-t border-line py-2">
                     <p className="text-lead">
                       <b className="font-semibold">{kindName(r.kind, lang)}</b>, {statusName(r.status, lang)}
-                      {outcomeName(r.outcome, lang) ? `, ${outcomeName(r.outcome, lang)}` : ""}
+                      {r.status !== "rejected" && outcomeName(r.outcome, lang) ? `, ${outcomeName(r.outcome, lang)}` : ""}
                     </p>
                     <p className="text-body text-mut">
                       {t("received")} {fmtDate(r.received_at, lang)}. {t("dueBy")} {fmtDate(r.due_at, lang)}.
@@ -154,7 +157,10 @@ export default async function AccountPrivacy({ searchParams }: { searchParams: S
           </MarginRow>
         </section>
       ))}
-      <DpoContact lang={lang} board />
+      <MarginRow columnClassName="pt-3">
+        <p className="text-body text-mut">{t("myDpoLede")}</p>
+        <p className="mt-1 text-body text-mut">{t("myBoard")}</p>
+      </MarginRow>
       <MarginRow columnClassName="pt-5">
         <LogOut lang={lang} />
       </MarginRow>

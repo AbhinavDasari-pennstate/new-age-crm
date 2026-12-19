@@ -1,12 +1,11 @@
 import { notFound } from "next/navigation";
 import { Notice } from "../../../../components/leads/notice";
 import { Pick, TextArea, TextBox } from "../../../../components/leads/field";
-import { DpoContact } from "../../../../components/privacy/dpo-contact";
 import { Button } from "../../../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../../components/ui/margin";
 import { StatusText } from "../../../../components/ui/status-text";
 import { fmtDate, fmtDM } from "../../../../lib/dates";
-import { privacyRequests } from "../../../../lib/privacy-api";
+import { privacyRequest } from "../../../../lib/privacy-api";
 import { kindName, OUTCOMES_BY_KIND, outcomeName, pcopy, privacyDone, privacyError, statusName } from "../../../../lib/privacy-copy";
 import { openRequestText } from "../../../../lib/privacy-crypto";
 import { api, requireStaff } from "../../../../lib/session-server";
@@ -28,10 +27,11 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
   const q = await searchParams;
   const who = await api<Who>(session, "whoami");
   const roles = who.kind === "staff" ? (who.roles ?? []) : [];
-  const row = (await privacyRequests(session)).find((r) => r.id === id);
+  const row = await privacyRequest(session, id);
   if (!row) notFound();
   const [said, reply] = await Promise.all([openRequestText(row.lead_id, row.details_enc), openRequestText(row.lead_id, row.response_enc)]);
   const open = row.status === "open";
+  const held = row.legal_hold === true;
   const outcomes = OUTCOMES_BY_KIND[row.kind] ?? [];
   const hidden = (
     <>
@@ -47,10 +47,10 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
 
   return (
     <StaffFrame session={session} roles={roles} current="/staff/privacy" title={kindName(row.kind, lang)}>
-      <PageHeader title={kindName(row.kind, lang)} sub={row.enquiry_ref} hideTitleOnPhone actions={<Button variant="quiet" asChild><a href="/staff/privacy">{t("backToRequests")}</a></Button>} />
+      <PageHeader title={kindName(row.kind, lang)} sub={<span className="font-sans tabular-nums">{row.enquiry_ref}</span>} hideTitleOnPhone actions={<Button variant="quiet" asChild><a href="/staff/privacy">{t("backToRequests")}</a></Button>} />
       <Notice done={privacyDone(q.done, lang)} error={privacyError(q.error, lang)} />
       <MarginRow margin={<MarginNote strong={fmtDM(row.received_at, lang)}>{t("received")}</MarginNote>} marginClassName="pt-1" columnClassName="pb-2">
-        {line(t("colStatus"), statusName(row.status, lang) + (outcomeName(row.outcome, lang) ? `, ${outcomeName(row.outcome, lang)}` : ""))}
+        {line(t("colStatus"), statusName(row.status, lang) + (row.status !== "rejected" && outcomeName(row.outcome, lang) ? `, ${outcomeName(row.outcome, lang)}` : ""))}
         {line(t("dueBy"), fmtDate(row.due_at, lang))}
         {line(t("raisedBy"), row.raised_by === "dpo" ? t("viaDpo") : t("viaPortal"))}
       </MarginRow>
@@ -152,21 +152,17 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
         <>
           <MarginHeading>{t("holdTitle")}</MarginHeading>
           <MarginRow columnClassName="pb-3">
+            <p className="text-lead" data-testid="hold-state"><StatusText tone={held ? "hot" : "muted"}>{held ? t("holdStands") : t("holdNone")}</StatusText></p>
             <p className="mb-2 text-body text-mut">{t("holdOn")}</p>
-            <div className="flex flex-wrap gap-2">
-              {(["hold", "lift"] as const).map((intent) => (
-                <form key={intent} method="post" action="/staff/privacy/action">
-                  <input type="hidden" name="intent" value={intent} />
-                  {hidden}
-                  <input type="hidden" name="lead" value={row.lead_id} />
-                  <Button variant="secondary" type="submit" wrap>{intent === "hold" ? t("holdSet") : t("holdLift")}</Button>
-                </form>
-              ))}
-            </div>
+            <form method="post" action="/staff/privacy/action">
+              <input type="hidden" name="intent" value={held ? "lift" : "hold"} />
+              {hidden}
+              <input type="hidden" name="lead" value={row.lead_id} />
+              <Button variant="secondary" type="submit" wrap>{held ? t("holdLift") : t("holdSet")}</Button>
+            </form>
           </MarginRow>
         </>
       ) : null}
-      <DpoContact lang={lang} />
     </StaffFrame>
   );
 }

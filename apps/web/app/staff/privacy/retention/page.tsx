@@ -1,6 +1,5 @@
 import { Notice } from "../../../../components/leads/notice";
 import { TextBox } from "../../../../components/leads/field";
-import { DpoContact } from "../../../../components/privacy/dpo-contact";
 import { Button } from "../../../../components/ui/button";
 import { MarginHeading, MarginRow, PageHeader } from "../../../../components/ui/margin";
 import { StatusText } from "../../../../components/ui/status-text";
@@ -15,7 +14,7 @@ type Who = { kind: string; roles?: string[] };
 
 // How long the college keeps a record. Every period starts blank, and a blank one deletes nothing: the real periods are the college's
 // lawyer's to decide. A period under the one-year floor is refused here and again by the table.
-export default async function Retention({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
+export default async function Retention({ searchParams }: { searchParams: Promise<{ done?: string; error?: string; tried?: string }> }) {
   const session = await requireStaff();
   const lang = staffLang(session);
   const t = pcopy(lang);
@@ -27,11 +26,11 @@ export default async function Retention({ searchParams }: { searchParams: Promis
   return (
     <StaffFrame session={session} roles={roles} current="/staff/privacy/retention" title={t("retTitle")}>
       <PageHeader title={t("retTitle")} sub={t("retSub")} hideTitleOnPhone actions={<Button variant="quiet" asChild><a href="/staff/privacy">{t("backToRequests")}</a></Button>} />
-      <Notice done={privacyDone(q.done, lang)} error={privacyError(q.error, lang)} />
+      <Notice done={privacyDone(q.done, lang)} error={privacyError(q.error, lang, { days: q.tried && /^\d{1,5}$/.test(q.tried) ? Number(q.tried) : undefined })} />
       {r ? (
         <>
           <MarginRow columnClassName="pb-2">
-            <p className="text-body text-mut">{pfill(t("retFloor"), { days: r.floor_days })}</p>
+            {q.error === "below_floor" ? null : <p className="text-body text-mut">{pfill(t("retFloor"), { days: r.floor_days })}</p>}
             <p className="text-body text-mut">{t("retNotice")}</p>
           </MarginRow>
           <MarginHeading count={r.policies.length}>{t("retTitle")}</MarginHeading>
@@ -57,7 +56,6 @@ export default async function Retention({ searchParams }: { searchParams: Promis
           <p role="status" className="text-lead"><StatusText tone="warn">{privacyError("not_permitted", lang)}</StatusText></p>
         </MarginRow>
       )}
-      <DpoContact lang={lang} />
     </StaffFrame>
   );
 }

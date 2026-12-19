@@ -3,7 +3,6 @@ import { EnvelopeContactOpener, openExport, OtpCodePort, PostgrestPrivacyStore, 
 import { NextResponse } from "next/server";
 import { dpoContact, type OtpConfig } from "./config";
 import { contactCrypto } from "./leads-crypto";
-import type { Lang } from "./messages";
 import { otpService } from "./services";
 
 // The DPO's identification of a person (R1-M12), wired to the real adapters: the profile lookup and the audit through the service-role
@@ -34,12 +33,13 @@ export const isIdentified = (v: unknown): v is Identified => {
   return typeof o === "object" && o !== null && typeof o.actor === "string" && typeof o.ref === "string" && (o.step === "code" && typeof (o as { masked?: unknown }).masked === "string" || (o.step === "ok" && typeof o.leadId === "string"));
 };
 
-/** The line that closes every reply the DPO sends: who to write to next. Empty only on a server with no DPO set (the enquiry refuses to run there). */
-export function dpoFooter(lang: Lang): string {
+/** The lines that close every reply the DPO sends: who to write to next, in both languages, because the person reads the reply on their own
+ *  page in whichever language they chose, not the one the desk was in. Empty only on a server with no DPO set (the enquiry refuses to run there). */
+export function dpoFooter(): string {
   const d = dpoContact();
   if (!d) return "";
   const who = [d.name, d.email, d.phone].filter(Boolean).join(", ");
-  return lang === "hi" ? `डेटा संरक्षण अधिकारी: ${who}` : `Data Protection Officer: ${who}`;
+  return [`Data Protection Officer: ${who}`, `डेटा संरक्षण अधिकारी: ${who}`].join("\n");
 }
 
 /** The access file: the rows api.privacy_export returned, notes opened, as a download. Never cached, never shown in a page. */

@@ -1,5 +1,4 @@
 import { isWithdrawPurpose, parseWithdrawLink } from "@newage/core/privacy";
-import { DpoContact } from "../../../components/privacy/dpo-contact";
 import { Button } from "../../../components/ui/button";
 import { MarginRow } from "../../../components/ui/margin";
 import { StatusText } from "../../../components/ui/status-text";
@@ -36,15 +35,20 @@ export default async function Withdraw({ searchParams }: { searchParams: Search 
       <MarginRow>
         <h1 className="mt-1.5 font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]">{link && result ? t("wDoneTitle") : t("wTitle")}</h1>
         {!link ? (
-          <p role="status" className="mt-2 text-lead">
-            <StatusText tone="warn">{t("wBad")}</StatusText>
-          </p>
+          <>
+            <p role="status" className="mt-2 text-lead">
+              <StatusText tone="warn">{t("wBad")}</StatusText>
+            </p>
+            <p className="mt-2 text-body text-mut">{t("wBadNext")}</p>
+            <p className="mt-1">
+              <a href={`/account/privacy${again}`} className="inline-flex min-h-11 items-center text-pri underline underline-offset-4">{t("wYourPage")}</a>
+            </p>
+          </>
         ) : result ? (
           <>
             <p role="status" className="mt-2 text-lead" data-testid="withdraw-result">
               <StatusText tone={result.tone}>{result.text}</StatusText>
             </p>
-            <p className="mt-2 text-body text-mut">{t("wChange")}</p>
             <p className="mt-1">
               <a href={`/account/privacy${again}`} className="inline-flex min-h-11 items-center text-pri underline underline-offset-4">{t("wYourPage")}</a>
             </p>
@@ -59,11 +63,9 @@ export default async function Withdraw({ searchParams }: { searchParams: Search 
               <input type="hidden" name="lang" value={link.lang} />
               <Button variant="primary" wide type="submit">{t("wButton")}</Button>
             </form>
-            <p className="mt-3 text-body text-mut">{t("wChange")}</p>
           </>
         )}
       </MarginRow>
-      <DpoContact lang={lang} />
     </SignInFrame>
   );
 }
