@@ -5,7 +5,7 @@
 --   D. the floor: a lead is not touched before its last processing plus the period, and the period is never under a year.
 --   E. what a deletion removes and what it keeps; every deletion is in the audit log, which still verifies.
 begin;
-select plan(55);
+select plan(56);
 
 create function pg_temp.svc(p_stmt text) returns text
 language plpgsql as $fn$
@@ -152,8 +152,9 @@ select is(pg_temp.svc($$select (api.svc_purge_run(now() + interval '10 days'))->
 select is(pg_temp.svc($$select (api.svc_purge_run(now() + interval '63 days'))->>'queued_notices'$$), '1', 'at 363 days since its last processing it is within 48 hours of the year and the notice is queued');
 select is(pg_temp.has('77777777-7777-4777-8777-000000000014'), true, 'and it is not deleted: the year has not passed');
 select is(pg_temp.svc($$select (api.svc_purge_run(now() + interval '66 days'))->>'deleted_by_retention'$$), '0', 'at 366 days the notice has not been sent, so it is still not deleted');
-select is(pg_temp.svc(format($$select api.svc_privacy_notice_done(%L, true, now() + interval '63 days')::text$$, (select id from app.privacy_notices where enquiry_ref = 'NA-27-PG0014'))), 'true', 'the sender marks it sent on night 63');
-select is(pg_temp.svc($$select (api.svc_purge_run(now() + interval '66 days'))->>'deleted_by_retention'$$), '1', 'three days after the notice it is deleted, after a year and not before');
+select is(pg_temp.svc(format($$select api.svc_privacy_notice_done(%L, true, now() + interval '66 days')::text$$, (select id from app.privacy_notices where enquiry_ref = 'NA-27-PG0014'))), 'true', 'the sender is late and marks it sent on night 66, three days after it was queued');
+select is(pg_temp.svc($$select (api.svc_purge_run(now() + interval '66 days 1 hour'))->>'deleted_by_retention'$$), '0', 'an hour after it went out it is not deleted: the 48 hours run from the send, not from the queueing');
+select is(pg_temp.svc($$select (api.svc_purge_run(now() + interval '68 days 1 minute'))->>'deleted_by_retention'$$), '1', 'two days and a minute after it went out it is deleted, after a year and not before');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.set_retention_period('non_converted_lead', null) ->> 'saved')$$), 'true', 'the DPO blanks the period');
 select is(pg_temp.svc($$select (api.svc_purge_run(now() + interval '4000 days'))->>'deleted_by_retention'$$), '0', 'and a blank period deletes nothing, however old a lead is');
 select is(pg_temp.has('77777777-7777-4777-8777-00000000000b'), true, 'the lead under a hold is there after all of it');
