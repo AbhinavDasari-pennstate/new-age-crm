@@ -79,7 +79,7 @@ export default async function Privacy({ searchParams }: { searchParams: Promise<
         </>
       ) : (
         <MarginRow columnClassName="pt-3">
-          <p className="text-lead">
+          <p role="status" className="text-lead">
             <StatusText tone="warn">{privacyError("not_permitted", lang)}</StatusText>
           </p>
         </MarginRow>

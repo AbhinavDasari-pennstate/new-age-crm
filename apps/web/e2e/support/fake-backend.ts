@@ -10,12 +10,16 @@ import { CORS, parseEnvelope, readBody, type StoredEnvelope } from "@newage/core
 import { defaultNotices, isAdultOn, isoToday, type NoticeBody } from "@newage/core/enquiry";
 import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTILE_OK, appEnv } from "./env";
 import { freshLeads, leadRpc, type LeadsState } from "./fake-leads";
+import { freshPrivacy, privacyRpc, privacyService, type PrivacyState } from "./fake-privacy";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
 const ACCOUNTS: Record<string, Account> = {
   admin: { id: "00000000-0000-4000-8000-0000000000a1", email: "admin@college.test", staff: true, roles: ["ADM"] },
   counsellor: { id: "00000000-0000-4000-8000-0000000000a3", email: "ravi@college.test", staff: true, roles: ["CNS"] },
   stranger: { id: "00000000-0000-4000-8000-0000000000b2", email: "stranger@college.test", staff: false, roles: [] },
+  // R1-M12: the Data Protection Officer, who takes privacy requests, and the Director, who is the second person on an erasure.
+  dpo: { id: "00000000-0000-4000-8000-0000000000a5", email: "dpo@college.test", staff: true, roles: ["DPO"] },
+  director: { id: "00000000-0000-4000-8000-0000000000a6", email: "director@college.test", staff: true, roles: ["DIR"] },
 };
 const PEOPLE = [
   { id: ACCOUNTS.admin!.id, name: "Asha Admin", work_email: ACCOUNTS.admin!.email, status: "active", roles: [{ membership_id: "00000000-0000-4000-8000-0000000000c1", role: "ADM", team_id: null, valid_to: null }], mfa_enrolled: false, deleted_at: null },
@@ -70,9 +74,16 @@ function adultEnquiry(a: Record<string, unknown>): Record<string, unknown> {
   if (ids.some((id) => !st.programmes.some((p) => p.id === id && p.listed))) return { status: "programme_unavailable" };
   const bidx = String(a.p_phone_bidx ?? a.p_email_bidx);
   if (st.enquiries.some((e) => e.userId === a.p_user_id || e.bidx === bidx)) return { status: "taken" };
-  const ref = `NA-26-${String(st.enquiries.length + 1).padStart(6, "0")}`;
+  // Numbered from 201 so an enquiry never shares a reference with a seeded lead of the staff lists.
+  const ref = `NA-26-${String(201 + st.enquiries.length).padStart(6, "0")}`;
   st.enquiries.push({ userId: String(a.p_user_id), leadId: String(a.p_lead_id), ref, firstName: String(a.p_first_name), lastName: (a.p_last_name as string | null) ?? null, state: String(a.p_state), programmeIds: ids, dob: String(a.p_dob_declared), source: String(a.p_source), noticeId: notice.id, bidx });
   for (const purpose of purposes) st.consents.push({ leadId: String(a.p_lead_id), purpose, kind: "given", noticeId: notice.id, channel: String(a.p_source) });
+  // The enquiry makes a profile, which the staff lists then show (the contact stays ciphertext, as in the table).
+  st.leads.leads.push({
+    id: String(a.p_lead_id), enquiry_ref: ref, first_name: String(a.p_first_name), last_name: (a.p_last_name as string | null) ?? null, phone_masked: String(a.p_phone_masked ?? ""), email_masked: (a.p_email_masked as string | null) ?? null,
+    state: String(a.p_state), city: null, source: String(a.p_source), stage: "new", sub_reason: null, owner_id: null, team_id: null, programme_ids: ids, verified: true, created_at: new Date().toISOString(), last_activity_at: null,
+    duplicate_of: null, merged_at: null, phone_bidx: bidx, not_duplicates: [], phone_enc: (a.p_phone_enc as string | null) ?? null, email_enc: (a.p_email_enc as string | null) ?? null,
+  });
   return { status: "created", enquiry_ref: ref, lead_id: a.p_lead_id };
 }
 
@@ -117,10 +128,11 @@ type State = {
   logouts: string[];
   invites: unknown[];
   leads: LeadsState;
+  privacy: PrivacyState;
 };
 // A spec moves the sign-in gate's clock forward instead of waiting out the resend cooldown.
 let skewMs = 0;
-const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], analytics: [], glitchtip: [], logouts: [], invites: [], leads: freshLeads() });
+const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], analytics: [], glitchtip: [], logouts: [], invites: [], leads: freshLeads(), privacy: freshPrivacy() });
 let st = fresh();
 
 function tokens(user: { id: string; email: string }, aal: "aal1" | "aal2", provider: string, refreshToken?: string) {
@@ -156,6 +168,8 @@ async function sendHook(phone: string, code: string): Promise<boolean> {
   return r.ok;
 }
 
+const privacyEnv = () => ({ p: st.privacy, leads: st.leads, enquiries: st.enquiries, consents: st.consents, notices: st.notices });
+
 async function rpc(name: string, args: Record<string, unknown>, auth: string | undefined, res: ServerResponse): Promise<void> {
   const bearer = (auth ?? "").replace("Bearer ", "");
   if (name.startsWith("svc_otp_")) {
@@ -180,6 +194,12 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
     return json(res, 200, adultEnquiry(args));
   }
   if (name === "log_access_denied") return json(res, 200, null);
+  if (name.startsWith("svc_")) {
+    // The privacy functions the server calls with the service key and no person's token (R1-M12).
+    if (bearer !== SERVICE_KEY) return fail(res, 401, "42501", "permission denied");
+    const svc = privacyService(privacyEnv(), name, args, Object.values(ACCOUNTS).filter((a) => a.roles.includes("DPO")).map((a) => a.id));
+    if (svc) return json(res, svc.status, svc.data);
+  }
   if (bearer === ANON_KEY || !bearer) return fail(res, 401, "42501", "permission denied");
   const c = claimsOf(auth);
   if (name === "my_enquiry") return json(res, 200, myEnquiry(c.sub));
@@ -194,6 +214,8 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   const account = Object.values(ACCOUNTS).find((a) => a.id === c.sub);
   const isStaff = account?.staff === true;
   const aal2 = c.aal === "aal2";
+  const priv = privacyRpc(privacyEnv(), name, args, { id: c.sub ?? "", roles: account?.roles ?? [], aal: c.aal ?? "aal1", staff: isStaff, name: account ? account.email.split("@")[0]! : "" });
+  if (priv) return json(res, priv.status, priv.data);
   if (name === "claim_staff_access") {
     if (c.app_metadata?.provider !== "google" && c.app_metadata?.provider !== "azure") return fail(res, 403, "42501", "sso_required");
     if (!isStaff) return fail(res, 403, "42501", "no_invitation");
@@ -250,7 +272,7 @@ const server = createServer(async (req, res) => {
       for (const n of [...st.notices]) st.notices.push({ ...n, id: n.id.replace(/.$/, "9"), version: n.version + 1 });
       return json(res, 200, { ok: true });
     }
-    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks });
+    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks, privacy: st.privacy });
     if (path === "/__test/third-duplicate") {
       // A third enquiry with the phone of the two duplicates (Neha Iyer): a pair can be merged and then the survivor is paired again.
       const x = st.leads.leads.find((l) => l.phone_bidx === "bidx-dup");

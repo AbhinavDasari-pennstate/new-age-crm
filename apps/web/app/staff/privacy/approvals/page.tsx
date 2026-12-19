@@ -29,7 +29,7 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
       <Notice done={privacyDone(q.done, lang)} error={privacyError(q.error, lang)} />
       {list === null ? (
         <MarginRow columnClassName="pt-3">
-          <p className="text-lead"><StatusText tone="warn">{privacyError("not_permitted", lang)}</StatusText></p>
+          <p role="status" className="text-lead"><StatusText tone="warn">{privacyError("not_permitted", lang)}</StatusText></p>
         </MarginRow>
       ) : list.length === 0 ? (
         <MarginRow columnClassName="py-4">

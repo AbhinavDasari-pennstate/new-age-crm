@@ -6,10 +6,12 @@
 import { randomUUID } from "node:crypto";
 
 export type Who = { id: string; name: string; roles: string[]; aal: string };
-type Lead = {
+export type Lead = {
   id: string; enquiry_ref: string; first_name: string; last_name: string | null; phone_masked: string; email_masked: string | null; state: string | null; city: string | null;
   source: string; stage: string; sub_reason: string | null; owner_id: string | null; team_id: string | null; programme_ids: string[]; verified: boolean;
-  created_at: string; last_activity_at: string | null; duplicate_of: string | null; merged_at: string | null; phone_bidx: string; not_duplicates: string[]; phone_enc: string | null;
+  created_at: string; last_activity_at: string | null; duplicate_of: string | null; merged_at: string | null; phone_bidx: string; not_duplicates: string[]; phone_enc: string | null; email_enc?: string | null;
+  // R1-M12: an erasure the director approved restricts the profile at once; a restricted profile is in no list and no search.
+  restricted?: boolean;
 };
 type Line = { id: string; lead_id: string; kind: string; direction: string | null; outcome: string | null; duration_seconds: number | null; body_enc: string | null; detail: Record<string, unknown> | null; actor_id: string | null; actor_kind: string; occurred_at: string };
 type Task = { id: string; lead_id: string; due_at: string; status: "open" | "done" | "cancelled"; assignee_id: string | null; note_enc: string | null; completed_at: string | null };
@@ -60,8 +62,8 @@ const has = (who: Who, ...r: string[]): boolean => who.roles.some((x) => r.inclu
 const aal2 = (who: Who): boolean => who.aal === "aal2";
 const nameOf = (id: string | null): string | null => (id ? (NAMES[id] ?? null) : null);
 const leadName = (l: Lead): string => [l.first_name, l.last_name].filter(Boolean).join(" ");
-const visible = (st: LeadsState, who: Who): Lead[] => st.leads.filter((l) => !l.duplicate_of && (has(who, "DIR", "ADM", "TL") || (has(who, "CNS") && l.owner_id === who.id)));
-const canSee = (st: LeadsState, who: Who, id: string): Lead | undefined => st.leads.find((l) => l.id === id && (has(who, "DIR", "ADM", "TL") || (has(who, "CNS") && l.owner_id === who.id)));
+const visible = (st: LeadsState, who: Who): Lead[] => st.leads.filter((l) => !l.duplicate_of && !l.restricted && (has(who, "DIR", "ADM", "TL") || (has(who, "CNS") && l.owner_id === who.id)));
+const canSee = (st: LeadsState, who: Who, id: string): Lead | undefined => st.leads.find((l) => l.id === id && !l.restricted && (has(who, "DIR", "ADM", "TL") || (has(who, "CNS") && l.owner_id === who.id)));
 const survivor = (st: LeadsState, id: string): string => st.leads.find((l) => l.id === id)?.duplicate_of ?? id;
 const touch = (st: LeadsState, lead: Lead, who: Who, kind: string, extra: Partial<Line> = {}): Line => {
   const line: Line = { id: randomUUID(), lead_id: lead.id, kind, direction: null, outcome: null, duration_seconds: null, body_enc: null, detail: null, actor_id: who.id, actor_kind: "staff", occurred_at: new Date().toISOString(), ...extra };
@@ -173,7 +175,7 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
     case "list_saved_views": return ok(st.views.map((v) => ({ ...v, mine: v.owner_id === who.id })));
     case "list_duplicate_pairs": {
       if (!has(who, "DIR", "ADM", "TL")) return ok([]);
-      const live = st.leads.filter((l) => !l.duplicate_of);
+      const live = st.leads.filter((l) => !l.duplicate_of && !l.restricted);
       const pairs = [];
       for (const x of live) for (const y of live) {
         if (x.id < y.id && x.phone_bidx === y.phone_bidx && !x.not_duplicates.includes(y.id) && !y.not_duplicates.includes(x.id)) {
