@@ -193,13 +193,22 @@ export type DrainResponse = { status: number; body: Record<string, unknown> };
 
 const digest = (s: string): Buffer => createHash("sha256").update(s).digest();
 
+/**
+ * The answer to refuse a caller with, or null when the bearer token is right. The route calls this before it reads a single
+ * byte of the body, so an unauthorised upload costs one comparison. No token configured means the collector is off: 503,
+ * never open. The comparison is on fixed-length digests, in constant time.
+ */
+export function refuseDrainCaller(authorization: string | undefined, token: string | undefined): DrainResponse | null {
+  if (!token || token.length < 32) return { status: 503, body: { error: "log drain is not set up" } };
+  const auth = authorization ?? "";
+  const given = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  return timingSafeEqual(digest(given), digest(token)) ? null : { status: 401, body: { error: "unauthorised" } };
+}
+
 /** The whole collector, apart from reading the request: check the token, unzip within a cap, parse, write one line per event. */
 export function handleDrain(req: DrainRequest, cfg: DrainConfig): DrainResponse {
-  // No token configured means the collector is off. It is never open.
-  if (!cfg.token || cfg.token.length < 32) return { status: 503, body: { error: "log drain is not set up" } };
-  const auth = req.headers.authorization ?? "";
-  const given = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  if (!timingSafeEqual(digest(given), digest(cfg.token))) return { status: 401, body: { error: "unauthorised" } };
+  const refused = refuseDrainCaller(req.headers.authorization, cfg.token);
+  if (refused) return refused;
   if (req.body.byteLength > MAX_BODY_BYTES) return { status: 413, body: { error: "body too large" } };
 
   let raw: string;
