@@ -357,8 +357,8 @@ select is(
 select is_empty(
   $$ select table_name || '.' || column_name from information_schema.columns
      where table_schema = 'app' and table_name in ('otp_requests', 'otp_lockouts')
-       and column_name not in ('id', 'channel', 'identifier_hash', 'ip_hash', 'requested_at', 'consumed_at', 'failed_count', 'window_started_at', 'locked_until', 'updated_at') $$,
-  'the exempt OTP tables hold only keyed hashes, counts and times: no tenant, name, number or address column'
+       and column_name not in ('id', 'channel', 'identifier_hash', 'ip_hash', 'requested_at', 'consumed_at', 'failed_count', 'window_started_at', 'locked_until', 'updated_at', 'via') $$,
+  'the exempt OTP tables hold only keyed hashes, counts, times and the channel a code went by (the word whatsapp, checked by its own constraint): no tenant, name, number or address column'
 );
 select is_empty(
   $$ select column_name from information_schema.columns
