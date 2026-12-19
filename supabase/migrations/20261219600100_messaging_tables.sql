@@ -29,7 +29,7 @@ set search_path = ''
 as $$
   select case
     when p_channel = 'sms' then
-      case when p_body ~ '\{\{' then null else (char_length(p_body) - char_length(replace(p_body, '{#var#}', ''))) / 7 end
+      case when replace(p_body, '{{ref}}', '') ~ '\{\{' then null else (char_length(p_body) - char_length(replace(p_body, '{#var#}', ''))) / 7 end
     when p_body ~ '\{#var#\}' then null
     else (
       select case when coalesce(max(n), 0) = count(distinct n) then coalesce(max(n), 0)::integer else null end

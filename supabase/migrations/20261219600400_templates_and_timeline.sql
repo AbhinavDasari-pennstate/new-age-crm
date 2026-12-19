@@ -57,6 +57,12 @@ begin
   if v_vars is null then
     return jsonb_build_object('saved', false, 'code', 'bad_variables');
   end if;
+  -- Every message carries the person's enquiry reference in its footer (roadmap R1-M6). A registered text cannot be edited on the way out, so the
+  -- slot is part of the text the administrator enters: {{ref}}, filled in at send time and not counted as a variable. Only the texts the system
+  -- itself sends, to a number that has no profile or as a sign-in code, are without one.
+  if nullif(f ->> 'system_use', '') is null and position('{{ref}}' in coalesce(f ->> 'body', '')) = 0 then
+    return jsonb_build_object('saved', false, 'code', 'needs_reference');
+  end if;
   v_purpose := case when v_category = 'marketing' then 'marketing_' || v_channel else coalesce(nullif(f ->> 'consent_purpose', ''), 'counselling_contact') end;
 
   if p_id is null then

@@ -398,7 +398,7 @@ begin
     select * into t from app.templates x where x.id = s.template_id;
     v_out := v_out || jsonb_build_array(jsonb_build_object(
       'id', s.id, 'channel', s.channel, 'purpose', s.purpose, 'lead_id', s.lead_id, 'conversation_id', s.conversation_id,
-      'subject_id', v_dest.subject_id, 'dest_enc', encode(v_dest.ciphertext, 'hex'),
+      'subject_id', v_dest.subject_id, 'dest_enc', encode(v_dest.ciphertext, 'hex'), 'enquiry_ref', (select l.enquiry_ref from app.leads l where l.id = s.lead_id),
       'vars_enc', encode(s.vars_enc, 'hex'), 'free_text_enc', encode(s.free_text_enc, 'hex'), 'attempts', s.attempts + 1,
       'template', case when t.id is null then null else jsonb_build_object(
         'id', t.id, 'code', t.code, 'name', t.name, 'channel', t.channel, 'language', t.language, 'category', t.category, 'subject', t.subject,

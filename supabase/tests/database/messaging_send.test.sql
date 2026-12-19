@@ -8,7 +8,7 @@
 --   E. replies inside a conversation: the window
 --   F. api.lead_sends and who may call what
 begin;
-select plan(79);
+select plan(80);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text, p_role text default 'authenticated') returns text
 language plpgsql as $fn$
@@ -107,6 +107,7 @@ select is(jsonb_array_length(api.svc_claim_sends(10, timestamptz '2027-02-01 12:
 create temp table payload as select (api.svc_claim_sends(10, timestamptz '2027-02-02 10:00+00')::jsonb) -> 0 as r;
 select is((select r ->> 'channel' || '|' || (r ->> 'purpose') || '|' || (r ->> 'dest_enc') || '|' || (r ->> 'subject_id') || '|' || (r ->> 'vars_enc') || '|' || (r -> 'template' ->> 'body') from payload),
   'whatsapp|counselling_contact|aa01|77777777-7777-4777-8777-000000000001|0a0b|Hi {{1}}', 'it carries the channel, the consent it relied on, the number as ciphertext, the id it is bound to, the values and the template');
+select is((select r ->> 'enquiry_ref' from payload), 'NA-27-MS0001', 'it carries the profile''s enquiry reference, for the footer');
 select is((select count(*) from app.audit_log where action = 'privileged_read' and table_name = 'lead_contact' and detail ->> 'kind' = 'send_destination'), 3::bigint, 'each number read for a send is a privileged_read row');
 select is((select count(*) from app.audit_log where action = 'privileged_read' and (detail::text || fields::text) ~* 'aa01'), 0::bigint, 'and no audit row holds it');
 -- A number changed after the send was queued is a different number: the consent was for the old one.
