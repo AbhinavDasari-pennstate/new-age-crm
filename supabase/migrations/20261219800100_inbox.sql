@@ -200,7 +200,7 @@ $$;
 
 -- Who a reply is about, and whether the caller may send it. One row: code null with the profile, or the code that says why not.
 --   no_access        the thread is not in the caller's scope
---   no_profile       a stranger's thread: staff do not answer it (the one automatic reply is all it gets)
+--   no_profile       a stranger's thread, or one still on hold: staff do not answer it (the one automatic reply is all it gets)
 --   pick_profile     two or more live profiles hold the number and staff have not picked one
 --   profile_not_yours  the profile on the thread is one the caller may not send on: pick one of theirs
 create function app.reply_target(p_conversation_id uuid)
@@ -219,7 +219,9 @@ begin
     return query select 'no_access'::text, null::uuid;
     return;
   end if;
-  if cardinality(app.live_leads_for_phone(c.phone_bidx)) = 0 then
+  -- A thread still on hold (R1-M10: a stranger's text kept 7 days) is read-only even once a profile holds the number, until the nightly
+  -- job has attached it: app.conversation_phone said no to it, and so does this.
+  if c.hold_until is not null or cardinality(app.live_leads_for_phone(c.phone_bidx)) = 0 then
     return query select 'no_profile'::text, null::uuid;
     return;
   end if;
@@ -321,7 +323,7 @@ begin
   v_eff := app.conversation_lead(c);
   v_mine := coalesce((select array_agg(u.id) from unnest(v_live) u (id) where app.can_send_on(u.id)), '{}'::uuid[]);
   v_closes := case when c.channel = 'whatsapp' then c.last_inbound_at + interval '24 hours' end;
-  if v_unknown then
+  if v_unknown or c.hold_until is not null then
     v_free := 'no_profile';
     v_tpl := 'no_profile';
   elsif v_eff is null then

@@ -11,7 +11,7 @@
 --   F. assign, unassign, read
 --   G. the numbers: unread, closing, the median first reply
 begin;
-select plan(125);
+select plan(127);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -235,6 +235,11 @@ insert into app.conversations (id, tenant_id, channel, phone_bidx, phone_masked,
 select is(pg_temp.reply('44444444-4444-4444-8444-000000000005', 3), 'text_not_allowed', 'free text goes only on WhatsApp');
 select is(pg_temp.conv('44444444-4444-4444-8444-000000000005', 3, '{conversation,free_text_block}'), 'text_not_allowed', 'the page is told');
 select is(pg_temp.reply('44444444-4444-4444-8444-000000000006', 3), 'no_access', 'a counsellor of other profiles has no right to the thread');
+-- A thread on hold (a stranger's text kept for 7 days) stays read-only even when a profile now holds the number: R1-M10's rule, kept.
+update app.conversations set hold_until = now() + interval '1 day', account_holder_id = null where id = 'cccccccc-cccc-4ccc-8ccc-000000000002';
+select is(pg_temp.reply('44444444-4444-4444-8444-000000000005', 2), 'no_profile', 'a thread still on hold is not answered, whatever profile now holds the number');
+select is(pg_temp.conv('44444444-4444-4444-8444-000000000005', 2, '{conversation,free_text_block}'), 'no_profile', 'and the page is told');
+update app.conversations set hold_until = null, account_holder_id = '55555555-5555-4555-8555-000000000002' where id = 'cccccccc-cccc-4ccc-8ccc-000000000002';
 
 -- ---- E. a template reply ------------------------------------------------------------------------------------------------------------
 
