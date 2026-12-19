@@ -34,6 +34,16 @@ describe("one pass of the messaging job", () => {
     expect(api.calls).toContain("purgeUnknownSenders");
   });
 
+  it("tells the caller which step failed and with what, so a log can say why", async () => {
+    const c = await testCrypto();
+    const api = new StubApi();
+    api.failing.add("claimInbound");
+    const seen: { step: string; err: unknown }[] = [];
+    await runMessagingCycle({ api, ...c, providers: null, onError: (step, err) => seen.push({ step, err }) });
+    expect(seen.map((s) => s.step)).toEqual(["inbound"]);
+    expect(seen[0]?.err).toBeInstanceOf(Error);
+  });
+
   it("still cancels when the inbound step fails: a withdrawal does not wait on a bad event", async () => {
     const c = await testCrypto();
     const api = new StubApi();

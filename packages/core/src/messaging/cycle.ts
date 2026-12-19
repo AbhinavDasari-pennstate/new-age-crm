@@ -15,13 +15,15 @@ import { MessageSender, type SendSummary } from "./send";
 
 export type CycleSummary = { cancelled: number; inbound: InboundSummary | null; sends: SendSummary | null; adopted: number; purged: number; errors: string[] };
 
-export async function runMessagingCycle(d: { api: MessagingApi; env: Envelope; bidx: BlindIndexer; providers: MessagingProviders | null; now?: Date }): Promise<CycleSummary> {
+/** `onError` is told which step failed and why, for the caller's log; the summary keeps only the step names. */
+export async function runMessagingCycle(d: { api: MessagingApi; env: Envelope; bidx: BlindIndexer; providers: MessagingProviders | null; now?: Date; onError?: (step: string, err: unknown) => void }): Promise<CycleSummary> {
   const out: CycleSummary = { cancelled: 0, inbound: null, sends: null, adopted: 0, purged: 0, errors: [] };
   const step = async (name: string, run: () => Promise<void>): Promise<void> => {
     try {
       await run();
-    } catch {
+    } catch (e) {
       out.errors.push(name);
+      d.onError?.(name, e);
     }
   };
   await step("cancel", async () => {
