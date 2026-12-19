@@ -1,4 +1,5 @@
 import { dirImportStore, uploadSource } from "@newage/core/imports";
+import { rmSync } from "node:fs";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -104,14 +105,36 @@ describe("POST /staff/imports/action", () => {
   });
 
   it("check: a second tap on Check that finds the run already checked leaves the run and its kept file alone", async () => {
-    // Both posts read the run as uploaded; the first one wins, so the database answers the second with not_ready.
-    const f = fakeFetch({ get_import: { json: run("uploaded") }, list_programmes: { json: [] }, existing_contacts: { json: { phone: [], email: [] } }, import_checked: { json: { checked: false, code: "not_ready" } } });
+    // Both posts read the run as uploaded; the first one wins, so the database answers the second with not_ready, and the run is now checked.
+    let reads = 0;
+    const f = fakeFetch({ get_import: () => ({ json: run(++reads === 1 ? "uploaded" : "checked") }), list_programmes: { json: [] }, existing_contacts: { json: { phone: [], email: [] } }, import_checked: { json: { checked: false, code: "not_ready" } } });
     vi.stubGlobal("fetch", f.fetch);
     const res = await POST(post({ run: RUN, intent: "check", col_full_name: "0", col_phone: "1", col_dob: "2" }));
     expect(location(res)).toBe(`https://app.test/staff/imports?run=${RUN}&error=not_ready`);
     expect(names(f.calls)).not.toContain("import_fail");
     // Nothing was purged: the kept file the first post wrote is still there for the import.
     expect(await left()).toContain("kept.json");
+  });
+
+  it("check: a cancel that lands while the check runs leaves no kept file behind, and does not fail the run", async () => {
+    // The check reads the sheet, asks for the existing contacts (the cancel lands here: the run is cancelled and its files purged),
+    // then writes kept.json; the database answers not_ready because the run is no longer uploaded.
+    let status = "uploaded";
+    const f = fakeFetch({
+      get_import: () => ({ json: run(status) }),
+      list_programmes: { json: [] },
+      existing_contacts: () => {
+        status = "cancelled";
+        rmSync(join(dir, "imports", RUN), { recursive: true, force: true });
+        return { json: { phone: [], email: [] } };
+      },
+      import_checked: { json: { checked: false, code: "not_ready" } },
+    });
+    vi.stubGlobal("fetch", f.fetch);
+    const res = await POST(post({ run: RUN, intent: "check", col_full_name: "0", col_phone: "1", col_dob: "2" }));
+    expect(location(res)).toBe(`https://app.test/staff/imports?run=${RUN}&error=not_ready`);
+    expect(names(f.calls)).not.toContain("import_fail");
+    expect(await left()).toEqual([]);
   });
 
   it("check: a run the database cannot take the counts for is failed and its files are deleted", async () => {

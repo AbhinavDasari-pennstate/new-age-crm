@@ -42,8 +42,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         if ("error" in checked) return c.go(here, { error: checked.error });
         const saved = await c.call<{ checked: boolean; code?: string }>("import_checked", { p_id: id, p_counts: checked.counts, p_errors: checked.errors });
         if (!saved.checked) {
-          // A second tap on Check: the first post already checked this run, and its kept file is what the import will read.
-          if (saved.code === "not_ready") return c.go(here, { error: "not_ready" });
+          if (saved.code === "not_ready") {
+            // The run is not uploaded any more. A second tap on Check: the first post checked it, and its kept file is what the
+            // import will read. A cancel (or a failure) that landed while this check ran: the files were purged before this check
+            // wrote its kept file, so they go again. Read the run to tell the two apart; no import_fail either way.
+            const now = await c.call<ImportDetail | null>("get_import", { p_id: id });
+            if (!now || !["checked", "importing"].includes(now.status)) await purgeImports(store, [id]);
+            return c.go(here, { error: "not_ready" });
+          }
           await c.call("import_fail", { p_id: id });
           await purgeImports(store, [id]);
           return c.go(HOME, { error: saved.code ?? "failed" });
