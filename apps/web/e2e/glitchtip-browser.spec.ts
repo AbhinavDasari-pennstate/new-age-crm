@@ -17,10 +17,14 @@ test("a page that does not fail sends nothing to the error tracker", async ({ pa
   await page.goto("/enquire?lang=en", { waitUntil: "networkidle" });
   await page.goto("/programmes?lang=en", { waitUntil: "networkidle" });
   expect(seen.filter((r) => r.url.includes("__glitchtip"))).toEqual([]);
+  // Not even the address is asked for until something fails, and the page carries no tag that holds it.
+  expect(seen.filter((r) => r.url.includes("/api/v1/error-tracking"))).toEqual([]);
+  expect(await page.locator('meta[name="newage-error-tracking"]').count()).toBe(0);
   expect((await backendState()).glitchtip).toEqual([]);
 });
 
 test("an error in the browser is sent with no message, no request body, no local variables and no person", async ({ page }) => {
+  const seen = recordRequests(page);
   await page.goto("/enquire?lang=en&src=google", { waitUntil: "networkidle" });
   // A person has typed their birth date into the page, and the error message carries their details.
   await page.getByLabel("Day").fill("14");
@@ -49,4 +53,6 @@ test("an error in the browser is sent with no message, no request body, no local
   expect(e.request).toEqual({ method: "GET", url: `${APP}/enquire` });
   for (const banned of ["vars", "data", "cookies", "headers", "query_string", "user", "extra", "breadcrumbs", "context_line", "pre_context", "post_context"]) expect(JSON.stringify(e), banned).not.toContain(`"${banned}"`);
   expect(envelopes.flatMap((x) => x.items.map((i) => i.type))).toEqual(["event"]);
+  // The address came from the server after the first error, once.
+  expect(seen.filter((r) => r.url === `${APP}/api/v1/error-tracking`)).toHaveLength(1);
 });

@@ -6,7 +6,6 @@ import * as SentryBrowser from "@sentry/browser";
 import * as Sentry from "@sentry/node";
 import { createServer } from "node:http";
 import { initBrowserObservability } from "../browser";
-import { META_NAME } from "../browser-config";
 import { onServerRequestError } from "../next-hooks";
 import { initServerObservability, resetServerObservabilityForTests, type ServerObservability } from "../node";
 
@@ -53,9 +52,10 @@ function startSdk(): void {
 async function main(): Promise<void> {
   if (role === "browser") {
     // The browser SDK as the page starts it, here in Node with a page-shaped object, so the same options and scrubber run.
-    const win = { document: { querySelector: (sel: string) => (sel.includes(META_NAME) ? { getAttribute: () => JSON.stringify({ dsn, environment: "staging", release: "sha-abc1234", collegeId: "demo" }) } : null) }, location: { href: `https://college.example/enquire?phone=${payload.phone}&email=${payload.email}#x` } };
+    const win = { location: { href: `https://college.example/enquire?phone=${payload.phone}&email=${payload.email}#x` } };
+    const config = { dsn, environment: "staging", release: "sha-abc1234", collegeId: "demo" };
     if (mode === "raw") SentryBrowser.init({ dsn });
-    else if (!initBrowserObservability(win)) throw new Error("browser error tracking did not start");
+    else if (!initBrowserObservability(win, config)) throw new Error("browser error tracking did not start");
     SentryBrowser.setUser({ id: payload.phone, email: payload.email, username: payload.name });
     SentryBrowser.setExtra("body", payload.whatsapp);
     SentryBrowser.addBreadcrumb({ category: "ui.click", message: payload.name });
