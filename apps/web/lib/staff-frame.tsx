@@ -143,10 +143,14 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
     { label: t.people, items: people },
     { label: t.setup, items: [...programmes, ...["stages_rules", "nba_rules", "templates"].flatMap(item), ...parentPath, ...["users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
-  // The phone bar holds up to five places with one short word each: Home, My Day, Leads, Inbox, Follow-ups, Identity checks, Setup and Users, in that order. A person whose roles hold more than five loses Users first, then Setup, then Identity checks (rbac.yaml's phone list for a counsellor, team lead or tele-caller has no Identity checks either); all three have a button on Staff home. Setup opens the setup home
+  // The phone bar holds up to five places with one short word each: Home, My Day, Leads, Inbox, Follow-ups, Identity checks, Setup and Users. A person
+  // whose roles hold more than five loses Users first, then the last of the rest. Inbox comes before Follow-ups for everyone who answers messages
+  // (a counsellor, team lead, tele-caller or director), and Identity checks then has a button on Staff home instead. An administrator's phone is for
+  // Identity checks, Setup and Users, so for a person who holds that role Inbox comes after Identity checks (R1-M7 pinned that bar). Setup opens the setup home
   // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
   const setupHref = canSetup(roles) ? "/staff/setup" : canOpenStages(roles) ? "/staff/setup/stages" : null;
-  const phonePlaces = ["home", "my_day", "leads", "inbox", "follow_ups", "identity_checks", "setup", "users_roles"]
+  const inboxFirst = !roles.includes("ADM");
+  const phonePlaces = ["home", "my_day", "leads", ...(inboxFirst ? ["inbox"] : []), "follow_ups", "identity_checks", ...(inboxFirst ? [] : ["inbox"]), "setup", "users_roles"]
     .flatMap((id) => {
       if (id === "home") return [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
       if (id === "identity_checks") return canCheckIdentity(roles) ? [{ label: t.claimsShort, href: "/staff/claims", icon: "user" as const }] : [];

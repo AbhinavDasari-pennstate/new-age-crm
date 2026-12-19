@@ -232,6 +232,18 @@ for (const scheme of ["light", "dark"] as const) {
   }
 }
 
+// The phone bar of a counsellor holds Inbox (rbac.yaml's phone list for the role names it); Identity checks has a button on Staff home instead.
+test("a counsellor's phone bar has Inbox, and Identity checks is one tap from Staff home", async ({ page }, info) => {
+  await signInAndEnrol(page, "ravi@college.test");
+  await page.goto("/staff");
+  if (info.project.name === "mobile-390") {
+    await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link")).toHaveText(["Staff home", "My Day", "Leads", "Inbox", "Follow-ups"]);
+  }
+  await page.getByRole("main").getByRole("link", { name: "Identity checks" }).click();
+  await expect(page).toHaveURL(/\/staff\/claims$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Identity checks" })).toBeVisible();
+});
+
 test("the Inbox is empty for a person with nothing in it", async ({ page }) => {
   await signInAndEnrol(page, "ravi@college.test");
   await page.goto("/staff/inbox");
