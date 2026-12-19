@@ -33,6 +33,15 @@ describe("lint-infra", () => {
     expect(rulesOf(archive([{ Status: "Enabled", ExpirationInDays: 400 }]))).toEqual(["log-archive-lifecycle"]);
     expect(rulesOf(archive([{ Status: "Enabled", ExpirationInDays: 365, TagFilters: [{ Key: "a", Value: "b" }] }]))).toEqual(["log-archive-lifecycle"]);
   });
+  it("holds every whole-bucket expiry of a log archive to 365: a second, shorter rule beside the right one fails", () => {
+    const archive = (rules: unknown[]) => ({ Resources: { A: { Type: "AWS::S3::Bucket", Properties: { BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: "aws:kms" } }] }, PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }, Tags: [{ Key: "newage:purpose", Value: "log-archive" }], LifecycleConfiguration: { Rules: rules } } } } });
+    const found = lintTemplate("s", archive([{ Status: "Enabled", ExpirationInDays: 365 }, { Status: "Enabled", ExpirationInDays: 30 }]));
+    expect(found.map((f) => f.rule)).toEqual(["log-archive-lifecycle"]);
+    expect(found[0]?.message).toMatch(/365, 30 days/);
+    expect(lintTemplate("s", archive([{ Status: "Enabled", ExpirationInDays: 30 }, { Status: "Enabled", ExpirationInDays: 365 }])).map((f) => f.rule)).toEqual(["log-archive-lifecycle"]);
+    // A disabled shorter rule does nothing, and a rule limited to a prefix is not a whole-bucket rule: neither changes the answer.
+    expect(lintTemplate("s", archive([{ Status: "Enabled", ExpirationInDays: 365 }, { Status: "Disabled", ExpirationInDays: 30 }, { Status: "Enabled", ExpirationInDays: 30, Prefix: "tmp/" }]))).toEqual([]);
+  });
   it("leaves other buckets alone: the documents bucket expires its quarantine at 30 days", () => {
     const t = { Resources: { D: { Type: "AWS::S3::Bucket", Properties: { BucketEncryption: { ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: "aws:kms" } }] }, PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }, LifecycleConfiguration: { Rules: [{ Status: "Enabled", Prefix: "quarantine/", ExpirationInDays: 30 }] } } } } };
     expect(lintTemplate("s", t)).toEqual([]);

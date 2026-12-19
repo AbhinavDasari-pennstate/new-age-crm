@@ -45,13 +45,13 @@ export function checkRetention(aws: Aws): CheckResult {
     }
   }
 
-  // Every college's log archive bucket (infra/src/observability.ts) keeps its files exactly 365 days, in one rule over the whole bucket.
+  // Every college's log archive bucket (infra/src/observability.ts) keeps its files exactly 365 days: every whole-bucket rule says 365, and there is at least one, so a second, shorter rule cannot delete files early.
   const archives = ((aws(["s3api", "list-buckets"]).Buckets ?? []) as { Name: string }[]).map((b) => b.Name).filter((n) => ARCHIVE_BUCKET.test(n));
   if (archives.length === 0) fail("no log archive bucket exists, so there is nothing to report on");
   for (const bucket of archives) {
     const rules = (aws(["s3api", "get-bucket-lifecycle-configuration", "--bucket", bucket]).Rules ?? []) as { Status: string; Expiration?: { Days?: number }; Filter?: { Prefix?: string; Tag?: unknown; And?: unknown }; Prefix?: string }[];
     const whole = rules.filter((r) => r.Status === "Enabled" && !r.Prefix && !r.Filter?.Prefix && !r.Filter?.Tag && !r.Filter?.And).map((r) => r.Expiration?.Days);
-    if (whole.includes(REQUIRED_RETENTION_DAYS)) lines.push(`log archive ${bucket}: expires after ${REQUIRED_RETENTION_DAYS} days`);
+    if (whole.length > 0 && whole.every((d) => d === REQUIRED_RETENTION_DAYS)) lines.push(`log archive ${bucket}: expires after ${REQUIRED_RETENTION_DAYS} days`);
     else fail(`log archive ${bucket}: expiry is ${whole.join(",") || "not set"}, needs ${REQUIRED_RETENTION_DAYS}`);
   }
 

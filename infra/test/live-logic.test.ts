@@ -77,6 +77,19 @@ describe("365 day retention", () => {
     expect(r.ok).toBe(false);
     expect(r.lines.join("\n")).toMatch(/FAIL log archive newage-a-production-logs-111111111111/);
   });
+  it("fails when a log archive has a second, shorter whole-bucket rule beside the 365 day one, in either order", () => {
+    const archiveRules = (rules: unknown[]) => (a: string[]) => (a[3] === "b" ? { Rules: [{ Status: "Enabled", Expiration: { Days: 365 } }] } : { Rules: rules });
+    const good = { Status: "Enabled", Expiration: { Days: 365 } };
+    const short = { Status: "Enabled", Expiration: { Days: 30 } };
+    for (const rules of [[good, short], [short, good]]) {
+      const r = checkRetention(fakeAws(goodAnswers({ "s3api get-bucket-lifecycle-configuration": archiveRules(rules) })));
+      expect(r.ok).toBe(false);
+      expect(r.lines.join("\n")).toMatch(/FAIL log archive newage-a-production-logs-111111111111/);
+    }
+    // A disabled rule, or one limited to a prefix, is not a whole-bucket rule and does not change the answer.
+    const ignored = [good, { Status: "Disabled", Expiration: { Days: 30 } }, { Status: "Enabled", Expiration: { Days: 30 }, Filter: { Prefix: "tmp/" } }];
+    expect(checkRetention(fakeAws(goodAnswers({ "s3api get-bucket-lifecycle-configuration": archiveRules(ignored) }))).ok).toBe(true);
+  });
   it("fails when no log archive bucket exists: nothing to report is not a pass", () => {
     expect(checkRetention(fakeAws(goodAnswers({ "s3api list-buckets": { Buckets: [{ Name: "b" }] } }))).ok).toBe(false);
   });

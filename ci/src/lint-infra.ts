@@ -42,11 +42,11 @@ export function lintTemplate(file: string, template: Json): Finding[] {
         if (!all) add(name, "public-bucket", "bucket does not block all public access");
         const enc = asArray(p.BucketEncryption?.ServerSideEncryptionConfiguration)[0] as Json | undefined;
         if (enc?.ServerSideEncryptionByDefault?.SSEAlgorithm !== "aws:kms") add(name, "bucket-unencrypted", "bucket is not encrypted with a KMS key");
-        // A log archive keeps files for the year and then lets them go: one rule over the whole bucket, expiring at exactly 365 days.
+        // A log archive keeps files for the year and then lets them go: every whole-bucket rule expires at exactly 365 days, and there is at least one. A second, shorter rule would delete files early.
         if ((asArray(p.Tags) as Json[]).some((t) => t.Key === LOG_ARCHIVE_TAG_KEY && t.Value === LOG_ARCHIVE_TAG_VALUE)) {
           const rules = (asArray(p.LifecycleConfiguration?.Rules) as Json[]).filter((rule) => rule.Status === "Enabled" && rule.Prefix === undefined && rule.TagFilters === undefined && rule.ExpirationInDays !== undefined);
           const days = rules.map((rule) => rule.ExpirationInDays);
-          if (!days.includes(LOG_ARCHIVE_DAYS)) add(name, "log-archive-lifecycle", `log archive ${days.length === 0 ? "never expires its files (no whole-bucket rule)" : `expires its files after ${days.join(", ")} days`}, needs exactly ${LOG_ARCHIVE_DAYS}`);
+          if (days.length === 0 || !days.every((d) => d === LOG_ARCHIVE_DAYS)) add(name, "log-archive-lifecycle", `log archive ${days.length === 0 ? "never expires its files (no whole-bucket rule)" : `expires its files after ${days.join(", ")} days`}, needs exactly ${LOG_ARCHIVE_DAYS}`);
         }
         break;
       }
