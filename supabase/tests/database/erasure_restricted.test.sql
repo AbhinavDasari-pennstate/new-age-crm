@@ -252,9 +252,13 @@ insert into classified (fn, how) values
   ('dismiss_duplicate', 'exercised'), ('merge_leads', 'exercised'), ('svc_run_assignment', 'exercised'),
   -- Creates a profile, so there is no restricted one to ask about; the enquiry path matches on contact indexes, which an approval clears.
   ('create_lead', 'creates'), ('svc_adult_enquiry', 'creates'),
-  -- R1-M12's own functions: they take a profile by id and are tested in the privacy tests, which run them on restricted profiles.
+  -- R1-M12's own functions: they take a profile by id or reference. privacy_requests.test.sql runs the export, the request and the
+  -- identification on a restricted profile and shows each answers as for a profile that is not there.
   ('submit_erasure', 'privacy'), ('decide_erasure', 'privacy'), ('list_erasure_approvals', 'privacy'), ('set_legal_hold', 'privacy'),
   ('list_retention_policies', 'privacy'), ('set_retention_period', 'privacy'), ('svc_seed_retention_policies', 'privacy'),
+  ('my_privacy_profiles', 'privacy'), ('create_privacy_request', 'privacy'), ('list_privacy_requests', 'privacy'), ('respond_privacy_request', 'privacy'),
+  ('apply_correction', 'privacy'), ('privacy_export', 'privacy'), ('svc_privacy_contact', 'privacy'), ('svc_privacy_identify', 'privacy'),
+  ('svc_create_privacy_request', 'privacy'),
   -- Functions about staff, setup, sign-in, the audit log, public pages and the service jobs: they read no profile.
   ('audit_ship_batch', 'no profile'), ('audit_ship_commit', 'no profile'), ('claim_staff_access', 'no profile'), ('decide_membership_grant', 'no profile'),
   ('delete_assignment_rule', 'no profile'), ('delete_saved_view', 'no profile'), ('grant_membership', 'no profile'), ('invite_staff', 'no profile'),

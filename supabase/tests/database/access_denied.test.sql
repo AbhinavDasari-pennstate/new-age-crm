@@ -192,8 +192,8 @@ select is_empty(
 );
 select is_empty(
   $$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname = 'api' and p.prosrc ~ 'privileged_read' and p.proname not in ('get_lead_sensitive', 'export_leads_masked', 'record_privileged_read') $$,
-  'only the three known api functions write privileged_read rows'
+     where n.nspname = 'api' and p.prosrc ~ 'privileged_read' and p.proname not in ('get_lead_sensitive', 'export_leads_masked', 'record_privileged_read', 'privacy_export') $$,
+  'only the four known api functions write privileged_read rows (the person''s own data export is the fourth, R1-M12)'
 );
 select is_empty(
   $$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
