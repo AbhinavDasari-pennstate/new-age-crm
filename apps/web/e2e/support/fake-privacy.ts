@@ -270,8 +270,10 @@ export function privacyRpc(e: Env, name: string, a: Record<string, unknown>, who
         audit(e, "update", "privacy_requests", r.id, { status: "open" });
         return ok({ decided: true, request_id: r.id, status: "open" });
       }
+      // A hold placed after the request was sent stops the approval too: nothing is restricted, no contact is deleted.
+      if (family(e, r.lead_id).some((id) => p.holds.includes(id))) return ok({ decided: false, code: "legal_hold" });
       const done = restrict(e, r.lead_id, who.id);
-      Object.assign(r, { status: "approved", actions_taken: done });
+      Object.assign(r, { status: "approved", actions_taken: [...r.actions_taken, ...done] });
       audit(e, "update", "privacy_requests", r.id, { status: "approved" });
       return ok({ decided: true, request_id: r.id, status: "approved", actions: done });
     }

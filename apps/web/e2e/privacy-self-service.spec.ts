@@ -78,6 +78,11 @@ test("a person withdraws WhatsApp marketing in one tap on their Privacy and Cons
   await expect(page.getByTestId("dpo-contact")).toHaveCount(1);
   await expect(page.getByTestId("dpo-contact")).toContainText("Dr Meera Rao");
   await expect(page.getByTestId("dpo-contact").getByRole("link", { name: "dpo@newage.test" })).toHaveAttribute("href", "mailto:dpo@newage.test");
+  // The sentence above the rows promises only the record, not a stop: nothing on the staff side reads the contact withdrawal yet.
+  await expect(page.getByText("Take back any of these in one tap. We keep a record that you did.")).toBeVisible();
+  await expect(page.getByText(/We stop/)).toHaveCount(0);
+  // The page says who to write to: the Data Protection Officer, named in the footer.
+  await expect(page.getByText("Write to the Data Protection Officer, named at the foot of this page, for anything about your data, or if you are not happy with an answer.")).toBeVisible();
   await expectFits(page);
   await shot(page, info, "portal-consents");
 
@@ -112,6 +117,10 @@ test("a person withdraws WhatsApp marketing in one tap on their Privacy and Cons
   await expect(page.getByText("WhatsApp messages from the college:")).toBeVisible();
   await expectFits(page);
   await shot(page, info, "dpo-desk");
+  // In Hindi the figure for the median says what it is the median of.
+  await page.goto("/staff/privacy?lang=hi");
+  await expect(page.getByText("बंद करने में लगे दिनों की माध्यिका")).toBeVisible();
+  await page.goto("/staff/privacy?lang=en");
 });
 
 test("the one-tap link in a message footer stops marketing with no sign-in, only for the purpose it names, and a changed link does nothing", async ({ page, context }, info) => {
@@ -313,6 +322,8 @@ test("the DPO can place a legal hold, which stops an erasure from being sent, an
   await page.goto("/staff/privacy/retention");
   await expect(page.getByRole("heading", { level: 1, name: "Retention periods" })).toBeVisible();
   await expect(page.getByText("A period cannot be under 365 days (one year).")).toBeVisible();
+  // The notice runs the way the purge does: sent two days before the period ends, deleted at the end and never sooner than 48 hours after it.
+  await expect(page.getByText("Two days before a lead's period runs out, the person is sent a notice; the lead is deleted when the period ends, and never sooner than 48 hours after the notice. Notices are not sent yet, so for now only a lead with no contact on file can be deleted.")).toBeVisible();
   const field = page.getByRole("spinbutton", { name: /^Leads that did not become applicants/ });
   await expect(field).toHaveValue("");
   await expectFits(page);
@@ -411,7 +422,8 @@ test("every privacy screen is clean in light and dark, in English and in Hindi",
   await context.clearCookies();
   await context.addCookies(person);
   await visit("/account/privacy", "portal-after-erasure");
-  await expect(page.getByText("You have no enquiry yet, so there is nothing to show.")).toBeVisible();
+  await expect(page.getByText("There is no enquiry on this account. If you asked for your data to be erased, your profile has been taken out of use and is deleted for good after a year.")).toBeVisible();
+  await expect(page.getByText("You have no enquiry yet, so there is nothing to show.")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Make an enquiry" })).toBeVisible();
 });
 
@@ -419,14 +431,14 @@ test("every privacy screen is clean in light and dark, in English and in Hindi",
 // who answers the person. The legal hold shows on the Director's list and takes away the button that cannot work.
 test("a director's refusal goes back to the DPO, who answers the person, and a legal hold takes the approve button away", async ({ page, context }, info) => {
   test.setTimeout(420_000);
-  await enquire(page);
+  const ref = await enquire(page);
   await page.goto("/account/privacy");
   await page.getByLabel("I want to").selectOption({ label: "Have my data erased" });
   await page.getByLabel("Tell us more").fill("Please erase my data");
   await page.getByRole("button", { name: "Send to the college" }).click();
   await expect(page.getByRole("status").first()).toHaveText("Your request has gone to the college. You can follow it below.");
   const person = (await context.storageState()).cookies;
-  const id = (await backendState()).privacy.requests.find((r) => r.kind === "erasure")?.id ?? "";
+  const id = String((await backendState()).privacy.requests.find((r) => r.kind === "erasure")?.id ?? "");
   expect(id).toMatch(/^[0-9a-f-]{36}$/);
 
   // The DPO sends it on, then a legal hold is placed on the person.
@@ -449,6 +461,16 @@ test("a director's refusal goes back to the DPO, who answers the person, and a l
   await expect(page.getByRole("button", { name: "Approve and restrict now" })).toHaveCount(0);
   await expectFits(page);
   await shot(page, info, "director-approvals-hold");
+  // A page loaded before the hold, or a hand-made post, cannot approve under it either: nothing is restricted and the contact stays.
+  const hand = await page.request.post("/staff/privacy/action", { form: { intent: "decide", request: id, decision: "approve" }, maxRedirects: 0, headers: { origin: APP } });
+  expect(hand.headers().location).toContain("/staff/privacy/approvals?error=legal_hold");
+  const held = await backendState();
+  expect(held.privacy.requests.find((r) => r.id === id)?.status).toBe("awaiting_second");
+  const heldLead = held.leads.find((l) => l.enquiry_ref === ref);
+  expect(heldLead?.restricted).toBeUndefined();
+  expect(heldLead?.phone_enc).not.toBeNull();
+  await page.goto("/staff/privacy/approvals?error=legal_hold");
+  await expect(page.getByRole("status")).toHaveText("A legal hold stands on this person, so this cannot go ahead.");
   await page.getByRole("button", { name: "Refuse", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Sent back to the Data Protection Officer, who will reply to the person.");
   const sent = (await backendState()).privacy.requests.find((r) => r.id === id);
