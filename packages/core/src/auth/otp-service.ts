@@ -26,7 +26,21 @@ export class OtpService {
     if (!identifier) return { ok: false, reason: "invalid_identifier" };
     if (!input.captchaToken?.trim()) return { ok: false, reason: "captcha_required" };
     if (!(await this.deps.captcha.verify(input.captchaToken, input.ip))) return { ok: false, reason: "captcha_failed" };
+    return this.send(input.channel, identifier, input.ip);
+  }
 
+  /**
+   * A code for a caller who has already signed in (a staff member identifying a person for a privacy request, R1-M12): the bot check
+   * is skipped, the limits are not. Nothing public may call this; the caller's session decides who may.
+   */
+  async requestOtpTrusted(input: { channel: OtpChannel; identifier: string; ip: string | null }): Promise<RequestOtpResult> {
+    const identifier = this.normalise(input.channel, input.identifier);
+    if (!identifier) return { ok: false, reason: "invalid_identifier" };
+    return this.send(input.channel, identifier, input.ip);
+  }
+
+  private async send(channel: OtpChannel, identifier: string, ip: string | null): Promise<RequestOtpResult> {
+    const input = { channel, identifier, ip };
     const decision = await this.deps.gate.gate(input.channel, hashIdentifier(this.deps.hashSecret, identifier), hashIp(this.deps.hashSecret, input.ip ?? "unknown"));
     if (!decision.allowed) {
       return { ok: false, reason: decision.reason === "locked" ? "locked" : "rate_limited", retryAfterSeconds: decision.retryAfterSeconds };

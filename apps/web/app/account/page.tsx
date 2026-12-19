@@ -10,6 +10,7 @@ import { loadNotice } from "../../lib/public-data";
 import { ParentAccount } from "./parent-view";
 import { parseLang, type Lang } from "../../lib/messages";
 import { LogOut, SignInFrame } from "../../lib/portal";
+import { ptext } from "../../lib/privacy-copy";
 import { api, requireSession } from "../../lib/session-server";
 
 export const dynamic = "force-dynamic";
@@ -264,6 +265,11 @@ export default async function Account({ searchParams }: { searchParams: Search }
           </Button>
         </MarginRow>
       )}
+      {mine ? (
+        <MarginRow columnClassName="pt-3">
+          <a href={lang === "hi" ? "/account/privacy?lang=hi" : "/account/privacy"} className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{ptext(lang, "myLink")}</a>
+        </MarginRow>
+      ) : null}
       <MarginRow columnClassName="pt-5">
         <LogOut lang={lang} />
       </MarginRow>

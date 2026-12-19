@@ -62,13 +62,19 @@ test("an administrator enters a template; a counsellor queues it, is refused for
   await again.getByLabel("Channel").selectOption("sms");
   await again.getByLabel("Kind of message").selectOption("marketing");
   await again.getByLabel("DLT class (SMS)").selectOption("transactional");
+  // A marketing text with no place for the link that stops these messages is refused first, with a sentence that says where it goes.
   await again.locator("textarea[name=body]").fill("Offer {#var#} Ref {{ref}}");
   await again.getByRole("button", { name: "Add a template" }).click();
+  await expect(page.getByRole("status")).toContainText("{{withdraw}}");
+  const again1 = page.locator("details").last();
+  await expect(again1.locator("textarea[name=body]")).toHaveValue("Offer {#var#} Ref {{ref}}");
+  await again1.locator("textarea[name=body]").fill("Offer {#var#} Ref {{ref}} Stop: {{withdraw}}");
+  await again1.getByRole("button", { name: "Add a template" }).click();
   // The refusal names the field, inside the form, and the form keeps what was typed.
   await expect(page.getByRole("status")).toContainText("DLT class: a promotional SMS must be marketing");
   const kept = page.locator("details").last();
   await expect(kept.getByLabel("Code", { exact: true })).toHaveValue("bad_promo");
-  await expect(kept.locator("textarea[name=body]")).toHaveValue("Offer {#var#} Ref {{ref}}");
+  await expect(kept.locator("textarea[name=body]")).toHaveValue("Offer {#var#} Ref {{ref}} Stop: {{withdraw}}");
   await expect(kept.getByLabel("DLT class (SMS)")).toHaveValue("transactional");
   // Editing one template shows its own channel's fields only.
   await page.goto("/staff/setup/templates");
@@ -151,7 +157,7 @@ test.describe("a refused template save on the smallest phone", () => {
     await add.getByLabel("Channel").selectOption("sms");
     await add.getByLabel("Kind of message").selectOption("marketing");
     await add.getByLabel("DLT class (SMS)").selectOption("transactional");
-    await add.locator("textarea[name=body]").fill("Offer {#var#} Ref {{ref}}");
+    await add.locator("textarea[name=body]").fill("Offer {#var#} Ref {{ref}} Stop: {{withdraw}}");
     await add.getByRole("button", { name: "Add a template" }).click();
     const status = page.getByRole("status");
     await expect(status).toContainText("DLT class: a promotional SMS must be marketing");

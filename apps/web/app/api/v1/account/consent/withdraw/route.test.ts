@@ -27,6 +27,13 @@ describe("POST /api/v1/account/consent/withdraw", () => {
     expect(f.calls[0]?.headers.authorization).toBe("Bearer AT");
     expect(JSON.parse(f.calls[0]?.body ?? "{}")).toEqual({ p_lead_id: LEAD, p_purpose: "marketing_email" });
   });
+  it("comes back to the Privacy and Consent page when that is where the tap was", async () => {
+    vi.stubGlobal("fetch", fakeFetch({ withdraw_consent: { json: { status: "withdrawn", purpose: "marketing_whatsapp" } } }).fetch);
+    expect((await POST(post({ lead_id: LEAD, purpose: "marketing_whatsapp", next: "privacy", lang: "hi" }))).headers.get("location")).toBe("https://app.test/account/privacy?withdraw=done&lang=hi");
+    // Any other value of the field is ignored: the form cannot send a person anywhere else.
+    vi.stubGlobal("fetch", fakeFetch({ withdraw_consent: { json: { status: "withdrawn" } } }).fetch);
+    expect((await POST(post({ lead_id: LEAD, purpose: "marketing_whatsapp", next: "https://evil.test" }))).headers.get("location")).toBe("https://app.test/account?withdraw=done");
+  });
   it("reports a consent that was not active and a profile that is not theirs, each in its own words", async () => {
     for (const [status, code] of [["not_given", "not_given"], ["denied", "denied"]] as const) {
       vi.stubGlobal("fetch", fakeFetch({ withdraw_consent: { json: { status } } }).fetch);
