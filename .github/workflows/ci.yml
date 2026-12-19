@@ -87,16 +87,22 @@ jobs:
       - run: pnpm build
       - run: pnpm budget:bundle
 
+  # Smoke and axe at 390 px (low-end Android profile) and 1440 px. One leg per Playwright project, each on its own runner
+  # with its own app and fake backend, one worker each (the specs share one fake backend). The two legs run in parallel
+  # so the whole suite fits the job's time cap. ci-pass needs `e2e` as a whole, so it waits for both legs.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [mobile-390, desktop-1440]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: pnpm --filter @newage/web exec playwright install --with-deps chromium
       - run: pnpm build
-      # Smoke and axe at 390 px (low-end Android profile) and 1440 px.
-      - run: pnpm e2e
+      - run: pnpm e2e --project=${{ matrix.project }}
 
   infra:
     runs-on: ubuntu-latest

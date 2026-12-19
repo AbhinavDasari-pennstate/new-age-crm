@@ -25,7 +25,7 @@ Node 22 and pnpm 10.6.4 (from `packageManager`). Install with `pnpm install --fr
 | `pnpm lint` | ESLint over the repo, fixtures excluded |
 | `pnpm test` | Vitest, then fails if zero tests passed |
 | `pnpm build` | Next.js standalone build |
-| `pnpm e2e` | Playwright at 390 px (low-end Android: CPU 4x, slow 4G) and 1440 px: smoke and axe, the design gallery, and the sign-in flows against a local fake of Supabase Auth, PostgREST, Turnstile and the SMS gateway (`apps/web/e2e/support/fake-backend.ts`); needs `pnpm build` first. `E2E_APP_PORT` and `E2E_FAKE_PORT` move it off ports 3100 and 3199, but the gallery spec still expects 3100 |
+| `pnpm e2e` | Playwright at 390 px (low-end Android: CPU 4x, slow 4G) and 1440 px: smoke and axe, the design gallery, and the sign-in flows against a local fake of Supabase Auth, PostgREST, Turnstile and the SMS gateway (`apps/web/e2e/support/fake-backend.ts`); needs `pnpm build` first. `E2E_APP_PORT` and `E2E_FAKE_PORT` move it off ports 3100 and 3199, but the gallery spec still expects 3100. `pnpm e2e --project=mobile-390` (or `desktop-1440`) runs one project; CI runs the two in parallel |
 | `pnpm budget:bundle` | Gzipped JS of applicant routes, at most 170 KB (1 KB = 1,000 bytes); needs `pnpm build` first |
 | `pnpm lint:migrations` | Migration lint over `supabase/migrations` |
 | `pnpm infra:synth` | Plans two invented colleges into `infra/cdk.out` (offline, no AWS credentials) |
@@ -60,7 +60,7 @@ If the bundled Chromium is not installed, run Playwright with `PW_CHANNEL=chrome
 | `postgrest-probe` | Every principal calls the local PostgREST with its own JWT; the run must match the matrix and run at least one test | `postgrest-probe` (a recorded run where a counsellor sees the other team's lead) |
 | `dump-scan` | The product's own encryption loads invented leads into a real database, the whole database is dumped, and `ci/scan-dump.sh` fails if any seeded phone or email is in the dump as text or as hex (and if it looked for none, or the dump has no `lead_contact` rows) | `plaintext-dump` |
 | `bundle-budget` | `ci/src/bundle-budget.ts` | `bundle-over-budget` |
-| `e2e` | Playwright smoke and axe | `axe-violation` |
+| `e2e` | Playwright smoke and axe, one parallel leg per project (`mobile-390`, `desktop-1440`) | `axe-violation` |
 | `infra` | `pnpm infra:synth` plans two invented colleges with no AWS credentials, then `ci/src/lint-infra.ts` checks the templates | `infra-iam-user`, `infra-public-bucket`, `infra-short-retention`, `infra-wildcard-admin` |
 | `workflow-lint` | `ci/src/lint-workflows.ts`: the production deploy's gates, pinned actions, no stored AWS keys | `workflow-no-environment`, `workflow-pr-trigger`, `workflow-static-keys`, `workflow-no-guard`, `workflow-guard-blind-to-aws`, `workflow-no-main-check`, `workflow-unpinned` |
 | `ci-selftest` | `ci/src/selftest.ts` | not applicable |
