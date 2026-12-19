@@ -392,10 +392,15 @@ begin
      where id = p_request;
     return jsonb_build_object('decided', true, 'request_id', p_request, 'status', 'open');
   end if;
+  -- A hold placed after the request was sent stops the approval, as it stops the sending: nothing is restricted and no contact is deleted.
+  if app.privacy_family_held(v.lead_id) then
+    return jsonb_build_object('decided', false, 'code', 'legal_hold');
+  end if;
   v_done := app.restrict_family(v.lead_id, p_request, app.uid());
+  -- What was done is added to what is already there, so an earlier return to the DPO stays on the record.
   update app.privacy_requests
      set second_approver_id = app.uid(), second_approved_at = now(), status = 'approved',
-         actions_taken = to_jsonb(v_done), updated_at = now()
+         actions_taken = actions_taken || to_jsonb(v_done), updated_at = now()
    where id = p_request;
   return jsonb_build_object('decided', true, 'request_id', p_request, 'status', 'approved', 'actions', to_jsonb(v_done));
 end

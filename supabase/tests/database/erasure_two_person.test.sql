@@ -6,7 +6,7 @@
 --      their consents (withdrawn in the ledger, never edited); another person is untouched.
 --   D. refusal restricts nothing. Nothing is audited away: every refusal and every change has its row.
 begin;
-select plan(62);
+select plan(71);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -167,6 +167,20 @@ select is((select count(*) from app.audit_log where table_name = 'leads' and act
 select is((select count(*) from app.audit_log where table_name = 'privacy_requests' and action = 'update' and 'second_approver_id' = any (fields)), 1::bigint, 'the approval has an audit row naming the column');
 select is((select count(*) from app.audit_log a where a::text ~* '(Asha|Rao|98xxxxxx|bidx-)'), 0::bigint, 'and no audit row carries a name, a masked number or an index');
 select is((select ok from app.verify_audit_chain()), true, 'the audit chain still verifies');
+
+-- ---- E. a legal hold placed after the request was sent: approving is refused, and nothing is deleted ----------------------------------
+-- Request 6 (lead 3) has waited since section B. The DPO places a hold on the person while it waits; the director then approves, from a
+-- page that was loaded before, or by calling the function directly.
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.set_legal_hold('77777777-7777-4777-8777-000000000003', true))->>'set'$$), 'true', 'the DPO places a legal hold on lead 3 while its erasure waits');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.decide_erasure('88888888-8888-4888-8888-000000000006', true))->>'code'$$), 'legal_hold', 'the director cannot approve it: a legal hold stands');
+select is((select r.status || '|' || l.erasure_state || '|' || (select count(*) from app.lead_contact c where c.lead_id = l.id)::text || '|' || l.legal_hold::text from app.privacy_requests r join app.leads l on l.id = r.lead_id where r.id = '88888888-8888-4888-8888-000000000006'), 'awaiting_second|none|1|true', 'the request still waits, the profile is not restricted, its contact is kept and the hold stands');
+select is((select count(*) from app.audit_log where action = 'delete' and table_name = 'lead_contact' and row_id = '77777777-7777-4777-8777-000000000003'), 0::bigint, 'and no contact was deleted');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.decide_erasure('88888888-8888-4888-8888-000000000006', false))->>'status'$$), 'open', 'the director can still refuse it: it goes back to the DPO');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.submit_erasure('88888888-8888-4888-8888-000000000006'))->>'code'$$), 'legal_hold', 'and it cannot be sent again while the hold stands');
+-- Once the hold is lifted it goes through again, and the return stays in what was done.
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.set_legal_hold('77777777-7777-4777-8777-000000000003', false))->>'set'$$), 'true', 'the DPO lifts the hold');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.submit_erasure('88888888-8888-4888-8888-000000000006'))->>'submitted'$$) || '|' || pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.decide_erasure('88888888-8888-4888-8888-000000000006', true))->>'status'$$), 'true|approved', 'sent again and approved');
+select is((select actions_taken::text from app.privacy_requests where id = '88888888-8888-4888-8888-000000000006'), '["returned_by_director", "restricted", "contact_deleted", "consents_withdrawn", "follow_ups_cancelled"]', 'the earlier return is kept in what was done');
 
 select * from finish();
 rollback;
