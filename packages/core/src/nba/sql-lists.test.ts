@@ -16,7 +16,7 @@ const wordsAfter = (text: string, anchor: string): string[] => {
   const at = text.indexOf(anchor);
   if (at < 0) throw new Error(`not found in the migration: ${anchor}`);
   const rest = text.slice(at + anchor.length);
-  const m = /[\[(]([^\])]*)[\])]/.exec(rest);
+  const m = /[[(]([^\])]*)[\])]/.exec(rest);
   if (!m) throw new Error(`no list after: ${anchor}`);
   return [...(m[1] as string).matchAll(/'([a-z_]+)'/g)].map((x) => x[1] as string);
 };
