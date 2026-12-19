@@ -51,7 +51,7 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
                       <input type="hidden" name="intent" value="decide" />
                       <input type="hidden" name="request" value={a.request_id} />
                       <input type="hidden" name="decision" value={d} />
-                      <Button variant={d === "approve" ? "primary" : "quiet"} type="submit">{d === "approve" ? t("appApprove") : t("appRefuse")}</Button>
+                      <Button variant={d === "approve" ? "primary" : "quiet"} type="submit" wrap>{d === "approve" ? t("appApprove") : t("appRefuse")}</Button>
                     </form>
                   ))}
                 </div>

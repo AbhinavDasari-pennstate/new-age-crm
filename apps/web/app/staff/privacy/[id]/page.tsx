@@ -106,7 +106,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
               <TextBox name="city" label={t("fCity")} maxLength={80} />
               <TextArea name="reply" label={t("replyLabel")} hint={t("replyHint")} maxLength={4000} />
               <div>
-                <Button variant="primary" type="submit">{t("applyCorrection")}</Button>
+                <Button variant="primary" type="submit" wrap>{t("applyCorrection")}</Button>
               </div>
             </form>
           </MarginRow>
@@ -121,7 +121,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
             <form method="post" action="/staff/privacy/action">
               <input type="hidden" name="intent" value="submit_erasure" />
               {hidden}
-              <Button variant="primary" type="submit">{t("submitErasure")}</Button>
+              <Button variant="primary" type="submit" wrap>{t("submitErasure")}</Button>
             </form>
           </MarginRow>
         </>
@@ -141,7 +141,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
               </Pick>
               <TextArea name="reply" label={t("replyLabel")} hint={t("replyHint")} maxLength={4000} />
               <div>
-                <Button variant="secondary" type="submit">{row.kind === "erasure" ? t("refuseErasure") : t("sendReply")}</Button>
+                <Button variant="secondary" type="submit" wrap>{row.kind === "erasure" ? t("refuseErasure") : t("sendReply")}</Button>
               </div>
             </form>
           </MarginRow>
@@ -159,7 +159,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
                   <input type="hidden" name="intent" value={intent} />
                   {hidden}
                   <input type="hidden" name="lead" value={row.lead_id} />
-                  <Button variant="secondary" type="submit">{intent === "hold" ? t("holdSet") : t("holdLift")}</Button>
+                  <Button variant="secondary" type="submit" wrap>{intent === "hold" ? t("holdSet") : t("holdLift")}</Button>
                 </form>
               ))}
             </div>

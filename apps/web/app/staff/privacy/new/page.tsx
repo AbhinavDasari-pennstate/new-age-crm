@@ -76,7 +76,7 @@ export default async function NewRequest({ searchParams }: { searchParams: Promi
             </Pick>
             <TextArea name="details" label={t("detailsLabel")} hint={t("detailsHint")} maxLength={4000} />
             <div>
-              <Button variant="primary" type="submit">{t("createRequest")}</Button>
+              <Button variant="primary" type="submit" wrap>{t("createRequest")}</Button>
             </div>
           </form>
           {startOver}

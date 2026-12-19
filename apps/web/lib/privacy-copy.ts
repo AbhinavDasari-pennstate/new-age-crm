@@ -149,7 +149,7 @@ const C = {
   myNone: ["There is nothing to show yet.", "अभी दिखाने को कुछ नहीं है।"],
   myHold: ["What we hold", "हमारे पास क्या है"],
   myHoldLede: ["Your name, where you live, the programmes you asked about, a masked copy of your contact, and the notes the college made when it spoke to you. Your phone or email is kept encrypted.", "आपका नाम, आप कहाँ रहते हैं, आपने किन कार्यक्रमों के बारे में पूछा, आपके संपर्क की छिपी हुई प्रति, और बातचीत के समय कॉलेज के नोट। आपका फ़ोन या ईमेल एन्क्रिप्ट करके रखा जाता है।"],
-  myRef: ["Reference", "संदर्भ"],
+  myRef: ["Ref. no.", "संदर्भ सं."],
   myContact: ["Contact", "संपर्क"],
   myConsents: ["What you agreed to", "आपने किस पर सहमति दी"],
   myConsentsLede: ["Take back any of these in one tap. We stop, and keep a record that you did.", "इनमें से कोई भी एक टैप में वापस लें। हम रुक जाते हैं, और इसका रिकॉर्ड रखते हैं।"],

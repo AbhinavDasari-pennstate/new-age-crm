@@ -36,6 +36,15 @@ async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
   if (dir) await page.screenshot({ path: join(dir, `${info.project.name}-${name}.png`), fullPage: true });
 }
 
+// Verdana is wider than the faces a phone or a build machine falls back to until the web font has arrived, so a label, a button or a
+// margin note that fits here fits there (the same device as adult-enquiry.spec.ts). Every screen in this file is checked in it.
+async function expectFits(page: Page): Promise<void> {
+  const wide = await page.addStyleTag({ content: 'html { --font-sans: Verdana, "DejaVu Sans", sans-serif !important; }' });
+  await expectAccessible(page);
+  // Taken off again, so a screenshot after the check shows the page in its own font.
+  await wide.evaluate((el) => (el as Element).remove());
+}
+
 const figure = (page: Page, label: string) => page.locator("dl > div", { has: page.getByText(label) }).locator("dd");
 
 test("a person withdraws WhatsApp marketing in one tap on their Privacy and Consent page, and the DPO's figure for withdrawals not yet applied stays 0", async ({ page, context }, info) => {
@@ -49,7 +58,7 @@ test("a person withdraws WhatsApp marketing in one tap on their Privacy and Cons
   await expect(page.getByText(WHATSAPP)).toBeVisible();
   await expect(page.getByTestId("dpo-contact")).toContainText("Dr Meera Rao");
   await expect(page.getByTestId("dpo-contact").getByRole("link", { name: "dpo@newage.test" })).toHaveAttribute("href", "mailto:dpo@newage.test");
-  await expectAccessible(page);
+  await expectFits(page);
   await shot(page, info, "portal-consents");
 
   // One tap: the button names what it withdraws, and nothing else changes.
@@ -58,7 +67,7 @@ test("a person withdraws WhatsApp marketing in one tap on their Privacy and Cons
   await expect(page.getByTestId("withdraw-note")).toHaveText("Done. That consent is withdrawn.");
   await expect(page.getByRole("button", { name: `Withdraw consent for ${WHATSAPP}` })).toHaveCount(0);
   await expect(page.getByRole("button", { name: `Withdraw consent for ${EMAIL}` })).toBeVisible();
-  await expectAccessible(page);
+  await expectFits(page);
   await shot(page, info, "portal-withdrawn");
   const after = await backendState();
   expect(after.consents.filter((c) => c.purpose === "marketing_whatsapp").map((c) => `${c.kind}:${c.channel}`)).toEqual(["given:web_enquiry", "withdrawn:portal"]);
@@ -79,7 +88,7 @@ test("a person withdraws WhatsApp marketing in one tap on their Privacy and Cons
   await expect(page.getByRole("heading", { level: 1, name: "Consent and requests" })).toBeVisible();
   await expect(figure(page, "Withdrawals not yet applied")).toHaveText("0");
   await expect(page.getByText("WhatsApp messages from the college:")).toBeVisible();
-  await expectAccessible(page);
+  await expectFits(page);
   await shot(page, info, "dpo-desk");
 });
 
@@ -95,13 +104,13 @@ test("the one-tap link in a message footer stops marketing with no sign-in, only
   await expect(page.getByText("You are about to withdraw your consent to marketing emails from the college.")).toBeVisible();
   expect((await backendState()).consents.filter((c) => c.kind === "withdrawn")).toEqual([]);
   await expect(page.getByTestId("dpo-contact")).toContainText("Dr Meera Rao");
-  await expectAccessible(page);
+  await expectFits(page);
   await shot(page, info, "withdraw-link");
 
   await page.getByRole("button", { name: "Yes, stop them" }).click();
   await expect(page).toHaveURL(/\/privacy\/withdraw\?.*status=withdrawn/);
   await expect(page.getByTestId("withdraw-result")).toContainText("We have stopped marketing emails from the college.");
-  await expectAccessible(page);
+  await expectFits(page);
   await shot(page, info, "withdraw-link-done");
   const state = await backendState();
   expect(state.consents.filter((c) => c.kind === "withdrawn").map((c) => `${c.purpose}:${c.channel}`)).toEqual(["marketing_email:link"]);
@@ -154,7 +163,7 @@ test("demo: a parent withdraws WhatsApp marketing, the DPO takes an erasure, the
   await expect(page.getByText(/98x{6}10/)).toBeVisible();
   expect(page.url()).not.toContain(ref);
   await expect(page.locator("body")).not.toContainText("9876543210");
-  await expectAccessible(page);
+  await expectFits(page);
   await shot(page, info, "dpo-new-2-code");
 
   await page.getByLabel("Code the person read out").fill("000000");
@@ -181,7 +190,7 @@ test("demo: a parent withdraws WhatsApp marketing, the DPO takes an erasure, the
   const stored = (await backendState()).privacy.requests[0];
   expect(stored?.details_enc).toMatch(/^\\x[0-9a-f]+$/);
   expect(JSON.stringify(stored)).not.toContain("erase everything");
-  await expectAccessible(page);
+  await expectFits(page);
   await shot(page, info, "dpo-request-erasure");
   const requestUrl = page.url().split("?")[0] ?? "";
   const requestId = requestUrl.split("/").at(-1) ?? "";
@@ -206,7 +215,7 @@ test("demo: a parent withdraws WhatsApp marketing, the DPO takes an erasure, the
   await page.goto("/staff/privacy/approvals");
   await expect(page.getByTestId("approval-ref")).toHaveText(ref);
   await expect(page.getByText("Sent by dpo, 1 profiles in this person's record")).toBeVisible();
-  await expectAccessible(page);
+  await expectFits(page);
   await shot(page, info, "director-approvals");
   await page.getByRole("button", { name: "Approve and restrict now" }).click();
   await expect(page.getByRole("status")).toHaveText("Approved. The profile is restricted.");
@@ -271,7 +280,7 @@ test("the DPO can place a legal hold, which stops an erasure from being sent, an
   await expect(page.getByText("A period cannot be under 365 days (one year).")).toBeVisible();
   const field = page.getByRole("spinbutton", { name: /^Leads that did not become applicants/ });
   await expect(field).toHaveValue("");
-  await expectAccessible(page);
+  await expectFits(page);
   await shot(page, info, "dpo-retention");
   await field.evaluate((el) => el.removeAttribute("min"));
   await field.fill("30");
@@ -304,7 +313,7 @@ test("every privacy screen is clean in light and dark, in English and in Hindi",
       for (const lang of ["en", "hi"] as const) {
         await page.emulateMedia({ colorScheme: scheme });
         await page.goto(`${path}${path.includes("?") ? "&" : "?"}lang=${lang}`, { waitUntil: "networkidle" });
-        await expectAccessible(page);
+        await expectFits(page);
         await shot(page, info, `${name}-${scheme}-${lang}`);
       }
     }

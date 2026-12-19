@@ -108,7 +108,7 @@ export default async function AccountPrivacy({ searchParams }: { searchParams: S
             <form method="post" action="/account/privacy/export">
               <input type="hidden" name="lead_id" value={p.lead_id} />
               <input type="hidden" name="lang" value={lang} />
-              <Button variant="secondary" type="submit">{t("myDownload")}</Button>
+              <Button variant="secondary" type="submit" wrap>{t("myDownload")}</Button>
             </form>
           </MarginRow>
 
@@ -126,7 +126,7 @@ export default async function AccountPrivacy({ searchParams }: { searchParams: S
               <TextArea name="text" label={t("myText")} hint={t("myTextHint")} maxLength={4000} />
               <p className="text-note text-mut">{t("myErasureNote")}</p>
               <div>
-                <Button variant="primary" type="submit">{t("mySend")}</Button>
+                <Button variant="primary" type="submit" wrap>{t("mySend")}</Button>
               </div>
             </form>
           </MarginRow>
