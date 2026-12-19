@@ -45,7 +45,7 @@ test("a dismissal stores the reason, moves on to the next rule, and the lead lea
   await expect(page.getByText("Why set this aside?").locator("visible=true")).toBeVisible();
   await expectAccessible(page);
   await page.getByRole("button", { name: "Not relevant" }).click();
-  await expect(page.getByRole("status")).toContainText("The suggestion was set aside.");
+  await expect(page.getByRole("status").filter({ hasText: "The suggestion was set aside." })).toBeVisible();
 
   let state = await backendState();
   expect(state.myday.dismissals).toEqual([expect.objectContaining({ staff_id: "00000000-0000-4000-8000-0000000000a3", rule: "call_new", reason: "not_relevant", version: 0 })]);
@@ -68,7 +68,7 @@ test("snoozing a follow-up moves it a day on", async ({ page }) => {
   await page.getByRole("button", { name: /Imran Khan/ }).click();
   const before = Date.now();
   await page.getByRole("button", { name: "Snooze a day" }).click();
-  await expect(page.getByRole("status")).toContainText("Snoozed until tomorrow.");
+  await expect(page.getByRole("status").filter({ hasText: "Snoozed until tomorrow." })).toBeVisible();
   const task = (await backendState()).tasks.find((t) => String(t.lead_id).endsWith("0005"));
   expect(Date.parse(String(task?.due_at)) - before).toBeGreaterThan(23.9 * 3600_000);
   // With the follow-up a day away he is no longer due today; his enquiry is days old with no contact, so he moves to the last group.

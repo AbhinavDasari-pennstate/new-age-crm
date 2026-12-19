@@ -5,9 +5,16 @@ test.beforeEach(resetBackend);
 
 // The browser would ask a push service on the internet for a subscription. The page is given a made-up one instead (random keys made when
 // the page loads, so no key-shaped value sits in the source); what is proved is what the app does with it.
-test.beforeEach(async ({ context, page }) => {
-  await context.grantPermissions(["notifications"]);
+// The notification permission is made up too: what a browser answers depends on the browser (the headless Chromium on CI answers "denied"
+// whatever the context grants), so the test says what the browser answers. It starts at "default" and a click on Turn on grants it.
+test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
+    let permission: NotificationPermission = "default";
+    Object.defineProperty(Notification, "permission", { configurable: true, get: () => permission });
+    Notification.requestPermission = async () => {
+      if (permission === "default") permission = "granted";
+      return permission;
+    };
     const bytes = (n: number): ArrayBuffer => crypto.getRandomValues(new Uint8Array(n)).buffer as ArrayBuffer;
     const keys = { p256dh: bytes(65), auth: bytes(16) };
     const sub = {
@@ -48,4 +55,15 @@ test("a counsellor turns reminders on for this device and off again", async ({ p
   await expect(page.getByRole("button", { name: "Turn on reminders on this device" })).toBeVisible();
   state = await backendState();
   expect(state.myday.pushes).toEqual([]);
+});
+
+test("a browser that blocks notifications is told so and is offered no button", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(Notification, "permission", { configurable: true, get: () => "denied" });
+  });
+  await signInAndEnrol(page, "ravi@college.test");
+  await page.goto("/staff/my-day");
+  await expect(page.getByText("Notifications are blocked in this browser.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Turn on reminders on this device" })).toHaveCount(0);
+  expect((await backendState()).myday.pushes).toEqual([]);
 });
