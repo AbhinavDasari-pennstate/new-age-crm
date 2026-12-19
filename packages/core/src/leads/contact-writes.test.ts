@@ -17,8 +17,17 @@ const sources = (dir: string): string[] =>
 
 // The builders: leads.ts for a staff-made lead, and the adult enquiry's service.ts, which passes what protectContact returned
 // (EnvelopeContactProtector) to the database function. The two fakes are the end-to-end stand-ins for the database: they receive
-// the arguments the builders made, as the real functions do, and build none.
-const ALLOWED = new Set(["packages/core/src/leads/leads.ts", "packages/core/src/enquiry/service.ts", "apps/web/e2e/support/fake-leads.ts", "apps/web/e2e/support/fake-backend.ts"]);
+// the arguments the builders made, as the real functions do, and build none. The import's duplicate count (R1-M9) calls
+// api.existing_contacts with blind indexes only, a lookup that writes nothing and takes no mask or ciphertext; its fake is the
+// third stand-in.
+const ALLOWED = new Set([
+  "packages/core/src/leads/leads.ts",
+  "packages/core/src/enquiry/service.ts",
+  "apps/web/e2e/support/fake-leads.ts",
+  "apps/web/e2e/support/fake-backend.ts",
+  "apps/web/e2e/support/fake-myday.ts",
+  "apps/web/lib/import-flow.ts",
+]);
 
 describe("contact data is written through protectContact only", () => {
   it("finds the sources it is meant to check", () => {
