@@ -60,7 +60,7 @@ jobs:
         with:
           fetch-depth: 0
       - run: bash ci/install-gitleaks.sh
-      - run: gitleaks git --config .gitleaks.toml --redact --no-banner .
+      - run: gitleaks git --config .gitleaks.toml --redact --no-banner --verbose .
 
   audit:
     runs-on: ubuntu-latest
