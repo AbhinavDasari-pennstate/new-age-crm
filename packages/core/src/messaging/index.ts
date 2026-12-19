@@ -9,3 +9,4 @@ export * from "./send";
 export * from "./types";
 export * from "./webhook";
 export * from "./otp-fallback";
+export * from "./window";
