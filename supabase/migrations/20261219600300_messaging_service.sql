@@ -403,7 +403,7 @@ begin
       'template', case when t.id is null then null else jsonb_build_object(
         'id', t.id, 'code', t.code, 'name', t.name, 'channel', t.channel, 'language', t.language, 'category', t.category, 'subject', t.subject,
         'body', t.body, 'variable_count', t.variable_count, 'dlt_template_id', t.dlt_template_id, 'dlt_header', t.dlt_header,
-        'dlt_category', t.dlt_category, 'wa_template_name', t.wa_template_name, 'system_use', t.system_use) end
+        'dlt_category', t.dlt_category, 'wa_template_name', t.wa_template_name, 'wa_approval_status', t.wa_approval_status, 'system_use', t.system_use) end
     ));
   end loop;
   return v_out;

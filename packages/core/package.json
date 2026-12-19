@@ -14,6 +14,7 @@
     "./leads": "./src/leads/index.ts",
     "./nav": "./src/rbac/nav.generated.ts",
     "./enquiry": "./src/enquiry/index.ts",
+    "./messaging": "./src/messaging/index.ts",
     "./enquiry-client": "./src/enquiry/client.ts",
     "./enquiry-fakes": "./src/enquiry/fakes.ts",
     "./observability": "./src/observability/index.ts",

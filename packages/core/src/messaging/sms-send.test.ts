@@ -1,0 +1,182 @@
+import { describe, expect, it } from "vitest";
+import { LocalProvider } from "./local-provider";
+import { ProviderError } from "./provider";
+import { MessageSender } from "./send";
+import { claimed, StubApi, template, testCrypto, testSecret } from "./test-support";
+
+// R1-M10 acceptance: an unregistered template is refused; a promotional send without a do-not-disturb scrub is refused. The same
+// holds for each channel's own registration. A refusal sends nothing: the provider is never called.
+
+const PROMO = { channel: "sms" as const, category: "marketing" as const, body: "Open day on {#var#}.", variable_count: 1, dlt_template_id: "1107170000000000001", dlt_header: "NEWAGE", dlt_category: "promotional" as const, wa_template_name: null, wa_approval_status: null };
+const SERVICE = { ...PROMO, category: "utility" as const, body: "Dear {#var#}, your file is ready.", dlt_template_id: "1107170000000000002", dlt_category: "service_implicit" as const };
+
+async function setup() {
+  const c = await testCrypto();
+  const api = new StubApi();
+  const local = new LocalProvider({ webhookSecret: testSecret() });
+  const providers = local.providers();
+  const sender = (p = providers) => new MessageSender({ api, env: c.env, providers: p });
+  return { c, api, local, providers, sender };
+}
+
+describe("sending an SMS", () => {
+  it("refuses a template that is not registered on the DLT portal, and sends nothing", async () => {
+    const s = await setup();
+    for (const missing of [{ dlt_template_id: null }, { dlt_header: null }, { dlt_category: null }]) {
+      s.api.sends = [await claimed(s.c.env, { template: template({ ...SERVICE, ...missing }), values: ["Asha"] })];
+      await s.sender().run(10);
+    }
+    expect(s.local.sent).toEqual([]);
+    expect(s.api.markedFailed.map((f) => f.code)).toEqual(["template_unregistered", "template_unregistered", "template_unregistered"]);
+    expect(s.api.markedSent).toEqual([]);
+  });
+
+  it("refuses a promotional SMS when no do-not-disturb scrub is configured", async () => {
+    const s = await setup();
+    s.api.sends = [await claimed(s.c.env, { template: template(PROMO), values: ["Sunday"] })];
+    await s.sender({ ...s.providers, dnd: null }).run(10);
+    expect(s.local.sent).toEqual([]);
+    expect(s.api.markedFailed).toEqual([{ sendId: expect.any(String), code: "dnd_not_configured" }]);
+  });
+
+  it("refuses a promotional SMS to a number on the register", async () => {
+    const s = await setup();
+    s.local.dnd.add("+919876543210");
+    s.api.sends = [await claimed(s.c.env, { template: template(PROMO), values: ["Sunday"] })];
+    await s.sender().run(10);
+    expect(s.local.sent).toEqual([]);
+    expect(s.api.markedFailed.map((f) => f.code)).toEqual(["dnd"]);
+  });
+
+  it("sends nothing and tries again later when the register cannot be reached", async () => {
+    const s = await setup();
+    s.local.dndDown = true;
+    s.api.sends = [await claimed(s.c.env, { template: template(PROMO), values: ["Sunday"], attempts: 1 })];
+    const r = await s.sender().run(10);
+    expect(s.local.sent).toEqual([]);
+    expect(r.retried).toBe(1);
+    expect(s.api.markedFailed).toEqual([{ sendId: expect.any(String), code: "dnd_unavailable", retryAfterSeconds: 60 }]);
+  });
+
+  it("sends a scrubbed promotional SMS with the registered id, header and text", async () => {
+    const s = await setup();
+    s.api.sends = [await claimed(s.c.env, { template: template(PROMO), values: ["Sunday"], to: "+919812345678" })];
+    expect(await s.sender().run(10)).toMatchObject({ sent: 1, failed: 0 });
+    expect(s.local.sent).toEqual([expect.objectContaining({ channel: "sms", to: "+919812345678", text: "Open day on Sunday.", senderId: "NEWAGE", templateId: "1107170000000000001" })]);
+    expect(s.api.markedSent).toHaveLength(1);
+  });
+
+  it("sends a service SMS without a scrub: a service message is not promotional", async () => {
+    const s = await setup();
+    s.local.dndDown = true;
+    s.api.sends = [await claimed(s.c.env, { template: template(SERVICE), values: ["Asha"] })];
+    expect(await s.sender({ ...s.providers, dnd: null }).run(10)).toMatchObject({ sent: 1 });
+    expect(s.local.sent[0]?.text).toBe("Dear Asha, your file is ready.");
+  });
+
+  it("puts the text that went out on the timeline, encrypted for the profile", async () => {
+    const s = await setup();
+    const job = await claimed(s.c.env, { template: template(SERVICE), values: ["Asha"] });
+    s.api.sends = [job];
+    await s.sender().run(10);
+    const written = s.api.markedSent[0];
+    expect(await s.c.env.decrypt(written?.bodyEnc as Buffer, { field: "message_body", subjectId: job.subject_id })).toBe("Dear Asha, your file is ready.");
+    expect(written?.bodyEnc.toString("utf8")).not.toContain("Asha");
+  });
+
+  it("refuses values that are the wrong number, empty, over long or hold a line break", async () => {
+    const s = await setup();
+    for (const values of [[], ["a", "b"], [""], ["x".repeat(201)], ["line\nbreak"], ["bell\u0007"]]) {
+      s.api.sends = [await claimed(s.c.env, { template: template(SERVICE), values })];
+      await s.sender().run(10);
+    }
+    expect(s.local.sent).toEqual([]);
+    expect(s.api.markedFailed.map((f) => f.code)).toEqual(Array(6).fill("bad_variables"));
+  });
+
+  it("does not open a destination bound to another profile", async () => {
+    const s = await setup();
+    const job = await claimed(s.c.env, { template: template(SERVICE), values: ["Asha"] });
+    s.api.sends = [{ ...job, subject_id: "11111111-1111-4111-8111-111111111111" }];
+    await s.sender().run(10);
+    expect(s.local.sent).toEqual([]);
+    expect(s.api.markedFailed.map((f) => f.code)).toEqual(["send_error"]);
+  });
+
+  it("refuses an operator rejection for good, and does not repeat it", async () => {
+    const s = await setup();
+    s.local.failNext("sms", new ProviderError("template not registered", "dlt_rejected", false));
+    s.api.sends = [await claimed(s.c.env, { template: template(SERVICE), values: ["Asha"] })];
+    expect(await s.sender().run(10)).toMatchObject({ failed: 1, retried: 0 });
+    expect(s.api.markedFailed.map((f) => f.code)).toEqual(["dlt_rejected"]);
+  });
+});
+
+describe("the other channels", () => {
+  it("sends only a WhatsApp template its provider has approved", async () => {
+    const s = await setup();
+    for (const t of [{ wa_approval_status: "submitted" as const }, { wa_approval_status: "rejected" as const }, { wa_template_name: null }]) {
+      s.api.sends = [await claimed(s.c.env, { template: template(t), values: ["Asha"] })];
+      await s.sender().run(10);
+    }
+    expect(s.local.sent).toEqual([]);
+    expect(s.api.markedFailed.map((f) => f.code)).toEqual(["template_unregistered", "template_unregistered", "template_unregistered"]);
+    s.api.sends = [await claimed(s.c.env, { template: template({ wa_template_name: "update_wa", language: "hi" }), values: ["Asha"] })];
+    await s.sender().run(10);
+    expect(s.local.sent).toEqual([expect.objectContaining({ channel: "whatsapp", templateName: "update_wa", variables: ["Asha"] })]);
+  });
+
+  it("sends WhatsApp free text for a reply, and never as SMS", async () => {
+    const s = await setup();
+    s.api.sends = [await claimed(s.c.env, { template: null, text: "Yes, the office is open until 5." })];
+    await s.sender().run(10);
+    expect(s.local.sent).toEqual([expect.objectContaining({ channel: "whatsapp", text: "Yes, the office is open until 5." })]);
+    s.api.sends = [await claimed(s.c.env, { template: null, text: "Hello", channel: "sms" })];
+    await s.sender().run(10);
+    expect(s.local.sent).toHaveLength(1);
+    expect(s.api.markedFailed.map((f) => f.code)).toEqual(["text_not_allowed"]);
+  });
+
+  it("sends an email with its subject, to the address it was bound to", async () => {
+    const s = await setup();
+    s.api.sends = [await claimed(s.c.env, { template: template({ channel: "email", subject: "Your application", wa_template_name: null, wa_approval_status: null }), values: ["Asha"], to: "asha@example.org" })];
+    await s.sender().run(10);
+    expect(s.local.sent).toEqual([expect.objectContaining({ channel: "email", to: "asha@example.org", subject: "Your application", text: "Hi Asha" })]);
+  });
+
+  it("refuses a template whose channel is not the send's", async () => {
+    const s = await setup();
+    s.api.sends = [{ ...(await claimed(s.c.env, { template: template(), values: ["Asha"] })), channel: "email" }];
+    await s.sender().run(10);
+    expect(s.local.sent).toEqual([]);
+  });
+
+  it("sends nothing on a channel with no provider", async () => {
+    const s = await setup();
+    s.api.sends = [await claimed(s.c.env, { template: template(), values: ["Asha"] })];
+    await s.sender({ ...s.providers, whatsapp: null }).run(10);
+    expect(s.api.markedFailed.map((f) => f.code)).toEqual(["no_provider"]);
+  });
+});
+
+describe("a message goes at most once", () => {
+  it("is not sent again when it could not be recorded as sent", async () => {
+    const s = await setup();
+    s.api.markSentFails = true;
+    s.api.sends = [await claimed(s.c.env, { template: template(), values: ["Asha"] })];
+    expect(await s.sender().run(10)).toMatchObject({ sent: 0, unrecorded: 1 });
+    expect(s.local.sent).toHaveLength(1);
+    expect(s.api.markedFailed).toEqual([]);
+    await s.sender().run(10);
+    expect(s.local.sent).toHaveLength(1);
+  });
+  it("backs off longer after each attempt of a retryable failure", async () => {
+    const s = await setup();
+    for (const attempts of [1, 2, 3]) {
+      s.local.failNext("whatsapp", new ProviderError("busy", "provider_busy", true));
+      s.api.sends = [await claimed(s.c.env, { template: template(), values: ["Asha"], attempts })];
+      await s.sender().run(10);
+    }
+    expect(s.api.markedFailed.map((f) => f.retryAfterSeconds)).toEqual([60, 120, 240]);
+  });
+});
