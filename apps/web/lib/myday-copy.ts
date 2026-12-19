@@ -27,7 +27,7 @@ const C = {
   mdFigWaiting: ["New leads waiting", "इंतज़ार में नई लीड"],
   mdFigFirst: ["First response today", "आज का पहला जवाब"],
   mdFigFirstSub: ["median", "मध्यमान"],
-  mdFigNone: ["None yet", "अभी कोई नहीं"],
+  mdFigNone: ["None yet", "अभी नहीं"],
   mdMinutes: ["{n} min", "{n} मिनट"],
   mdNeedMfa: ["Finish the authenticator step to see your day.", "अपना दिन देखने के लिए ऑथेंटिकेटर का चरण पूरा करें।"],
   mdNoMfaLink: ["Go to the authenticator step", "ऑथेंटिकेटर के चरण पर जाएँ"],

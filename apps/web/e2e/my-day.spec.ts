@@ -132,10 +132,17 @@ test("an administrator has no My Day in the menu", async ({ page }) => {
   await expect(page.getByRole("link", { name: "My Day" })).toHaveCount(0);
 });
 
-test("a counsellor's staff home opens with My Day, and an administrator's has no such button", async ({ page }) => {
+test("a counsellor's staff home opens with My Day", async ({ page }) => {
   await signInAndEnrol(page, "ravi@college.test");
   await expect(page.getByRole("main").getByRole("link", { name: "My Day" })).toBeVisible();
   await expect(page.getByRole("main").getByRole("link").first()).toHaveText("My Day");
   await page.getByRole("main").getByRole("link", { name: "My Day" }).click();
   await expect(page).toHaveURL(/\/staff\/my-day$/);
+});
+
+test("an administrator's staff home has no My Day button, and Users and Roles leads instead", async ({ page }) => {
+  await signInAndEnrol(page, "admin@college.test");
+  await expect(page.getByRole("main").getByRole("link", { name: "Users and Roles" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "My Day" })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("link").first()).toHaveText("Users and Roles");
 });
