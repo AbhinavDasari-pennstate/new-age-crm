@@ -2,7 +2,7 @@ import { handleMessagingWebhook, LocalProvider, processInbound, whatsappMessageB
 import { fromPgBytea } from "@newage/core/crypto";
 import { randomBytes, randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { createLead, freshNumber, rpc, runKeys, serviceApi, tokens } from "./messaging-support";
+import { createLead, freshNumber, rpc, runKeys, serviceApi, settleFixture, tokens } from "./messaging-support";
 
 // R1-M10 acceptance: one WhatsApp event delivered five times creates one interaction. The handler is the real one, signing and
 // verifying as the Cloud API does (the secret is made for this run); the database is the real one behind PostgREST. The timeline is read as
@@ -15,6 +15,7 @@ describe("an inbound WhatsApp message delivered more than once", () => {
     const local = new LocalProvider({ webhookSecret: randomBytes(24).toString("hex") });
     const codec = local.providers().webhooks.whatsapp!;
     const api = serviceApi();
+    await settleFixture(api);
     const phone = freshNumber();
     const lead = await createLead(keys, phone, "int-webhook");
 

@@ -1,13 +1,15 @@
 import { LocalProvider, runMessagingCycle, whatsappMessageBody, handleMessagingWebhook } from "@newage/core/messaging";
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ensureSystemTemplate, freshNumber, runKeys, serviceApi } from "./messaging-support";
+import { ensureSystemTemplate, freshNumber, onCycleError, runKeys, serviceApi, settleFixture } from "./messaging-support";
 
 // R1-M10 acceptance (blueprint 7.22): a message from a number that has no profile gets one utility reply, however many more it sends, and
 // its text is purged after seven days. Every step runs at a time the test chooses (the fake clock: the p_now of the service functions), so
 // no real week passes. The provider is the local one; its record of what it was asked to send is what the test reads.
 const DAY = 24 * 3600_000;
-const T0 = new Date("2027-03-01T09:00:00Z");
+// A month after the real clock, so that everything the database dated with its own clock (the probe's fixture holds a conversation of its own, seven days
+// from when it was loaded) is already past its hold at the first step below. Whatever day this runs on, the purge counts are then this test's own.
+const T0 = new Date(Date.now() + 30 * DAY);
 const at = (ms: number): Date => new Date(T0.getTime() + ms);
 
 describe("a message from a number nobody knows", () => {
@@ -18,8 +20,10 @@ describe("a message from a number nobody knows", () => {
     const api = serviceApi();
     const templateId = await ensureSystemTemplate("unknown_sender_reply");
     expect(templateId).toMatch(/^[0-9a-f-]{36}$/);
+    await settleFixture(api);
+    await api.purgeUnknownSenders(T0);
     const phone = freshNumber();
-    const cycle = (now: Date) => runMessagingCycle({ api, ...keys, providers, now });
+    const cycle = (now: Date) => runMessagingCycle({ api, ...keys, providers, now, onError: onCycleError });
     const say = async (text: string, now: Date) => {
       const body = whatsappMessageBody({ from: phone, id: `wamid.int.${randomBytes(6).toString("hex")}`, text, at: Math.floor(now.getTime() / 1000) });
       const r = await handleMessagingWebhook({ channel: "whatsapp", codec: providers.webhooks.whatsapp!, rawBody: body, headers: local.signWhatsApp(body), nowSeconds: Math.floor(now.getTime() / 1000), env: keys.env, bidx: keys.bidx, api });

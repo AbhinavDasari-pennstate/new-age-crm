@@ -79,3 +79,44 @@ export async function ensureSystemTemplate(use: "unknown_sender_reply" | "otp_fa
   if (!r.json.saved || !r.json.id) throw new Error(`save_template answered ${r.status} ${JSON.stringify(r.json)}`);
   return r.json.id;
 }
+
+/**
+ * The probe's fixture has rows of its own that the messaging job would pick up: an inbound event with no readable text (EV1) and a queued send
+ * addressed to a number its profile no longer holds (MS1, cancelled as `contact_changed` by the first cancel step). They are not these tests'
+ * business, so each test puts them aside first and its counts are then its own: the event is marked processed, the send is cancelled.
+ */
+export async function settleFixture(api: MessagingApi): Promise<void> {
+  await api.finishEvent(ID.event.e1, "fixture");
+  await api.cancelBlockedSends();
+}
+
+/** What the job's steps failed with, for the CI log: the step and the error's class and code, never its message. */
+export const onCycleError = (step: string, err: unknown): void => {
+  const e = err as { name?: string; code?: string; status?: number };
+  console.error(`[cycle] step ${step} failed: ${e.name ?? "Error"} code=${e.code ?? "none"} status=${e.status ?? "none"}`);
+};
+
+/**
+ * A person who enquired the way the web does: a sign-in account on the stack's own auth, one profile holding a phone, and the consent to be contacted
+ * (api.svc_adult_enquiry, with the contact protected the way the app does). The account's token is minted as the others are, so the person can
+ * withdraw. The notice is the fixture's, which lists counselling_contact.
+ */
+export async function enquire(keys: { env: Envelope; bidx: BlindIndexer }, phone: string = freshNumber()): Promise<{ leadId: string; phone: string; token: string }> {
+  const signUp = await fetch(`${apiUrl}/auth/v1/signup`, {
+    method: "POST",
+    headers: { apikey: anonKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: `int-${randomBytes(6).toString("hex")}@example.com`, password: randomBytes(12).toString("hex") }),
+  });
+  const account = (await signUp.json()) as { user?: { id?: string }; id?: string };
+  const userId = account.user?.id ?? account.id;
+  if (!signUp.ok || !userId) throw new Error(`the stack's sign-up answered ${signUp.status}`);
+  const leadId = randomUUID();
+  const p = await protectContact(keys.env, keys.bidx, leadId, { phone });
+  const r = await rpc<{ status?: string }>(tokens.service, "svc_adult_enquiry", {
+    p_user_id: userId, p_lead_id: leadId, p_first_name: "Int", p_last_name: "Enquirer", p_state: "Kerala", p_programme_ids: [], p_dob_declared: "2000-01-01", p_source: "web_enquiry",
+    p_notice_id: ID.notice.n1, p_purposes: ["counselling_contact"], p_phone_bidx: p.leads.phone_bidx, p_phone_masked: p.leads.phone_masked, p_phone_enc: toPgBytea(p.leadContact.phone_enc),
+    p_email_bidx: null, p_email_masked: null, p_email_enc: null,
+  });
+  if (r.status !== 200 || r.json?.status !== "created") throw new Error(`svc_adult_enquiry answered ${r.status} ${JSON.stringify(r.json)}`);
+  return { leadId, phone, token: mint({ aud: "authenticated", role: "authenticated", sub: userId, aal: "aal1", iat: now, exp: now + 1700 }) };
+}
