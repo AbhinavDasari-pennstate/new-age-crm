@@ -36,7 +36,7 @@ immutable
 set search_path = ''
 as $$ select greatest(p_lead.created_at, coalesce(p_lead.last_activity_at, p_lead.created_at), p_lead.updated_at) $$;
 
-create function app.purge_run_impl(p_now timestamptz)
+create function app.purge_run_impl(p_now timestamptz, p_only uuid[])
 returns jsonb
 language plpgsql
 security definer
@@ -66,7 +66,7 @@ begin
              app.last_processing(l) as last_at
       from app.leads l
       join app.stages s on s.tenant_id = l.tenant_id and s.code = l.stage and s.kind = 'closed'
-      where l.tenant_id = v_tenant and l.erasure_state = 'none' and l.duplicate_of is null and l.deleted_at is null
+      where l.tenant_id = v_tenant and l.erasure_state = 'none' and l.duplicate_of is null and l.deleted_at is null and (p_only is null or l.id = any (p_only))
         and not exists (select 1 from app.leads f where f.id = any (app.privacy_family(l.id)) and f.legal_hold)
         and app.last_processing(l) + make_interval(days => v_period) <= p_now + interval '48 hours'
         and not exists (select 1 from app.privacy_notices n where n.lead_id = l.id and n.queued_at > app.last_processing(l))
@@ -86,7 +86,7 @@ begin
     select coalesce(array_agg(l.id), '{}') into v_roots
     from app.leads l
     join app.stages s on s.tenant_id = l.tenant_id and s.code = l.stage and s.kind = 'closed'
-    where l.tenant_id = v_tenant and l.erasure_state = 'none' and l.duplicate_of is null and l.deleted_at is null
+    where l.tenant_id = v_tenant and l.erasure_state = 'none' and l.duplicate_of is null and l.deleted_at is null and (p_only is null or l.id = any (p_only))
       and not exists (select 1 from app.leads f where f.id = any (app.privacy_family(l.id)) and f.legal_hold)
       and app.last_processing(l) + make_interval(days => v_period) <= p_now
       and exists (
@@ -97,7 +97,7 @@ begin
     select count(*)::integer into v_waiting
     from app.leads l
     join app.stages s on s.tenant_id = l.tenant_id and s.code = l.stage and s.kind = 'closed'
-    where l.tenant_id = v_tenant and l.erasure_state = 'none' and l.duplicate_of is null and l.deleted_at is null
+    where l.tenant_id = v_tenant and l.erasure_state = 'none' and l.duplicate_of is null and l.deleted_at is null and (p_only is null or l.id = any (p_only))
       and app.last_processing(l) + make_interval(days => v_period) <= p_now and not (l.id = any (v_roots))
       and not exists (select 1 from app.leads f where f.id = any (app.privacy_family(l.id)) and f.legal_hold);
   else
@@ -109,11 +109,11 @@ begin
   -- 2. Erasure-driven deletions: restricted, the floor has passed, no hold anywhere in the family.
   select coalesce(array_agg(l.id), '{}') into v_roots
   from app.leads l
-  where l.tenant_id = v_tenant and l.erasure_state = 'restricted' and l.duplicate_of is null and l.erase_after <= p_now::date
+  where l.tenant_id = v_tenant and l.erasure_state = 'restricted' and l.duplicate_of is null and l.erase_after <= p_now::date and (p_only is null or l.id = any (p_only))
     and not exists (select 1 from app.leads f where f.id = any (app.privacy_family(l.id)) and f.legal_hold);
   select count(*)::integer into v_skipped_hold
   from app.leads l
-  where l.tenant_id = v_tenant and l.erasure_state = 'restricted' and l.duplicate_of is null and l.erase_after <= p_now::date
+  where l.tenant_id = v_tenant and l.erasure_state = 'restricted' and l.duplicate_of is null and l.erase_after <= p_now::date and (p_only is null or l.id = any (p_only))
     and exists (select 1 from app.leads f where f.id = any (app.privacy_family(l.id)) and f.legal_hold);
   select coalesce(array_agg(distinct x), '{}') into v_ids from (select unnest(app.privacy_family(r)) as x from unnest(v_roots) r) q;
   v_deleted_erasure := app.purge_delete(v_ids, p_now);
@@ -158,12 +158,14 @@ begin
 end
 $$;
 
-create function api.svc_purge_run(p_now timestamptz default now())
+-- p_only limits a run to the named profiles (and the duplicates merged into them): the DPO's re-run of one profile, and the way a test
+-- on a shared database runs the purge on its own profiles and nobody else's.
+create function api.svc_purge_run(p_now timestamptz default now(), p_only uuid[] default null)
 returns jsonb
 language sql
 security definer
 set search_path = ''
-as $$ select app.purge_run_impl(coalesce(p_now, now())) $$;
+as $$ select app.purge_run_impl(coalesce(p_now, now()), p_only) $$;
 
 -- ---- the notice queue, for the sender -----------------------------------------------------------------------------------------
 
@@ -272,16 +274,16 @@ $$;
 
 -- ---- ownership and grants --------------------------------------------------------------------------------------------------------
 
-alter function api.svc_purge_run(timestamptz) owner to app_owner;
+alter function api.svc_purge_run(timestamptz, uuid[]) owner to app_owner;
 alter function api.svc_pending_privacy_notices(integer) owner to app_owner;
 alter function api.svc_privacy_notice_done(uuid, boolean, timestamptz) owner to app_owner;
 alter function api.privacy_kpis(timestamptz, timestamptz) owner to app_owner;
-revoke all on function api.svc_purge_run(timestamptz), api.svc_pending_privacy_notices(integer), api.svc_privacy_notice_done(uuid, boolean, timestamptz),
+revoke all on function api.svc_purge_run(timestamptz, uuid[]), api.svc_pending_privacy_notices(integer), api.svc_privacy_notice_done(uuid, boolean, timestamptz),
   api.privacy_kpis(timestamptz, timestamptz) from public, anon, authenticated;
-grant execute on function api.svc_purge_run(timestamptz), api.svc_pending_privacy_notices(integer), api.svc_privacy_notice_done(uuid, boolean, timestamptz) to service_role;
+grant execute on function api.svc_purge_run(timestamptz, uuid[]), api.svc_pending_privacy_notices(integer), api.svc_privacy_notice_done(uuid, boolean, timestamptz) to service_role;
 grant execute on function api.privacy_kpis(timestamptz, timestamptz) to authenticated;
 
-revoke all on function app.pending_notices_impl(integer), app.job_cycle(), app.pending_marketing_sends(), app.last_processing(app.leads), app.purge_run_impl(timestamptz), app.purge_delete(uuid[], timestamptz),
+revoke all on function app.pending_notices_impl(integer), app.job_cycle(), app.pending_marketing_sends(), app.last_processing(app.leads), app.purge_run_impl(timestamptz, uuid[]), app.purge_delete(uuid[], timestamptz),
   app.privacy_notice_mark_impl(uuid, timestamptz, boolean), app.privacy_kpis_impl(timestamptz, timestamptz) from public;
-grant execute on function app.pending_notices_impl(integer), app.job_cycle(), app.pending_marketing_sends(), app.last_processing(app.leads), app.purge_run_impl(timestamptz), app.purge_delete(uuid[], timestamptz),
+grant execute on function app.pending_notices_impl(integer), app.job_cycle(), app.pending_marketing_sends(), app.last_processing(app.leads), app.purge_run_impl(timestamptz, uuid[]), app.purge_delete(uuid[], timestamptz),
   app.privacy_notice_mark_impl(uuid, timestamptz, boolean), app.privacy_kpis_impl(timestamptz, timestamptz) to app_owner;

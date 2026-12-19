@@ -276,13 +276,13 @@ as $$
     ), '[]'::jsonb),
     'timeline', coalesce((
       select jsonb_agg(jsonb_build_object(
-        'kind', i.kind, 'direction', i.direction, 'outcome', i.outcome, 'duration_seconds', i.duration_seconds,
+        'subject_id', i.lead_id, 'kind', i.kind, 'direction', i.direction, 'outcome', i.outcome, 'duration_seconds', i.duration_seconds,
         'occurred_at', i.occurred_at, 'body_enc', encode(i.body_enc, 'base64')
       ) order by i.occurred_at, i.id)
       from app.interactions i where i.lead_id in (select id from fam) and i.tenant_id = app.tenant_id()
     ), '[]'::jsonb),
     'follow_ups', coalesce((
-      select jsonb_agg(jsonb_build_object('due_at', t.due_at, 'status', t.status, 'completed_at', t.completed_at, 'note_enc', encode(t.note_enc, 'base64')) order by t.due_at, t.id)
+      select jsonb_agg(jsonb_build_object('subject_id', t.lead_id, 'due_at', t.due_at, 'status', t.status, 'completed_at', t.completed_at, 'note_enc', encode(t.note_enc, 'base64')) order by t.due_at, t.id)
       from app.tasks t where t.lead_id in (select id from fam) and t.tenant_id = app.tenant_id()
     ), '[]'::jsonb),
     'requests', coalesce((

@@ -5,7 +5,7 @@
 --   D. the floor: a lead is not touched before its last processing plus the period, and the period is never under a year.
 --   E. what a deletion removes and what it keeps; every deletion is in the audit log, which still verifies.
 begin;
-select plan(53);
+select plan(55);
 
 create function pg_temp.svc(p_stmt text) returns text
 language plpgsql as $fn$
@@ -100,6 +100,8 @@ create temp table marks as select (select count(*) from app.consents) as ledger,
 
 -- ---- A. a blank period, an erasure at its floor, a hold -----------------------------------------------------------------------------
 select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.svc_purge_run(now()))::text$$), 'error:42501', 'a token cannot run the purge, not even the DPO''s');
+select is(pg_temp.svc($$select (api.svc_purge_run(now(), array['77777777-7777-4777-8777-00000000000e']::uuid[]))->>'deleted_by_erasure'$$), '0', 'a run limited to one profile that is not yet due deletes nothing');
+select is(pg_temp.has('77777777-7777-4777-8777-00000000000f'), true, 'and leaves a due profile outside its list alone');
 select is(pg_temp.svc($$select (api.svc_purge_run(now()))->>'queued_notices'$$), '0', 'night 1, blank periods: no notice is queued');
 select is(pg_temp.has('77777777-7777-4777-8777-00000000000a'), true, 'a lead a thousand days old is kept while the period is blank');
 select is(pg_temp.has('77777777-7777-4777-8777-00000000000f'), false, 'an erased profile that reached its floor was deleted');
@@ -119,7 +121,7 @@ select is((select actions_taken::text from app.privacy_requests where id = '8888
 select is((select count(*) from app.consents where lead_id = '77777777-7777-4777-8777-00000000000f'), 1::bigint, 'the consent ledger keeps its proof that consent was given');
 select is((select count(*) from app.audit_log where action = 'delete' and table_name = 'leads' and row_id = '77777777-7777-4777-8777-00000000000f'), 1::bigint, 'the deletion of the profile is an audit row');
 select is((select count(*) from app.audit_log where action = 'delete' and table_name = 'lead_contact' and row_id = '77777777-7777-4777-8777-00000000000f'), 1::bigint, 'and so is that of its contact');
-select is((select count(*) from app.audit_log where action = 'delete' and detail ->> 'kind' = 'purge'), 2::bigint, 'each night''s run is one summary row');
+select is((select count(*) from app.audit_log where action = 'delete' and detail ->> 'kind' = 'purge'), 3::bigint, 'each run is one summary row');
 select is((select count(*) from app.audit_log a where a::text ~* '(Farah|Indu|Anil|Gita|Esha)'), 0::bigint, 'no audit row carries a name or a value');
 select is((select actor_label from app.audit_log where action = 'delete' and table_name = 'leads' and row_id = '77777777-7777-4777-8777-00000000000f'), 'system:privacy_purge', 'and says the purge did it');
 
