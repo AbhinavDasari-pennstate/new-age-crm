@@ -469,6 +469,14 @@ tables:
     insert: perm:lead.edit + mfa
     update: perm:lead.edit + mfa
     delete: none
+  # The sub-processor register (R1-M2, blueprint 1.4). Every caller of the college may read it (the privacy notice lists it);
+  # setup.manage changes it. The seeded rows arrive through the service role (api.svc_seed_sub_processors).
+  sub_processors:
+    class: P0
+    select: any
+    insert: perm_wide:setup.manage + mfa
+    update: perm_wide:setup.manage + mfa
+    delete: perm_wide:setup.manage + mfa
   # The consent ledger (R1-M6). Append-only: rows arrive only through the definer functions of the enquiry and the
   # withdrawal, never through a policy, so insert, update and delete are none for every role. Whoever may read the
   # profile may read what was consented to on it.
