@@ -11,7 +11,7 @@ import { defaultNotices, isAdultOn, isoToday, type NoticeBody } from "@newage/co
 import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTILE_OK, appEnv } from "./env";
 import { accountParentRpc, handedOverEnquiry, parentState, publicParentRpc, resetParent, serviceParentRpc, setPath, staffParentRpc, turnEighteen } from "./fake-parent";
 import { arrive, deliverPending, inboxRpc, type FakeConversation } from "./fake-inbox";
-import { freshLeads, leadRpc, type Lead, type LeadsState, type Tpl } from "./fake-leads";
+import { freshLeads, leadRpc, withdrawnAtOf, type Lead, type LeadsState, type Tpl } from "./fake-leads";
 import { freshPrivacy, privacyRpc, privacyService, type PrivacyState } from "./fake-privacy";
 import { mydayRpc, seedMyDay } from "./fake-myday";
 
@@ -115,7 +115,7 @@ type Factor = { id: string; userId: string; status: "unverified" | "verified" };
 type Programme = { id: string; slug: string | null; name: string; name_hi: string | null; level: string; duration_months: number | null; summary: Record<string, string>; fees: unknown[]; scholarships: unknown[]; requirements: unknown[]; eligibility_rule: Record<string, unknown>; entrance_basis: string | null; entrance_basis_hi: string | null; prospectus_file: string | null; listed: boolean };
 type Intake = { id: string; academic_year: string; opens_on: string | null; closes_on: string | null };
 export type Enquiry = { userId: string; leadId: string; ref: string; firstName: string; lastName: string | null; state: string; programmeIds: string[]; dob: string; source: string; noticeId: string; bidx: string; frozenOn?: string };
-export type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string; retiredAt?: string };
+export type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string; retiredAt?: string; at?: string };
 export type State = {
   programmes: Programme[];
   intakes: Intake[];
@@ -239,7 +239,7 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
     const last = [...st.consents].reverse().find((x) => x.leadId === e.leadId && x.purpose === args.p_purpose);
     // Only a consent in force can be withdrawn: one the handover at 18 retired was the parent's, and the adult has nothing to withdraw.
     if (!last || last.kind === "withdrawn" || last.retiredAt) return json(res, 200, { status: "not_given" });
-    st.consents.push({ leadId: e.leadId, purpose: last.purpose, kind: "withdrawn", noticeId: last.noticeId, channel: "portal" });
+    st.consents.push({ leadId: e.leadId, purpose: last.purpose, kind: "withdrawn", noticeId: last.noticeId, channel: "portal", at: new Date().toISOString() });
     return json(res, 200, { status: "withdrawn", purpose: last.purpose });
   }
   const account = Object.values(ACCOUNTS).find((a) => a.id === c.sub);
@@ -261,7 +261,9 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   if (name === "list_programmes") return json(res, 200, st.programmes);
   if (name === "list_intakes") return json(res, 200, st.intakes);
   const who = { id: c.sub ?? "", name: account?.email ?? "", roles: account?.roles ?? [], aal: c.aal ?? "aal1" };
-  const led = leadRpc(st.leads, name, args, who) ?? mydayRpc(st.leads, name, args, who) ?? inboxRpc(st.leads, name, args, who, Date.now() + skewMs);
+  // What the staff screens ask the consent ledger (the person's page and a test both write to it).
+  const withdrawnAt = (leadId: string): string | null => withdrawnAtOf(st.consents, leadId);
+  const led = leadRpc(st.leads, name, args, who, withdrawnAt) ?? mydayRpc(st.leads, name, args, who, withdrawnAt) ?? inboxRpc(st.leads, name, args, who, Date.now() + skewMs);
   if (led) return json(res, led.status, led.data);
   if (!aal2) return fail(res, 403, "42501", "second factor required");
   const theirs = staffParentRpc(st, name, args, holder);
@@ -345,6 +347,12 @@ const server = createServer(async (req, res) => {
     }
     if (path === "/__test/inbox-arrive") return json(res, 200, { ok: arrive(st.leads, url.searchParams.get("conversation") ?? "", url.searchParams.get("body_enc") ?? "", Date.now() + skewMs) });
     if (path === "/__test/inbox-deliver") return json(res, 200, { delivered: deliverPending(st.leads, () => url.searchParams.get("body_enc"), Date.now() + skewMs) });
+    // A row on the consent ledger of a staff-side profile, as the person's page or a front desk would write it: ?lead=<id>&kind=withdrawn|given[&at=<iso>][&purpose=...].
+    if (path === "/__test/consent") {
+      const kind = url.searchParams.get("kind") === "given" ? "given" : "withdrawn";
+      st.consents.push({ leadId: url.searchParams.get("lead") ?? "", purpose: url.searchParams.get("purpose") ?? "counselling_contact", kind, noticeId: st.notices[0]?.id ?? "", channel: "portal", at: url.searchParams.get("at") ?? new Date().toISOString() });
+      return json(res, 200, { ok: true });
+    }
     if (path === "/__test/myday-seed") { seedMyDay(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/message-line") {
       // What the worker would have written after a send or a reply: one message line on a lead's timeline, its text already encrypted by the spec.

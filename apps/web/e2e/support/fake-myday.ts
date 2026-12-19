@@ -1,7 +1,7 @@
 // My Day, the Next best action rules, staff push and imports (api.my_day ... api.import_*) for the end-to-end run, in memory. Like
 // fake-leads.ts it mirrors the contracts that supabase/tests/database/my_day.test.sql and imports_push.test.sql prove against the real
 // tables (who sees what, the second factor, the order of the queue, the state machine of an import); it proves nothing about the database.
-import { aal2, audit, canSee, dayStart, has, nameOf, ok, survivor, TEAM, type LeadsState, type Task, type Who } from "./fake-leads";
+import { aal2, audit, canSee, dayStart, has, nameOf, ok, survivor, TEAM, type LeadsState, type Task, type WithdrawnAt, type Who } from "./fake-leads";
 
 const D = 86_400_000;
 const CONTACT = new Set(["call", "whatsapp", "sms", "email", "visit"]);
@@ -31,7 +31,7 @@ function firstOutbound(st: LeadsState, leadId: string): string | null {
   return st.lines.filter((x) => x.lead_id === leadId && x.direction === "outbound" && OUTBOUND.has(x.kind)).map((x) => x.occurred_at).sort()[0] ?? null;
 }
 
-function queue(st: LeadsState, who: Who) {
+function queue(st: LeadsState, who: Who, withdrawnAt: WithdrawnAt) {
   const closed = new Set(st.stages.filter((s) => s.kind === "closed").map((s) => s.code));
   const open = st.tasks.filter((t) => t.status === "open" && t.assignee_id === who.id);
   const rules = active(st);
@@ -49,7 +49,7 @@ function queue(st: LeadsState, who: Who) {
       return [{
         lead_id: l.id, enquiry_ref: l.enquiry_ref, first_name: l.first_name, last_name: l.last_name, phone_masked: l.phone_masked, stage: l.stage,
         programmes: l.programme_ids.map((id) => (id.endsWith("1") ? "BSc Physics" : "MA English")).join(", ") || null, g, next_due_at: next, task_id: mineTasks[0]?.id ?? null,
-        last_contact_at: last, verified_at: l.verified ? l.created_at : null, created_at: l.created_at,
+        last_contact_at: last, verified_at: l.verified ? l.created_at : null, created_at: l.created_at, contact_withdrawn_at: withdrawnAt(l.id),
         dismissed: st.myday.dismissals.filter((d) => d.lead_id === l.id && d.staff_id === who.id && now - Date.parse(d.at) < 31 * D).map((d) => ({ rule: d.rule, at: d.at })),
       }];
     })
@@ -59,12 +59,12 @@ function queue(st: LeadsState, who: Who) {
 
 const importGate = (who: Who): string | null => (!has(who, "DIR", "ADM") ? "not_permitted" : !aal2(who) ? "mfa_required" : null);
 
-export function mydayRpc(st: LeadsState, name: string, a: Record<string, unknown>, who: Who): { status: number; data: unknown } | undefined {
+export function mydayRpc(st: LeadsState, name: string, a: Record<string, unknown>, who: Who, withdrawnAt: WithdrawnAt = () => null): { status: number; data: unknown } | undefined {
   const my = st.myday;
   switch (name) {
     case "my_day": {
       if (!staff(who) || !aal2(who)) return ok(null);
-      const q = queue(st, who);
+      const q = queue(st, who, withdrawnAt);
       const count = (g: number) => q.rows.filter((r) => r.g === g).length;
       return ok({ rules: q.rules, counts: { overdue: count(1), today: count(2), quiet: count(3) }, rows: q.rows.slice(0, Number(a.p_limit ?? 60)) });
     }

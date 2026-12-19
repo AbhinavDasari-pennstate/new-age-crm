@@ -82,6 +82,15 @@ export function freshLeads(): LeadsState {
   return { leads, lines: [], tasks: [], stages: DEFAULT_STAGES.map((s) => ({ ...s, id: randomUUID() })), rules: [], views: [], audit: [], ref: 100, templates, sends: [], inbound: [], myday: { nba: [], dismissals: [], pushes: [], imports: [] }, inbox: { conversations: [] } };
 }
 
+// The consent ledger's rule as app.consent_withdrawn_at reads it (supabase/tests/database/counselling_withdrawal.test.sql proves the real one): when the
+// LATEST row of the purpose on the profile is a withdrawal, the time of it; a later given row, another purpose and no row at all are not one.
+export type LedgerRow = { leadId: string; purpose: string; kind: "given" | "withdrawn"; at?: string };
+export const withdrawnAtOf = (ledger: readonly LedgerRow[], leadId: string, purpose = "counselling_contact"): string | null => {
+  const last = [...ledger].reverse().find((c) => c.leadId === leadId && c.purpose === purpose);
+  return last?.kind === "withdrawn" ? (last.at ?? new Date(0).toISOString()) : null;
+};
+export type WithdrawnAt = (leadId: string) => string | null;
+
 export const ok = (data: unknown) => ({ status: 200, data });
 const refuse = (message: string) => ({ status: 403, data: { code: "42501", message } });
 export const has = (who: Who, ...r: string[]): boolean => who.roles.some((x) => r.includes(x));
@@ -134,7 +143,7 @@ function followRow(st: LeadsState, t: Task) {
 }
 
 // Returns undefined for a name this module does not know, so the caller can answer "no such function".
-export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>, who: Who): { status: number; data: unknown } | undefined {
+export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>, who: Who, withdrawnAt: WithdrawnAt = () => null): { status: number; data: unknown } | undefined {
   const staffOnly = has(who, "DIR", "ADM", "TL", "CNS", "TC", "DPO", "LDR");
   const writes = new Set(["create_lead", "update_lead", "update_lead_contact", "log_interaction", "schedule_follow_up", "update_follow_up", "change_stage", "assign_leads", "merge_leads", "dismiss_duplicate", "save_view", "delete_saved_view", "seed_default_stages", "save_stage", "save_assignment_rule", "delete_assignment_rule", "export_leads_masked", "read_contact", "reveal", "queue_message", "save_template"]);
   if (!staffOnly) return writes.has(name) ? refuse("permission denied") : undefined;
@@ -161,7 +170,7 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       if (!l) return ok(null);
       const wide = has(who, "DIR", "ADM", "TL");
       return ok({ ...row(st, l), team_name: l.team_id ? "Counselling A" : null, programmes: l.programme_ids.map((id) => ({ id, name: id === PROG_PHYSICS ? "BSc Physics" : "MA English" })), adult: true, duplicate_of: l.duplicate_of, merged_at: l.merged_at,
-        can_edit: aal2(who), can_assign: aal2(who) && wide, can_merge: aal2(who) && wide, can_see_contact: aal2(who) && has(who, "CNS", "TL", "DIR"), can_reveal: aal2(who) && has(who, "ADM", "DIR", "DPO", "TL") });
+        can_edit: aal2(who), can_assign: aal2(who) && wide, can_merge: aal2(who) && wide, can_see_contact: aal2(who) && has(who, "CNS", "TL", "DIR"), can_reveal: aal2(who) && has(who, "ADM", "DIR", "DPO", "TL"), contact_withdrawn_at: withdrawnAt(l.id) });
     }
     case "lead_timeline": {
       const id = String(a.p_lead_id);
@@ -464,7 +473,10 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
     case "read_contact": {
       // The everyday read: the holder of the right, on a lead in their scope, with a second factor. One audit row each time.
       const l = canSee(st, who, String(a.p_lead_id));
-      if (!l || !aal2(who) || !has(who, "CNS", "TL", "DIR") || a.p_field !== "phone" || !l.phone_enc) return ok([{ granted: false, code: l ? "no_value" : "no_access", ciphertext: null }]);
+      if (!l || !aal2(who) || !has(who, "CNS", "TL", "DIR") || a.p_field !== "phone") return ok([{ granted: false, code: l ? "no_value" : "no_access", ciphertext: null }]);
+      // The person took back "Contact me about my enquiry": refused after the scope, as the database does, and no read is recorded.
+      if (withdrawnAt(l.id)) { audit(st, "access_denied", "lead_contact", l.id, { kind: "contact_read", code: "contact_withdrawn" }); return ok([{ granted: false, code: "contact_withdrawn", ciphertext: null }]); }
+      if (!l.phone_enc) return ok([{ granted: false, code: "no_value", ciphertext: null }]);
       audit(st, "privileged_read", "lead_contact", l.id, { kind: "contact_read", field: "phone" });
       return ok([{ granted: true, code: "ok", ciphertext: l.phone_enc }]);
     }
