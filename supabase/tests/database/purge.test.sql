@@ -5,7 +5,7 @@
 --   D. the floor: a lead is not touched before its last processing plus the period, and the period is never under a year.
 --   E. what a deletion removes and what it keeps; every deletion is in the audit log, which still verifies.
 begin;
-select plan(56);
+select plan(65);
 
 create function pg_temp.svc(p_stmt text) returns text
 language plpgsql as $fn$
@@ -158,6 +158,26 @@ select is(pg_temp.svc($$select (api.svc_purge_run(now() + interval '68 days 1 mi
 select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.set_retention_period('non_converted_lead', null) ->> 'saved')$$), 'true', 'the DPO blanks the period');
 select is(pg_temp.svc($$select (api.svc_purge_run(now() + interval '4000 days'))->>'deleted_by_retention'$$), '0', 'and a blank period deletes nothing, however old a lead is');
 select is(pg_temp.has('77777777-7777-4777-8777-00000000000b'), true, 'the lead under a hold is there after all of it');
+
+-- ---- F. one person, one floor: a merged profile is not deleted before its own year is up -------------------------------------------------
+-- R1 was last touched 700 days ago, the profile merged into it (D1) 100 days ago, when the person enquired again.
+insert into app.leads (id, tenant_id, enquiry_ref, first_name, stage, created_at, updated_at, last_activity_at, duplicate_of) values
+  ('77777777-7777-4777-8777-000000000020', '11111111-1111-4111-8111-000000000001', 'NA-27-PG0020', 'Ravi', 'new', now() - interval '800 days', now() - interval '700 days', now() - interval '700 days', null),
+  ('77777777-7777-4777-8777-000000000021', '11111111-1111-4111-8111-000000000001', 'NA-27-PG0021', 'Ravi', 'new', now() - interval '120 days', now() - interval '100 days', now() - interval '100 days', '77777777-7777-4777-8777-000000000020');
+do $$ begin perform app.restrict_family('77777777-7777-4777-8777-000000000020', gen_random_uuid(), null); end $$;
+select is((select count(distinct erase_after) from app.leads where id in ('77777777-7777-4777-8777-000000000020', '77777777-7777-4777-8777-000000000021')), 1::bigint, 'approval gives the whole person one floor date');
+select is((select erase_after from app.leads where id = '77777777-7777-4777-8777-000000000020'), (now() - interval '100 days' + make_interval(days => app.erasure_floor_days()))::date, 'a year after the latest thing done on any of their profiles');
+select is(pg_temp.svc($$select (api.svc_purge_run(now(), array['77777777-7777-4777-8777-000000000020']::uuid[]))->>'deleted_by_erasure'$$), '0', 'the night after approval nothing is deleted: the merged profile has 265 days left');
+select is(pg_temp.has('77777777-7777-4777-8777-000000000020') and pg_temp.has('77777777-7777-4777-8777-000000000021'), true, 'neither profile is gone');
+select is(pg_temp.svc($$select (api.svc_purge_run(now() + interval '266 days', array['77777777-7777-4777-8777-000000000020']::uuid[]))->>'deleted_by_erasure'$$), '2', 'once the year is up both are deleted together');
+-- The same for a retention period: a survivor untouched for 800 days with a merged profile touched 100 days ago is not due.
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.set_retention_period('non_converted_lead', 730) ->> 'saved')$$), 'true', 'the DPO sets two years again');
+insert into app.leads (id, tenant_id, enquiry_ref, first_name, phone_bidx, phone_masked, stage, created_at, updated_at, last_activity_at, duplicate_of) values
+  ('77777777-7777-4777-8777-000000000022', '11111111-1111-4111-8111-000000000001', 'NA-27-PG0022', 'Sunil', 'bs', '98xxxxxx02', 'lost', now() - interval '900 days', now() - interval '800 days', now() - interval '800 days', null),
+  ('77777777-7777-4777-8777-000000000023', '11111111-1111-4111-8111-000000000001', 'NA-27-PG0023', 'Sunil', 'bt', '98xxxxxx02', 'lost', now() - interval '120 days', now() - interval '100 days', now() - interval '100 days', '77777777-7777-4777-8777-000000000022');
+select is(pg_temp.svc($$select (api.svc_purge_run(now(), array['77777777-7777-4777-8777-000000000022']::uuid[]))->>'queued_notices'$$), '0', 'no notice is queued for a person whose merged profile was touched 100 days ago');
+select is(pg_temp.svc($$select (api.svc_purge_run(now() + interval '629 days', array['77777777-7777-4777-8777-000000000022']::uuid[]))->>'queued_notices'$$), '1', 'it is queued when two years have passed since that, not since the first profile');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.set_retention_period('non_converted_lead', null) ->> 'saved')$$), 'true', 'the DPO blanks the period again');
 
 -- ---- E. the ledger and the log ------------------------------------------------------------------------------------------------------------
 select is((select count(*) from app.consents) - (select ledger from marks), 0::bigint, 'the consent ledger lost nothing and gained nothing');

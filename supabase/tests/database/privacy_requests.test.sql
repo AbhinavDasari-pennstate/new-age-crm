@@ -5,7 +5,7 @@
 --   D. identification: a right enquiry reference and code is accepted, a wrong pair is refused and recorded as access_denied without
 --      the reference; only the service role can ask, and only for a DPO.
 begin;
-select plan(77);
+select plan(91);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -127,6 +127,7 @@ select is((select status || '|' || outcome from app.privacy_requests where kind 
 select is((select actions_taken::text from app.privacy_requests where kind = 'correction'), '["city", "last_name", "corrected"]', 'listing the fields by name only');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', format($$select (api.respond_privacy_request(%L, 'fulfilled', null))->>'code'$$, (select id from app.privacy_requests where kind = 'erasure'))), 'erasure_needs_two', 'an erasure cannot be closed as fulfilled by one person');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', format($$select (api.respond_privacy_request(%L, 'nonsense', null))->>'code'$$, (select id from app.privacy_requests where kind = 'erasure'))), 'bad_outcome', 'an unknown outcome is refused');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', format($$select (api.respond_privacy_request(%L, 'corrected', null))->>'code'$$, (select id from app.privacy_requests where kind = 'erasure'))), 'bad_outcome', 'corrected is not a reply: only the correction itself writes it');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', format($$select (api.respond_privacy_request(%L, 'refused', null))->>'code'$$, (select id from app.privacy_requests where kind = 'erasure'))), 'not_permitted', 'the administrator cannot answer');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', format($$select (api.respond_privacy_request(%L, 'refused', decode('77', 'hex')))->>'responded'$$, (select id from app.privacy_requests where kind = 'erasure'))), 'true', 'the DPO can refuse an erasure before it goes forward');
 select is((select status || '|' || outcome from app.privacy_requests where kind = 'erasure'), 'rejected|refused', 'which closes it');
@@ -161,10 +162,17 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', format($$s
 
 -- ---- D. identification ----------------------------------------------------------------------------------------------------------
 select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.svc_privacy_identify('44444444-4444-4444-8444-000000000003', 'NA-27-PR0001', true))->>'identified'$$), 'error:42501', 'a token, even the DPO''s, cannot call the identification functions');
-select is(pg_temp.svc($$select (select profile_found::text || ':' || (phone_enc is not null)::text || ':' || (email_enc is not null)::text from api.svc_privacy_contact('NA-27-PR0001'))$$), 'true:true:true', 'the service reads the contacts of a profile by its reference');
-select is(pg_temp.svc($$select (select profile_found::text from api.svc_privacy_contact('NA-27-NOPE'))$$), 'false', 'an unknown reference answers as nothing');
-select is(pg_temp.svc($$select (select profile_found::text from api.svc_privacy_contact('NA-27-PR0004'))$$), 'false', 'and a merged duplicate answers as nothing: the person has one profile');
+select is(pg_temp.svc($$select (select profile_found::text || ':' || (phone_enc is not null)::text || ':' || (email_enc is not null)::text from api.svc_privacy_contact('44444444-4444-4444-8444-000000000003', 'NA-27-PR0001'))$$), 'true:true:true', 'the service reads the contacts of a profile by its reference');
+select is(pg_temp.svc($$select (select profile_found::text from api.svc_privacy_contact('44444444-4444-4444-8444-000000000003', 'NA-27-NOPE'))$$), 'false', 'an unknown reference answers as nothing');
+select is(pg_temp.svc($$select (select profile_found::text from api.svc_privacy_contact('44444444-4444-4444-8444-000000000003', 'NA-27-PR0004'))$$), 'false', 'and a merged duplicate answers as nothing: the person has one profile');
 select is((select count(*) from app.audit_log where action = 'privileged_read' and detail ->> 'kind' = 'privacy_identify'), 1::bigint, 'the one read of contacts is a privileged_read row');
+select is((select detail ->> 'by' from app.audit_log where action = 'privileged_read' and detail ->> 'kind' = 'privacy_identify'), '44444444-4444-4444-8444-000000000003', 'which says which staff member asked');
+create temp table contact_mark as select (select count(*) from app.audit_log where action = 'privileged_read') as reads, (select count(*) from app.audit_log where action = 'access_denied' and detail ->> 'kind' = 'privacy_identify') as denied;
+select is(pg_temp.svc($$select (select profile_found::text || ':' || code || ':' || (phone_enc is not null)::text || ':' || (email_enc is not null)::text from api.svc_privacy_contact('44444444-4444-4444-8444-000000000005', 'NA-27-PR0001'))$$), 'false:not_permitted:false:false', 'a counsellor cannot have the contacts of a profile sent for a code: refused, no ciphertext');
+select is(pg_temp.svc($$select (select code from api.svc_privacy_contact('44444444-4444-4444-8444-000000000001', 'NA-27-PR0001'))$$), 'not_permitted', 'nor can the director');
+select is(pg_temp.svc($$select (select code from api.svc_privacy_contact(null, 'NA-27-PR0001'))$$), 'not_permitted', 'nor a call that names nobody');
+select is((select count(*) from app.audit_log where action = 'privileged_read') - (select reads from contact_mark), 0::bigint, 'none of the three read a contact');
+select is((select count(*) from app.audit_log where action = 'access_denied' and detail ->> 'kind' = 'privacy_identify' and detail ->> 'code' = 'not_permitted') - (select denied from contact_mark), 3::bigint, 'and each is an access_denied row');
 select is(pg_temp.svc($$select (api.svc_privacy_identify('44444444-4444-4444-8444-000000000003', 'NA-27-PR0001', true))->>'identified'$$), 'true', 'a right pair is accepted');
 select is(pg_temp.svc($$select (api.svc_privacy_identify('44444444-4444-4444-8444-000000000003', 'NA-27-PR0001', true))->>'lead_id'$$), '77777777-7777-4777-8777-000000000001', 'and names the profile');
 create temp table denied_mark as select count(*) as n from app.audit_log where action = 'access_denied' and detail ->> 'kind' = 'privacy_identify';
@@ -185,7 +193,22 @@ select is(pg_temp.svc($$select (api.svc_create_privacy_request('44444444-4444-44
 select is(pg_temp.svc($$select (api.svc_create_privacy_request('44444444-4444-4444-8444-000000000003', '77777777-7777-4777-8777-000000000001', 'erasure', decode('55', 'hex')))->>'created'$$), 'true', 'the DPO raises an erasure for the identified person');
 select is((select raised_by || '|' || verification_method || '|' || created_by::text from app.privacy_requests where kind = 'erasure' and raised_by = 'dpo'), 'dpo|enquiry_ref_otp|44444444-4444-4444-8444-000000000003', 'recorded as raised by the DPO, identified by reference and code');
 select is(pg_temp.svc($$select (api.svc_create_privacy_request('44444444-4444-4444-8444-000000000003', '77777777-7777-4777-8777-000000000001', 'bogus', null))->>'code'$$), 'bad_kind', 'an unknown kind is refused');
-select is(pg_temp.val(null, null, $$select (api.svc_privacy_contact('NA-27-PR0001'))::text$$), 'error:42501', 'a request with no sign-in cannot ask for contacts');
+select is(pg_temp.val(null, null, $$select (api.svc_privacy_contact('44444444-4444-4444-8444-000000000003', 'NA-27-PR0001'))::text$$), 'error:42501', 'a request with no sign-in cannot ask for contacts');
+
+
+-- ---- E. the DPO's list: open first, one by its id ---------------------------------------------------------------------------------------
+-- An open grievance from 300 days ago, behind a pile of newer closed requests. The list holds the newest first, so a short list used to lose it.
+insert into app.privacy_requests (id, tenant_id, kind, lead_id, enquiry_ref, raised_by, verification_method, received_at, due_at, status, created_by)
+values ('88888888-8888-4888-8888-0000000000aa', '11111111-1111-4111-8111-000000000001', 'grievance', '77777777-7777-4777-8777-000000000002', 'NA-27-PR0002', 'dpo', 'enquiry_ref_otp',
+        now() - interval '300 days', now() - interval '210 days', 'open', '44444444-4444-4444-8444-000000000003');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (select count(*) from api.list_privacy_requests(null, 2) where id = '88888888-8888-4888-8888-0000000000aa')::text$$), '1', 'a short list holds the old open request: the ones that wait come first');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (select count(*) from api.list_privacy_requests(null, 2) where status = 'open')::text$$), '2', 'and a list as long as the open ones is only those');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (select count(*) from api.list_privacy_requests(null, 100, '88888888-8888-4888-8888-0000000000aa'))::text$$), '1', 'one request by its id, however old and however many are newer');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (select count(*) from api.list_privacy_requests(null, 100, '88888888-8888-4888-8888-0000000000ab'))::text$$), '0', 'an id that is not a request is nothing');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (select count(*) from api.list_privacy_requests(null, 100, '88888888-8888-4888-8888-0000000000aa'))::text$$), '0', 'and a counsellor is not shown it by its id');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (select legal_hold::text from api.list_privacy_requests(null, 100, '88888888-8888-4888-8888-0000000000aa'))$$), 'false', 'the request says whether a legal hold stands on its person: none');
+update app.leads set legal_hold = true where id = '77777777-7777-4777-8777-000000000002';
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (select legal_hold::text from api.list_privacy_requests(null, 100, '88888888-8888-4888-8888-0000000000aa'))$$), 'true', 'and one does once a profile of the person is held');
 
 select * from finish();
 rollback;

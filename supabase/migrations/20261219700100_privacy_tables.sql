@@ -64,7 +64,7 @@ create table app.privacy_requests (
   response_enc bytea,
   -- A short code for how it ended; the words are in response_enc.
   outcome text check (outcome in ('fulfilled', 'corrected', 'not_corrected', 'recorded', 'resolved', 'erased', 'refused')),
-  -- What was done, by name: 'restricted', 'consents_withdrawn', 'contact_deleted', 'export_generated', 'hard_deleted'. Never a value.
+  -- What was done, by name: 'restricted', 'consents_withdrawn', 'contact_deleted', 'returned_by_director', 'export_generated', 'hard_deleted'. Never a value.
   actions_taken jsonb not null default '[]'::jsonb check (jsonb_typeof(actions_taken) = 'array'),
   closed_at timestamptz,
   closed_by uuid,

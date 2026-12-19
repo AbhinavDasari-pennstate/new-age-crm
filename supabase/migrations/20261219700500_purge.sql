@@ -28,13 +28,15 @@ security definer
 set search_path = ''
 as $$ select null::uuid, null::text where false $$;
 
--- When a profile last had anything done to it: the later of its creation, its last activity and its last change.
-create function app.last_processing(p_lead app.leads)
-returns timestamptz
+-- Whether the queue above is the real one. False until the messaging milestone replaces both bodies: with no queue to look at, the figure
+-- that counts withdrawals still scheduled is not measured, and says so (null), never a zero it did not check.
+create function app.marketing_queue_wired()
+returns boolean
 language sql
-immutable
+stable
+security definer
 set search_path = ''
-as $$ select greatest(p_lead.created_at, coalesce(p_lead.last_activity_at, p_lead.created_at), p_lead.updated_at) $$;
+as $$ select false $$;
 
 create function app.purge_run_impl(p_now timestamptz, p_only uuid[])
 returns jsonb
@@ -62,14 +64,15 @@ begin
   if v_period is not null then
     with due as (
       select l.id, l.enquiry_ref, l.tenant_id,
-             greatest((app.last_processing(l) + make_interval(days => v_period))::date, p_now::date + 2) as erase_on,
-             app.last_processing(l) as last_at
+             greatest((fl.at + make_interval(days => v_period))::date, p_now::date + 2) as erase_on
       from app.leads l
       join app.stages s on s.tenant_id = l.tenant_id and s.code = l.stage and s.kind = 'closed'
+      cross join lateral (select app.family_last_processing(l.id) as at) fl
       where l.tenant_id = v_tenant and l.erasure_state = 'none' and l.duplicate_of is null and l.deleted_at is null and (p_only is null or l.id = any (p_only))
         and not exists (select 1 from app.leads f where f.id = any (app.privacy_family(l.id)) and f.legal_hold)
         and app.last_processing(l) + make_interval(days => v_period) <= p_now + interval '48 hours'
-        and not exists (select 1 from app.privacy_notices n where n.lead_id = l.id and n.queued_at > app.last_processing(l))
+        and fl.at + make_interval(days => v_period) <= p_now + interval '48 hours'
+        and not exists (select 1 from app.privacy_notices n where n.lead_id = l.id and n.queued_at > fl.at)
     ), ins as (
       insert into app.privacy_notices (tenant_id, lead_id, enquiry_ref, erase_on, queued_at, undeliverable_at)
       select d.tenant_id, d.id, d.enquiry_ref, d.erase_on, p_now,
@@ -86,19 +89,22 @@ begin
     select coalesce(array_agg(l.id), '{}') into v_roots
     from app.leads l
     join app.stages s on s.tenant_id = l.tenant_id and s.code = l.stage and s.kind = 'closed'
+    cross join lateral (select app.family_last_processing(l.id) as at) fl
     where l.tenant_id = v_tenant and l.erasure_state = 'none' and l.duplicate_of is null and l.deleted_at is null and (p_only is null or l.id = any (p_only))
       and not exists (select 1 from app.leads f where f.id = any (app.privacy_family(l.id)) and f.legal_hold)
       and app.last_processing(l) + make_interval(days => v_period) <= p_now
+      and fl.at + make_interval(days => v_period) <= p_now
       and exists (
         select 1 from app.privacy_notices n
-        where n.lead_id = l.id and n.queued_at > app.last_processing(l) and n.erase_on <= p_now::date
+        where n.lead_id = l.id and n.queued_at > fl.at and n.erase_on <= p_now::date
           and coalesce(n.sent_at, n.undeliverable_at) is not null and coalesce(n.sent_at, n.undeliverable_at) <= p_now - interval '48 hours'
       );
     select count(*)::integer into v_waiting
     from app.leads l
     join app.stages s on s.tenant_id = l.tenant_id and s.code = l.stage and s.kind = 'closed'
+    cross join lateral (select app.family_last_processing(l.id) as at) fl
     where l.tenant_id = v_tenant and l.erasure_state = 'none' and l.duplicate_of is null and l.deleted_at is null and (p_only is null or l.id = any (p_only))
-      and app.last_processing(l) + make_interval(days => v_period) <= p_now and not (l.id = any (v_roots))
+      and app.last_processing(l) + make_interval(days => v_period) <= p_now and fl.at + make_interval(days => v_period) <= p_now and not (l.id = any (v_roots))
       and not exists (select 1 from app.leads f where f.id = any (app.privacy_family(l.id)) and f.legal_hold);
   else
     v_roots := '{}';
@@ -243,14 +249,14 @@ as $$
     ), '{}'::jsonb),
     'erasures_awaiting_second', (select count(*) from app.privacy_requests r where r.tenant_id = app.tenant_id() and r.kind = 'erasure' and r.status = 'awaiting_second'),
     -- Withdrawals older than one job cycle with a marketing message still scheduled for that person and purpose (target 0).
-    'withdrawals_not_applied', (
+    'withdrawals_not_applied', case when app.marketing_queue_wired() then (
       select count(*) from (
         select distinct on (c.lead_id, c.purpose) c.lead_id, c.purpose, c.withdrawn_at from app.consents c
         where c.tenant_id = app.tenant_id() order by c.lead_id, c.purpose, c.seq desc
       ) last
       join app.pending_marketing_sends() s on s.lead_id = last.lead_id and s.purpose = last.purpose
       where last.withdrawn_at is not null and last.withdrawn_at < now() - app.job_cycle()
-    ),
+    ) end,
     -- These two need the parent start (R1-M7) and the verified date of birth (R2). Null says "not measured yet", never zero.
     'parent_starts_not_completed', null,
     'profiles_frozen_by_verified_dob', null
@@ -283,7 +289,7 @@ revoke all on function api.svc_purge_run(timestamptz, uuid[]), api.svc_pending_p
 grant execute on function api.svc_purge_run(timestamptz, uuid[]), api.svc_pending_privacy_notices(integer), api.svc_privacy_notice_done(uuid, boolean, timestamptz) to service_role;
 grant execute on function api.privacy_kpis(timestamptz, timestamptz) to authenticated;
 
-revoke all on function app.pending_notices_impl(integer), app.job_cycle(), app.pending_marketing_sends(), app.last_processing(app.leads), app.purge_run_impl(timestamptz, uuid[]), app.purge_delete(uuid[], timestamptz),
+revoke all on function app.pending_notices_impl(integer), app.job_cycle(), app.pending_marketing_sends(), app.marketing_queue_wired(), app.purge_run_impl(timestamptz, uuid[]), app.purge_delete(uuid[], timestamptz),
   app.privacy_notice_mark_impl(uuid, timestamptz, boolean), app.privacy_kpis_impl(timestamptz, timestamptz) from public;
-grant execute on function app.pending_notices_impl(integer), app.job_cycle(), app.pending_marketing_sends(), app.last_processing(app.leads), app.purge_run_impl(timestamptz, uuid[]), app.purge_delete(uuid[], timestamptz),
+grant execute on function app.pending_notices_impl(integer), app.job_cycle(), app.pending_marketing_sends(), app.marketing_queue_wired(), app.purge_run_impl(timestamptz, uuid[]), app.purge_delete(uuid[], timestamptz),
   app.privacy_notice_mark_impl(uuid, timestamptz, boolean), app.privacy_kpis_impl(timestamptz, timestamptz) to app_owner;

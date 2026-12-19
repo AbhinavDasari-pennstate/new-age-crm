@@ -108,12 +108,13 @@ select is((select j ->> 'due_in_14_days' from k), '1', 'due in 14 days: the grie
 select is((select j ->> 'median_days_to_close' from k), '10.0', 'median days to close: 10 days (nomination 10 days after receipt... closed 10 days ago, received 20: 10; access: 10)');
 select is((select j -> 'withdrawals_by_purpose' ->> 'marketing_whatsapp' from k), '2', 'withdrawals by purpose: two WhatsApp withdrawals (one per profile of the person)');
 select is((select j ->> 'erasures_awaiting_second' from k), '1', 'erasures awaiting second approval: one');
-select is((select j ->> 'withdrawals_not_applied' from k), '0', 'withdrawals not yet applied: 0 with nothing scheduled');
+select is((select j -> 'withdrawals_not_applied' from k)::text, 'null', 'withdrawals not yet applied: null while there is no messaging queue to check, never a zero it did not measure');
 select is((select j -> 'parent_starts_not_completed' from k)::text, 'null', 'figures that need later milestones are null, not zero');
 
 -- ---- C. withdrawals not yet applied ------------------------------------------------------------------------------------------------------
 -- The messaging milestone's queue, stood in for here: a WhatsApp message is scheduled for lead 1 (just withdrawn), lead 3 (consent still
 -- given) and lead 1's email (consent still given).
+create or replace function app.marketing_queue_wired() returns boolean language sql stable security definer set search_path = '' as $$ select true $$;
 create or replace function app.pending_marketing_sends()
 returns table (lead_id uuid, purpose text)
 language sql stable security definer set search_path = ''

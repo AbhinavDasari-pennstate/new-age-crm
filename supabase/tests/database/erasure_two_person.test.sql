@@ -6,7 +6,7 @@
 --      their consents (withdrawn in the ledger, never edited); another person is untouched.
 --   D. refusal restricts nothing. Nothing is audited away: every refusal and every change has its row.
 begin;
-select plan(57);
+select plan(62);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -135,8 +135,11 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (
 select is((select count(*) from app.leads where erasure_state = 'restricted'), 2::bigint, 'the profile and the profile merged into it are restricted, nobody else');
 select is((select string_agg(enquiry_ref, ',' order by enquiry_ref) from app.leads where erasure_state = 'restricted'), 'NA-27-ER0001,NA-27-ER0002', 'those two');
 select is((select count(*) from app.leads where erasure_state = 'restricted' and restricted_at is not null and erasure_request_id = '88888888-8888-4888-8888-000000000001' and phone_bidx is null and phone_masked is null and email_bidx is null and email_masked is null), 2::bigint, 'they say when and why, and their indexes and masked copies are cleared');
-select is((select erase_after - current_date from app.leads where id = '77777777-7777-4777-8777-000000000001'), 0 - 700 + 365 + 0, 'the floor counts from the last activity of lead 1 (700 days ago): one year later is 335 days ago');
-select is((select erase_after - current_date from app.leads where id = '77777777-7777-4777-8777-000000000002'), 0 - 100 + 365 + 0, 'and for the merged lead from its own last activity (100 days ago): 265 days ahead');
+select is((select erase_after - current_date from app.leads where id = '77777777-7777-4777-8777-000000000001'), 0 - 100 + 365 + 0, 'the floor of the person counts from the latest activity on any of their profiles (the merged one, 100 days ago): 265 days ahead');
+select is((select erase_after - current_date from app.leads where id = '77777777-7777-4777-8777-000000000002'), 0 - 100 + 365 + 0, 'and it is the same date on the merged profile: neither is deleted before the other''s year is up');
+select is((select count(*) from app.lead_contact where lead_id in ('77777777-7777-4777-8777-000000000001', '77777777-7777-4777-8777-000000000002')), 0::bigint, 'the contact ciphertext of both profiles is deleted at once, not kept to the floor');
+select is((select count(*) from app.lead_contact where lead_id = '77777777-7777-4777-8777-000000000003'), 1::bigint, 'the other person keeps theirs');
+select is((select count(*) from app.audit_log where action = 'delete' and table_name = 'lead_contact' and row_id = '77777777-7777-4777-8777-000000000001'), 1::bigint, 'and the deletion is an audit row');
 select is((select count(*) from app.tasks where status = 'cancelled'), 2::bigint, 'the follow-ups of both profiles are cancelled');
 select is((select count(*) from app.tasks where status = 'open' and lead_id = '77777777-7777-4777-8777-000000000003'), 1::bigint, 'the other person keeps theirs');
 select is((select count(*) from app.consents where channel = 'erasure'), 3::bigint, 'three consents were still given: three withdrawals in the ledger, on the profile each was given on');
@@ -144,7 +147,7 @@ select is((select string_agg(lead_id::text || ':' || purpose, ',' order by lead_
 select is((select count(*) from app.consents) - (select ledger_rows from before_counts), 3::bigint, 'the ledger only grew: its earlier rows are as they were');
 select is((select count(*) from app.consents where lead_id = '77777777-7777-4777-8777-000000000003' and withdrawn_at is not null), 0::bigint, 'the other person gave consent and still has it');
 select is((select second_approver_id::text || '|' || status from app.privacy_requests where id = '88888888-8888-4888-8888-000000000001'), '44444444-4444-4444-8444-000000000001|approved', 'the request names the second approver');
-select is((select actions_taken::text from app.privacy_requests where id = '88888888-8888-4888-8888-000000000001'), '["restricted", "consents_withdrawn", "follow_ups_cancelled"]', 'and what was done, by name');
+select is((select actions_taken::text from app.privacy_requests where id = '88888888-8888-4888-8888-000000000001'), '["restricted", "contact_deleted", "consents_withdrawn", "follow_ups_cancelled"]', 'and what was done, by name');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.decide_erasure('88888888-8888-4888-8888-000000000001', true))->>'code'$$), 'not_awaiting', 'an approved request cannot be approved again');
 -- No client can flip the state by hand.
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$update app.leads set erasure_state = 'restricted', restricted_at = now() where id = '77777777-7777-4777-8777-000000000003' returning 'changed'$$), 'error:42501', 'a counsellor cannot restrict a profile by hand');
@@ -152,8 +155,10 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$update a
 
 -- ---- D. refusal ------------------------------------------------------------------------------------------------------------
 select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.submit_erasure('88888888-8888-4888-8888-000000000002'))->>'submitted'$$), 'true', 'the DPO takes request 2 forward');
-select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.decide_erasure('88888888-8888-4888-8888-000000000002', false))->>'status'$$), 'rejected', 'the director refuses it');
-select is((select status || '|' || outcome || '|' || (closed_at is not null)::text from app.privacy_requests where id = '88888888-8888-4888-8888-000000000002'), 'rejected|refused|true', 'it is closed as refused');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.decide_erasure('88888888-8888-4888-8888-000000000002', false))->>'status'$$), 'open', 'the director refuses it: it goes back to the DPO, open');
+select is((select status || '|' || coalesce(outcome, '-') || '|' || (closed_at is null)::text || '|' || (first_approver_id is null)::text || '|' || actions_taken::text from app.privacy_requests where id = '88888888-8888-4888-8888-000000000002'), 'open|-|true|true|["returned_by_director"]', 'not closed, not yet sent on, and says by name that the director sent it back');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.respond_privacy_request('88888888-8888-4888-8888-000000000002', 'refused', decode('77', 'hex')))->>'responded'$$), 'true', 'the DPO answers the person the usual way');
+select is((select status || '|' || outcome || '|' || (closed_at is not null)::text from app.privacy_requests where id = '88888888-8888-4888-8888-000000000002'), 'rejected|refused|true', 'and that closes it as refused');
 select is((select erasure_state from app.leads where id = '77777777-7777-4777-8777-000000000003'), 'none', 'and nothing was restricted');
 
 -- ---- audit ------------------------------------------------------------------------------------------------------------------

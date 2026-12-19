@@ -151,8 +151,8 @@ select is_empty(
 );
 select is(
   (select string_agg(p.proname, ',' order by p.proname) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.prosrc ~* 'lead_contact' and p.proname not like 'audit%'),
-  'read_contact,reveal,store_contact,svc_adult_enquiry_impl,svc_privacy_contact_impl',
-  'five app functions touch lead_contact: the everyday read, the reveal, the staff writer, the adult enquiry''s writer and the identification read (R1-M12)'
+  'read_contact,restrict_family,reveal,store_contact,svc_adult_enquiry_impl,svc_privacy_contact_impl',
+  'six app functions touch lead_contact: the everyday read, the reveal, the staff writer, the adult enquiry''s writer, the identification read and the erasure approval that deletes it (R1-M12)'
 );
 select is(
   (select string_agg(p.proname, ',' order by p.proname) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.prosrc ~ 'privileged_read' and p.proname not like 'audit%'),

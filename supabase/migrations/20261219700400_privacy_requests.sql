@@ -114,12 +114,14 @@ begin
 end
 $$;
 
--- Requests, newest first. A holder gets their own; the DPO gets every request, with a second factor. The text is ciphertext.
-create function api.list_privacy_requests(p_status text default null, p_limit integer default 100)
+-- Requests. A holder gets their own; the DPO gets every request, with a second factor. The ones still waiting come first, the most urgent
+-- first, then the closed ones newest first, so a short list never loses an old open request behind a pile of closed ones. p_id asks for
+-- one request, whatever its age. Only the DPO is told whether a legal hold stands on the person. The text is ciphertext.
+create function api.list_privacy_requests(p_status text default null, p_limit integer default 100, p_id uuid default null)
 returns table (
   id uuid, kind text, lead_id uuid, enquiry_ref text, status text, raised_by text, verification_method text,
   received_at timestamptz, due_at timestamptz, outcome text, closed_at timestamptz, first_approved_at timestamptz,
-  details_enc bytea, response_enc bytea, actions_taken jsonb
+  details_enc bytea, response_enc bytea, actions_taken jsonb, legal_hold boolean
 )
 language sql
 stable
@@ -127,10 +129,13 @@ security definer
 set search_path = ''
 as $$
   select r.id, r.kind, r.lead_id, r.enquiry_ref, r.status, r.raised_by, r.verification_method,
-         r.received_at, r.due_at, r.outcome, r.closed_at, r.first_approved_at, r.details_enc, r.response_enc, r.actions_taken
+         r.received_at, r.due_at, r.outcome, r.closed_at, r.first_approved_at, r.details_enc, r.response_enc, r.actions_taken,
+         case when app.mfa_ok() and app.can_wide('privacy.requests') then app.privacy_family_held(r.lead_id) end
   from app.privacy_requests r
-  where (p_status is null or r.status = p_status)
-  order by r.received_at desc, r.id
+  where (p_status is null or r.status = p_status) and (p_id is null or r.id = p_id)
+  order by (r.status in ('open', 'awaiting_second')) desc,
+           case when r.status in ('open', 'awaiting_second') then r.due_at end,
+           r.received_at desc, r.id
   limit least(greatest(coalesce(p_limit, 100), 0), 500)
 $$;
 
@@ -175,7 +180,8 @@ begin
     perform app.audit_denied('privacy_respond', case when app.mfa_ok() is not true then 'mfa_required' else 'not_permitted' end, 'privacy_requests', p_request_id::text);
     return jsonb_build_object('responded', false, 'code', 'not_permitted');
   end if;
-  if p_outcome is null or p_outcome not in ('fulfilled', 'corrected', 'not_corrected', 'recorded', 'resolved', 'refused') then
+  -- 'corrected' is not a reply: only api.apply_correction writes it, with the change it describes.
+  if p_outcome is null or p_outcome not in ('fulfilled', 'not_corrected', 'recorded', 'resolved', 'refused') then
     return jsonb_build_object('responded', false, 'code', 'bad_outcome');
   end if;
   return app.respond_request_impl(p_request_id, p_outcome, p_response_enc);
@@ -361,10 +367,12 @@ as $$
   where l.tenant_id = app.tenant_id() and l.enquiry_ref = p_ref and l.erasure_state = 'none' and l.duplicate_of is null and l.deleted_at is null
 $$;
 
--- The ciphertext of the contacts on a profile, so the server can send a code to one of them. Service role only. A profile that does
--- not exist, or is restricted, answers as a profile that does not exist. Every call is a privileged_read row.
-create function app.svc_privacy_contact_impl(p_ref text)
-returns table (profile_found boolean, lead_id uuid, phone_enc bytea, email_enc bytea)
+-- The ciphertext of the contacts on a profile, so the server can send a code to one of them. Service role only, and only for a staff member
+-- who holds the DPO's permission: the web server names who is asking, and the database checks, so a session that is not the DPO's cannot
+-- have a code sent to a person's phone. A refusal is an access_denied row and answers with code not_permitted. A profile that does not
+-- exist, or is restricted, answers as a profile that does not exist. Every read is a privileged_read row naming who asked.
+create function app.svc_privacy_contact_impl(p_actor uuid, p_ref text)
+returns table (profile_found boolean, lead_id uuid, phone_enc bytea, email_enc bytea, code text)
 language plpgsql
 security definer
 set search_path = ''
@@ -373,25 +381,30 @@ declare
   v_id uuid;
 begin
   perform set_config('app.job', 'privacy_identify', true);
-  v_id := app.privacy_lead_by_ref(p_ref);
-  if v_id is null then
-    return query select false, null::uuid, null::bytea, null::bytea;
+  if p_actor is null or not app.staff_holds_wide(p_actor, 'privacy.requests') then
+    perform app.audit_denied('privacy_identify', 'not_permitted', null, null, '{}', jsonb_build_object('by', p_actor));
+    return query select false, null::uuid, null::bytea, null::bytea, 'not_permitted'::text;
     return;
   end if;
-  perform app.audit_event('privileged_read', 'lead_contact', v_id::text, array['phone_enc', 'email_enc'], null, jsonb_build_object('kind', 'privacy_identify'));
-  return query select true, v_id, c.phone_enc, c.email_enc from app.lead_contact c where c.lead_id = v_id and c.tenant_id = app.tenant_id();
+  v_id := app.privacy_lead_by_ref(p_ref);
+  if v_id is null then
+    return query select false, null::uuid, null::bytea, null::bytea, 'unknown'::text;
+    return;
+  end if;
+  perform app.audit_event('privileged_read', 'lead_contact', v_id::text, array['phone_enc', 'email_enc'], null, jsonb_build_object('kind', 'privacy_identify', 'by', p_actor));
+  return query select true, v_id, c.phone_enc, c.email_enc, 'ok'::text from app.lead_contact c where c.lead_id = v_id and c.tenant_id = app.tenant_id();
   if not found then
-    return query select true, v_id, null::bytea, null::bytea;
+    return query select true, v_id, null::bytea, null::bytea, 'ok'::text;
   end if;
 end
 $$;
 
-create function api.svc_privacy_contact(p_enquiry_ref text)
-returns table (profile_found boolean, lead_id uuid, phone_enc bytea, email_enc bytea)
+create function api.svc_privacy_contact(p_actor uuid, p_enquiry_ref text)
+returns table (profile_found boolean, lead_id uuid, phone_enc bytea, email_enc bytea, code text)
 language sql
 security definer
 set search_path = ''
-as $$ select * from app.svc_privacy_contact_impl(p_enquiry_ref) $$;
+as $$ select * from app.svc_privacy_contact_impl(p_actor, p_enquiry_ref) $$;
 
 -- The outcome of the check the server made: the code the person read out was right for the reference, or it was not. A wrong pair is
 -- refused, and recorded without the reference.
@@ -452,21 +465,21 @@ $$;
 
 alter function api.my_privacy_profiles() owner to app_owner;
 alter function api.create_privacy_request(uuid, text, bytea) owner to app_owner;
-alter function api.list_privacy_requests(text, integer) owner to app_owner;
+alter function api.list_privacy_requests(text, integer, uuid) owner to app_owner;
 alter function api.respond_privacy_request(uuid, text, bytea) owner to app_owner;
 alter function api.apply_correction(uuid, jsonb, bytea) owner to app_owner;
 alter function api.privacy_export(uuid, uuid) owner to app_owner;
-alter function api.svc_privacy_contact(text) owner to app_owner;
+alter function api.svc_privacy_contact(uuid, text) owner to app_owner;
 alter function api.svc_privacy_identify(uuid, text, boolean) owner to app_owner;
 alter function api.svc_create_privacy_request(uuid, uuid, text, bytea) owner to app_owner;
-revoke all on function api.my_privacy_profiles(), api.create_privacy_request(uuid, text, bytea), api.list_privacy_requests(text, integer),
+revoke all on function api.my_privacy_profiles(), api.create_privacy_request(uuid, text, bytea), api.list_privacy_requests(text, integer, uuid),
   api.respond_privacy_request(uuid, text, bytea), api.apply_correction(uuid, jsonb, bytea), api.privacy_export(uuid, uuid),
-  api.svc_privacy_contact(text), api.svc_privacy_identify(uuid, text, boolean), api.svc_create_privacy_request(uuid, uuid, text, bytea) from public, anon, authenticated;
-grant execute on function api.my_privacy_profiles(), api.create_privacy_request(uuid, text, bytea), api.list_privacy_requests(text, integer),
+  api.svc_privacy_contact(uuid, text), api.svc_privacy_identify(uuid, text, boolean), api.svc_create_privacy_request(uuid, uuid, text, bytea) from public, anon, authenticated;
+grant execute on function api.my_privacy_profiles(), api.create_privacy_request(uuid, text, bytea), api.list_privacy_requests(text, integer, uuid),
   api.respond_privacy_request(uuid, text, bytea), api.apply_correction(uuid, jsonb, bytea), api.privacy_export(uuid, uuid) to authenticated;
-grant execute on function api.svc_privacy_contact(text), api.svc_privacy_identify(uuid, text, boolean), api.svc_create_privacy_request(uuid, uuid, text, bytea) to service_role;
+grant execute on function api.svc_privacy_contact(uuid, text), api.svc_privacy_identify(uuid, text, boolean), api.svc_create_privacy_request(uuid, uuid, text, bytea) to service_role;
 
 revoke all on function app.privacy_lead_by_ref(text), app.staff_holds_wide(uuid, text), app.create_request_impl(uuid, text, uuid, text, text, uuid, bytea), app.respond_request_impl(uuid, text, bytea),
-  app.apply_correction_impl(uuid, jsonb, bytea), app.privacy_export_rows(uuid), app.export_note_impl(uuid, uuid), app.svc_privacy_contact_impl(text) from public;
+  app.apply_correction_impl(uuid, jsonb, bytea), app.privacy_export_rows(uuid), app.export_note_impl(uuid, uuid), app.svc_privacy_contact_impl(uuid, text) from public;
 grant execute on function app.privacy_lead_by_ref(text), app.staff_holds_wide(uuid, text), app.create_request_impl(uuid, text, uuid, text, text, uuid, bytea), app.respond_request_impl(uuid, text, bytea),
-  app.apply_correction_impl(uuid, jsonb, bytea), app.privacy_export_rows(uuid), app.export_note_impl(uuid, uuid), app.svc_privacy_contact_impl(text) to app_owner;
+  app.apply_correction_impl(uuid, jsonb, bytea), app.privacy_export_rows(uuid), app.export_note_impl(uuid, uuid), app.svc_privacy_contact_impl(uuid, text) to app_owner;

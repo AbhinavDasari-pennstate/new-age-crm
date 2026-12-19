@@ -253,6 +253,33 @@ as $$
   select coalesce(array_agg(distinct id), '{}'::uuid[]) from down
 $$;
 
+-- Does a legal hold stand on any profile of the person? One answer for the whole family, for the screens that show it.
+create function app.privacy_family_held(p_lead uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$ select exists (select 1 from app.leads l where l.id = any (app.privacy_family(p_lead)) and l.tenant_id = app.tenant_id() and l.legal_hold) $$;
+
+-- When a profile last had anything done to it: the later of its creation, its last activity and its last change.
+create function app.last_processing(p_lead app.leads)
+returns timestamptz
+language sql
+immutable
+set search_path = ''
+as $$ select greatest(p_lead.created_at, coalesce(p_lead.last_activity_at, p_lead.created_at), p_lead.updated_at) $$;
+
+-- When anything was last done on any profile of the person: the later of every member's last processing. One person has one clock, so a
+-- profile merged in later does not get deleted before the year after the last thing done on the person.
+create function app.family_last_processing(p_lead uuid)
+returns timestamptz
+language sql
+stable
+security definer
+set search_path = ''
+as $$ select max(app.last_processing(l)) from app.leads l where l.id = any (app.privacy_family(p_lead)) and l.tenant_id = app.tenant_id() $$;
+
 -- Restrict the person at once. Called only by the approval below and the purge test; no client role can execute it.
 create function app.restrict_family(p_lead uuid, p_request uuid, p_actor uuid)
 returns text[]
@@ -262,20 +289,27 @@ set search_path = ''
 as $$
 declare
   v_ids uuid[] := app.privacy_family(p_lead);
+  v_last timestamptz := app.family_last_processing(p_lead);
   v_done text[] := '{}';
   v_n integer;
   r record;
 begin
   perform set_config('app.erasure', 'on', true);
+  -- One floor date for the whole person: a year after the latest thing done on any of their profiles.
   update app.leads
      set erasure_state = 'restricted', restricted_at = now(), erasure_request_id = p_request,
          phone_bidx = null, phone_masked = null, email_bidx = null, email_masked = null,
-         erase_after = (greatest(created_at, coalesce(last_activity_at, created_at), updated_at) + make_interval(days => app.erasure_floor_days()))::date,
+         erase_after = (v_last + make_interval(days => app.erasure_floor_days()))::date,
          updated_at = now()
    where id = any (v_ids) and tenant_id = app.tenant_id() and erasure_state = 'none';
   get diagnostics v_n = row_count;
   perform set_config('app.erasure', 'off', true);
   if v_n > 0 then v_done := array_append(v_done, 'restricted'::text); end if;
+
+  -- The contact ciphertext goes at once: nothing needs it while the person is restricted, and it is the part that can reach them.
+  delete from app.lead_contact where lead_id = any (v_ids) and tenant_id = app.tenant_id();
+  get diagnostics v_n = row_count;
+  if v_n > 0 then v_done := array_append(v_done, 'contact_deleted'::text); end if;
 
   -- Every consent still given is withdrawn, on the profile it was given on. The ledger keeps both rows: the proof of consent stays.
   v_n := 0;
@@ -350,11 +384,13 @@ begin
     perform app.audit_denied('erasure_decide', 'same_person', 'privacy_requests', p_request::text);
     return jsonb_build_object('decided', false, 'code', 'same_person');
   end if;
+  -- A refusal by the second person does not close the request and tells the person nothing: it goes back to the DPO as open, with the
+  -- first approval taken off, and the DPO answers the person the usual way (api.respond_privacy_request, with the DPO's contact in it).
   if not coalesce(p_approve, false) then
     update app.privacy_requests
-       set status = 'rejected', outcome = 'refused', closed_at = now(), closed_by = app.uid(), updated_at = now()
+       set status = 'open', first_approver_id = null, first_approved_at = null, actions_taken = actions_taken || '"returned_by_director"'::jsonb, updated_at = now()
      where id = p_request;
-    return jsonb_build_object('decided', true, 'request_id', p_request, 'status', 'rejected');
+    return jsonb_build_object('decided', true, 'request_id', p_request, 'status', 'open');
   end if;
   v_done := app.restrict_family(v.lead_id, p_request, app.uid());
   update app.privacy_requests
@@ -375,7 +411,7 @@ set search_path = ''
 as $$
   select r.id, r.enquiry_ref, r.raised_by, r.received_at, r.due_at, r.first_approved_at, s.name,
          cardinality(app.privacy_family(r.lead_id)),
-         exists (select 1 from app.leads l where l.id = any (app.privacy_family(r.lead_id)) and l.legal_hold)
+         app.privacy_family_held(r.lead_id)
   from app.privacy_requests r
   left join app.staff_users s on s.id = r.first_approver_id
   where r.tenant_id = app.tenant_id() and r.kind = 'erasure' and r.status = 'awaiting_second'
@@ -475,7 +511,7 @@ alter function api.set_legal_hold(uuid, boolean) owner to app_owner;
 revoke all on function api.submit_erasure(uuid), api.decide_erasure(uuid, boolean), api.list_erasure_approvals(), api.set_legal_hold(uuid, boolean) from public, anon;
 grant execute on function api.submit_erasure(uuid), api.decide_erasure(uuid, boolean), api.list_erasure_approvals(), api.set_legal_hold(uuid, boolean) to authenticated;
 
-revoke all on function app.privacy_family(uuid), app.restrict_family(uuid, uuid, uuid), app.erasure_submit_impl(uuid), app.erasure_decide_impl(uuid, boolean),
+revoke all on function app.privacy_family(uuid), app.privacy_family_held(uuid), app.last_processing(app.leads), app.family_last_processing(uuid), app.restrict_family(uuid, uuid, uuid), app.erasure_submit_impl(uuid), app.erasure_decide_impl(uuid, boolean),
   app.erasure_approvals_impl(), app.set_legal_hold_impl(uuid, boolean) from public;
-grant execute on function app.privacy_family(uuid), app.restrict_family(uuid, uuid, uuid), app.erasure_submit_impl(uuid), app.erasure_decide_impl(uuid, boolean),
+grant execute on function app.privacy_family(uuid), app.privacy_family_held(uuid), app.last_processing(app.leads), app.family_last_processing(uuid), app.restrict_family(uuid, uuid, uuid), app.erasure_submit_impl(uuid), app.erasure_decide_impl(uuid, boolean),
   app.erasure_approvals_impl(), app.set_legal_hold_impl(uuid, boolean) to app_owner;
