@@ -40,6 +40,11 @@ export const ID = {
   nbaSet: { v1: uuid("b", 71), vX: uuid("b", 72) },
   dismissal: { cnsA: uuid("b", 81), tc: uuid("b", 82), x: uuid("b", 83) },
   push: { cnsA: uuid("b", 91), tc: uuid("b", 92), x: uuid("b", 93) },
+  // R1-M10: messaging.
+  template: { sms: uuid("b", 101), wa: uuid("b", 102), x: uuid("b", 103) },
+  conversation: { c1: uuid("b", 111), x: uuid("b", 112) },
+  send: { s1: uuid("b", 121), x: uuid("b", 122) },
+  event: { e1: uuid("b", 131), x: uuid("b", 132) },
 };
 
 // A valid Next best action rule set and its settings (the database refuses one without every rule once), as SQL literals.
@@ -286,10 +291,48 @@ export function fixtureRows(): Record<string, Row[]> {
     push("PS_TC", ID.push.tc, "T1", "TC", "tc"),
     push("PS_X", ID.push.x, "T2", "STAFF_X", "x"),
   ];
+  // R1-M10. Two templates for the home college (an SMS one that needs DND, a WhatsApp one) and one for the other college.
+  const template = (label: string, id: string, tenant: TenantKey, cols: Record<string, Val>): Row => ({
+    label, id, tenant, cols: { id, tenant_id: t(tenant), language: "en", ...cols },
+  });
+  rows.templates = [
+    template("TPL_SMS", ID.template.sms, "T1", {
+      code: "promo_sms", name: "Open day", channel: "sms", category: "marketing", body: "Open day on Sat. {#var#}", variable_count: 1, consent_purpose: "marketing_sms",
+      dlt_template_id: "1107170000000000001", dlt_header: "NEWAGE", dlt_category: "promotional",
+    }),
+    template("TPL_WA", ID.template.wa, "T1", {
+      code: "update_wa", name: "Application update", channel: "whatsapp", category: "utility", body: "Hi {{1}}, your application has moved on.", variable_count: 1,
+      consent_purpose: "counselling_contact", wa_template_name: "application_update", wa_approval_status: "approved",
+    }),
+    template("TPL_X", ID.template.x, "T2", {
+      code: "update_wa", name: "Other college", channel: "whatsapp", category: "utility", body: "Hello", variable_count: 0, consent_purpose: "counselling_contact",
+      wa_template_name: "other_update", wa_approval_status: "draft",
+    }),
+  ];
+  // A number that wrote to us and has no account (an unknown sender, held for seven days), a queued send and an unprocessed event, each with one in the other college.
+  const conversation = (label: string, id: string, tenant: TenantKey, n: number): Row => ({
+    label, id, tenant,
+    cols: {
+      id, tenant_id: t(tenant), channel: "whatsapp", phone_bidx: `fixture-bidx-${n}`, phone_masked: `98xxxxxx5${n}`, phone_enc: raw("decode('0506', 'hex')"),
+      first_inbound_at: raw("now()"), last_inbound_at: raw("now()"), hold_until: raw("now() + interval '7 days'"),
+    },
+  });
+  rows.conversations = [conversation("CV1", ID.conversation.c1, "T1", 1), conversation("CVX", ID.conversation.x, "T2", 2)];
+  const send = (label: string, id: string, tenant: TenantKey, leadKey: LeadKey, templateId: string, n: number): Row => ({
+    label, id, tenant,
+    cols: {
+      id, tenant_id: t(tenant), lead_id: ID.lead[leadKey], channel: "whatsapp", template_id: templateId, var_count: 1, purpose: "counselling_contact", dest_bidx: `fixture-dest-${n}`,
+    },
+  });
+  rows.message_sends = [send("MS1", ID.send.s1, "T1", "L1", ID.template.wa, 1), send("MSX", ID.send.x, "T2", "LX", ID.template.x, 2)];
+  const event = (label: string, id: string, tenant: TenantKey, n: number): Row => ({
+    label, id, tenant, cols: { id, tenant_id: t(tenant), provider: "whatsapp", event_id: `fixture-event-${n}`, kind: "message", payload_enc: raw("decode('0708', 'hex')") },
+  });
+  rows.inbound_events = [event("EV1", ID.event.e1, "T1", 1), event("EVX", ID.event.x, "T2", 2)];
   return rows;
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions"];
+export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";

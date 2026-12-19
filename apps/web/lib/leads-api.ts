@@ -22,6 +22,8 @@ export type LeadDetail = {
 export type TimelineLine = {
   id: string; subject_id: string; kind: string; direction: string | null; outcome: string | null; duration_seconds: number | null; body_enc: string | null;
   detail: Record<string, unknown> | null; actor_id: string | null; actor_name: string | null; actor_kind: string; occurred_at: string;
+  // A message line (R1-M10): where it stands, why it failed, the template it came from.
+  delivery_status: string | null; failure_code: string | null; template_name: string | null;
 };
 export type FollowUpRow = {
   id: string; subject_id: string; lead_id: string; lead_name: string; enquiry_ref: string; stage: string; phone_masked: string | null; due_at: string;

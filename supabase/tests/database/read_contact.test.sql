@@ -151,13 +151,13 @@ select is_empty(
 );
 select is(
   (select string_agg(p.proname, ',' order by p.proname) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.prosrc ~* 'lead_contact' and p.proname not like 'audit%'),
-  'read_contact,reveal,store_contact,svc_adult_enquiry_impl',
-  'four app functions touch lead_contact: the everyday read, the reveal, the staff writer and the adult enquiry''s writer'
+  'read_contact,reveal,send_destination,store_contact,svc_adult_enquiry_impl',
+  'five app functions touch lead_contact: the everyday read, the reveal, the number a queued message goes to (R1-M10, claimed by the worker with the service key), the staff writer and the adult enquiry''s writer'
 );
 select is(
   (select string_agg(p.proname, ',' order by p.proname) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.prosrc ~ 'privileged_read' and p.proname not like 'audit%'),
-  'read_contact',
-  'and only the everyday read writes privileged_read rows among the app functions (the others do it from api, where the guards pin them)'
+  'read_contact,send_destination',
+  'and only the everyday read and the send destination write privileged_read rows among the app functions (the others do it from api, where the guards pin them)'
 );
 select is(
   (select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('read_contact', 'store_contact', 'set_lead_stage', 'assign_unassigned') and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('service_role', p.oid, 'execute'))),

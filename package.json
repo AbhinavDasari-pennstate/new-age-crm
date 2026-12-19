@@ -23,6 +23,8 @@
     "rbac:check": "tsx ci/src/rbac-generate.ts check",
     "test:int": "vitest run --config vitest.int.config.ts --reporter=default --reporter=json --outputFile.json=reports/vitest-int.json && tsx ci/src/assert-nonzero-tests.ts vitest reports/vitest-int.json",
     "test:int:load": "vitest run --config vitest.int-load.config.ts --reporter=default --reporter=json --outputFile.json=reports/vitest-int-load.json && tsx ci/src/assert-nonzero-tests.ts vitest reports/vitest-int-load.json",
+    "test:int:messaging": "vitest run --config vitest.int-messaging.config.ts --reporter=default --reporter=json --outputFile.json=reports/vitest-int-messaging.json && tsx ci/src/assert-nonzero-tests.ts vitest reports/vitest-int-messaging.json",
+    "test:int:ack": "vitest run --config vitest.int-ack.config.ts --reporter=default --reporter=json --outputFile.json=reports/vitest-int-ack.json && tsx ci/src/assert-nonzero-tests.ts vitest reports/vitest-int-ack.json",
     "notices:sql": "tsx packages/core/src/enquiry/print-notice-sql.ts"
   },
   "pnpm": {

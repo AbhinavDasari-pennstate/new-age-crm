@@ -1,6 +1,7 @@
 import { ApiError } from "@newage/core/auth";
 import { normaliseEmail, normalisePhone, protectContact } from "@newage/core/crypto";
-import { createLeadArgs, isAdultOn, parseFilters, sealNote, updateLeadContactArgs } from "@newage/core/leads";
+import { createLeadArgs, isAdultOn, parseFilters, sealNote, toPgBytea, updateLeadContactArgs } from "@newage/core/leads";
+import { checkValues, fieldNames, messagingOn } from "@newage/core/messaging";
 import { randomUUID } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 import { ConfigError } from "../../../../lib/config";
@@ -95,6 +96,35 @@ async function sealWith(text: string, leadId: string): Promise<string | null> {
   }
 }
 
+// Queue one templated message. The values are checked here as well as by the database and the sender, then encrypted with the lead's id
+// bound in; nothing typed is kept in the address. Whether the person may be messaged at all (consent for this number, a minor's profile,
+// a withdrawal) is the database's call, and it is made again by the job just before the message leaves.
+async function sendMessage(c: StaffPost, lead: string): Promise<Reply> {
+  // Nothing sends until a provider is configured; a message queued now would wait for ever and say it goes out in a minute.
+  if (!messagingOn(process.env as Record<string, string | undefined>)) return { code: "sending_off" };
+  const template = c.uuid("template");
+  if (!template) return { code: "bad_input" };
+  const found = (await c.call<{ id: string; variable_count: number }[]>("list_templates")).find((t) => t.id === template);
+  if (!found) return { code: "template_unavailable" };
+  const values = Array.from({ length: found.variable_count }, (_, i) => c.get(`v${i + 1}`));
+  try {
+    checkValues(found.variable_count, values);
+  } catch {
+    return { code: "bad_variables" };
+  }
+  let vars: string | null = null;
+  if (found.variable_count > 0) {
+    try {
+      vars = toPgBytea(await (await contactCrypto()).env.encrypt(JSON.stringify(values), { field: fieldNames.vars, subjectId: lead }));
+    } catch (e) {
+      if (e instanceof ConfigError) return { code: "crypto" };
+      throw e;
+    }
+  }
+  const r = await c.call<{ queued: boolean; code?: string }>("queue_message", { p_lead_id: lead, p_template_id: template, p_vars_enc: vars, p_var_count: found.variable_count });
+  return r.queued ? { ok: "queued" } : { code: r.code };
+}
+
 async function schedule(c: StaffPost, lead: string): Promise<Reply> {
   const due = fromInputValue(c.get("when"));
   if (!due) return { code: "bad_input" };
@@ -164,6 +194,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       switch (intent) {
         case "log": r = lead ? await logInteraction(c, lead) : { code: "bad_input" }; break;
         case "schedule": r = lead ? await schedule(c, lead) : { code: "bad_input" }; break;
+        case "send": r = lead ? await sendMessage(c, lead) : { code: "bad_input" }; break;
         case "stage": r = await changeStage(c, ids); break;
         case "assign": r = await assign(c, ids); break;
         case "details": r = lead ? await details(c, lead) : { code: "bad_input" }; break;

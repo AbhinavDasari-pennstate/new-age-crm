@@ -9,7 +9,7 @@ import { InMemoryOtpGate } from "@newage/core/auth-fakes";
 import { CORS, parseEnvelope, readBody, type StoredEnvelope } from "@newage/core/observability-fakes";
 import { defaultNotices, isAdultOn, isoToday, type NoticeBody } from "@newage/core/enquiry";
 import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTILE_OK, appEnv } from "./env";
-import { freshLeads, leadRpc, type LeadsState } from "./fake-leads";
+import { freshLeads, leadRpc, type LeadsState, type Tpl } from "./fake-leads";
 import { mydayRpc, seedMyDay } from "./fake-myday";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
@@ -158,6 +158,9 @@ async function sendHook(phone: string, code: string): Promise<boolean> {
   return r.ok;
 }
 
+// The college's templates, set aside by a spec that shows the empty Templates page and then puts them back (same ids, so sends still point at them).
+let stashed: Tpl[] | null = null;
+
 async function rpc(name: string, args: Record<string, unknown>, auth: string | undefined, res: ServerResponse): Promise<void> {
   const bearer = (auth ?? "").replace("Bearer ", "");
   if (name.startsWith("svc_otp_")) {
@@ -168,6 +171,8 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
       return json(res, 200, r.allowed ? { allowed: true, ticket_id: r.ticketId } : { allowed: false, reason: r.reason, retry_after_seconds: r.retryAfterSeconds });
     }
     if (name === "svc_otp_consume") return json(res, 200, await g.consume(args.p_channel as "sms", String(args.p_identifier_hash)));
+    if (name === "svc_otp_mark_whatsapp") return json(res, 200, await g.markWhatsApp(String(args.p_identifier_hash)));
+    if (name === "svc_otp_via") return json(res, 200, await g.via(String(args.p_identifier_hash)));
     const v = name === "svc_otp_verify_status" ? await g.verifyStatus(String(args.p_identifier_hash)) : await g.recordVerify(String(args.p_identifier_hash), args.p_success === true);
     return json(res, 200, v.locked ? { locked: true, retry_after_seconds: v.retryAfterSeconds } : { locked: false });
   }
@@ -176,6 +181,13 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   if (name === "public_notice") {
     const n = st.notices.filter((x) => x.language === args.p_lang).sort((a, b) => b.version - a.version)[0];
     return json(res, 200, n ?? null);
+  }
+  if (name === "svc_store_inbound_events") {
+    if (bearer !== SERVICE_KEY) return fail(res, 401, "42501", "permission denied");
+    const events = (args.p_events ?? []) as { provider: string; event_id: string }[];
+    const fresh = events.filter((e) => !st.leads.inbound.some((x) => x.provider === e.provider && x.event_id === e.event_id));
+    st.leads.inbound.push(...fresh);
+    return json(res, 200, { stored: fresh.length, duplicates: events.length - fresh.length });
   }
   if (name === "svc_adult_enquiry") {
     if (bearer !== SERVICE_KEY) return fail(res, 401, "42501", "permission denied");
@@ -247,13 +259,13 @@ const server = createServer(async (req, res) => {
   try {
     if (path === "/__health") return json(res, 200, { ok: true });
     if (path === "/__test/advance") { skewMs += Number(url.searchParams.get("ms") ?? 0); return json(res, 200, { ok: true }); }
-    if (path === "/__test/reset") { st = fresh(); return json(res, 200, { ok: true }); }
+    if (path === "/__test/reset") { st = fresh(); stashed = null; return json(res, 200, { ok: true }); }
     if (path === "/__test/new-notice") {
       // The college publishes the next version of the notice (the same words, a new id), as the database does.
       for (const n of [...st.notices]) st.notices.push({ ...n, id: n.id.replace(/.$/, "9"), version: n.version + 1 });
       return json(res, 200, { ok: true });
     }
-    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks, myday: st.leads.myday });
+    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks, inbound: st.leads.inbound, sends: st.leads.sends, templates: st.leads.templates, myday: st.leads.myday });
     if (path === "/__test/third-duplicate") {
       // A third enquiry with the phone of the two duplicates (Neha Iyer): a pair can be merged and then the survivor is paired again.
       const x = st.leads.leads.find((l) => l.phone_bidx === "bidx-dup");
@@ -261,6 +273,49 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { ok: true });
     }
     if (path === "/__test/myday-seed") { seedMyDay(st.leads); return json(res, 200, { ok: true }); }
+    if (path === "/__test/message-line") {
+      // What the worker would have written after a send or a reply: one message line on a lead's timeline, its text already encrypted by the spec.
+      const q = Object.fromEntries(url.searchParams);
+      const lead = st.leads.leads.find((l) => l.id === q.lead);
+      if (!lead) return json(res, 404, { ok: false });
+      const outbound = q.direction === "outbound";
+      st.leads.lines.push({
+        id: `10000000-0000-4000-8000-${String(st.leads.lines.length + 1).padStart(12, "0")}`, lead_id: lead.id, kind: q.kind ?? "whatsapp", direction: q.direction ?? "inbound", outcome: null, duration_seconds: null,
+        body_enc: q.body_enc ?? null, detail: null, actor_id: outbound ? "00000000-0000-4000-8000-0000000000a3" : null, actor_kind: outbound ? "staff" : "system", occurred_at: new Date(Date.now() - Number(q.ago ?? 0)).toISOString(),
+        delivery_status: q.status ?? null, failure_code: q.failure ?? null, template_name: q.template ?? null,
+      });
+      return json(res, 200, { ok: true });
+    }
+    if (path === "/__test/otp-whatsapp") {
+      // What the Send SMS hook does when the SMS operator refuses a code and the WhatsApp fallback takes it: note it on the number's newest request.
+      const phone = url.searchParams.get("phone") ?? "";
+      const marked = await st.gate.markWhatsApp(hashIdentifier(appEnv.OTP_HASH_SECRET ?? "", phone));
+      return json(res, 200, { ok: marked });
+    }
+    if (path === "/__test/send") {
+      // A row of the pending list, as the worker leaves it: waiting, failed or stopped.
+      const q = Object.fromEntries(url.searchParams);
+      const lead = st.leads.leads.find((l) => l.id === q.lead);
+      const tpl = st.leads.templates.find((t) => t.name === q.template);
+      if (!lead || !tpl) return json(res, 404, { ok: false });
+      st.leads.sends.push({
+        id: `20000000-0000-4000-8000-${String(st.leads.sends.length + 1).padStart(12, "0")}`, lead_id: lead.id, channel: tpl.channel, template_id: tpl.id, status: (q.status ?? "queued") as "queued" | "sending" | "sent" | "failed" | "cancelled",
+        cancel_code: q.code ?? null, created_at: new Date(Date.now() - Number(q.ago ?? 0)).toISOString(), queued_by: "00000000-0000-4000-8000-0000000000a3", vars_enc: null,
+      });
+      return json(res, 200, { ok: true });
+    }
+    if (path === "/__test/templates") {
+      // None at all (an empty Templates page), or only an email one added to the three the college starts with.
+      const op = url.searchParams.get("op");
+      if (op === "clear") { stashed = st.leads.templates; st.leads.templates = []; }
+      if (op === "restore" && stashed) { st.leads.templates = stashed; stashed = null; }
+      if (op === "email")
+        st.leads.templates.push({ id: "30000000-0000-4000-8000-000000000001", code: "welcome_mail", name: "Welcome email", channel: "email", language: "en", category: "utility", subject: "Welcome to the college", body: "Hello {{1}}, thank you for your enquiry.\n\nRef {{ref}}", variable_count: 1, consent_purpose: "counselling_contact", dlt_template_id: null, dlt_header: null, dlt_category: null, wa_template_name: null, wa_approval_status: null, system_use: null, active: true });
+      if (op === "system")
+        st.leads.templates.push({ id: "30000000-0000-4000-8000-000000000002", code: "unknown_reply", name: "Reply to an unknown number", channel: "sms", language: "en", category: "utility", subject: null, body: "Thank you for writing to the college. Please call the admissions office on the number on our website.", variable_count: 0, consent_purpose: "counselling_contact", dlt_template_id: "1107170000000000009", dlt_header: "NEWAGE", dlt_category: "service_implicit", wa_template_name: null, wa_approval_status: null, system_use: "unknown_sender_reply", active: true });
+      if (op === "unready") st.leads.templates = st.leads.templates.filter((t) => t.channel === "sms" && t.category === "marketing");
+      return json(res, 200, { ok: true });
+    }
     if (path === "/__test/clear-stages") { st.leads.stages = []; return json(res, 200, { ok: true }); }
     if (path === "/__test/seed-factor") {
       // A staff member who already set up an authenticator, so the next sign-in asks for the code only.

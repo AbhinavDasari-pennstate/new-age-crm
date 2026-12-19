@@ -80,6 +80,7 @@ const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: Label;
   imports: { href: "/staff/imports", icon: "doc", label: M("navImports") },
   stages_rules: { href: "/staff/setup/stages", icon: "matrix", label: L("navStages") },
   nba_rules: { href: "/staff/setup/next-best-action", icon: "matrix", label: M("navNba") },
+  templates: { href: "/staff/setup/templates", icon: "template", label: L("navTemplates") },
   users_roles: { href: "/staff/users", icon: "user", label: L("navUsers"), short: L("navUsersShort") },
 };
 
@@ -120,7 +121,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   const groups: NavGroup[] = [
     { label: t.home, items: [...item("my_day"), { label: t.staffHome, href: "/staff", icon: "home" as const }] },
     { label: c("groupLeads"), items: ["leads", "follow_ups", "duplicates", "imports"].flatMap(item) },
-    { label: t.setup, items: [...programmes, ...["stages_rules", "nba_rules", "users_roles"].flatMap(item)] },
+    { label: t.setup, items: [...programmes, ...["stages_rules", "nba_rules", "templates", "users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
   // The phone bar holds up to five places with one short word each: Home, Leads, Follow-ups, Setup and Users. Setup opens the setup home
   // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.

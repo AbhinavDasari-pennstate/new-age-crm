@@ -235,8 +235,9 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
     <StaffFrame session={session} roles={roles} current="/staff/setup" title={c.title} wide>
       <PageHeader title={c.title} sub={c.sub} hideTitleOnPhone />
       {canOpenStages(roles) ? (
-        <MarginRow columnClassName="pt-1">
+        <MarginRow columnClassName="flex flex-wrap gap-x-6 pt-1">
           <a href="/staff/setup/stages" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{copy(lang)("setupStagesLink")}</a>
+          <a href="/staff/setup/templates" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{copy(lang)("setupTemplatesLink")}</a>
         </MarginRow>
       ) : null}
       {canOpenNba(roles) ? (

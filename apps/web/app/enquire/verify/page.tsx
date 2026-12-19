@@ -33,7 +33,7 @@ export default async function Verify({ searchParams }: { searchParams: Promise<{
     <PublicFrame lang={lang} path="/enquire/verify" current="enquire">
       <MarginRow>
         <h1 className="mt-1.5 font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]">{c.title}</h1>
-        <p className="mt-2 mb-3 text-lead text-mut">{c.sent(maskIdentifier(draft.contact))}</p>
+        <p className="mt-2 mb-3 text-lead text-mut">{c.sent(maskIdentifier(draft.contact).replaceAll(" ", "\u00a0"))}</p>
         {again ? (
           <p role="status" className="mb-3 text-lead">
             <StatusText tone={again.tone}>{again.text}</StatusText>

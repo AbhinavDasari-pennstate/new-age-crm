@@ -44,6 +44,8 @@ export async function handleSendSmsHook(input: {
   gate: OtpGate;
   sender: OtpSmsSender;
   hashSecret: string;
+  /** When the SMS operator does not take the code: the same code on WhatsApp, as the college's approved authentication template. */
+  fallback?: { sendOtp(phone: string, code: string): Promise<boolean> };
 }): Promise<HookResponse> {
   if (!verifyWebhook({ secret: input.secret, rawBody: input.rawBody, headers: input.headers, nowSeconds: input.nowSeconds })) return refuse(401, "Not signed by Supabase Auth");
   let parsed: { user?: { phone?: unknown }; sms?: { otp?: unknown; phone?: unknown } };
@@ -71,6 +73,13 @@ export async function handleSendSmsHook(input: {
   try {
     await input.sender.sendOtp(phone, code);
   } catch {
+    // The ticket is spent either way (one request, one code). A fallback that sends or answers false changes only where the code goes.
+    const viaWhatsApp = await input.fallback?.sendOtp(phone, code).catch(() => false);
+    if (viaWhatsApp === true) {
+      // The sign-in screen says where the code went. If noting it fails the code is still out, so the answer stays 200.
+      await input.gate.markWhatsApp(hashIdentifier(input.hashSecret, phone)).catch(() => false);
+      return { status: 200, body: {} };
+    }
     return refuse(502, "The SMS gateway did not accept the message");
   }
   return { status: 200, body: {} };

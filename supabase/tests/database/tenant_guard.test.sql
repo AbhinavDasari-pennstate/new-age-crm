@@ -173,12 +173,27 @@ insert into app.consent_notices (id, tenant_id, version, language, body) values
 insert into app.consents (tenant_id, lead_id, purpose, given_at, notice_id, channel) values
   ('11111111-1111-4111-8111-000000000002', '77777777-7777-4777-8777-000000000002', 'counselling_contact', now(), 'aaaaaaaa-aaaa-4aaa-8aaa-000000000002', 'staff');
 
+-- R1-M10: messaging. Each college has its own template, a number that wrote to it, a send waiting and a raw event, and the other
+-- college's rows reuse the home college's lead and template as far as the foreign keys allow.
+insert into app.templates (id, tenant_id, code, name, channel, language, category, body, variable_count, consent_purpose, wa_template_name, wa_approval_status) values
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000061', '11111111-1111-4111-8111-000000000001', 'update', 'Update', 'whatsapp', 'en', 'utility', 'Hi {{1}}', 1, 'counselling_contact', 'update', 'approved'),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000062', '11111111-1111-4111-8111-000000000002', 'update', 'Update', 'whatsapp', 'en', 'utility', 'Hi {{1}}', 1, 'counselling_contact', 'update', 'approved');
+insert into app.conversations (id, tenant_id, channel, phone_bidx, phone_masked, phone_enc, first_inbound_at, last_inbound_at, hold_until) values
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000071', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'guard-bidx-1', '98xxxxxx01', decode('0506', 'hex'), now(), now(), now() + interval '7 days'),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000072', '11111111-1111-4111-8111-000000000002', 'whatsapp', 'guard-bidx-1', '98xxxxxx01', decode('0506', 'hex'), now(), now(), now() + interval '7 days');
+insert into app.message_sends (tenant_id, lead_id, channel, template_id, purpose, dest_bidx) values
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'whatsapp', 'bbbbbbbb-bbbb-4bbb-8bbb-000000000061', 'counselling_contact', 'guard-dest'),
+  ('11111111-1111-4111-8111-000000000002', '77777777-7777-4777-8777-000000000002', 'whatsapp', 'bbbbbbbb-bbbb-4bbb-8bbb-000000000062', 'counselling_contact', 'guard-dest');
+insert into app.inbound_events (tenant_id, provider, event_id, kind, payload_enc) values
+  ('11111111-1111-4111-8111-000000000001', 'whatsapp', 'guard-event', 'message', decode('0708', 'hex')),
+  ('11111111-1111-4111-8111-000000000002', 'whatsapp', 'guard-event', 'message', decode('0708', 'hex'));
+
 -- The check is not vacuous: there are tenant tables, and a new one added later fails here until the fixture covers it.
 select ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r') >= 12, 'at least 12 app tables carry a tenant_id');
 select is(
   (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r'
-   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views', 'import_runs', 'nba_rule_sets', 'nba_dismissals', 'push_subscriptions')),
+   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'templates', 'conversations', 'message_sends', 'inbound_events', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views', 'import_runs', 'nba_rule_sets', 'nba_dismissals', 'push_subscriptions')),
   null, 'every tenant table is covered by the fixture above'
 );
 

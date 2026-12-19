@@ -23,6 +23,8 @@ test("an adult enquires in under a minute: one account holder, one profile with 
 
   await expect(page).toHaveURL(/\/enquire\/verify$/);
   await expect(page.getByText("We sent a code to +91 98••• ••210.")).toBeVisible();
+  // The number is one unbreakable piece, as on the sign-in code screen: its spaces are non-breaking.
+  expect(await page.getByText("We sent a code to").textContent()).toContain("+91\u00a098•••\u00a0••210");
   expect(page.url()).not.toMatch(/9876543210|Asha|2000/);
   await confirmWithCode(page);
 
