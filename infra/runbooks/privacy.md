@@ -6,24 +6,24 @@ What the DPO and the people who run the system need to know about requests, eras
 
 | Step | Person | Where | The rule |
 |---|---|---|---|
-| Takes a request | DPO (permission `privacy.requests`, second factor) | `/staff/privacy/new` | The person gives their enquiry reference; a one-time code goes to the contact already on that profile (the DPO sees a mask, never the number); the person reads it out. A wrong pair is refused and logged as `access_denied`, without the reference. |
-| Answers access, correction, grievance, nomination | DPO | `/staff/privacy/<request>` | Every reply ends with the DPO's contact (`DPO_NAME`, `DPO_EMAIL`, `DPO_PHONE`). The text is stored encrypted under the profile's id. Due in 90 days. |
+| Takes a request | DPO (permission `privacy.requests`, second factor) | `/staff/privacy/new` | The person gives their enquiry reference; a one-time code goes to the contact already on that profile (the DPO sees a mask, never the number); the person reads it out. A wrong pair is refused and logged as `access_denied`, without the reference. The database checks that the signed-in staff member holds `privacy.requests` before it hands the contact over (`api.svc_privacy_contact(p_actor, ...)`), so no other staff session can have a code sent to a person's phone; a refusal is an `access_denied` row. |
+| Answers access, correction, grievance, nomination | DPO | `/staff/privacy/<request>` | Every reply ends with the DPO's contact (`DPO_NAME`, `DPO_EMAIL`, `DPO_PHONE`) in English and in Hindi. The person reads the reply on their own Privacy and consent page; it is **not sent as a message** until R1-M10, so the DPO tells them it is there. A correction is closed as corrected only by the correction form (`api.apply_correction`), never by a plain reply. The text is stored encrypted under the profile's id. Due in 90 days. |
 | Sends an erasure for approval | DPO (permission `lead.erase`) | the request page | Nothing is erased yet. A legal hold stops it. |
-| Approves an erasure | Director (permission `privacy.erase_approve`) | `/staff/privacy/approvals` | Never the person who sent it, never the one who raised it. On approval the profile is **restricted at once**: it is in no list, search, export or API answer, and its consents are withdrawn (ledger rows with channel `erasure`). |
-| Deletes for good | the nightly purge | `api.svc_purge_run` | Only when the restricted profile reaches the one-year floor (365 days), never under a legal hold. |
+| Approves an erasure | Director (permission `privacy.erase_approve`) | `/staff/privacy/approvals` | Never the person who sent it, never the one who raised it. On approval the person is **restricted at once**: every profile merged into theirs is in no list, search, export or API answer, their consents are withdrawn (ledger rows with channel `erasure`) and their contact ciphertext is deleted. One floor date is set for the whole person: a year after the latest thing done on any of their profiles. A refusal by the Director does not close the request: it goes back to the DPO as open, and the DPO answers the person through the normal reply form. |
+| Deletes for good | the nightly purge | `api.svc_purge_run` | Only when the restricted person reaches the one-year floor (365 days), never under a legal hold. A person and the profiles merged into them go together, on the date the approval set. |
 | Sets how long records are kept | DPO | `/staff/privacy/retention` | Every period ships **blank**, and a blank period deletes nothing. A period under 365 days is refused by the page, the function and the table. The real periods are the college's lawyer's to decide (**lawyer**, plan/followups.md R1-M12). |
 
 ## The nightly purge
 
 `apps/worker/src/privacy-purge.ts` runs every hour (safe to repeat; a notice waits its 48 hours either way) when the worker has `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. It calls `api.svc_purge_run()`, which does three things in one transaction:
 
-1. A restricted profile past the floor is hard-deleted, with its notes, follow-ups and contact. The audit log is never rewritten or deleted: the erasure writes its own rows (ids and counts only).
-2. A lead that has aged past its retention period gets a notice queued, and is deleted 48 hours after the notice was queued. A lead with no deliverable contact is deleted at once (there is no one to tell).
+1. A restricted profile past the floor is hard-deleted, with its notes and follow-ups (its contact went when the erasure was approved). The audit log is never rewritten or deleted: the erasure writes its own rows (ids and counts only).
+2. A lead that has aged past its retention period (counted from the latest thing done on any profile merged into it) gets a notice queued, and is deleted 48 hours after the notice was queued. A lead with no deliverable contact is deleted at once (there is no one to tell).
 3. A lead under a legal hold is skipped and counted.
 
 The worker then asks `api.svc_pending_privacy_notices()` for the notices waiting and hands each to a sender. **No sender exists yet**: the messaging milestone (R1-M10) supplies it. Until then the notices stay queued, a lead past its period is not deleted (it is waiting for its notice), and the worker log says how many are left (`privacy-purge.done`, counts only, no personal data).
 
-Check on staging once a retention period has been set: lower a period by hand to 365 on a test lead older than that, run the worker, read `privacy-purge.done` (`queued: 1`), wait 48 hours of the database clock, run it again (`deleted: 1`).
+Check on staging once a retention period has been set: lower a period by hand to 365 on a test lead older than that, run the worker, read `privacy-purge.done` (`queued: 1`), wait 48 hours after the sender marks the notice sent, run it again (`deleted: 1`). The clock is the worker's: it passes its own time to `api.svc_purge_run(p_now)`, and the 48 hours run from the send (or from the moment the lead was found undeliverable), not from the queueing.
 
 ## The one-tap withdrawal link
 
@@ -34,11 +34,11 @@ Check on staging once a retention period has been set: lower a period by hand to
 - The signature has no expiry on purpose: a message may be read months later. A forged or changed link, or a post from another site, is a 403 and an `access_denied` event.
 - Rotating `SESSION_SECRET` invalidates every link already sent. Do it only with the college's say-so.
 
-The KPI "withdrawals not yet applied" on `/staff/privacy` counts withdrawals older than one job cycle (15 minutes) for a purpose that still has a message scheduled. `app.pending_marketing_sends()` is a stub that returns no rows until R1-M10 replaces its body, so the figure is 0 for lack of messages, not because anything checked.
+The KPI "withdrawals not yet applied" on `/staff/privacy` counts withdrawals older than one job cycle (15 minutes) for a purpose that still has a message scheduled. `app.pending_marketing_sends()` is a stub that returns no rows, and `app.marketing_queue_wired()` says so by returning false, so until R1-M10 replaces both bodies the figure is null and the page says "Not yet available" instead of a zero nothing measured.
 
 ## Settings
 
-`DPO_NAME` with `DPO_EMAIL` or `DPO_PHONE` (already required by the enquiry; every privacy screen and reply shows them), `APP_ENV`, `COLLEGE_SLUG`, `BLIND_INDEX_KEY_WRAPPED` (the DPO's identification opens the contact to send a code, so it needs the contact keys like Reveal does: in staging and production that means the KMS client, which is not wired yet). Worker: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`.
+`DPO_NAME` with `DPO_EMAIL` or `DPO_PHONE` (already required by the enquiry; the footer of every page a person can reach, and every reply, show them), `APP_ENV`, `COLLEGE_SLUG`, `BLIND_INDEX_KEY_WRAPPED` (the DPO's identification opens the contact to send a code, so it needs the contact keys like Reveal does: in staging and production that means the KMS client, which is not wired yet). Worker: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`.
 
 ## What is not done
 
