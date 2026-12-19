@@ -52,8 +52,8 @@ export const tokenResponse = (claims: object = { aal: "aal1", exp: 9999999999 },
 const nowS = () => Math.floor(Date.now() / 1000);
 
 /** The cookie of a staff session whose access token says it came from Google or Azure sign-in (or another provider, to test the refusal). */
-export function staffCookie(provider = "google", kind: "staff" | "applicant" = "staff"): string {
-  const token = jwt({ aal: "aal2", exp: nowS() + 3000, app_metadata: { provider } });
+export function staffCookie(provider = "google", kind: "staff" | "applicant" = "staff", claims: Record<string, unknown> = {}): string {
+  const token = jwt({ aal: "aal2", exp: nowS() + 3000, app_metadata: { provider }, ...claims });
   return `na_session=${sealSession({ kind, sub: "u1", accessToken: token, refreshToken: "RT", accessExp: nowS() + 3000, issuedAt: nowS() - 60, lastActive: nowS() - 10 }, ENV.SESSION_SECRET ?? "")}`;
 }
 
