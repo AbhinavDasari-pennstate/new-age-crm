@@ -88,11 +88,11 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
       <Notice done={doneNotice(one("done"), lang)} error={errorNotice(one("error"), lang)} />
 
       <MarginRow columnClassName="pt-2">
-        <nav aria-label={c("filters")} className="flex gap-x-4 overflow-x-auto whitespace-nowrap text-body">
+        <nav aria-label={c("filters")} className="flex flex-wrap gap-x-4 text-body">
           {quick.map((x) => {
             const on = (filters.quick ?? null) === x.key;
             return (
-              <a key={x.key ?? "all"} href={here({ page: undefined }, x.key ? { ...withoutQuick, quick: x.key } : withoutQuick)} aria-current={on ? "true" : undefined} className={on ? "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center font-semibold text-pri underline underline-offset-4" : "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center text-ink hover:underline"}>
+              <a key={x.key ?? "all"} href={here({ page: undefined }, x.key ? { ...withoutQuick, quick: x.key } : withoutQuick)} aria-current={on ? "true" : undefined} className={on ? "inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-pri underline underline-offset-4" : "inline-flex min-h-11 min-w-11 items-center justify-center text-ink hover:underline"}>
                 {x.label}
                 {x.n !== undefined ? <span className="ml-1 text-mut">{x.n}</span> : null}
               </a>

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { APP } from "./support/env";
 import { backendState, expectAccessible, resetBackend, signInAndEnrol } from "./support/helpers";
 
 test.beforeEach(resetBackend);
@@ -77,7 +78,23 @@ test("a counsellor logs a call, schedules a follow-up and changes the stage with
   expect(afterStage.timeline.map((l) => l.kind)).toEqual(expect.arrayContaining(["call", "follow_up", "stage_change"]));
   await expectAccessible(page);
 
-  // The follow-up shows on the Follow-ups page, and marking it done leaves the list and the register.
+  // The lead has left the pipeline, so its open follow-up went with it: cancelled, not done (it is not counted as on time), and gone
+  // from the record, the Follow-ups page and the overdue figure.
+  await expect(page.getByText("No follow-up is scheduled.")).toBeVisible();
+  expect((await backendState()).tasks.map((t) => t.status)).toEqual(["cancelled"]);
+  await page.goto("/staff/follow-ups?view=upcoming");
+  await expect(page.getByText("Nothing here.")).toBeVisible();
+});
+
+// Mark done is the way to finish a follow-up while the lead is still being worked.
+test("a follow-up is marked done from the Follow-ups page and leaves the list and the register", async ({ page }) => {
+  await signInAndEnrol(page, "ravi@college.test");
+  await page.goto("/staff/leads");
+  await page.getByRole("link", { name: /Asha Rao/ }).click();
+  await page.getByRole("button", { name: "Schedule follow-up" }).click();
+  await page.getByLabel("What to do").fill("Send the fee sheet");
+  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("The follow-up is scheduled.");
   await page.goto("/staff/follow-ups?view=upcoming");
   await expect(page.getByText("Asha Rao")).toBeVisible();
   await expect(page.getByText("Send the fee sheet")).toBeVisible();
@@ -85,7 +102,36 @@ test("a counsellor logs a call, schedules a follow-up and changes the stage with
   await page.getByRole("button", { name: "Mark done" }).click();
   await expect(page.getByRole("status")).toContainText("The follow-up is done.");
   await expect(page.getByText("Nothing here.")).toBeVisible();
+  expect((await backendState()).tasks.map((t) => t.status)).toEqual(["done"]);
   expect((await backendState()).audit.some((a) => a.table === "tasks" && a.action === "update")).toBe(true);
+});
+
+// A lead moved to a closed stage keeps no open follow-up; one moved to an open stage keeps it.
+test("a move to a closed stage cancels the open follow-up and a move to an open stage keeps it", async ({ page }) => {
+  await signInAndEnrol(page, "ravi@college.test");
+  const lead = (await backendState()).leads.find((l) => l.first_name === "Asha");
+  const due = new Date(Date.now() + 330 * 60_000 + 3 * 3_600_000).toISOString().slice(0, 16);
+  const made = await page.request.post("/staff/leads/action", { form: { intent: "schedule", lead: String(lead?.id), when: due, note: "Check the documents" }, maxRedirects: 0, headers: { origin: APP } });
+  expect(made.status()).toBe(303);
+  expect(made.headers().location ?? "").toContain("done=scheduled");
+  await page.goto(`/staff/leads/${lead?.id}`);
+  await expect(page.getByRole("region", { name: "Follow-up" }).getByText("Check the documents")).toBeVisible();
+
+  await page.getByRole("button", { name: "Change stage" }).click();
+  await page.getByLabel("Move to stage").selectOption({ label: "Contacted" });
+  await page.locator('select[name="sub_reason"]').selectOption({ label: "Interested" });
+  await page.getByRole("button", { name: "Save stage" }).click();
+  await expect(page.getByRole("status")).toContainText("The stage was changed.");
+  await expect(page.getByRole("region", { name: "Follow-up" }).getByText("Check the documents")).toBeVisible();
+  expect((await backendState()).tasks.map((t) => t.status)).toEqual(["open"]);
+
+  await page.getByRole("button", { name: "Change stage" }).click();
+  await page.getByLabel("Move to stage").selectOption({ label: "Lost" });
+  await page.locator('select[name="sub_reason"]').selectOption({ label: "Fees too high" });
+  await page.getByRole("button", { name: "Save stage" }).click();
+  await expect(page.getByRole("status")).toContainText("The stage was changed.");
+  await expect(page.getByText("No follow-up is scheduled.")).toBeVisible();
+  expect((await backendState()).tasks.map((t) => t.status)).toEqual(["cancelled"]);
 });
 
 test("a counsellor cannot open another counsellor's lead", async ({ page }) => {

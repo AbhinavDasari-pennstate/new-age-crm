@@ -108,7 +108,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       const p = PAGES[id];
       return p && hasItem(roles, id) ? [{ label: c(p.short ?? p.label), href: p.href, icon: p.icon }] : [];
     })
-    .map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) }));
+    .map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) || (i.href === "/staff/leads" && current === "/staff/duplicates") }));
   return (
     <StaffShell
       lang={lang}

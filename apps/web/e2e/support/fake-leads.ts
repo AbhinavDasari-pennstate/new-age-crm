@@ -257,6 +257,13 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
         l.stage = stage.code;
         l.sub_reason = sub;
         audit(st, "update", "leads", l.id, { stage: stage.code, sub_reason: l.sub_reason });
+        // As api.change_stage does: a lead that leaves the pipeline takes its open follow-up with it (cancelled, not done).
+        if (stage.kind === "closed") {
+          for (const t of st.tasks.filter((x) => x.lead_id === l.id && x.status === "open")) {
+            t.status = "cancelled";
+            audit(st, "update", "tasks", t.id);
+          }
+        }
         changed += 1;
       }
       return ok(changed > 0 ? { changed, skipped: ids.length - changed } : { changed: 0, skipped: ids.length, code: "no_access" });

@@ -139,3 +139,33 @@ test("the staff pages read in Hindi when the language is Hindi", async ({ page }
   await expect(page.getByLabel("क्या हुआ")).toBeVisible();
   await expectAccessible(page);
 });
+
+// A tab row may wrap on a phone, but no word is cut off and no tab is pushed off the screen (slop re-check round 2).
+const tabsFit = async (page: import("@playwright/test").Page, label: string): Promise<void> => {
+  const width = page.viewportSize()?.width ?? 0;
+  const links = page.getByRole("navigation", { name: label }).getByRole("link");
+  expect(await links.count()).toBeGreaterThan(2);
+  for (const link of await links.all()) {
+    const box = await link.boundingBox();
+    expect(box?.x ?? -1, `${await link.innerText()} starts on the screen`).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0), `${await link.innerText()} ends on the screen`).toBeLessThanOrEqual(width);
+    expect(await link.evaluate((el) => el.scrollWidth - el.clientWidth), `${await link.innerText()} is not cut off`).toBeLessThanOrEqual(0);
+  }
+};
+
+test("the Leads and Follow-ups tabs wrap at a phone width instead of being cut off", async ({ page }) => {
+  await signInAndEnrol(page, "ravi@college.test");
+  await page.goto("/staff/leads");
+  await tabsFit(page, "Filters");
+  await expect(page.getByRole("navigation", { name: "Filters" }).getByRole("link", { name: /Mine/ })).toBeVisible();
+  await page.goto("/staff/follow-ups");
+  await tabsFit(page, "Follow-ups");
+  await expect(page.getByRole("navigation", { name: "Follow-ups" }).getByRole("link", { name: /Week/ })).toBeVisible();
+});
+
+test("on a phone the Duplicates page has Leads as the current tab", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile-390", "the bottom bar is a phone control");
+  await signInAndEnrol(page);
+  await page.goto("/staff/duplicates");
+  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Leads" })).toHaveAttribute("aria-current", "page");
+});

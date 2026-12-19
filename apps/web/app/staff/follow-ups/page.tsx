@@ -100,9 +100,9 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
         </MarginRow>
       ) : null}
       <MarginRow columnClassName="pt-1">
-        <nav aria-label={c("fuPageTitle")} className="flex gap-x-5 overflow-x-auto whitespace-nowrap">
+        <nav aria-label={c("fuPageTitle")} className="flex flex-wrap gap-x-5">
           {tabs.map((t) => (
-            <a key={t.v} href={`/staff/follow-ups?view=${t.v}`} aria-current={t.v === view ? "true" : undefined} className={t.v === view ? "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center font-semibold text-pri underline underline-offset-4" : "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center hover:underline"}>
+            <a key={t.v} href={`/staff/follow-ups?view=${t.v}`} aria-current={t.v === view ? "true" : undefined} className={t.v === view ? "inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-pri underline underline-offset-4" : "inline-flex min-h-11 min-w-11 items-center justify-center hover:underline"}>
               {t.label}
               {t.n !== undefined ? <span className="ml-1 text-mut">{t.n}</span> : null}
             </a>
