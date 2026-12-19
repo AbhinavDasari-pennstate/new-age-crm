@@ -424,6 +424,7 @@ const C = {
   errBulk: ["Changing several leads at once is for team leaders and above.", "एक साथ कई लीड बदलना टीम लीडर और ऊपर के लिए है।"],
   errBadOwner: ["That person cannot take leads.", "वह व्यक्ति लीड नहीं ले सकता।"],
   errAlreadyMerged: ["One of these leads was already merged.", "इनमें से एक लीड पहले ही मिलाई जा चुकी है।"],
+  errSiblings: ["These are two children of the same parent, so they are two people and cannot be merged.", "ये एक ही अभिभावक के दो बच्चे हैं, यानी दो अलग व्यक्ति, इसलिए इन्हें मिलाया नहीं जा सकता।"],
   errMinor: ["This person is under 18, so nothing was saved. Enter the date of birth again to get the link for the parent.", "यह व्यक्ति 18 से कम उम्र का है, इसलिए कुछ भी सहेजा नहीं गया। अभिभावक के लिए लिंक पाने को जन्म तिथि फिर से भरें।"],
   errHasMerged: ["Other leads were merged into that one, so it cannot be merged into another. Keep it instead.", "उस लीड में पहले दूसरी लीड मिलाई जा चुकी हैं, इसलिए उसे किसी दूसरी में नहीं मिलाया जा सकता। उसे ही रखें।"],
   errExportMany: ["More than 5,000 leads match. Filter the list first, then export.", "5,000 से ज़्यादा लीड मिलती हैं। पहले सूची को फ़िल्टर करें, फिर निकालें।"],
@@ -479,7 +480,7 @@ const ERRORS: Record<string, CopyKey> = {
   template_unregistered: "errUnregistered", template_unavailable: "errTplGone", no_contact: "errNoContact", bad_variables: "errVariables", bad_words: "errTplWords", needs_reference: "errTplRef", no_reference: "errNoRef", sending_off: "errSendingOff", tpl_dlt_id: "errTplDltId", tpl_dlt_header: "errTplDltHeader", tpl_wa_name: "errTplWaName", tpl_code: "errTplCodeForm",
   tpl_name: "errTplNameLen", tpl_subject: "errTplSubjectLen", tpl_body: "errTplBodyLen", tpl_dlt_class: "errTplDltClass", tpl_system: "errTplSystemUse", tpl_duplicate: "errTplDuplicate",
   invalid: "errTplInvalid", bad_change: "errTplFixed", lead_unavailable: "errNoAccess",
-  minor: "errMinor", has_merged: "errHasMerged", too_many: "errExportMany", bad_selection: "errBadInput", already_has_stages: "errTaken", bad_kind: "errBadInput", bad_due: "errBadInput", nothing_to_change: "errBadInput", no_team: "errNoTeam", not_found: "errNoAccess",
+  minor: "errMinor", has_merged: "errHasMerged", siblings: "errSiblings", too_many: "errExportMany", bad_selection: "errBadInput", already_has_stages: "errTaken", bad_kind: "errBadInput", bad_due: "errBadInput", nothing_to_change: "errBadInput", no_team: "errNoTeam", not_found: "errNoAccess",
 };
 
 /** The sentence for a ?done= code, or null for one we do not know. */

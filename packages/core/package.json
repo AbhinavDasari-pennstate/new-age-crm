@@ -21,6 +21,8 @@
     "./messaging-test-support": "./src/messaging/test-support.ts",
     "./enquiry-client": "./src/enquiry/client.ts",
     "./enquiry-fakes": "./src/enquiry/fakes.ts",
+    "./parent": "./src/parent/index.ts",
+    "./parent-fakes": "./src/parent/fakes.ts",
     "./observability": "./src/observability/index.ts",
     "./observability-node": "./src/observability/node.ts",
     "./observability-browser": "./src/observability/browser.ts",

@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "turning18": "tsx src/index.ts turning18"
   },
   "dependencies": {
     "@newage/core": "workspace:^"

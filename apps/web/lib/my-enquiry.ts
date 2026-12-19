@@ -8,7 +8,11 @@ export type MyEnquiry = {
   firstName: string;
   contactMasked: string | null;
   programmes: { slug: string; name: Record<Lang, string> }[];
-  consents: { purpose: string; state: "given" | "withdrawn"; since: string; noticeVersion: number; label: Record<Lang, string> }[];
+  consents: { purpose: string; state: "given" | "withdrawn" | "superseded"; since: string; supersededAt: string | null; noticeVersion: number; label: Record<Lang, string> }[];
+  // A parent who handed the profile over keeps the name, the reference and the right to pay fees.
+  parentLinked: boolean;
+  // A profile whose date of birth, once verified, shows under 18 with no parent: held, and erased on this day (blueprint 7.0).
+  frozen: { eraseOn: string } | null;
 };
 
 const obj = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
@@ -29,10 +33,15 @@ export function parseMyEnquiry(json: unknown): MyEnquiry | null {
       const o = obj(p);
       return o && typeof o.slug === "string" ? [{ slug: o.slug, name: name(o.name, o.slug) }] : [];
     }),
+    parentLinked: r.parent_linked === true,
+    frozen: (() => {
+      const f = obj(r.frozen);
+      return f && typeof f.erase_on === "string" ? { eraseOn: f.erase_on } : null;
+    })(),
     consents: (Array.isArray(r.consents) ? r.consents : []).flatMap((c) => {
       const o = obj(c);
-      if (!o || typeof o.purpose !== "string" || (o.state !== "given" && o.state !== "withdrawn") || typeof o.since !== "string") return [];
-      return [{ purpose: o.purpose, state: o.state, since: o.since, noticeVersion: typeof o.notice_version === "number" ? o.notice_version : 0, label: name(o.label, o.purpose) }];
+      if (!o || typeof o.purpose !== "string" || (o.state !== "given" && o.state !== "withdrawn" && o.state !== "superseded") || typeof o.since !== "string") return [];
+      return [{ purpose: o.purpose, state: o.state, since: o.since, supersededAt: typeof o.superseded_at === "string" ? o.superseded_at : null, noticeVersion: typeof o.notice_version === "number" ? o.notice_version : 0, label: name(o.label, o.purpose) }];
     }),
   };
 }

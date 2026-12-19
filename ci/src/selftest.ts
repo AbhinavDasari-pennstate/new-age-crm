@@ -92,6 +92,13 @@ export const cases: Case[] = [
     run: () => tsx("ci/src/assert-nonzero-tests.ts", "vitest", "ci/fixtures/bad/zero-tests-vitest.json"),
   },
   {
+    job: "postgrest-flows",
+    name: "the flow tests report zero passed tests",
+    fixture: "ci/fixtures/bad/zero-tests-vitest.json",
+    expect: /zero tests passed/,
+    run: () => tsx("ci/src/assert-nonzero-tests.ts", "vitest", "ci/fixtures/bad/zero-tests-vitest.json"),
+  },
+  {
     job: "pgtap",
     name: "pgTAP reports zero tests",
     fixture: "ci/fixtures/bad/zero-tests-tap.txt",

@@ -17,7 +17,7 @@ describe("the app never imports a fake", () => {
   it("has no import of the auth fakes, and finds the files it is meant to check", () => {
     const files = sources(web);
     expect(files.length).toBeGreaterThan(20);
-    const offenders = files.filter((f) => /auth-fakes|InMemoryOtpGate|FakeAuthBackend|FakeSmsGateway|FakeCaptcha/.test(readFileSync(f, "utf8")));
+    const offenders = files.filter((f) => /auth-fakes|InMemoryOtpGate|FakeAuthBackend|FakeSmsGateway|FakeCaptcha|parent-fakes|FakeDigiLocker|enquiry-fakes|FakeContactProtector/.test(readFileSync(f, "utf8")));
     expect(offenders).toEqual([]);
   });
 });

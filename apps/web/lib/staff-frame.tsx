@@ -30,6 +30,9 @@ const ROLE_HI: Record<string, string> = {
 };
 export const roleName = (code: string, lang: Lang = "en"): string => (lang === "hi" ? ROLE_HI[code] : undefined) ?? roleNames[code] ?? code;
 
+// Identity checks: the roles whose nav lists them (the ones who record or approve a claim at 18).
+export const canCheckIdentity = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.items.some((i) => i.id === "identity_checks"));
+
 // Programmes and Intakes: the roles whose nav lists the Setup home.
 export const canSetup = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.items.some((i) => i.id === "setup_home"));
 
@@ -46,9 +49,9 @@ const SHELL_HI: StaffShellLabels = {
   ask: "New Age से पूछें",
 };
 
-const FRAME: Record<Lang, { shell: StaffShellLabels; home: string; staffHome: string; setup: string; users: string; programmes: string; noRole: string; language: string; signOut: string }> = {
-  en: { shell: staffShellLabels, home: "Home", staffHome: "Staff home", setup: "Setup", users: "Users and Roles", programmes: "Programmes and Intakes", noRole: "No role yet", language: "Language", signOut: "Sign out on this device" },
-  hi: { shell: SHELL_HI, home: "होम", staffHome: "स्टाफ़ होम", setup: "सेटअप", users: "उपयोगकर्ता और भूमिकाएँ", programmes: "कार्यक्रम और सत्र", noRole: "अभी कोई भूमिका नहीं", language: "भाषा", signOut: "इस डिवाइस पर साइन आउट करें" },
+const FRAME: Record<Lang, { shell: StaffShellLabels; home: string; staffHome: string; setup: string; users: string; programmes: string; claims: string; claimsShort: string; people: string; parentPath: string; noRole: string; language: string; signOut: string }> = {
+  en: { shell: staffShellLabels, home: "Home", staffHome: "Staff home", setup: "Setup", users: "Users and Roles", programmes: "Programmes and Intakes", claims: "Identity checks", claimsShort: "Identity", people: "People", parentPath: "Parent-led enquiries", noRole: "No role yet", language: "Language", signOut: "Sign out on this device" },
+  hi: { shell: SHELL_HI, home: "होम", staffHome: "स्टाफ़ होम", setup: "सेटअप", users: "उपयोगकर्ता और भूमिकाएँ", programmes: "कार्यक्रम और सत्र", claims: "पहचान की जाँच", claimsShort: "पहचान", people: "लोग", parentPath: "अभिभावक की ओर से पूछताछ", noRole: "अभी कोई भूमिका नहीं", language: "भाषा", signOut: "इस डिवाइस पर साइन आउट करें" },
 };
 
 export const frameText = (lang: Lang) => FRAME[lang];
@@ -118,23 +121,28 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   };
   // Programmes and Intakes is the Setup home; it sits first in the Setup group.
   const programmes: NavItem[] = canSetup(roles) ? [{ label: t.programmes, href: "/staff/setup", icon: "doc" as const }] : [];
+  // Whether a college lets parents start an enquiry is a Setup setting, so it sits with the people who can open Setup.
+  const parentPath: NavItem[] = canSetup(roles) ? [{ label: t.parentPath, href: "/staff/setup/parent-path", icon: "lock" as const }] : [];
+  const people: NavItem[] = canCheckIdentity(roles) ? [{ label: t.claims, href: "/staff/claims", icon: "user" as const }] : [];
   const groups: NavGroup[] = [
     { label: t.home, items: [...item("my_day"), { label: t.staffHome, href: "/staff", icon: "home" as const }] },
     { label: c("groupLeads"), items: ["leads", "follow_ups", "duplicates", "imports"].flatMap(item) },
-    { label: t.setup, items: [...programmes, ...["stages_rules", "nba_rules", "templates", "users_roles"].flatMap(item)] },
+    { label: t.people, items: people },
+    { label: t.setup, items: [...programmes, ...["stages_rules", "nba_rules", "templates"].flatMap(item), ...parentPath, ...["users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
-  // The phone bar holds up to five places with one short word each: Home, Leads, Follow-ups, Setup and Users. Setup opens the setup home
+  // The phone bar holds up to five places with one short word each: Home, My Day, Leads, Follow-ups, Identity checks, Setup and Users. A person whose roles hold more than five loses Users first, then Setup, which comes last: both have a button on Staff home, while Identity checks has none. Setup opens the setup home
   // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
   const setupHref = canSetup(roles) ? "/staff/setup" : canOpenStages(roles) ? "/staff/setup/stages" : null;
-  const phoneNav = ["home", "my_day", "leads", "follow_ups", "setup", "users_roles"]
+  const phonePlaces = ["home", "my_day", "leads", "follow_ups", "identity_checks", "setup", "users_roles"]
     .flatMap((id) => {
       if (id === "home") return [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
+      if (id === "identity_checks") return canCheckIdentity(roles) ? [{ label: t.claimsShort, href: "/staff/claims", icon: "user" as const }] : [];
       if (id === "setup") return setupHref ? [{ label: t.setup, href: setupHref, icon: "doc" as const }] : [];
       const p = PAGES[id];
       return p && hasItem(roles, id) ? [{ label: (p.short ?? p.label)(lang), href: p.href, icon: p.icon }] : [];
     })
-    .slice(0, 5)
     .map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) || (i.href === "/staff/leads" && current === "/staff/duplicates") }));
+  const phoneNav = (phonePlaces.length > 5 ? phonePlaces.filter((i) => i.href !== "/staff/users") : phonePlaces).slice(0, 5);
   return (
     <StaffShell
       lang={lang}

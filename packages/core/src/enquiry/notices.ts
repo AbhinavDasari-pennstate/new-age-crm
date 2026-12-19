@@ -6,26 +6,28 @@ import type { Lang } from "./catalogue";
 
 export const PURPOSES = [
   "counselling_contact", "application_processing", "scholarship_assessment", "marketing_whatsapp",
-  "marketing_email", "marketing_sms", "sharing_with_partner",
+  "marketing_email", "marketing_sms", "sharing_with_partner", "contact_child_directly",
 ] as const;
 export type Purpose = (typeof PURPOSES)[number];
 
 /** The purposes the enquiry page asks for. The rest are asked later, at application. */
 export const ENQUIRY_PURPOSES: readonly Purpose[] = ["counselling_contact", "marketing_whatsapp", "marketing_email", "marketing_sms"];
 
-export type NoticeBody = {
+export type NoticeSection = {
   title: string;
   intro: string;
   withdrawal: string;
   fields: { key: string; label: string }[];
   purposes: { purpose: Purpose; label: string; detail: string; required: boolean }[];
 };
+/** The wording for an adult, and (R1-M7) the wording a parent reads before consenting for a child. One version series. */
+export type NoticeBody = NoticeSection & { parent?: NoticeSection };
 export type Notice = { id: string; version: number; language: Lang; body: NoticeBody };
 
 const isStr = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 
-/** The same rules as app.consent_notice_problem in 20261219100100_consents.sql. A problem is a sentence; null means fine. */
-export function noticeProblem(body: unknown): string | null {
+/** One section: the rules of app.consent_notice_problem in 20261219100100_consents.sql. A problem is a sentence; null means fine. */
+function sectionProblem(body: unknown): string | null {
   if (typeof body !== "object" || body === null || Array.isArray(body)) return "body must be an object";
   const b = body as Record<string, unknown>;
   for (const k of ["title", "intro", "withdrawal"]) if (!isStr(b[k])) return `${k} must be text`;
@@ -43,6 +45,20 @@ export function noticeProblem(body: unknown): string | null {
     return "the counselling contact must be listed as a required purpose";
   }
   return null;
+}
+
+/** The same rules as app.consent_notice_problem in 20261219400100_parent_path.sql. A problem is a sentence; null means fine. */
+export function noticeProblem(body: unknown): string | null {
+  const p = sectionProblem(body);
+  if (p !== null) return p;
+  const b = body as Record<string, unknown>;
+  if (!("parent" in b)) return null;
+  const parent = b.parent;
+  if (typeof parent !== "object" || parent === null || Array.isArray(parent) || "parent" in parent) return "the parent section is one notice and holds no section of its own";
+  const pp = sectionProblem(parent);
+  if (pp !== null) return `parent section: ${pp}`;
+  const bad = (parent as NoticeSection).purposes.some((x) => x.purpose.startsWith("marketing_") || x.purpose === "sharing_with_partner");
+  return bad ? "parent section: a notice to a parent offers no marketing and no sharing" : null;
 }
 
 /** The college's name as each notice says it: Latin in the English one, Devanagari in the Hindi one. */
@@ -72,6 +88,27 @@ export function defaultNotices(college: CollegeNames): { en: NoticeBody; hi: Not
         { purpose: "marketing_sms", label: "Send me updates by SMS", required: false,
           detail: "News about dates, events and offers from the college, by text message. Optional." },
       ],
+      parent: {
+        title: `How ${college.en} uses your child's details`,
+        intro: `You are asking ${college.en} to contact you about your child's admission. A child's details are taken only with the consent of a parent or legal guardian whose identity has been checked. Nothing is ticked for you.`,
+        withdrawal:
+          "You can withdraw any consent at any time from your account page, as easily as you gave it. When your child turns 18 they decide for themselves: your account page will show it, and your consent is replaced by theirs. Withdrawing does not undo what we did before. The details of our Data Protection Officer are at the foot of every page.",
+        fields: [
+          { key: "parent_name", label: "Your name and date of birth, to confirm that you are an adult" },
+          { key: "contact", label: "The phone number or email address you verify with a code" },
+          { key: "child_name", label: "Your child's name" },
+          { key: "child_dob", label: "Your child's date of birth, to confirm that they are under 18" },
+          { key: "state", label: "Your state" },
+          { key: "programme", label: "The programme your child is interested in" },
+          { key: "child_phone", label: "Your child's own phone number, only if you choose to give it" },
+        ],
+        purposes: [
+          { purpose: "counselling_contact", label: "Contact me about my child's enquiry", required: true,
+            detail: "A counsellor may call, send an SMS or write to you about the programme you asked about and answer your questions. We need this to take the enquiry forward." },
+          { purpose: "contact_child_directly", label: "Contact my child on their own number", required: false,
+            detail: "Only if you give your child's number. A counsellor may call or text your child about the same enquiry. Optional." },
+        ],
+      },
     },
     hi: {
       title: `${college.hi} आपकी जानकारी का उपयोग कैसे करता है`,
@@ -95,6 +132,27 @@ export function defaultNotices(college: CollegeNames): { en: NoticeBody; hi: Not
         { purpose: "marketing_sms", label: "मुझे एसएमएस से अपडेट भेजें", required: false,
           detail: "कॉलेज की तिथियों, कार्यक्रमों और ऑफ़र की जानकारी टेक्स्ट संदेश से। यह वैकल्पिक है।" },
       ],
+      parent: {
+        title: `${college.hi} आपके बच्चे की जानकारी का उपयोग कैसे करता है`,
+        intro: `आप ${college.hi} से अपने बच्चे के प्रवेश के बारे में संपर्क करने का अनुरोध कर रहे हैं। बच्चे की जानकारी केवल ऐसे माता-पिता या कानूनी अभिभावक की सहमति से ली जाती है जिनकी पहचान जाँची जा चुकी हो। कोई भी विकल्प आपके लिए पहले से चुना हुआ नहीं है।`,
+        withdrawal:
+          "आप अपनी कोई भी सहमति कभी भी अपने खाते के पेज से उतनी ही आसानी से वापस ले सकते हैं जितनी आसानी से दी थी। जब आपका बच्चा 18 वर्ष का हो जाएगा तो निर्णय वह स्वयं लेगा: आपके खाते का पेज यह दिखाएगा और आपकी सहमति की जगह उसकी सहमति ले लेगी। वापस लेने से पहले किया गया काम नहीं बदलता। हमारे डेटा संरक्षण अधिकारी का संपर्क हर पेज के नीचे दिया है।",
+        fields: [
+          { key: "parent_name", label: "आपका नाम और जन्मतिथि, यह पुष्टि करने के लिए कि आप वयस्क हैं" },
+          { key: "contact", label: "वह फ़ोन नंबर या ईमेल पता जिसे आप कोड से सत्यापित करते हैं" },
+          { key: "child_name", label: "आपके बच्चे का नाम" },
+          { key: "child_dob", label: "आपके बच्चे की जन्मतिथि, यह पुष्टि करने के लिए कि वह 18 वर्ष से कम का है" },
+          { key: "state", label: "आपका राज्य" },
+          { key: "programme", label: "वह पाठ्यक्रम जिसमें आपके बच्चे की रुचि है" },
+          { key: "child_phone", label: "आपके बच्चे का अपना फ़ोन नंबर, केवल तभी जब आप देना चाहें" },
+        ],
+        purposes: [
+          { purpose: "counselling_contact", label: "मेरे बच्चे की पूछताछ के बारे में मुझसे संपर्क करें", required: true,
+            detail: "एक काउंसलर आपके बताए पाठ्यक्रम के बारे में आपको फ़ोन, एसएमएस या ईमेल कर सकता है और आपके सवालों के जवाब दे सकता है। पूछताछ आगे बढ़ाने के लिए यह आवश्यक है।" },
+          { purpose: "contact_child_directly", label: "मेरे बच्चे से उसके अपने नंबर पर संपर्क करें", required: false,
+            detail: "केवल तभी जब आप बच्चे का नंबर दें। एक काउंसलर उसी पूछताछ के बारे में आपके बच्चे को फ़ोन या संदेश कर सकता है। यह वैकल्पिक है।" },
+        ],
+      },
     },
   };
 }

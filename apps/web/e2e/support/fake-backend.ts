@@ -9,6 +9,7 @@ import { InMemoryOtpGate } from "@newage/core/auth-fakes";
 import { CORS, parseEnvelope, readBody, type StoredEnvelope } from "@newage/core/observability-fakes";
 import { defaultNotices, isAdultOn, isoToday, type NoticeBody } from "@newage/core/enquiry";
 import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTILE_OK, appEnv } from "./env";
+import { accountParentRpc, handedOverEnquiry, parentState, publicParentRpc, resetParent, serviceParentRpc, setPath, staffParentRpc, turnEighteen } from "./fake-parent";
 import { freshLeads, leadRpc, type LeadsState, type Tpl } from "./fake-leads";
 import { mydayRpc, seedMyDay } from "./fake-myday";
 
@@ -18,6 +19,10 @@ const ACCOUNTS: Record<string, Account> = {
   counsellor: { id: "00000000-0000-4000-8000-0000000000a3", email: "ravi@college.test", staff: true, roles: ["CNS"] },
   leader: { id: "00000000-0000-4000-8000-0000000000a5", email: "tl@college.test", staff: true, roles: ["TL"] },
   stranger: { id: "00000000-0000-4000-8000-0000000000b2", email: "stranger@college.test", staff: false, roles: [] },
+  // A team lead beside the counsellor above, for the identity check at 18: one records it, a different one approves.
+  teamlead: { id: "00000000-0000-4000-8000-0000000000a6", email: "tara@college.test", staff: true, roles: ["TL"] },
+  // One person who is both administrator and team lead: more places than a phone bar holds.
+  dual: { id: "00000000-0000-4000-8000-0000000000a7", email: "dual@college.test", staff: true, roles: ["ADM", "TL"] },
 };
 const PEOPLE = [
   { id: ACCOUNTS.admin!.id, name: "Asha Admin", work_email: ACCOUNTS.admin!.email, status: "active", roles: [{ membership_id: "00000000-0000-4000-8000-0000000000c1", role: "ADM", team_id: null, valid_to: null }], mfa_enrolled: false, deleted_at: null },
@@ -85,7 +90,7 @@ function myEnquiry(sub: string | undefined): unknown {
   const last = new Map<string, Consent>();
   for (const c of st.consents.filter((x) => x.leadId === e.leadId)) last.set(c.purpose, c);
   return {
-    lead_id: e.leadId, enquiry_ref: e.ref, first_name: e.firstName, contact_masked: "98xxxxxx10",
+    lead_id: e.leadId, enquiry_ref: e.ref, first_name: e.firstName, contact_masked: "98xxxxxx10", frozen: e.frozenOn ? { erase_on: e.frozenOn } : null,
     programmes: e.programmeIds.map((id) => st.programmes.find((p) => p.id === id)).filter(Boolean).map((p) => ({ slug: p!.slug, name: { en: p!.name, hi: p!.name_hi ?? p!.name } })),
     consents: [...last.values()].sort((a, b) => a.purpose.localeCompare(b.purpose)).map((c) => ({ purpose: c.purpose, state: c.kind, since: new Date().toISOString(), notice_version: 1, label: labels(c.purpose) })),
   };
@@ -97,9 +102,9 @@ const mask = (e: string): string => (e.indexOf("@") < 2 ? e : `${e[0]}***${e.sli
 type Factor = { id: string; userId: string; status: "unverified" | "verified" };
 type Programme = { id: string; slug: string | null; name: string; name_hi: string | null; level: string; duration_months: number | null; summary: Record<string, string>; fees: unknown[]; scholarships: unknown[]; requirements: unknown[]; eligibility_rule: Record<string, unknown>; entrance_basis: string | null; entrance_basis_hi: string | null; prospectus_file: string | null; listed: boolean };
 type Intake = { id: string; academic_year: string; opens_on: string | null; closes_on: string | null };
-type Enquiry = { userId: string; leadId: string; ref: string; firstName: string; lastName: string | null; state: string; programmeIds: string[]; dob: string; source: string; noticeId: string; bidx: string };
-type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string };
-type State = {
+export type Enquiry = { userId: string; leadId: string; ref: string; firstName: string; lastName: string | null; state: string; programmeIds: string[]; dob: string; source: string; noticeId: string; bidx: string; frozenOn?: string };
+export type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string };
+export type State = {
   programmes: Programme[];
   intakes: Intake[];
   notices: { id: string; version: number; language: "en" | "hi"; body: NoticeBody }[];
@@ -194,9 +199,19 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
     return json(res, 200, adultEnquiry(args));
   }
   if (name === "log_access_denied") return json(res, 200, null);
+  const pub = publicParentRpc(st, name, args);
+  if (pub) return json(res, pub.status, pub.body);
+  if (name.startsWith("svc_parent_") || name.startsWith("svc_turning18_")) {
+    if (bearer !== SERVICE_KEY) return fail(res, 401, "42501", "permission denied");
+    const out = serviceParentRpc(st, name, args);
+    if (out) return json(res, out.status, out.body);
+  }
   if (bearer === ANON_KEY || !bearer) return fail(res, 401, "42501", "permission denied");
   const c = claimsOf(auth);
-  if (name === "my_enquiry") return json(res, 200, myEnquiry(c.sub));
+  const holder = { sub: c.sub, roles: Object.values(ACCOUNTS).find((a) => a.id === c.sub)?.roles ?? [], aal: c.aal, isStaff: Object.values(ACCOUNTS).some((a) => a.id === c.sub && a.staff) };
+  const mine = accountParentRpc(st, name, args, holder);
+  if (mine) return json(res, mine.status, mine.body);
+  if (name === "my_enquiry") return json(res, 200, handedOverEnquiry(st, c.sub) ?? myEnquiry(c.sub));
   if (name === "withdraw_consent") {
     const e = st.enquiries.find((x) => x.userId === c.sub && x.leadId === args.p_lead_id);
     if (!e) return json(res, 200, { status: "denied" });
@@ -225,6 +240,8 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   const led = leadRpc(st.leads, name, args, who) ?? mydayRpc(st.leads, name, args, who);
   if (led) return json(res, led.status, led.data);
   if (!aal2) return fail(res, 403, "42501", "second factor required");
+  const theirs = staffParentRpc(st, name, args, holder);
+  if (theirs) return json(res, theirs.status, theirs.body);
   if (name === "save_programme" || name === "save_intake") {
     const p = args.p as Record<string, unknown>;
     st.saves.push({ name, p });
@@ -259,13 +276,30 @@ const server = createServer(async (req, res) => {
   try {
     if (path === "/__health") return json(res, 200, { ok: true });
     if (path === "/__test/advance") { skewMs += Number(url.searchParams.get("ms") ?? 0); return json(res, 200, { ok: true }); }
-    if (path === "/__test/reset") { st = fresh(); stashed = null; return json(res, 200, { ok: true }); }
+    if (path === "/__test/reset") { st = fresh(); stashed = null; resetParent(); digilocker = { name: "Meera Rao", dob: "1980-01-01" }; return json(res, 200, { ok: true }); }
+    // The college records its lawyer sign-off (and, optionally, a DigiLocker approval), as Setup does; with no sign-off the parent path is closed.
+    if (path === "/__test/parent-path") { setPath(url.searchParams.get("signoff") || null, url.searchParams.get("digilocker") || null); return json(res, 200, { ok: true }); }
+    // What the daily turning-18 job does for one child, so a spec need not wait eighteen years.
+    // A verified date of birth under 18 on a profile no parent owns: the profile is held, and erased on this day.
+    if (path === "/__test/freeze") { const e = st.enquiries[0]; if (e) e.frozenOn = new Date(Date.now() + 15 * 86_400_000).toISOString(); return json(res, 200, { ok: !!e }); }
+    if (path === "/__test/turn-18") return json(res, 200, { ok: turnEighteen(url.searchParams.get("lead") ?? "") });
     if (path === "/__test/new-notice") {
       // The college publishes the next version of the notice (the same words, a new id), as the database does.
       for (const n of [...st.notices]) st.notices.push({ ...n, id: n.id.replace(/.$/, "9"), version: n.version + 1 });
       return json(res, 200, { ok: true });
     }
-    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks, inbound: st.leads.inbound, sends: st.leads.sends, templates: st.leads.templates, myday: st.leads.myday });
+    // The person DigiLocker will vouch for (name and date of birth), and the stand-in for DigiLocker itself, in the contract of
+    // core/parent/digilocker.ts. NOT the real service: it proves only that the pages and routes keep their side of that contract.
+    if (path === "/__test/digilocker") { digilocker = { name: url.searchParams.get("name") ?? digilocker.name, dob: url.searchParams.get("dob") ?? digilocker.dob }; return json(res, 200, { ok: true }); }
+    if (path === "/digilocker/authorize") {
+      res.writeHead(302, { Location: `${url.searchParams.get("redirect_uri")}?code=dl-ok&state=${encodeURIComponent(url.searchParams.get("state") ?? "")}` });
+      return void res.end();
+    }
+    if (path === "/digilocker/exchange") {
+      const b = JSON.parse((await body(req)) || "{}") as { code?: string };
+      return b.code === "dl-ok" ? json(res, 200, { token_ref: "dl-ref-1", name: digilocker.name, dob: digilocker.dob }) : fail(res, 403, "403", "declined");
+    }
+    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, parent: parentState(), enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks, inbound: st.leads.inbound, sends: st.leads.sends, templates: st.leads.templates, myday: st.leads.myday });
     if (path === "/__test/third-duplicate") {
       // A third enquiry with the phone of the two duplicates (Neha Iyer): a pair can be merged and then the survivor is paired again.
       const x = st.leads.leads.find((l) => l.phone_bidx === "bidx-dup");
@@ -421,7 +455,7 @@ const server = createServer(async (req, res) => {
       return json(res, 200, tokens({ id: `00000000-0000-4000-8000-${hashIdentifier("x", id).slice(0, 12)}`, email: id }, "aal1", rec.channel));
     }
 
-    const m = /^\/rest\/v1\/rpc\/([a-z_]+)$/.exec(path);
+    const m = /^\/rest\/v1\/rpc\/([a-z0-9_]+)$/.exec(path);
     if (m) return await rpc(m[1] ?? "", JSON.parse((await body(req)) || "{}") as Record<string, unknown>, auth, res);
     fail(res, 404, "404", `no route ${path}`);
   } catch (e) {
@@ -429,5 +463,6 @@ const server = createServer(async (req, res) => {
   }
 });
 let provider = "google";
+let digilocker = { name: "Meera Rao", dob: "1980-01-01" };
 
 server.listen(FAKE_PORT, "127.0.0.1", () => console.log(`fake backend on ${FAKE_PORT}`));

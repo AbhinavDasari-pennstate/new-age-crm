@@ -167,11 +167,19 @@ insert into app.push_subscriptions (tenant_id, staff_id, endpoint, p256dh, auth)
 insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view) values
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000001', 'self', true, true),
   ('11111111-1111-4111-8111-000000000002', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000002', 'self', true, true);
+insert into app.parent_starts (tenant_id, link_ref) values
+  ('11111111-1111-4111-8111-000000000001', '0000000000000001'),
+  ('11111111-1111-4111-8111-000000000002', '0000000000000002');
 insert into app.consent_notices (id, tenant_id, version, language, body) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-000000000002', '11111111-1111-4111-8111-000000000002', 1, 'en',
    '{"title":"t","intro":"i","withdrawal":"w","fields":[{"key":"name","label":"Name"}],"purposes":[{"purpose":"counselling_contact","label":"l","detail":"d","required":true}]}');
 insert into app.consents (tenant_id, lead_id, purpose, given_at, notice_id, channel) values
   ('11111111-1111-4111-8111-000000000002', '77777777-7777-4777-8777-000000000002', 'counselling_contact', now(), 'aaaaaaaa-aaaa-4aaa-8aaa-000000000002', 'staff');
+insert into app.handover_cases (tenant_id, lead_id, parent_account_id, opened_on, window_ends_on) values
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', '55555555-5555-4555-8555-000000000001', date '2027-01-01', date '2027-01-31'),
+  ('11111111-1111-4111-8111-000000000002', '77777777-7777-4777-8777-000000000002', '55555555-5555-4555-8555-000000000001', date '2027-01-01', date '2027-01-31');
+insert into app.handover_notices (tenant_id, case_id, audience, kind, due_on) select tenant_id, id, 'parent', 'first', date '2027-01-01' from app.handover_cases;
+insert into app.consent_supersessions (consent_id, tenant_id, lead_id) select id, tenant_id, lead_id from app.consents where tenant_id = '11111111-1111-4111-8111-000000000002';
 
 -- R1-M10: messaging. Each college has its own template, a number that wrote to it, a send waiting and a raw event, and the other
 -- college's rows reuse the home college's lead and template as far as the foreign keys allow.
@@ -193,7 +201,7 @@ select ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.reln
 select is(
   (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r'
-   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'templates', 'conversations', 'message_sends', 'inbound_events', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views', 'import_runs', 'nba_rule_sets', 'nba_dismissals', 'push_subscriptions')),
+   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'parent_starts', 'handover_cases', 'handover_notices', 'consent_supersessions', 'templates', 'conversations', 'message_sends', 'inbound_events', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views', 'import_runs', 'nba_rule_sets', 'nba_dismissals', 'push_subscriptions')),
   null, 'every tenant table is covered by the fixture above'
 );
 

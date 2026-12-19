@@ -125,11 +125,16 @@ from (values
 -- 10: deleted, nobody's. Its follow-up must not count anywhere.
 insert into app.leads (id, tenant_id, enquiry_ref, first_name, phone_masked, phone_bidx, stage, dob_declared, created_at, deleted_at)
 values ('77777777-7777-4777-8777-000000000010', '11111111-1111-4111-8111-000000000001', 'NA-27-GR0010', 'Lead 10', '98xxxxxx10', 'ph-gr-10', 'new', '2001-01-01', now() - interval '6 days', now());
+-- This file is about what a link lets an account READ, not about how a link is made, so it seeds links the product's own rules (R1-M7:
+-- app.links_rules) would refuse: a parent link on an adult profile, and a self account holding a parent link, and a profile with a link
+-- but no owner (app.links_one_owner). Both rules are switched off for the insert only and back on straight after.
+alter table app.account_profile_links disable trigger links_rules, disable trigger links_one_owner;
 insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view) values
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000001', 'self', true, true),
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000005', 'parent', false, false),
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000002', '77777777-7777-4777-8777-000000000003', 'parent', true, true),
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000003', '77777777-7777-4777-8777-000000000001', 'parent', false, true);
+alter table app.account_profile_links enable trigger links_rules, enable trigger links_one_owner;
 -- Follow-ups: overdue on 1, on 7 (which lives under 1), on 3 and on 4; one open and not yet due on 5; one overdue on the deleted lead 10.
 insert into app.tasks (tenant_id, lead_id, due_at) values
   ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', now() - interval '1 day'),

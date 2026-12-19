@@ -90,6 +90,9 @@ export const appEnv: Record<string, string> = {
   DPO_PHONE: "+91 98765 00000",
   ADMISSIONS_PHONE: "+91 98765 11111",
   ADMISSIONS_EMAIL: "admissions@newage.test",
+  // The stand-in for DigiLocker the fake backend hosts. NOT the real service.
+  DIGILOCKER_BASE_URL: `${FAKE}/digilocker`,
+  DIGILOCKER_CLIENT_ID: "e2e-digilocker-client",
   PROSPECTUS_DIR: path.join(__dirname, "prospectus"),
   VAPID_PUBLIC_KEY: vapidPublicKey(),
   IMPORT_STORE_DIR,

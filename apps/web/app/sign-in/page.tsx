@@ -12,7 +12,7 @@ import { Turnstile } from "../../lib/turnstile";
 
 export const dynamic = "force-dynamic";
 
-type Copy = Record<"title" | "lede" | "phone" | "phoneHint" | "phonePlaceholder" | "email" | "emailHint" | "send" | "useEmail" | "usePhone" | "staff" | "notSetUp", string>;
+type Copy = Record<"title" | "lede" | "phone" | "phoneHint" | "phonePlaceholder" | "email" | "emailHint" | "send" | "useEmail" | "usePhone" | "staff" | "notSetUp" | "turned18", string>;
 const COPY: Record<Lang, Copy> = {
   en: {
     title: "Sign in",
@@ -26,6 +26,7 @@ const COPY: Record<Lang, Copy> = {
     useEmail: "Use email instead",
     usePhone: "Use a mobile number instead",
     staff: "College staff sign in",
+    turned18: "Turned 18? Take over your profile",
     notSetUp: "Sign-in is not set up on this server.",
   },
   hi: {
@@ -40,6 +41,7 @@ const COPY: Record<Lang, Copy> = {
     useEmail: "ईमेल से साइन इन करें",
     usePhone: "मोबाइल नंबर से साइन इन करें",
     staff: "कॉलेज स्टाफ साइन इन",
+    turned18: "18 के हो गए? अपनी प्रोफ़ाइल अपने नाम करें",
     notSetUp: "इस सर्वर पर साइन इन अभी चालू नहीं है।",
   },
 };
@@ -101,6 +103,11 @@ export default async function SignIn({ searchParams }: { searchParams: Search })
         <p className="mt-3.5">
           <Button variant="quiet" asChild>
             <a href={switchHref}>{by === "phone" ? c.useEmail : c.usePhone}</a>
+          </Button>
+        </p>
+        <p>
+          <Button variant="quiet" asChild>
+            <a href={lang === "hi" ? "/claim?lang=hi" : "/claim"}>{c.turned18}</a>
           </Button>
         </p>
         <p>

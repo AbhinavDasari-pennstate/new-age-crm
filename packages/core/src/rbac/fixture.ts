@@ -2,6 +2,8 @@
 // The SQL here is the same for the pgTAP matrix and the PostgREST probe, so both check the
 // policies against one world: two colleges (tenants), two teams, seven leads and the people around them.
 
+import { defaultNotices } from "../enquiry/notices";
+
 export type TenantKey = "T1" | "T2";
 export type Raw = { raw: string };
 export type Val = string | number | boolean | null | Raw;
@@ -36,6 +38,8 @@ export const ID = {
   view: { cnsA: uuid("b", 41), tlATeam: uuid("b", 42), tlB: uuid("b", 43), x: uuid("b", 44) },
   notice: { n1: uuid("b", 51), nX: uuid("b", 52) },
   consent: { c1: uuid("f", 1), c2: uuid("f", 2), c3: uuid("f", 3), cX: uuid("f", 4) },
+  parentStart: { ps1: uuid("0", 1), psX: uuid("0", 2) },
+  caseL4: uuid("0", 3), noticeL4: uuid("0", 4),
   importRun: { r1: uuid("b", 61), rX: uuid("b", 62) },
   nbaSet: { v1: uuid("b", 71), vX: uuid("b", 72) },
   dismissal: { cnsA: uuid("b", 81), tc: uuid("b", 82), x: uuid("b", 83) },
@@ -52,8 +56,11 @@ export const NBA_RULES_SQL = `'[{"code":"follow_up_overdue","enabled":true},{"co
 export const NBA_PARAMS_SQL = `'{"call_after_hours":2,"quiet_days":3,"dismiss_days":3}'::jsonb`;
 
 // A valid notice body (the database refuses one without its fields and purposes), as a SQL literal.
+// It carries the section for parents too (R1-M7), so the flow tests can start a child through the real functions: the parent
+// section is the product's own English one, which the database and the TypeScript rules both accept.
 export const NOTICE_BODY = JSON.stringify({
   title: "Notice", intro: "Why we ask", withdrawal: "Withdraw any time",
+  parent: defaultNotices({ en: "The college", hi: "The college" }).en.parent,
   fields: [{ key: "name", label: "Name" }],
   purposes: [
     { purpose: "counselling_contact", label: "Counselling", detail: "We contact you about your enquiry", required: true },
@@ -185,8 +192,10 @@ export function fixtureRows(): Record<string, Row[]> {
       },
     },
   ];
+  // A parent account is a verified parent: the database refuses a parent link to anyone else (R1-M7).
   rows.account_holders = HOLDERS.map((h) => ({
-    label: h.key, id: ID.holder[h.key], tenant: h.tenant, cols: { id: ID.holder[h.key], tenant_id: t(h.tenant), name: `${h.key} Test`, kind: h.kind },
+    label: h.key, id: ID.holder[h.key], tenant: h.tenant,
+    cols: { id: ID.holder[h.key], tenant_id: t(h.tenant), name: `${h.key} Test`, kind: h.kind, ...(h.kind === "parent" ? { digilocker_ref: "fixture-token", digilocker_verified_at: raw("now()") } : {}) },
   }));
   rows.leads = LEADS.map((l, i) => ({
     label: l.key, id: ID.lead[l.key], tenant: l.tenant,
@@ -264,6 +273,21 @@ export function fixtureRows(): Record<string, Row[]> {
     consent("c3", ID.consent.c3, "T1", "L4", ID.notice.n1, "parent"),
     consent("cX", ID.consent.cX, "T2", "LX", ID.notice.nX, "self"),
   ];
+  rows.parent_starts = [
+    { label: "PS1", id: ID.parentStart.ps1, tenant: "T1", cols: { id: ID.parentStart.ps1, tenant_id: t("T1"), link_ref: "00000000000000a1" } },
+    { label: "PSX", id: ID.parentStart.psX, tenant: "T2", cols: { id: ID.parentStart.psX, tenant_id: t("T2"), link_ref: "00000000000000a2" } },
+  ];
+  // L4 is the minor whose guardian owns the profile. The fixture gives it an open turning-18 case, with one notice waiting,
+  // and the retirement of its parent consent c3, so the three tables of the handover have a row each to be read or refused.
+  rows.handover_cases = [
+    { label: "CaseL4", id: ID.caseL4, tenant: "T1", cols: { id: ID.caseL4, tenant_id: t("T1"), lead_id: ID.lead.L4, parent_account_id: ID.holder.GRD, opened_on: raw("date '2027-01-01'"), window_ends_on: raw("date '2027-01-31'") } },
+  ];
+  rows.handover_notices = [
+    { label: "NoticeL4", id: ID.noticeL4, tenant: "T1", cols: { id: ID.noticeL4, tenant_id: t("T1"), case_id: ID.caseL4, audience: "parent", kind: "first", due_on: raw("date '2027-01-01'") } },
+  ];
+  rows.consent_supersessions = [
+    { label: "c3", id: ID.consent.c3, tenant: "T1", cols: { consent_id: ID.consent.c3, tenant_id: t("T1"), lead_id: ID.lead.L4 } },
+  ];
   // R1-M9. One import run of the home college and one of the other; the first rule set of each college; a dismissal each by a counsellor
   // and the tele-caller, and one of the other college; a push subscription for the same three people.
   rows.import_runs = [
@@ -332,7 +356,7 @@ export function fixtureRows(): Record<string, Row[]> {
   return rows;
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions"];
+export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";
@@ -371,7 +395,8 @@ export function fixtureSql(): string {
     lines.push(rs.map((r) => `  (${columns.map((c) => (c in r.cols ? lit(r.cols[c] as Val) : "default")).join(", ")})`).join(",\n") + ";");
     lines.push("");
     if (table === "tenants") {
-      lines.push(`insert into app.settings (singleton, tenant_id) values (true, '${TENANT.T1}') on conflict (singleton) do update set tenant_id = excluded.tenant_id;`, "");
+      // The parent path is open in the matrix world, so the parent links of the fixture are allowed (R1-M7).
+      lines.push(`insert into app.settings (singleton, tenant_id, parent_path_signoff_ref) values (true, '${TENANT.T1}', 'matrix-fixture') on conflict (singleton) do update set tenant_id = excluded.tenant_id, parent_path_signoff_ref = excluded.parent_path_signoff_ref;`, "");
     }
   }
   return lines.join("\n");

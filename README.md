@@ -25,7 +25,7 @@ Node 22 and pnpm 10.6.4 (from `packageManager`). Install with `pnpm install --fr
 | `pnpm lint` | ESLint over the repo, fixtures excluded |
 | `pnpm test` | Vitest, then fails if zero tests passed |
 | `pnpm build` | Next.js standalone build |
-| `pnpm e2e` | Playwright at 390 px (low-end Android: CPU 4x, slow 4G) and 1440 px: smoke and axe, the design gallery, and the sign-in flows against a local fake of Supabase Auth, PostgREST, Turnstile and the SMS gateway (`apps/web/e2e/support/fake-backend.ts`); needs `pnpm build` first. `E2E_APP_PORT` and `E2E_FAKE_PORT` move it off ports 3100 and 3199, but the gallery spec still expects 3100 |
+| `pnpm e2e` | Playwright at 390 px (low-end Android: CPU 4x, slow 4G) and 1440 px: smoke and axe, the design gallery, and the sign-in flows against a local fake of Supabase Auth, PostgREST, Turnstile and the SMS gateway (`apps/web/e2e/support/fake-backend.ts`); needs `pnpm build` first. `E2E_APP_PORT` and `E2E_FAKE_PORT` move it off ports 3100 and 3199, but the gallery spec still expects 3100. `pnpm e2e --project=mobile-390` (or `desktop-1440`) runs one project; CI runs the two in parallel |
 | `pnpm budget:bundle` | Gzipped JS of applicant routes, at most 170 KB (1 KB = 1,000 bytes); needs `pnpm build` first |
 | `pnpm lint:migrations` | Migration lint over `supabase/migrations` |
 | `pnpm infra:synth` | Plans two invented colleges into `infra/cdk.out` (offline, no AWS credentials) |
@@ -60,7 +60,7 @@ If the bundled Chromium is not installed, run Playwright with `PW_CHANNEL=chrome
 | `postgrest-probe` | Every principal calls the local PostgREST with its own JWT; the run must match the matrix and run at least one test | `postgrest-probe` (a recorded run where a counsellor sees the other team's lead) |
 | `dump-scan` | The product's own encryption loads invented leads into a real database, the whole database is dumped, and `ci/scan-dump.sh` fails if any seeded phone or email is in the dump as text or as hex (and if it looked for none, or the dump has no `lead_contact` rows) | `plaintext-dump` |
 | `bundle-budget` | `ci/src/bundle-budget.ts` | `bundle-over-budget` |
-| `e2e` | Playwright smoke and axe | `axe-violation` |
+| `e2e` | Playwright smoke and axe, one parallel leg per project (`mobile-390`, `desktop-1440`) | `axe-violation` |
 | `infra` | `pnpm infra:synth` plans two invented colleges with no AWS credentials, then `ci/src/lint-infra.ts` checks the templates | `infra-iam-user`, `infra-public-bucket`, `infra-short-retention`, `infra-wildcard-admin` |
 | `workflow-lint` | `ci/src/lint-workflows.ts`: the production deploy's gates, pinned actions, no stored AWS keys | `workflow-no-environment`, `workflow-pr-trigger`, `workflow-static-keys`, `workflow-no-guard`, `workflow-guard-blind-to-aws`, `workflow-no-main-check`, `workflow-unpinned` |
 | `ci-selftest` | `ci/src/selftest.ts` | not applicable |
@@ -200,9 +200,32 @@ The public site (`/`, `/programmes`, `/programmes/<slug>`, `/privacy`, `/accessi
 
 **The widget.** A college adds `<script src="https://<this app>/widget.js" data-programme="<slug>" data-lang="hi" async></script>` (all attributes optional, plus `data-label`) and a link appears. It opens the enquiry in a new tab. It makes no request of its own and sets no cookie.
 
-**Under 18.** The page builds a share link in the browser (`/parent/start?r=<random id>&p=<programme>`), holds no date and keeps nothing. The parent page is a closed placeholder until R1-M7.
+**Under 18.** The page builds a share link in the browser (`/parent/start?r=<random id>&p=<programme>`), holds no date and keeps nothing. The parent page is a closed page until a lawyer sign-off is recorded (R1-M7, below).
 
-**What needs live services and is not verified here.** AWS KMS and S3 (the SDK is not approved yet, so the enquiry in staging and production answers 503 "unavailable"; dev and test use a local key), live Turnstile, a DLT SMS gateway, WhatsApp, DigiLocker, and the real Supabase image for pgTAP.
+**What needs live services and is not verified here.** AWS KMS and S3 (the SDK is not approved yet, so the enquiry in staging and production answers 503 "unavailable"; dev and test use a local key), live Turnstile, a DLT SMS gateway, WhatsApp, DigiLocker (not verified, see the R1-M7 section), and the real Supabase image for pgTAP.
+
+## Parent-led start and turning 18 (R1-M7)
+
+A child under 18 cannot make an enquiry alone. The link the child forwards (`/parent/start?r=<random id>&p=<programme>`) leads a parent through six steps, and **nothing about the child exists before the last one**: the code proves the parent's contact, a declaration (or DigiLocker) shows they are an adult, the notice is read and the boxes chosen (kept in a sealed cookie, nothing written), and only the final POST writes the profile, the owner link and the consent rows together, in one function. Looking at a step by address skips nothing: each page sends a person back to the first step that is not done.
+
+| Piece | Where |
+|---|---|
+| The path gate (closed unless a lawyer sign-off reference is recorded), the parent start functions, ownership rules, the completion KPI | `supabase/migrations/20261219400100_parent_path.sql`, `20261219400200_parent_start.sql`; tests `parent_path_closed`, `parent_start`, `profile_ownership` |
+| Turning 18: the daily scan, notices, the claim, DigiLocker or staff recovery, superseded consents, the frozen profile | `20261219400300_turning18.sql`; tests `turning18`, `identity_recovery`, `frozen_profile` |
+| The service, the DigiLocker port and its local fake | `packages/core/src/parent` (`digilocker.ts`, `parent.ts`, `turning18.ts`, `fakes.ts`) |
+| Pages and routes | `apps/web/app/parent/*`, `apps/web/app/claim/*`, `apps/web/app/account` (the parent view), `apps/web/app/staff/claims`, `apps/web/app/staff/setup/parent-path` |
+| The daily job | `pnpm --filter @newage/worker turning18 [YYYY-MM-DD]`; reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` and names whichever is missing; it reports counts only, as the log events `turning18.opened`, `.reminders`, `.erased` and `.queued` through the worker logger (R1-M2), and exits 1 with `turning18.failed` on an error |
+| Flow tests through PostgREST | `pnpm test:flows` (`apps/worker/test/turning18.int.test.ts`, `frozen_profile.int.test.ts`); CI job `postgrest-flows` |
+
+**The parent path ships closed in every environment.** An administrator opens it in Setup, under *Parent-led enquiries* (`/staff/setup/parent-path`), by recording the reference of the college's lawyer sign-off for taking a parent's consent for a child. With no reference the link is a page that gives the admissions office (`ADMISSIONS_PHONE`, `ADMISSIONS_EMAIL`) and every function refuses: no one can create a profile with a parent relation. Clearing the reference closes it again. The change is audited (the columns that changed and who, never the reference). The sign-off itself does not exist yet: the lawyer items in the roadmap are open, so **no environment should have a reference recorded until the college has one.**
+
+**Proving a parent is an adult.** Until a DigiLocker partner approval exists, the parent writes their name and date of birth; the app checks they are 18 or over and stores neither (only that the check was made, and by which method). DigiLocker is off unless the sign-off is recorded together with a DigiLocker approval reference in Setup AND `DIGILOCKER_BASE_URL` and `DIGILOCKER_CLIENT_ID` are set. **DigiLocker is NOT VERIFIED:** no partner approval exists, no real call has ever been made, and the adapter speaks this app's own small contract (`/authorize` and `/exchange`, see `packages/core/src/parent/digilocker.ts`). When the college gets the real API, replace `HttpDigiLocker` and keep the port.
+
+**Turning 18.** The daily job opens a case for each profile whose date of birth, declared by a parent, has reached 18, queues notices for the parent and the student, and erases frozen profiles after 15 days. Delivery of the notices is the messaging milestone's (R1-M10): until then they stay queued, and the job marks one sent only after a notifier took it. The student claims the profile at `/claim` with the reference, the date of birth on it and their own contact; a code alone **moves nothing**. Ownership moves only with a DigiLocker match (one transaction: the link moves, the parent's link becomes a name-and-reference view, the old consents are marked superseded) or when a counsellor records how and which document was checked (never a number) and a different team lead approves. The parent is told. The student then chooses their own consents; nothing is ticked for them. Marketing to a profile in the window is paused.
+
+**A verified date of birth that shows under 18 with no parent** freezes the profile: it leaves queues, campaigns and agent tools, and is erased after 15 days unless a parent starts it. The recording function is `api.svc_record_verified_dob` (service key); no screen or import calls it yet, so a later milestone must (the document check at the front desk, an admission form).
+
+**What needs outside things and is not verified here.** The lawyer sign-off (open roadmap items 10 and 11), DigiLocker (no partner approval), notice delivery by SMS, email and WhatsApp (R1-M10), the real Supabase image for pgTAP, and real PostgREST for the flow tests (`pnpm test:flows` was not run here; the first CI run of `postgrest-flows` is its first execution, so read that job before trusting those two files).
 
 ## Leads, assignment, duplicates and follow-ups (R1-M8)
 
