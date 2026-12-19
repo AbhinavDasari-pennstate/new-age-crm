@@ -135,6 +135,9 @@ insert into app.lead_sensitive (lead_id, tenant_id, category_declared) values
 insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view) values
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000001', 'self', true, true),
   ('11111111-1111-4111-8111-000000000002', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000002', 'self', true, true);
+insert into app.parent_starts (tenant_id, link_ref) values
+  ('11111111-1111-4111-8111-000000000001', '0000000000000001'),
+  ('11111111-1111-4111-8111-000000000002', '0000000000000002');
 insert into app.consent_notices (id, tenant_id, version, language, body) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-000000000002', '11111111-1111-4111-8111-000000000002', 1, 'en',
    '{"title":"t","intro":"i","withdrawal":"w","fields":[{"key":"name","label":"Name"}],"purposes":[{"purpose":"counselling_contact","label":"l","detail":"d","required":true}]}');
@@ -146,7 +149,7 @@ select ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.reln
 select is(
   (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r'
-   and c.relname not in ('campuses', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'consent_notices', 'settings', 'audit_log')),
+   and c.relname not in ('campuses', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'consent_notices', 'parent_starts', 'settings', 'audit_log')),
   null, 'every tenant table is covered by the fixture above'
 );
 

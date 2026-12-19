@@ -448,6 +448,14 @@ tables:
     insert: none
     update: none
     delete: none
+  # R1-M7: one row per share link that was used. A random id and two times, nothing about a child. Written by the
+  # parent-start functions only; read by the aggregate roles for the completion KPI.
+  parent_starts:
+    class: P1
+    select: perm_wide:report.aggregate + mfa
+    insert: none
+    update: none
+    delete: none
   leads:
     class: P2
     scope: lead

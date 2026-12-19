@@ -265,6 +265,12 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.account_profile_links set updated_at = now()",
     deleteSql: `delete from app.account_profile_links where id = '${LINKS[0]?.id}'`, deleteRowId: LINKS[0]?.id ?? "",
   },
+  parent_starts: {
+    selectMode: "ids", selectSql: "select id from app.parent_starts",
+    insertSql: `insert into app.parent_starts (tenant_id, link_ref) values ('${tid("T1")}', 'aaaaaaaaaaaaaaaa')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.parent_starts set updated_at = now()",
+    deleteSql: `delete from app.parent_starts where id = '${ID.parentStart.ps1}'`, deleteRowId: ID.parentStart.ps1,
+  },
   leads: {
     selectMode: "ids", selectSql: "select id from app.leads",
     insertSql: `insert into app.leads (tenant_id, enquiry_ref) values ('${tid("T1")}', 'NA-27-TMP001')`,

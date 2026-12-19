@@ -69,8 +69,8 @@ select is_empty(
 select is_empty(
   $$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'api' and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('public', p.oid, 'execute'))
-       and p.proname not in ('log_access_denied', 'public_programmes', 'public_intakes', 'public_notice') $$,
-  'anon cannot execute any api function but log_access_denied (a 401 has no session to report from) and the three public catalogue reads (R1-M6)'
+       and p.proname not in ('log_access_denied', 'public_programmes', 'public_intakes', 'public_notice', 'public_parent_notice', 'parent_path_status') $$,
+  'anon cannot execute any api function but log_access_denied (a 401 has no session to report from) and the public reads: the catalogue (R1-M6), the parent notice and whether the parent path is open (R1-M7)'
 );
 select is_empty(
   $$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace

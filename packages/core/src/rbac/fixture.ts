@@ -30,6 +30,7 @@ export const ID = {
   grant: { appliedDir: uuid("a", 1), inviteCns: uuid("a", 2), otherCollege: uuid("a", 3) },
   notice: { n1: uuid("b", 1), nX: uuid("b", 2) },
   consent: { c1: uuid("f", 1), c2: uuid("f", 2), c3: uuid("f", 3), cX: uuid("f", 4) },
+  parentStart: { ps1: uuid("0", 1), psX: uuid("0", 2) },
 };
 
 // A valid notice body (the database refuses one without its fields and purposes), as a SQL literal.
@@ -157,8 +158,10 @@ export function fixtureRows(): Record<string, Row[]> {
       },
     },
   ];
+  // A parent account is a verified parent: the database refuses a parent link to anyone else (R1-M7).
   rows.account_holders = HOLDERS.map((h) => ({
-    label: h.key, id: ID.holder[h.key], tenant: h.tenant, cols: { id: ID.holder[h.key], tenant_id: t(h.tenant), name: `${h.key} Test`, kind: h.kind },
+    label: h.key, id: ID.holder[h.key], tenant: h.tenant,
+    cols: { id: ID.holder[h.key], tenant_id: t(h.tenant), name: `${h.key} Test`, kind: h.kind, ...(h.kind === "parent" ? { digilocker_ref: "fixture-token", digilocker_verified_at: raw("now()") } : {}) },
   }));
   rows.leads = LEADS.map((l, i) => ({
     label: l.key, id: ID.lead[l.key], tenant: l.tenant,
@@ -200,10 +203,14 @@ export function fixtureRows(): Record<string, Row[]> {
     consent("c3", ID.consent.c3, "T1", "L4", ID.notice.n1, "parent"),
     consent("cX", ID.consent.cX, "T2", "LX", ID.notice.nX, "self"),
   ];
+  rows.parent_starts = [
+    { label: "PS1", id: ID.parentStart.ps1, tenant: "T1", cols: { id: ID.parentStart.ps1, tenant_id: t("T1"), link_ref: "00000000000000a1" } },
+    { label: "PSX", id: ID.parentStart.psX, tenant: "T2", cols: { id: ID.parentStart.psX, tenant_id: t("T2"), link_ref: "00000000000000a2" } },
+  ];
   return rows;
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents"];
+export const INSERT_ORDER = ["tenants", "campuses", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "parent_starts"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";
@@ -242,7 +249,8 @@ export function fixtureSql(): string {
     lines.push(rs.map((r) => `  (${columns.map((c) => (c in r.cols ? lit(r.cols[c] as Val) : "default")).join(", ")})`).join(",\n") + ";");
     lines.push("");
     if (table === "tenants") {
-      lines.push(`insert into app.settings (singleton, tenant_id) values (true, '${TENANT.T1}') on conflict (singleton) do update set tenant_id = excluded.tenant_id;`, "");
+      // The parent path is open in the matrix world, so the parent links of the fixture are allowed (R1-M7).
+      lines.push(`insert into app.settings (singleton, tenant_id, parent_path_signoff_ref) values (true, '${TENANT.T1}', 'matrix-fixture') on conflict (singleton) do update set tenant_id = excluded.tenant_id, parent_path_signoff_ref = excluded.parent_path_signoff_ref;`, "");
     }
   }
   return lines.join("\n");
