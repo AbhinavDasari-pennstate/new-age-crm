@@ -9,7 +9,7 @@
 --   D. the four filters and the three numbers
 --   E. who may call, and what the tables say
 begin;
-select plan(52);
+select plan(55);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -129,6 +129,14 @@ select is(pg_temp.convs('55555555-5555-4555-8555-000000000001', 'aal1'), 'none',
 select is(pg_temp.convs('44444444-4444-4444-8444-000000000005', 'aal1'), 'none', 'a counsellor without the second factor sees none');
 select is(pg_temp.convs(null, null), 'error:42501', 'a visitor cannot call it');
 select is(pg_temp.convs('44444444-4444-4444-8444-000000000005', 'aal2', 'bogus'), 'c1,c5,c6,c7', 'an unknown filter is the whole list, never a wider one');
+-- The page is cut by the latest activity among the threads the caller may open: a thread they may not open never takes a place in it.
+create function pg_temp.page(p_sub uuid, p_limit int) returns text
+language sql as $fn$
+  select pg_temp.val(p_sub, 'aal2', format($$select coalesce(string_agg('c' || right(t.id::text, 1), ',' order by t.ordinality), 'none') from api.list_conversations('all', %s) with ordinality as t$$, p_limit))
+$fn$;
+select is(pg_temp.page('44444444-4444-4444-8444-000000000001', 2), 'c6,c1', 'the director''s first two are the latest two: the stranger who wrote half an hour ago, then c1');
+select is(pg_temp.page('44444444-4444-4444-8444-000000000005', 3), 'c6,c1,c5', 'a counsellor''s first three skip c4 (two hours ago, not theirs) and take c5 (three hours ago, theirs): a thread they cannot open takes no place');
+select is(pg_temp.page('44444444-4444-4444-8444-000000000005', 100), 'c6,c1,c5,c7', 'and a page of a hundred is every thread they may open, newest activity first');
 
 -- ---- B. the assignment check agrees with the lists ------------------------------------------------------------------------------
 

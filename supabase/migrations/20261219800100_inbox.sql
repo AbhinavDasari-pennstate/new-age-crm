@@ -26,6 +26,10 @@ alter table app.interactions
   add constraint interactions_pick check ((picked_by is null or picked_at is not null) and (picked_at is null or lead_id is not null));
 
 create index conversations_inbox_idx on app.conversations (tenant_id, last_inbound_at desc) where text_purged_at is null;
+-- What the numbers on the page and the count in the navigation look at: the threads with something unread, and the replies made today. The
+-- navigation asks on every staff page, so each number is found from its own small set and never by walking every thread.
+create index conversations_unread_idx on app.conversations (tenant_id) where unread_count > 0 and text_purged_at is null;
+create index interactions_response_idx on app.interactions (tenant_id, occurred_at desc) where direction = 'outbound' and kind in ('call', 'whatsapp', 'sms', 'email');
 
 -- ---- the first response ----------------------------------------------------------------------------------------------------------------------
 
@@ -120,7 +124,9 @@ as $$
   )
 $$;
 
--- Is the thread in the caller's scope? Staff only, with the second factor, a thread whose text is still held. See the header.
+-- Is the thread in the caller's scope? Staff only, with the second factor, a thread whose text is still held. See the header. The profiles
+-- that hold the number are read in one pass and each is asked app.staff_can_send_lead for the caller (the same answer as
+-- app.can('comm.send', ...), kept equal by conversations_scope.test.sql, in a quarter of the time: the list asks it for every thread).
 create function app.conversation_in_scope(c app.conversations)
 returns boolean
 language sql
@@ -131,8 +137,18 @@ cost 500
 as $$
   select app.is_staff() and app.mfa_ok() is true and c.tenant_id = app.tenant_id() and c.text_purged_at is null
     and (
-      exists (select 1 from unnest(app.live_leads_for_phone(c.phone_bidx)) u (id) where app.can_send_on(u.id))
-      or (cardinality(app.live_leads_for_phone(c.phone_bidx)) = 0 and app.staff_holds(app.uid(), 'comm.send') and app.staff_holds(app.uid(), 'lead.create'))
+      exists (
+        select 1 from app.leads l
+        where l.tenant_id = c.tenant_id and l.phone_bidx = c.phone_bidx and l.deleted_at is null and l.duplicate_of is null and l.erasure_state = 'none'
+          and app.staff_can_send_lead(app.uid(), l)
+      )
+      or (
+        not exists (
+          select 1 from app.leads l
+          where l.tenant_id = c.tenant_id and l.phone_bidx = c.phone_bidx and l.deleted_at is null and l.duplicate_of is null and l.erasure_state = 'none'
+        )
+        and app.staff_holds(app.uid(), 'comm.send') and app.staff_holds(app.uid(), 'lead.create')
+      )
     )
 $$;
 
@@ -161,7 +177,8 @@ end
 $$;
 
 -- The profile a thread is about: the one staff picked while it is still live, else the only live profile that holds the number, else none.
-create function app.conversation_lead(c app.conversations)
+-- The _ids forms ask the same of what the list already holds (the pick and the number), so a page of the list need not fetch each row again.
+create function app.conversation_lead_ids(p_selected_lead_id uuid, p_phone_bidx text)
 returns uuid
 language plpgsql
 stable
@@ -169,10 +186,10 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_live uuid[] := app.live_leads_for_phone(c.phone_bidx);
+  v_live uuid[] := app.live_leads_for_phone(p_phone_bidx);
 begin
-  if c.selected_lead_id is not null and c.selected_lead_id = any (v_live) then
-    return c.selected_lead_id;
+  if p_selected_lead_id is not null and p_selected_lead_id = any (v_live) then
+    return p_selected_lead_id;
   end if;
   if cardinality(v_live) = 1 then
     return v_live[1];
@@ -181,8 +198,31 @@ begin
 end
 $$;
 
+create function app.conversation_lead(c app.conversations)
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select app.conversation_lead_ids(c.selected_lead_id, c.phone_bidx)
+$$;
+
 -- Has the person had the last word? The last message they sent is later than our last response (a call or a message, on the thread or on any
 -- profile that holds the number), so someone owes them an answer.
+create function app.conversation_awaiting_ids(p_id uuid, p_tenant uuid, p_phone_bidx text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((select max(i.occurred_at) from app.interactions i where i.conversation_id = p_id and i.direction = 'inbound'), '-infinity'::timestamptz)
+       > coalesce((select max(o.occurred_at) from app.interactions o
+                   where o.tenant_id = p_tenant and (o.conversation_id = p_id or o.lead_id = any (app.live_leads_for_phone(p_phone_bidx)))
+                     and app.counts_as_response(o.kind, o.direction, o.delivery_status, o.actor_kind)), '-infinity'::timestamptz)
+$$;
+
 create function app.conversation_awaiting(c app.conversations)
 returns boolean
 language sql
@@ -190,10 +230,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select coalesce((select max(i.occurred_at) from app.interactions i where i.conversation_id = c.id and i.direction = 'inbound'), '-infinity'::timestamptz)
-       > coalesce((select max(o.occurred_at) from app.interactions o
-                   where o.tenant_id = c.tenant_id and (o.conversation_id = c.id or o.lead_id = any (app.live_leads_for_phone(c.phone_bidx)))
-                     and app.counts_as_response(o.kind, o.direction, o.delivery_status, o.actor_kind)), '-infinity'::timestamptz)
+  select app.conversation_awaiting_ids(c.id, c.tenant_id, c.phone_bidx)
 $$;
 
 -- ---- the thread's reply rule ------------------------------------------------------------------------------------------------------------------
@@ -257,38 +294,49 @@ begin
   if not app.is_staff() or app.mfa_ok() is not true or not app.staff_holds(app.uid(), 'comm.send') then
     return;
   end if;
+  -- The tenant's threads are put in order of their latest activity first (cheap), then handed over one at a time to the scope check (the costly
+  -- part), which stops once the page is full: a page costs the checks it takes to find 100 threads the caller may open, not one per thread.
+  -- The filters that narrow by a cheap fact (unread, mine, the two hour window) are applied before the order; the two that need more (closing,
+  -- unknown) run next to the scope check, still before the cut. Only the page then gets the heavier columns.
   return query
-  with mine as (
-    select x.* from app.conversations x
+  with keyed as materialized (
+    select x as conv, li.occurred_at as last_at, li.direction as last_direction, li.body_enc as last_body, coalesce(li.occurred_at, x.last_inbound_at) as sort_at
+    from app.conversations x
+    left join lateral (select i.occurred_at, i.direction, i.body_enc from app.interactions i where i.conversation_id = x.id order by i.occurred_at desc, i.id limit 1) li on true
     where x.tenant_id = app.tenant_id() and x.text_purged_at is null
       and (p_filter is distinct from 'unread' or x.unread_count > 0)
       and (p_filter is distinct from 'mine' or x.assigned_to = app.uid())
-      and app.conversation_in_scope(x)
+      and (p_filter is distinct from 'closing' or (x.channel = 'whatsapp' and x.last_inbound_at > v_now - interval '24 hours' and x.last_inbound_at < v_now - interval '22 hours'))
+    order by coalesce(li.occurred_at, x.last_inbound_at) desc, x.id
+  ), page as (
+    select (k.conv).id, (k.conv).tenant_id, (k.conv).channel, (k.conv).phone_masked, (k.conv).phone_bidx, (k.conv).assigned_to, (k.conv).unread_count,
+           (k.conv).last_inbound_at, (k.conv).selected_lead_id, k.last_at, k.last_direction, k.last_body, k.sort_at
+    from keyed k
+    where case p_filter
+            when 'unknown' then cardinality(app.live_leads_for_phone((k.conv).phone_bidx)) = 0
+            when 'closing' then app.conversation_awaiting_ids((k.conv).id, (k.conv).tenant_id, (k.conv).phone_bidx)
+            else true
+          end
+      and app.conversation_in_scope(k.conv)
+    limit least(greatest(coalesce(p_limit, 100), 1), 200)
   ), shaped as (
     select m.id, m.channel, m.phone_masked,
            cardinality(app.live_leads_for_phone(m.phone_bidx)) = 0 as unknown,
            cardinality(app.live_leads_for_phone(m.phone_bidx)) as candidates,
-           app.conversation_lead(m) as eff,
+           app.conversation_lead_ids(m.selected_lead_id, m.phone_bidx) as eff,
            m.assigned_to, m.unread_count, m.last_inbound_at,
            case when m.channel = 'whatsapp' then m.last_inbound_at + interval '24 hours' end as closes,
-           app.conversation_awaiting(m) as awaiting,
-           li.occurred_at as last_at, li.direction as last_direction, li.body_enc as last_body
-    from mine m
-    left join lateral (select i.occurred_at, i.direction, i.body_enc from app.interactions i where i.conversation_id = m.id order by i.occurred_at desc, i.id limit 1) li on true
+           app.conversation_awaiting_ids(m.id, m.tenant_id, m.phone_bidx) as awaiting,
+           m.last_at, m.last_direction, m.last_body, m.sort_at
+    from page m
   )
   select s.id, s.channel, s.phone_masked, s.unknown, s.candidates::integer,
          s.eff, case when s.eff is not null and app.can_send_on(s.eff) then (select trim(concat_ws(' ', l.first_name, l.last_name)) from app.leads l where l.id = s.eff) end,
          case when s.eff is not null and app.can_send_on(s.eff) then (select l.enquiry_ref from app.leads l where l.id = s.eff) end,
          s.assigned_to, app.staff_display_name(s.assigned_to), s.unread_count, s.last_inbound_at, s.closes, coalesce(v_now < s.closes, false),
-         s.awaiting, coalesce(s.last_at, s.last_inbound_at), s.last_direction, case when s.last_body is null then null else '\x' || encode(s.last_body, 'hex') end, v_now
+         s.awaiting, s.sort_at, s.last_direction, case when s.last_body is null then null else '\x' || encode(s.last_body, 'hex') end, v_now
   from shaped s
-  where case p_filter
-          when 'closing' then s.closes is not null and v_now < s.closes and s.closes - v_now < interval '2 hours' and s.awaiting
-          when 'unknown' then s.unknown
-          else true
-        end
-  order by coalesce(s.last_at, s.last_inbound_at) desc, s.id
-  limit least(greatest(coalesce(p_limit, 100), 1), 200);
+  order by s.sort_at desc, s.id;
 end
 $$;
 
@@ -399,17 +447,36 @@ begin
   if not app.is_staff() or app.mfa_ok() is not true or not app.staff_holds(app.uid(), 'comm.send') then
     return null;
   end if;
-  -- The caller's threads once, then the three numbers off them. A first reply is a response (a call or a message that went) that follows a
-  -- message of the person's, the pair taken from the person's first message since the previous response; only replies made today (Indian
-  -- time) count, and the minutes are the median of them.
-  with mine as (
-    select x.id, x.tenant_id, x.phone_bidx, x.channel, x.unread_count, x.last_inbound_at, app.conversation_awaiting(x) as awaiting
+  -- The navigation asks this on every staff page, so it never walks every thread. A number can only change on a thread with something unread,
+  -- a window that shuts within two hours, or a reply made today: those are found from their own small sets (conversations_unread_idx,
+  -- conversations_inbox_idx, interactions_response_idx) and only they get the scope check. A first reply is a response (a call or a message
+  -- that went) that follows a message of the person's, the pair taken from the person's first message since the previous response; only
+  -- replies made today (Indian time) count, and the minutes are the median of them.
+  with cand as (
+    select x.id from app.conversations x where x.tenant_id = app.tenant_id() and x.text_purged_at is null and x.unread_count > 0
+    union
+    select x.id from app.conversations x
+    where x.tenant_id = app.tenant_id() and x.text_purged_at is null and x.channel = 'whatsapp'
+      and x.last_inbound_at > v_now - interval '24 hours' and x.last_inbound_at < v_now - interval '22 hours'
+    union
+    select o.conversation_id from app.interactions o
+    where o.tenant_id = app.tenant_id() and o.occurred_at >= v_day_start and o.direction = 'outbound' and o.kind in ('call', 'whatsapp', 'sms', 'email')
+      and o.conversation_id is not null and app.counts_as_response(o.kind, o.direction, o.delivery_status, o.actor_kind)
+    union
+    select c.id from app.interactions o
+    join app.leads l on l.id = o.lead_id and l.tenant_id = o.tenant_id and l.deleted_at is null and l.duplicate_of is null and l.erasure_state = 'none'
+    join app.conversations c on c.tenant_id = l.tenant_id and c.phone_bidx = l.phone_bidx and c.text_purged_at is null
+    where o.tenant_id = app.tenant_id() and o.occurred_at >= v_day_start and o.direction = 'outbound' and o.kind in ('call', 'whatsapp', 'sms', 'email')
+      and app.counts_as_response(o.kind, o.direction, o.delivery_status, o.actor_kind)
+  ), mine as (
+    select x.id, x.tenant_id, x.phone_bidx, x.channel, x.unread_count, x.last_inbound_at
     from app.conversations x
-    where x.tenant_id = app.tenant_id() and x.text_purged_at is null and app.conversation_in_scope(x)
+    where x.id in (select id from cand) and x.tenant_id = app.tenant_id() and x.text_purged_at is null and app.conversation_in_scope(x)
   ), counts as (
     select count(*) filter (where m.unread_count > 0)::integer as unread,
            count(*) filter (where m.channel = 'whatsapp' and v_now < m.last_inbound_at + interval '24 hours'
-                              and m.last_inbound_at + interval '24 hours' - v_now < interval '2 hours' and m.awaiting)::integer as closing
+                              and m.last_inbound_at + interval '24 hours' - v_now < interval '2 hours'
+                              and app.conversation_awaiting_ids(m.id, m.tenant_id, m.phone_bidx))::integer as closing
     from mine m
   ), resp as (
     select m.id as conv, o.occurred_at as at,
@@ -916,7 +983,7 @@ $$;
 
 revoke all on function
   app.staff_holds(uuid, text), app.staff_can_send_lead(uuid, app.leads), app.can_send_on(uuid), app.conversation_in_scope(app.conversations),
-  app.staff_in_conversation_scope(uuid, uuid), app.conversation_lead(app.conversations), app.conversation_awaiting(app.conversations),
+  app.staff_in_conversation_scope(uuid, uuid), app.conversation_lead(app.conversations), app.conversation_awaiting(app.conversations), app.conversation_lead_ids(uuid, text), app.conversation_awaiting_ids(uuid, uuid, text),
   app.counts_as_response(text, text, text, text), app.first_response_at(uuid), app.reply_target(uuid),
   app.list_conversations_impl(text, integer), app.conversation_thread_impl(uuid), app.inbox_summary_impl(),
   app.pick_conversation_profile_impl(uuid, uuid, boolean), app.assign_conversation_impl(uuid, uuid), app.conversation_assignees_impl(uuid),
@@ -924,7 +991,7 @@ revoke all on function
 from public;
 grant execute on function
   app.staff_holds(uuid, text), app.staff_can_send_lead(uuid, app.leads), app.can_send_on(uuid), app.conversation_in_scope(app.conversations),
-  app.staff_in_conversation_scope(uuid, uuid), app.conversation_lead(app.conversations), app.conversation_awaiting(app.conversations),
+  app.staff_in_conversation_scope(uuid, uuid), app.conversation_lead(app.conversations), app.conversation_awaiting(app.conversations), app.conversation_lead_ids(uuid, text), app.conversation_awaiting_ids(uuid, uuid, text),
   app.counts_as_response(text, text, text, text), app.first_response_at(uuid), app.reply_target(uuid),
   app.list_conversations_impl(text, integer), app.conversation_thread_impl(uuid), app.inbox_summary_impl(),
   app.pick_conversation_profile_impl(uuid, uuid, boolean), app.assign_conversation_impl(uuid, uuid), app.conversation_assignees_impl(uuid),
