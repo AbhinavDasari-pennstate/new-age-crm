@@ -27,3 +27,18 @@ export function withQuery(path: string, q: Record<string, string | number | unde
   const s = p.toString();
   return s ? `${path}?${s}` : path;
 }
+
+// A staff page to come back to after a form: a path under /staff, with a query string made of plain characters. Anything
+// else becomes the fallback, so a crafted form field cannot send a person anywhere.
+export const safeBack = (p: string | null | undefined, fallback: string): string =>
+  p && /^\/staff(\/[A-Za-z0-9_-]+)*(\?[A-Za-z0-9=&%+._:~-]*)?$/.test(p) ? p : fallback;
+
+// The same path with more query values set (a done or error code), keeping the ones it already has.
+export function addQuery(path: string, q: Record<string, string | undefined>): string {
+  const u = new URL(path, "http://x.invalid");
+  for (const [k, v] of Object.entries(q)) {
+    u.searchParams.delete(k);
+    if (v !== undefined && v !== "") u.searchParams.set(k, v);
+  }
+  return u.pathname + u.search;
+}

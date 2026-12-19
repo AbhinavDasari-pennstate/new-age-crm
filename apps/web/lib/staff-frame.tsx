@@ -3,10 +3,13 @@ import { navByRole, roleNames } from "@newage/core/nav";
 import type { ReactNode } from "react";
 import { LanguageToggle } from "../components/ui/language-toggle";
 import { MarginRow } from "../components/ui/margin";
-import type { NavGroup } from "../components/shell/staff-nav";
+import type { NavGroup, NavItem } from "../components/shell/staff-nav";
 import { StaffShell, staffShellLabels, type StaffShellLabels } from "../components/shell/staff-shell";
+import { Button, IconLink } from "../components/ui/button";
 import { trackStaffView } from "./analytics";
 import type { Lang } from "./messages";
+import { overdueFollowUps } from "./leads-api";
+import { copy, type CopyKey } from "./leads-copy";
 import { LogOut } from "./portal";
 
 // Which of the pages built so far this person's roles open (the generated nav lists every page by role).
@@ -31,9 +34,9 @@ const SHELL_HI: StaffShellLabels = {
   ask: "New Age से पूछें",
 };
 
-const FRAME: Record<Lang, { shell: StaffShellLabels; home: string; staffHome: string; setup: string; users: string; programmes: string; programmesShort: string; noRole: string; language: string; signOut: string }> = {
-  en: { shell: staffShellLabels, home: "Home", staffHome: "Staff home", setup: "Setup", users: "Users and Roles", programmes: "Programmes and Intakes", programmesShort: "Programmes", noRole: "No role yet", language: "Language", signOut: "Sign out on this device" },
-  hi: { shell: SHELL_HI, home: "होम", staffHome: "स्टाफ़ होम", setup: "सेटअप", users: "उपयोगकर्ता और भूमिकाएँ", programmes: "कार्यक्रम और सत्र", programmesShort: "कार्यक्रम", noRole: "अभी कोई भूमिका नहीं", language: "भाषा", signOut: "इस डिवाइस पर साइन आउट करें" },
+const FRAME: Record<Lang, { shell: StaffShellLabels; home: string; staffHome: string; setup: string; users: string; programmes: string; noRole: string; language: string; signOut: string }> = {
+  en: { shell: staffShellLabels, home: "Home", staffHome: "Staff home", setup: "Setup", users: "Users and Roles", programmes: "Programmes and Intakes", noRole: "No role yet", language: "Language", signOut: "Sign out on this device" },
+  hi: { shell: SHELL_HI, home: "होम", staffHome: "स्टाफ़ होम", setup: "सेटअप", users: "उपयोगकर्ता और भूमिकाएँ", programmes: "कार्यक्रम और सत्र", noRole: "अभी कोई भूमिका नहीं", language: "भाषा", signOut: "इस डिवाइस पर साइन आउट करें" },
 };
 
 export const frameText = (lang: Lang) => FRAME[lang];
@@ -52,23 +55,63 @@ const toggle = (path: string, lang: Lang, label: string, className?: string) => 
 );
 export const languageToggle = toggle;
 
-// The staff shell with the pages that exist today. More pages join the nav as their milestones land.
-export function StaffFrame({ session, roles, current, title, wide, children }: { session: SessionData; roles: string[]; current: "/staff" | "/staff/users" | "/staff/setup"; title: string; wide?: boolean; children: ReactNode }) {
+// Pages built so far: the generated nav lists every page by role, and these are the ones with a screen. An item shows when any
+// of the person's roles has it (rbac.yaml decides); the database still checks every request.
+const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: CopyKey; short?: CopyKey }> = {
+  leads: { href: "/staff/leads", icon: "user", label: "navLeads" },
+  follow_ups: { href: "/staff/follow-ups", icon: "flag", label: "navFollowUps" },
+  duplicates: { href: "/staff/duplicates", icon: "doc", label: "navDuplicates" },
+  stages_rules: { href: "/staff/setup/stages", icon: "matrix", label: "navStages" },
+  users_roles: { href: "/staff/users", icon: "user", label: "navUsers", short: "navUsersShort" },
+};
+
+const hasItem = (roles: string[], id: string): boolean => roles.some((r) => navByRole[r]?.items.some((i) => i.id === id));
+
+/** Roles whose rbac.yaml grants include lead.create: the ones that see the Add lead button. */
+export const canOpenStages = (roles: string[]): boolean => hasItem(roles, "stages_rules");
+
+export const canAddLead = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "TL", "CNS", "TC"].includes(r));
+
+// The staff shell with the pages that exist today. More pages join the nav as their milestones land. The follow-up count beside
+// the nav item is the number of overdue follow-ups the person can see, or nothing when it cannot be read.
+export async function StaffFrame({ session, roles, current, title, wide, children }: { session: SessionData; roles: string[]; current: string; title: string; wide?: boolean; children: ReactNode }) {
   const lang = staffLang(session);
   const t = FRAME[lang];
+  const c = copy(lang);
   const claims = decodeClaims(session.accessToken);
   const email = claims.email ?? "";
   trackStaffView(claims.sub, current);
   const name = email.split("@")[0] || "Staff";
-  const manage = canManageUsers(roles);
-  const setupItems = [
-    ...(canSetup(roles) ? [{ label: t.programmes, href: "/staff/setup", icon: "doc" as const }] : []),
-    ...(manage ? [{ label: t.users, href: "/staff/users", icon: "user" as const }] : []),
-  ];
+  let overdue: number | undefined;
+  if (hasItem(roles, "follow_ups")) {
+    try {
+      overdue = (await overdueFollowUps(session)) ?? undefined;
+    } catch {
+      overdue = undefined;
+    }
+  }
+  const item = (id: string): NavItem[] => {
+    const p = PAGES[id];
+    return p && hasItem(roles, id) ? [{ label: c(p.label), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue ? { count: overdue, urgent: true } : {}) }] : [];
+  };
+  // Programmes and Intakes is the Setup home; it sits first in the Setup group.
+  const programmes: NavItem[] = canSetup(roles) ? [{ label: t.programmes, href: "/staff/setup", icon: "doc" as const }] : [];
   const groups: NavGroup[] = [
-    { label: t.home, items: [{ label: t.staffHome, href: "/staff", icon: "home" }] },
-    ...(setupItems.length > 0 ? [{ label: t.setup, items: setupItems }] : []),
-  ];
+    { label: t.home, items: [{ label: t.staffHome, href: "/staff", icon: "home" as const }] },
+    { label: c("groupLeads"), items: ["leads", "follow_ups", "duplicates"].flatMap(item) },
+    { label: t.setup, items: [...programmes, ...["stages_rules", "users_roles"].flatMap(item)] },
+  ].filter((g) => g.items.length > 0);
+  // The phone bar holds up to five places with one short word each: Home, Leads, Follow-ups, Setup and Users. Setup opens the setup home
+  // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
+  const setupHref = canSetup(roles) ? "/staff/setup" : canOpenStages(roles) ? "/staff/setup/stages" : null;
+  const phoneNav = ["home", "leads", "follow_ups", "setup", "users_roles"]
+    .flatMap((id) => {
+      if (id === "home") return [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
+      if (id === "setup") return setupHref ? [{ label: t.setup, href: setupHref, icon: "doc" as const }] : [];
+      const p = PAGES[id];
+      return p && hasItem(roles, id) ? [{ label: c(p.short ?? p.label), href: p.href, icon: p.icon }] : [];
+    })
+    .map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) || (i.href === "/staff/leads" && current === "/staff/duplicates") }));
   return (
     <StaffShell
       lang={lang}
@@ -78,14 +121,26 @@ export function StaffFrame({ session, roles, current, title, wide, children }: {
       user={{ name, initials: name.slice(0, 2).toUpperCase(), role: roles.map(roleName).join(", ") || t.noRole }}
       title={title}
       wide={wide}
-      searchAction="/staff"
-      actions={toggle(current, lang, t.language)}
-      // A bottom tab is a third of a phone wide, so the long Setup name gets a short one there.
-      bottomNav={groups.flatMap((g) => g.items).map((i) => ({ ...i, label: i.href === "/staff/setup" ? t.programmesShort : i.label, current: i.href === current }))}
+      searchAction="/staff/leads"
+      phoneSearchHref="/staff/leads?find=1"
+      showAsk={false}
+      userFoot={<div className="[&_button]:h-auto [&_button]:text-balance [&_button]:whitespace-normal [&_button]:py-2.5 [&_button]:text-left"><LogOut lang={lang} variant="quiet" /></div>}
+      phoneActions={canAddLead(roles) ? <IconLink icon="plus" label={c("addLead")} href="/staff/leads/new" /> : undefined}
+      actions={
+        <>
+          {canAddLead(roles) ? (
+            <Button variant="primary" icon="plus" asChild>
+              <a href="/staff/leads/new">{c("addLead")}</a>
+            </Button>
+          ) : null}
+          {toggle(current, lang, t.language)}
+        </>
+      }
+      bottomNav={phoneNav}
     >
       {children}
-      <MarginRow columnClassName="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3">
-        <LogOut lang={lang} />
+      <MarginRow className="lg:hidden" columnClassName="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-1">
+        <LogOut lang={lang} variant="quiet" />
         {toggle(current, lang, t.language, "md:hidden")}
       </MarginRow>
     </StaffShell>

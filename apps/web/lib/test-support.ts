@@ -1,3 +1,7 @@
+import { sealSession } from "@newage/core/auth";
+import { LocalKeyProvider } from "@newage/core/crypto";
+import { localContactRoot } from "./config";
+
 // Shared by the route tests: a complete environment and a fetch that answers by address.
 export const ENV: Record<string, string> = {
   SUPABASE_URL: "https://sb.test",
@@ -42,6 +46,25 @@ export function fakeFetch(routes: Record<string, Answer | ((c: Call) => Answer)>
 
 export const jwt = (claims: object): string => `h.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.s`;
 export const tokenResponse = (claims: object = { aal: "aal1", exp: 9999999999 }, id = "u1") => ({ access_token: jwt(claims), refresh_token: "r1", expires_in: 3600, user: { id } });
+
+// ---- staff pages: a staff session that came from college SSO, and the contact-crypto settings -----------------------------
+
+const nowS = () => Math.floor(Date.now() / 1000);
+
+/** The cookie of a staff session whose access token says it came from Google or Azure sign-in (or another provider, to test the refusal). */
+export function staffCookie(provider = "google", kind: "staff" | "applicant" = "staff"): string {
+  const token = jwt({ aal: "aal2", exp: nowS() + 3000, app_metadata: { provider } });
+  return `na_session=${sealSession({ kind, sub: "u1", accessToken: token, refreshToken: "RT", accessExp: nowS() + 3000, issuedAt: nowS() - 60, lastActive: nowS() - 10 }, ENV.SESSION_SECRET ?? "")}`;
+}
+
+/** The local root the app derives in dev and test from the session secret above. */
+export const TEST_KEY_ROOT = localContactRoot(ENV.SESSION_SECRET ?? "");
+
+/** APP_ENV, COLLEGE_SLUG and the wrapped blind-index key for the local test key root. */
+export async function cryptoEnv(): Promise<Record<string, string>> {
+  const wrapped = (await new LocalKeyProvider(TEST_KEY_ROOT).generateDataKey({ college: "stjohns", purpose: "blind-index" })).wrapped.toString("base64");
+  return { APP_ENV: "test", COLLEGE_SLUG: "stjohns", BLIND_INDEX_KEY_WRAPPED: wrapped };
+}
 
 // The enquiry needs three more settings than sign-in: which environment this is, and the Data Protection Officer's contact.
 export const ENQUIRY_ENV: Record<string, string> = { ...ENV, APP_ENV: "test", DPO_NAME: "Dr Rao", DPO_EMAIL: "dpo@college.test" };

@@ -35,6 +35,7 @@ Node 22 and pnpm 10.6.4 (from `packageManager`). Install with `pnpm install --fr
 | `pnpm rbac:generate` | Regenerates the SQL seed, the pgTAP matrix and the nav config from `rbac.yaml` |
 | `pnpm rbac:check` | Fails if any of those is stale or missing (the `rbac-drift` job) |
 | `pnpm test:int` | The PostgREST probe and the OTP limit tests (`apps/worker/test/otp-rate-limit.int.test.ts`); needs a running local stack and `PROBE_API_URL`, `PROBE_ANON_KEY`, `PROBE_JWT_SECRET` (the `postgrest-probe` job sets them) |
+| `pnpm test:int:load` | The assignment job under load: 1,000 enquiries created in parallel, then one job cycle (`apps/worker/test/assignment.int.test.ts`); same stack and variables, run after `test:int` because it adds leads |
 
 pgTAP needs Docker: `pnpm exec supabase start`, then `pnpm exec supabase test db`. Save the output to a file and run `pnpm assert:tap <file>`, which fails on zero tests.
 
@@ -200,6 +201,25 @@ The public site (`/`, `/programmes`, `/programmes/<slug>`, `/privacy`, `/accessi
 **Under 18.** The page builds a share link in the browser (`/parent/start?r=<random id>&p=<programme>`), holds no date and keeps nothing. The parent page is a closed placeholder until R1-M7.
 
 **What needs live services and is not verified here.** AWS KMS and S3 (the SDK is not approved yet, so the enquiry in staging and production answers 503 "unavailable"; dev and test use a local key), live Turnstile, a DLT SMS gateway, WhatsApp, DigiLocker, and the real Supabase image for pgTAP.
+
+## Leads, assignment, duplicates and follow-ups (R1-M8)
+
+Staff pages under `/staff`: Leads (`/staff/leads`), Add lead (`/new`, date of birth first), the lead record (`/staff/leads/<id>`), Follow-ups, Duplicates and Stages and rules (`/staff/setup/stages`). They read through `api.*` functions and write through form routes (`/staff/*/action`), each of which checks the session kind and the college SSO provider, the same origin and the settings it needs before it calls the database.
+
+| Piece | Where |
+|---|---|
+| Tables (stages, assignment rules, interactions, tasks, saved views, duplicate pairs) and their policies | `20261219200100_lead_work_tables.sql`, `20261219200200_lead_work_policies.sql` |
+| Reads: list, counts, record, timeline, follow-ups | `20261219200300_lead_work_reads.sql` |
+| Writes, assignment job, duplicates and merge, everyday contact read | `20261219200400_lead_work_writes.sql` |
+| Per-statement grants for the read policies on leads and follow-ups, the overdue badge | `20261219200500_lead_read_speed.sql` |
+| Contact data in and out (always through `protectContact`, `revealContact`) | `packages/core/src/leads`, `apps/web/lib/leads-crypto.ts`; Reveal is `apps/web/app/staff/leads/[id]/reveal.ts` |
+| Assignment | round robin by team and programme: `api.svc_run_assignment(limit, lead_ids)`, service key only, run on a timer by the worker (not wired yet) |
+
+**Settings (contact encryption).** Add lead, the contact edit and Reveal need `APP_ENV` (`dev`, `test`, `staging` or `production`), `COLLEGE_SLUG`, `BLIND_INDEX_KEY_WRAPPED`. In dev and test the local key root is derived from `SESSION_SECRET` (the same root the public adult enquiry uses), so there is no separate key to set. A missing one is reported by name and the action answers 503. Staging and production need the KMS client (`@aws-sdk/client-kms`), which is not a dependency yet, so contact crypto is unavailable there until it is added.
+
+**Tests.** pgTAP: `leads_scope`, `lead_actions`, `read_contact`, `dedupe`, `assignment`, `lead_grants`. Playwright: `lead-record`, `add-lead-minor`, `leads-admin` (on a fake leads backend, `apps/web/e2e/support/fake-leads.ts`, which mirrors the api functions; the real audit rows are proved in pgTAP). `pnpm test:int:load` creates 1,000 enquiries in parallel and runs one assignment cycle (needs the local stack, like `pnpm test:int`).
+
+**Speed at 50,000 leads.** A policy that calls `app.can()` per row costs about 100 microseconds a row, so a count over 50,000 leads took five seconds. The read policies on leads and tasks now read the caller's grants once per statement and test each row with a pure function; `lead_grants.test.sql` proves the answers equal `app.can()`'s. The Leads page takes its paging total from the counts instead of counting twice, and the nav badge calls `api.overdue_follow_ups()`, not the whole follow-up summary.
 
 ## Logs, errors and analytics (R1-M2)
 

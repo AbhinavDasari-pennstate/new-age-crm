@@ -11,6 +11,7 @@
     "./auth": "./src/auth/index.ts",
     "./auth-fakes": "./src/auth/fakes.ts",
     "./crypto": "./src/crypto/index.ts",
+    "./leads": "./src/leads/index.ts",
     "./nav": "./src/rbac/nav.generated.ts",
     "./enquiry": "./src/enquiry/index.ts",
     "./enquiry-client": "./src/enquiry/client.ts",

@@ -1,7 +1,7 @@
 import { fixtureSql, namedIds } from "./fixture";
 import type { Model } from "./model";
 import { OPS } from "./model";
-import { TEMPLATES, apiExpectation, expectation, hasMfaRule, principals } from "./oracle";
+import { MOVES, TEMPLATES, apiExpectation, expectation, hasMfaRule, moveExpectation, principals } from "./oracle";
 import { GENERATED_SQL_BANNER, modelHash, sqlString } from "./sql-seed";
 
 export type Matrix = { sql: string; assertions: number };
@@ -21,6 +21,16 @@ export function generateMatrix(model: Model): Matrix {
       for (const op of OPS) {
         const e = expectation(model, p, t, op);
         asserts.push(`select is(pg_temp.matrix_run(${sqlString(p.label)}, ${sqlString(t.name)}, ${sqlString(op)}), ${sqlString(e.expected)}, ${sqlString(`${p.label}: ${op} ${t.name}`)});`);
+      }
+    }
+  }
+  // Moving a lead across owner, team and stage, and creating one for someone else (R1-M3 follow-up 1).
+  const leadsTable = tables.find((t) => t.name === "leads");
+  if (leadsTable) {
+    for (const p of principals()) {
+      if (p.label.endsWith(" aal1")) continue;
+      for (const move of MOVES) {
+        asserts.push(`select is(pg_temp.matrix_run(${sqlString(p.label)}, 'leads', ${sqlString(move.name)}), ${sqlString(moveExpectation(model, p, move))}, ${sqlString(`${p.label}: ${move.name} leads`)});`);
       }
     }
   }
@@ -71,6 +81,7 @@ export function generateMatrix(model: Model): Matrix {
     stmts.push(`  (${sqlString(t.name)}, 'update', 'rows', ${sqlString(tpl.updateSql)})`);
     stmts.push(`  (${sqlString(t.name)}, 'delete', 'rows', ${sqlString(tpl.deleteSql)})`);
   }
+  for (const move of MOVES) stmts.push(`  ('leads', ${sqlString(move.name)}, ${move.kind === "insert" ? "'insert'" : "'rows'"}, ${sqlString(move.sql)})`);
   lines.push(stmts.join(",\n") + ";", "");
 
   lines.push(

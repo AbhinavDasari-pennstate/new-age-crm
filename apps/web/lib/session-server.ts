@@ -1,4 +1,4 @@
-import { decodeClaims, GoTrue, openSession, rpc, sealSession, sessionPolicy, type Session, type SessionData, type SessionKind } from "@newage/core/auth";
+import { decodeClaims, GoTrue, isStaffSso, openSession, rpc, sealSession, sessionPolicy, type Session, type SessionData, type SessionKind } from "@newage/core/auth";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { NextResponse } from "next/server";
@@ -46,6 +46,14 @@ export async function requireSession(kind: SessionKind): Promise<SessionData> {
   const r = raw ? openSession(raw, cfg.sessionSecret, nowSeconds()) : null;
   if (!r?.ok || r.session.kind !== kind) redirect(kind === "staff" ? "/staff/sign-in" : "/sign-in");
   return r.session;
+}
+
+// A staff-only page: a staff session AND a token that came from college SSO (R1-M4 follow-up 15). The session kind alone
+// is not enough, so a one-time-code sign-in can never open a staff page, whatever else it carries.
+export async function requireStaff(): Promise<SessionData> {
+  const s = await requireSession("staff");
+  if (!isStaffSso(decodeClaims(s.accessToken))) redirect("/staff/sign-in?error=sso_required");
+  return s;
 }
 
 export const aalOf = (s: SessionData): string => decodeClaims(s.accessToken).aal ?? "aal1";

@@ -1,7 +1,6 @@
-import { createHmac } from "node:crypto";
 import { BlindIndexer, createKeyProvider, Envelope } from "@newage/core/crypto";
 import { EnvelopeContactProtector, type ContactProtector } from "@newage/core/enquiry";
-import { ConfigError, type EnquiryConfig } from "./config";
+import { ConfigError, localContactRoot, type EnquiryConfig } from "./config";
 
 // The keys a contact is protected under (blueprint 2.4). In dev and test a key derived from the session secret stands in
 // for KMS, so a developer needs no AWS account; in staging and production there is no stand-in, and without a KMS client
@@ -23,7 +22,7 @@ export function contactProtector(cfg: EnquiryConfig): Promise<ContactProtector> 
 async function build(cfg: EnquiryConfig): Promise<ContactProtector> {
   let provider;
   try {
-    provider = createKeyProvider({ env: cfg.appEnv, localRoot: createHmac("sha256", cfg.sessionSecret).update("local-contact-root").digest() });
+    provider = createKeyProvider({ env: cfg.appEnv, localRoot: localContactRoot(cfg.sessionSecret) });
   } catch {
     throw new ConfigError("Contact protection needs a KMS client in staging and production");
   }

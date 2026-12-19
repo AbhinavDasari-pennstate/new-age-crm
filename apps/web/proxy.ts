@@ -1,4 +1,4 @@
-import { GoTrue, openSession, sealSession, sessionPolicy, touchSession, type SessionData } from "@newage/core/auth";
+import { decodeClaims, GoTrue, isStaffSso, openSession, sealSession, sessionPolicy, touchSession, type SessionData } from "@newage/core/auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { baseConfig, ConfigError } from "./lib/config";
 import { replaceCookie, withQuery } from "./lib/http";
@@ -43,6 +43,11 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
   }
   let session: SessionData = touchSession(opened.session, now);
   if (session.kind !== kind) return go();
+  // A staff session must come from college SSO (R1-M4 follow-up 15); the pages and routes check it again.
+  if (kind === "staff" && !isStaffSso(decodeClaims(session.accessToken))) {
+    await gotrue.logout(session.accessToken);
+    return clear(go({ error: "sso_required", lang: session.lang }));
+  }
   // The language switch is a link with ?lang=hi or ?lang=en; the choice then stays with the session on every screen.
   const asked = req.nextUrl.searchParams.get("lang");
   if (asked === "hi" || asked === "en") session = { ...session, lang: asked };

@@ -10,7 +10,8 @@ import { SelectField } from "../../../lib/select-field";
 import { api, requireSession, nowSeconds } from "../../../lib/session-server";
 import { SETUP_COOKIE } from "../../../lib/setup-actions";
 import { openValue } from "../../../lib/signed";
-import { StaffFrame, staffLang } from "../../../lib/staff-frame";
+import { copy } from "../../../lib/leads-copy";
+import { canOpenStages, StaffFrame, staffLang } from "../../../lib/staff-frame";
 import { TextareaField } from "../../../lib/textarea-field";
 
 export const dynamic = "force-dynamic";
@@ -232,6 +233,11 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
   return (
     <StaffFrame session={session} roles={roles} current="/staff/setup" title={c.title} wide>
       <PageHeader title={c.title} sub={c.sub} hideTitleOnPhone />
+      {canOpenStages(roles) ? (
+        <MarginRow columnClassName="pt-1">
+          <a href="/staff/setup/stages" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{copy(lang)("setupStagesLink")}</a>
+        </MarginRow>
+      ) : null}
       {error || done || !full ? (
         <MarginRow columnClassName="pt-1">
           {error || done ? (

@@ -1,5 +1,6 @@
 import { clientIp } from "@newage/core/auth";
 import type { AppEnv } from "@newage/core/crypto";
+import { createHmac } from "node:crypto";
 
 // Server configuration, read when a request needs it. A missing name is reported by name, never by value, and
 // the pages then say sign-in is not set up. No default stands in for a secret.
@@ -63,6 +64,30 @@ export function smsHookConfig(env: Env = process.env): SmsHookConfig {
 }
 
 export const requestIp = (headers: Headers, hops: number): string | null => clientIp(headers.get("x-forwarded-for"), hops);
+
+// In dev and test a root key derived from the session secret stands in for KMS (blueprint 2.4). The enquiry and the lead
+// screens both use it, so a phone number gives the same blind index on either side.
+export const localContactRoot = (sessionSecret: string): Buffer => createHmac("sha256", sessionSecret).update("local-contact-root").digest();
+
+// What the lead screens need to protect a phone number or an email address (blueprint 4.4). The wrapped blind-index key is
+// a KMS data key; in dev and test the local root above stands in for KMS, and nowhere else may.
+export type CryptoConfig = { appEnv: "dev" | "test" | "staging" | "production"; college: string; blindIndexKeyWrapped: Buffer; localRoot: Buffer | undefined };
+
+export function cryptoConfig(env: Env = process.env): CryptoConfig {
+  const r = reader(env);
+  const appEnv = r.need("APP_ENV");
+  const c = { college: r.need("COLLEGE_SLUG"), wrapped: r.need("BLIND_INDEX_KEY_WRAPPED") };
+  const secret = r.opt("SESSION_SECRET");
+  r.done();
+  if (!["dev", "test", "staging", "production"].includes(appEnv)) throw new ConfigError("APP_ENV must be dev, test, staging or production");
+  if (!/^[a-z0-9][a-z0-9-]{0,40}$/.test(c.college)) throw new ConfigError("COLLEGE_SLUG must be lowercase letters, digits and -");
+  return {
+    appEnv: appEnv as CryptoConfig["appEnv"],
+    college: c.college,
+    blindIndexKeyWrapped: Buffer.from(c.wrapped, "base64"),
+    localRoot: (appEnv === "dev" || appEnv === "test") && secret ? localContactRoot(secret) : undefined,
+  };
+}
 
 // The college's Data Protection Officer, shown in the footer of every public page and on the privacy page. A notice that
 // names no one to ask is not a notice, so the enquiry refuses to run without it (enquiryConfig). A phone or an email is enough.
