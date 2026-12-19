@@ -77,8 +77,12 @@ describe("turning 18 through PostgREST", () => {
     const { parent, leadId, ref } = await startChild({ dob });
     await new Turning18Job({ writer: turning }).run(eighteenthBirthday(dob));
     const student = await newUser("student");
-    expect(await turning.claimStart(student.id, ref, dob, "s***@f***.test")).toMatchObject({ status: "started" });
-    expect(await claims.requestStaffCheck(student.id)).toBe("requested");
+    expect(await turning.claimStart(student.id, ref, dob, "s***@f***.test")).toMatchObject({ status: "started", leadId });
+    // The claim step seals the student's own contact right after the code; until it has, there is nothing to hand over and no way out is open.
+    expect(await claims.requestStaffCheck(student.id)).toBe("not_started");
+    await sealClaimContact(student.id, leadId, student.email);
+    const asked = await claims.requestStaffCheck(student.id);
+    expect(asked, `the claim row after asking: ${JSON.stringify((await myProfiles(student.id)).claim)}`).toBe("requested");
     expect((await myProfiles(student.id)).claim).toMatchObject({ status: "recovery", recovery_requested: true });
     expect((await myProfiles(parent.id)).profiles[0]).toMatchObject({ lead_id: leadId, role: "owner" });
     expect((await myProfiles(student.id)).profiles).toEqual([]);

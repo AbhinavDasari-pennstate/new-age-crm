@@ -8,7 +8,7 @@
 --   (C and D also prove that the student's own contact, sealed at the claim, replaces the parent's at the handover, and E that a
 --   consent a person gave for themselves is not worded as "my child's".)
 begin;
-select plan(123);
+select plan(125);
 
 create function pg_temp.call(p_role text, p_sub uuid, p_stmt text, p_aal text default null) returns text language plpgsql as $fn$
 declare v text;
@@ -138,6 +138,9 @@ select is((select count(*) from app.account_profile_links where account_holder_i
 select is((select owner::text || ':' || can_view::text || ':' || consent_giver::text from app.account_profile_links where lead_id = (select lead_id from asha) and account_holder_id = '55555555-5555-4555-8555-000000000001'), 'true:true:true', 'the parent still owns it');
 select is((select dob_verified is null from app.leads where first_name = 'Asha'), true, 'and no date of birth was verified');
 select is((select count(*) from app.consent_supersessions), 0::bigint, 'and no consent was retired');
+-- Until that seal is made the claim has nothing to hand over, so neither way out is open: not the staff check, not DigiLocker.
+select is(pg_temp.call('service_role', null, $$ select api.svc_turning18_request_recovery('66666666-6666-4666-8666-000000000001') ->> 'status' $$), 'not_started', 'a claim whose own contact is not sealed yet cannot ask for the staff check');
+select is(pg_temp.call('service_role', null, format($$ select api.svc_turning18_claim_digilocker('66666666-6666-4666-8666-000000000001', 'tok-1', 'Asha Rao', %L::date) ->> 'status' $$, (select dob from asha))), 'not_started', 'and a DigiLocker match is not taken either');
 -- The contact the code went to is sealed for the handover: one contact, with its blind index, mask and ciphertext, in the shapes the profile accepts.
 select is(pg_temp.call('anon', null, $$ select api.svc_turning18_claim_seal('66666666-6666-4666-8666-000000000001', null, null, null, 'b', 's***@x***.example', decode('5e5e', 'hex')) ->> 'status' $$), 'error:42501', 'a visitor cannot seal a contact');
 select is(pg_temp.call('service_role', null, $$ select api.svc_turning18_claim_seal('66666666-6666-4666-8666-000000000001', 'bp', '98xxxxxx01', decode('0a', 'hex'), 'b', 's***@x***.example', decode('5e5e', 'hex')) ->> 'status' $$), 'error:22023', 'one contact only: a phone and an email together are refused');
