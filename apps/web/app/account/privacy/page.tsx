@@ -91,6 +91,7 @@ export default async function AccountPrivacy({ searchParams }: { searchParams: S
                 {k.state === "superseded" ? null : <span className="text-body text-mut"> {pfill(t("since"), { date: fmtDate(k.since, lang) })}</span>}
               </p>
               {k.state === "given" && p.can_withdraw && k.purpose.startsWith("marketing_") ? <p className="mb-1 text-body text-mut">{t("myStopsOnly")}</p> : null}
+              {k.state === "given" && p.can_withdraw && k.purpose === "counselling_contact" ? <p className="mb-1 text-body text-mut">{t("myStopsCounselling")}</p> : null}
               {k.state === "given" && p.can_withdraw ? (
                 <form method="post" action="/api/v1/account/consent/withdraw">
                   <input type="hidden" name="lead_id" value={p.lead_id} />
