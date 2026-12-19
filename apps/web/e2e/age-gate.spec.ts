@@ -57,7 +57,32 @@ test("a date that is not a date is reported and nothing is sent", async ({ page 
     await ask(page, d, m, y);
     await expect(page.locator("p[role=alert]")).toContainText("Check the date.");
   }
+  // Every box is marked, they are read with the message, and the person is put back on the first one.
+  for (const name of ["Day", "Month", "Year"]) {
+    const box = page.getByLabel(name, { exact: true });
+    await expect(box).toHaveAttribute("aria-invalid", "true");
+    await expect(box).toHaveAccessibleDescription(/Check the date\./);
+  }
+  await expect(page.getByLabel("Day", { exact: true })).toBeFocused();
   expect(seen).toEqual([]);
+  await page.getByLabel("Day").fill("5");
+  await page.getByLabel("Month").fill("5");
+  await page.getByLabel("Year").fill("2000");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByLabel("First name")).toBeVisible();
+});
+
+test("a parent who follows the link is given the admissions office to call or write to, not a dead end", async ({ page }) => {
+  await page.goto("/parent/start?r=0123456789abcdef&p=bsc-physics");
+  await expect(page.getByText("You can't enquire for your child online yet. Call the admissions office on +91 98765 11111 or write to admissions@newage.test and they will help you.")).toBeVisible();
+  const call = page.getByRole("link", { name: "+91 98765 11111" });
+  const write = page.getByRole("link", { name: "admissions@newage.test" });
+  await expect(call).toHaveAttribute("href", "tel:+919876511111");
+  await expect(write).toHaveAttribute("href", "mailto:admissions@newage.test");
+  for (const l of [call, write]) expect((await l.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await expect(page.getByRole("link", { name: "See the programmes" })).toBeVisible();
+  await page.goto("/parent/start?lang=hi");
+  await expect(page.getByText("प्रवेश कार्यालय को +91 98765 11111 पर फ़ोन करें या admissions@newage.test पर लिखें, वे आपकी मदद करेंगे।")).toBeVisible();
 });
 
 test("someone who turns 18 today is an adult, someone a day short is not", async ({ page }) => {
@@ -78,7 +103,8 @@ test("an adult sees the notice and the form, and the date travels only inside th
   await page.goto("/enquire", { waitUntil: "networkidle" });
   const seen = recordRequests(page);
   await ask(page, "5", "5", "2000");
-  await expect(page.getByRole("heading", { name: "How New Age uses your details" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Enquire about admission" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "How New Age uses your details" })).toBeVisible();
   // Nothing is ticked for the person, and the counselling box is needed before the form goes.
   for (const box of await page.getByRole("checkbox").all()) await expect(box).not.toBeChecked();
   await expect(page.getByLabel("Contact me about my enquiry")).toHaveAttribute("required", "");

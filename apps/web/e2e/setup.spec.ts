@@ -62,6 +62,35 @@ test("an administrator adds a programme and an intake, and the public pages show
   await anon.close();
 });
 
+test("a new programme or intake form has its own heading and the page jumps to it; how admission is decided is asked for in both languages", async ({ page }) => {
+  await fullStaff(page);
+  await page.goto("/staff/setup");
+  await page.getByRole("link", { name: "Add a programme" }).click();
+  await expect(page).toHaveURL(/\/staff\/setup\?edit=new#edit$/);
+  await expect(page.getByRole("heading", { level: 2, name: "New programme" })).toBeVisible();
+  await page.getByLabel("Name in English").fill("BA History");
+  await page.getByLabel("How admission is decided, in English").fill("Class 12 marks");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Write how admission is decided in both languages" })).toBeVisible();
+  await expect(page.getByLabel("How admission is decided, in English")).toHaveValue("Class 12 marks");
+  await page.getByLabel("How admission is decided, in Hindi").fill("कक्षा 12 के अंक");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Programme saved." })).toBeVisible();
+  expect((await backendState()).saves.at(-1)).toMatchObject({ name: "save_programme", p: { entrance_basis: "Class 12 marks", entrance_basis_hi: "कक्षा 12 के अंक" } });
+  await page.getByRole("link", { name: "Add an intake" }).click();
+  await expect(page).toHaveURL(/\/staff\/setup\?edit=intake-new#edit$/);
+  await expect(page.getByRole("heading", { level: 2, name: "New intake" })).toBeVisible();
+});
+
+test("a date range on the staff Setup page is written in the page's own language", async ({ page }) => {
+  await fullStaff(page);
+  await page.goto("/staff/setup?lang=hi");
+  await expect(page.getByText("10 जनवरी 2027 से 30 जून 2027 तक")).toBeVisible();
+  await expect(page.getByRole("link", { name: "कार्यक्रम जोड़ें" })).toHaveAttribute("href", "/staff/setup?edit=new#edit");
+  await page.goto("/staff/setup?lang=en");
+  await expect(page.getByText("10 January 2027 to 30 June 2027")).toBeVisible();
+});
+
 test("someone who has not finished the authenticator sees the list and no way to change it", async ({ page }) => {
   await signInAsStaff(page);
   await page.goto("/staff/setup");

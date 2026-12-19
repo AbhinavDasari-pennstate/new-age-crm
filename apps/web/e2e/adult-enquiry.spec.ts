@@ -30,6 +30,9 @@ test("an adult enquires in under a minute: one account holder, one profile with 
   await expect(page.getByText("Thank you. Your enquiry is recorded")).toBeVisible();
   const ref = await page.getByTestId("enquiry-ref").textContent();
   expect(ref).toMatch(/^NA-\d{2}-\d{6}$/);
+  // A reference is data: sans like the rest of the figures, not the serif of the headings.
+  expect(await page.getByTestId("enquiry-ref").evaluate((el) => getComputedStyle(el).fontFamily)).not.toContain("Georgia");
+  expect(await page.getByRole("heading", { level: 1 }).evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Georgia");
   const elapsed = Date.now() - started;
   expect(elapsed, `took ${elapsed} ms`).toBeLessThan(60_000);
 
@@ -50,6 +53,11 @@ test("an adult enquires in under a minute: one account holder, one profile with 
   expect(cookies.find((c) => c.name === "na_session")?.httpOnly).toBe(true);
   expect(cookies.find((c) => c.name === "na_enq")).toBeUndefined();
   await expectAccessible(page);
+
+  // The notice promises the Data Protection Officer's details at the foot of every page, and this is where consent is withdrawn.
+  await expect(page.getByText("Dr Meera Rao, Data Protection Officer")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Privacy notice" })).toBeVisible();
+  await expect(page.getByText(/^ since \d{1,2} \w+ \d{4}, notice version 1$/).first()).toBeVisible();
 
   // The person sees the consent rows, and one is a new row when withdrawn.
   await expect(page.getByText("Send me updates by email", { exact: true })).toBeVisible();
@@ -114,7 +122,12 @@ test("a form refused after the date keeps what was typed and does not ask for th
   await page.getByLabel("Contact me about my enquiry").check();
   await page.getByLabel("Your mobile number or email address").fill("12345");
   await page.getByRole("button", { name: "Send me a code" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Enter a 10 digit Indian mobile number or an email address." })).toBeVisible();
+  // The error is about one box, so it sits under that box, the box is marked and has the focus; nothing is announced at the top.
+  const contact = page.getByLabel("Your mobile number or email address");
+  await expect(contact).toHaveAttribute("aria-invalid", "true");
+  await expect(contact).toHaveAccessibleDescription(/Enter a 10 digit Indian mobile number or an email address\./);
+  await expect(contact).toBeFocused();
+  await expect(page.locator("p[role=alert]")).toHaveCount(0);
   await expect(page.getByLabel("First name")).toHaveValue("Asha");
   await expect(page.getByLabel("Your state")).toHaveValue("Kerala");
   await expect(page.getByLabel("Contact me about my enquiry")).toBeChecked();
@@ -135,6 +148,30 @@ test("when the notice changes before the code is confirmed, the form comes back 
   await expect(page.getByLabel("First name")).toHaveValue("Asha");
   await expect(page.getByLabel("Contact me about my enquiry")).not.toBeChecked();
   await expect(page.getByLabel("Send me updates by email")).not.toBeChecked();
+});
+
+test("the heading says what the person is doing, and the privacy notice is a section under it", async ({ page }) => {
+  await page.goto("/enquire");
+  await passAgeGate(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Enquire about admission");
+  await expect(page.getByRole("heading", { level: 2, name: "How New Age uses your details" })).toBeVisible();
+  await page.goto("/enquire?programme=bsc-physics");
+  await passAgeGate(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Enquire about BSc Physics");
+  await page.goto("/enquire?lang=hi&programme=ma-english");
+  await page.getByLabel("दिन").fill("5");
+  await page.getByLabel("महीना").fill("5");
+  await page.getByLabel("वर्ष").fill("2000");
+  await page.getByRole("button", { name: "आगे बढ़ें" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("एमए अंग्रेज़ी के बारे में पूछें");
+  // The Hindi notice spells the college as the header does, not in Latin letters.
+  await expect(page.getByRole("heading", { level: 2, name: "न्यू एज आपकी जानकारी का उपयोग कैसे करता है" })).toBeVisible();
+});
+
+test("the sign-in page also carries the Data Protection Officer's details", async ({ page }) => {
+  await page.goto("/sign-in?lang=hi");
+  await expect(page.getByText("Dr Meera Rao, डेटा संरक्षण अधिकारी")).toBeVisible();
+  await expect(page.getByRole("link", { name: "गोपनीयता सूचना" })).toBeVisible();
 });
 
 async function tabTo(page: Page, name: RegExp): Promise<void> {
