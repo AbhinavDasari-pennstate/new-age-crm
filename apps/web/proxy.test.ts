@@ -10,8 +10,14 @@ const session = (over: Partial<SessionData> = {}): SessionData => ({ kind: "staf
 const req = (path: string, s?: SessionData | string) => new NextRequest(`https://app.test${path}`, { headers: s ? { cookie: `na_session=${typeof s === "string" ? s : sealSession(s, ENV.SESSION_SECRET ?? "")}` } : {} });
 const cleared = (res: Response) => (res.headers.getSetCookie().find((c) => c.startsWith("na_session=")) ?? "").includes("Max-Age=0");
 
-beforeEach(() => { for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v); });
-afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+// The cookie is built with now() and read back against now(): on a clock that moves, a second boundary between the two fails the run. The date is
+// held still for each test (only Date: timers and the awaits of the fake fetch run as they are) and given back after.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-20T09:00:00Z"));
+  for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v);
+});
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("the session guard", () => {
   it("lets a live session through and moves only the idle clock", async () => {
