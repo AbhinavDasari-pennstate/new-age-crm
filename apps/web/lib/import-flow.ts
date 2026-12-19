@@ -13,7 +13,7 @@ const CHUNK = 5000; // api.existing_contacts takes at most this many of each
 export async function knownContacts(c: StaffPost, b: { phone: string[]; email: string[] }): Promise<{ phone: string[]; email: string[] }> {
   const out = { phone: [] as string[], email: [] as string[] };
   for (let i = 0; i < Math.max(b.phone.length, b.email.length); i += CHUNK) {
-    const r = await c.call<{ phone: string[]; email: string[] } | null>("existing_contacts", { p_phone_bidx: b.phone.slice(i, i + CHUNK), p_email_bidx: b.email.slice(i, i + CHUNK) });
+    const r = await c.call<{ phone: string[]; email: string[] } | null>("existing_contacts", { p_phone_indexes: b.phone.slice(i, i + CHUNK), p_email_indexes: b.email.slice(i, i + CHUNK) });
     if (!r) throw new Error("existing_contacts refused");
     out.phone.push(...r.phone);
     out.email.push(...r.email);

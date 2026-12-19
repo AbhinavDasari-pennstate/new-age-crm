@@ -94,7 +94,7 @@ describe("import: adults only", () => {
       programmes,
       protect: (leadId, contact) => protectContact(env, bidx, leadId, contact),
       newId: randomUUID,
-      known: async (b) => (await rpc<{ phone: string[]; email: string[] }>(director, "existing_contacts", { p_phone_bidx: b.phone, p_email_bidx: b.email })) ?? { phone: [], email: [] },
+      known: async (b) => (await rpc<{ phone: string[]; email: string[] }>(director, "existing_contacts", { p_phone_indexes: b.phone, p_email_indexes: b.email })) ?? { phone: [], email: [] },
     });
     if ("error" in checked) throw new Error(checked.error);
     expect(checked.counts).toMatchObject({ rows: 20, to_create: 10, dropped_dob: 10 });

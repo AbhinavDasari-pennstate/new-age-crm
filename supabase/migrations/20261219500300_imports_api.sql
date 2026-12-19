@@ -196,7 +196,7 @@ $$;
 
 -- Of these blind indexes, the ones that already belong to a live lead. The caller can read every lead (director, administrator), so
 -- this is no wider than the lead list; it takes and returns indexes only, never a number or an address.
-create function api.existing_contacts(p_phone_bidx text[], p_email_bidx text[])
+create function api.existing_contacts(p_phone_indexes text[], p_email_indexes text[])
 returns jsonb
 language plpgsql
 stable
@@ -207,12 +207,12 @@ begin
   if not app.is_staff() or not app.can_wide('lead.import') or app.mfa_ok() is not true then
     return null;
   end if;
-  if cardinality(coalesce(p_phone_bidx, '{}')) > 5000 or cardinality(coalesce(p_email_bidx, '{}')) > 5000 then
+  if cardinality(coalesce(p_phone_indexes, '{}')) > 5000 or cardinality(coalesce(p_email_indexes, '{}')) > 5000 then
     return null;
   end if;
   return jsonb_build_object(
-    'phone', coalesce((select jsonb_agg(distinct l.phone_bidx) from app.leads l where l.phone_bidx = any (coalesce(p_phone_bidx, '{}')) and l.deleted_at is null), '[]'::jsonb),
-    'email', coalesce((select jsonb_agg(distinct l.email_bidx) from app.leads l where l.email_bidx = any (coalesce(p_email_bidx, '{}')) and l.deleted_at is null), '[]'::jsonb)
+    'phone', coalesce((select jsonb_agg(distinct l.phone_bidx) from app.leads l where l.phone_bidx = any (coalesce(p_phone_indexes, '{}')) and l.deleted_at is null), '[]'::jsonb),
+    'email', coalesce((select jsonb_agg(distinct l.email_bidx) from app.leads l where l.email_bidx = any (coalesce(p_email_indexes, '{}')) and l.deleted_at is null), '[]'::jsonb)
   );
 end
 $$;

@@ -186,7 +186,8 @@ export function mydayRpc(st: LeadsState, name: string, a: Record<string, unknown
       r.dropped_dob += Number(a.p_dropped);
       r.without_consent = Number(a.p_without_consent);
       r.error_rows = [...r.error_rows, ...errors].sort((x, y) => x.row - y.row);
-      r.errors = r.error_rows.length;
+      // Only a row that failed to be created is an error; a row left out at the check is not (same as api.import_finish).
+      r.errors += errors.filter((e) => e.reason === "create_failed").length;
       r.finished_at = new Date().toISOString();
       audit(st, "update", "import_runs", r.id, { status: "done" });
       return ok({ finished: true });
@@ -206,7 +207,7 @@ export function mydayRpc(st: LeadsState, name: string, a: Record<string, unknown
     }
     case "existing_contacts": {
       if (!has(who, "DIR", "ADM") || !aal2(who)) return ok(null);
-      const phones = new Set((a.p_phone_bidx ?? []) as string[]);
+      const phones = new Set((a.p_phone_indexes ?? []) as string[]);
       return ok({ phone: [...new Set(st.leads.filter((l) => !l.duplicate_of && phones.has(l.phone_bidx)).map((l) => l.phone_bidx))], email: [] });
     }
     case "list_imports": {
