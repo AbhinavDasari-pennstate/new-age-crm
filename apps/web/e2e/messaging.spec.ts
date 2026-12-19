@@ -36,8 +36,19 @@ test("an administrator enters a template; a counsellor queues it, is refused for
   await add.getByLabel("Name", { exact: true }).fill("Welcome email");
   await add.getByLabel("Channel").selectOption("email");
   await add.getByLabel("Subject (email only)").fill("Welcome to the college");
+  // A text with no place for the person's enquiry reference is refused, with a sentence that says where it goes.
   await add.locator("textarea[name=body]").fill("Hello {{1}}, thank you for your enquiry.");
   await add.getByRole("button", { name: "Add a template" }).click();
+  await expect(page.getByRole("status")).toContainText("{{ref}}");
+  expect((await backendState()).templates.map((t) => t.code)).not.toContain("welcome_mail");
+  const again0 = page.locator("details").last();
+  await again0.locator("summary").click();
+  await again0.getByLabel("Code", { exact: true }).fill("welcome_mail");
+  await again0.getByLabel("Name", { exact: true }).fill("Welcome email");
+  await again0.getByLabel("Channel").selectOption("email");
+  await again0.getByLabel("Subject (email only)").fill("Welcome to the college");
+  await again0.locator("textarea[name=body]").fill("Hello {{1}}, thank you for your enquiry.\n\nRef {{ref}}");
+  await again0.getByRole("button", { name: "Add a template" }).click();
   await expect(page.getByRole("status")).toContainText("Saved.");
   await expect(page.getByText("Welcome email")).toBeVisible();
   expect((await backendState()).templates.map((t) => t.code)).toContain("welcome_mail");
@@ -50,7 +61,7 @@ test("an administrator enters a template; a counsellor queues it, is refused for
   await again.getByLabel("Channel").selectOption("sms");
   await again.getByLabel("Kind of message").selectOption("marketing");
   await again.getByLabel("DLT class (SMS)").selectOption("transactional");
-  await again.locator("textarea[name=body]").fill("Offer {#var#}");
+  await again.locator("textarea[name=body]").fill("Offer {#var#} Ref {{ref}}");
   await again.getByRole("button", { name: "Add a template" }).click();
   await expect(page.getByRole("status")).toContainText("not in the form the register needs");
 });

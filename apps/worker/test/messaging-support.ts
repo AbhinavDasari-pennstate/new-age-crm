@@ -1,5 +1,6 @@
 import { BlindIndexer, Envelope, LocalKeyProvider, protectContact } from "@newage/core/crypto";
-import { toPgBytea } from "@newage/core/leads";
+import { EnvelopeContactProtector, PostgrestEnquiryWriter } from "@newage/core/enquiry";
+import { createLeadArgs } from "@newage/core/leads";
 import { PostgrestMessagingApi, type MessagingApi } from "@newage/core/messaging";
 import { ID } from "@newage/core/rbac";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
@@ -53,10 +54,7 @@ export const freshNumber = (): string => `+91${["6", "7", "8", "9"][randomBytes(
 export async function createLead(keys: { env: Envelope; bidx: BlindIndexer }, phone: string, source: string): Promise<string> {
   const id = randomUUID();
   const p = await protectContact(keys.env, keys.bidx, id, { phone });
-  const r = await rpc<{ created: boolean; id?: string; code?: string }>(tokens.director, "create_lead", {
-    p_id: id, p_first_name: "Int", p_last_name: "Messaging", p_dob: "2000-01-01", p_phone_enc: toPgBytea(p.leadContact.phone_enc), p_phone_bidx: p.leads.phone_bidx, p_phone_masked: p.leads.phone_masked,
-    p_email_enc: null, p_email_bidx: null, p_email_masked: null, p_state: "Kerala", p_city: "Kochi", p_programme_ids: [ID.p1], p_source: source, p_assign_now: false,
-  });
+  const r = await rpc<{ created: boolean; id?: string; code?: string }>(tokens.director, "create_lead", createLeadArgs({ id, firstName: "Int", lastName: "Messaging", dob: "2000-01-01", state: "Kerala", city: "Kochi", programmeIds: [ID.p1], source, assignNow: false }, p));
   if (r.status !== 200 || !r.json.created) throw new Error(`create_lead answered ${r.status} ${JSON.stringify(r.json)}`);
   return id;
 }
@@ -111,12 +109,12 @@ export async function enquire(keys: { env: Envelope; bidx: BlindIndexer }, phone
   const userId = account.user?.id ?? account.id;
   if (!signUp.ok || !userId) throw new Error(`the stack's sign-up answered ${signUp.status}`);
   const leadId = randomUUID();
-  const p = await protectContact(keys.env, keys.bidx, leadId, { phone });
-  const r = await rpc<{ status?: string }>(tokens.service, "svc_adult_enquiry", {
-    p_user_id: userId, p_lead_id: leadId, p_first_name: "Int", p_last_name: "Enquirer", p_state: "Kerala", p_programme_ids: [], p_dob_declared: "2000-01-01", p_source: "web_enquiry",
-    p_notice_id: ID.notice.n1, p_purposes: ["counselling_contact"], p_phone_bidx: p.leads.phone_bidx, p_phone_masked: p.leads.phone_masked, p_phone_enc: toPgBytea(p.leadContact.phone_enc),
-    p_email_bidx: null, p_email_masked: null, p_email_enc: null,
+  // The same writer the web's enquiry uses, so the contact reaches the database as the application protects it.
+  const writer = new PostgrestEnquiryWriter({ baseUrl: apiUrl, serviceKey: tokens.service, fetch: (url, init) => fetch(url, { ...init, headers: { ...(init?.headers as Record<string, string>), apikey: anonKey } }) });
+  const out = await writer.createAdultEnquiry({
+    userId, leadId, contact: await new EnvelopeContactProtector(keys.env, keys.bidx).protect(leadId, { phone }),
+    draft: { firstName: "Int", lastName: "Enquirer", state: "Kerala", programmeId: null, dob: "2000-01-01", channel: "sms", contact: phone, purposes: ["counselling_contact"], noticeId: ID.notice.n1, source: "web_enquiry" },
   });
-  if (r.status !== 200 || r.json?.status !== "created") throw new Error(`svc_adult_enquiry answered ${r.status} ${JSON.stringify(r.json)}`);
+  if (out.status !== "created") throw new Error(`the adult enquiry answered ${out.status}`);
   return { leadId, phone, token: mint({ aud: "authenticated", role: "authenticated", sub: userId, aal: "aal1", iat: now, exp: now + 1700 }) };
 }

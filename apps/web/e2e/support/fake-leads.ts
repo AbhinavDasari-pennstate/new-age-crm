@@ -64,9 +64,9 @@ export function freshLeads(): LeadsState {
     dlt_category: null, wa_template_name: null, wa_approval_status: null, system_use: null, active: true, ...over,
   });
   const templates = [
-    tpl("application_update", { name: "Application update", channel: "whatsapp", body: "Hi {{1}}, your application is {{2}}.", variable_count: 2, wa_template_name: "application_update", wa_approval_status: "approved" }),
-    tpl("fee_reminder", { name: "Fee reminder", channel: "sms", body: "Dear {#var#}, your fee is due on {#var#}.", variable_count: 2, dlt_template_id: "1107170000000000002", dlt_header: "NEWAGE", dlt_category: "service_implicit" }),
-    tpl("open_day", { name: "Open day invitation", channel: "sms", category: "marketing", body: "Open day on {#var#}.", variable_count: 1, consent_purpose: "marketing_sms" }),
+    tpl("application_update", { name: "Application update", channel: "whatsapp", body: "Hi {{1}}, your application is {{2}}. Ref {{ref}}", variable_count: 2, wa_template_name: "application_update", wa_approval_status: "approved" }),
+    tpl("fee_reminder", { name: "Fee reminder", channel: "sms", body: "Dear {#var#}, your fee is due on {#var#}. Ref {{ref}}", variable_count: 2, dlt_template_id: "1107170000000000002", dlt_header: "NEWAGE", dlt_category: "service_implicit" }),
+    tpl("open_day", { name: "Open day invitation", channel: "sms", category: "marketing", body: "Open day on {#var#}. Ref {{ref}}", variable_count: 1, consent_purpose: "marketing_sms" }),
   ];
   return { leads, lines: [], tasks: [], stages: DEFAULT_STAGES.map((s) => ({ ...s, id: randomUUID() })), rules: [], views: [], audit: [], ref: 100, templates, sends: [], inbound: [] };
 }
@@ -403,7 +403,9 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       if (m) return m;
       if (!has(who, "ADM")) return ok({ saved: false, code: "no_access" });
       const f = (a.p_fields ?? {}) as Record<string, string | boolean>;
+      const nz = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
       const body = String(f.body ?? "");
+      if (!nz(f.system_use) && !body.includes("{{ref}}")) return ok({ saved: false, code: "needs_reference" });
       const count = f.channel === "sms" ? body.split("{#var#}").length - 1 : new Set(body.match(/\{\{\d+\}\}/g) ?? []).size;
       const bad = (body.match(/\{\{(\d+)\}\}/g) ?? []).some((x) => Number(x.slice(2, -2)) > count);
       if (bad) return ok({ saved: false, code: "bad_variables" });
@@ -411,7 +413,6 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       if (a.p_id && !prev) return ok({ saved: false, code: "not_found" });
       if (prev && (prev.code !== f.code || prev.channel !== f.channel || prev.language !== f.language)) return ok({ saved: false, code: "bad_change" });
       if (!prev && st.templates.some((t) => t.code === f.code && t.language === f.language)) return ok({ saved: false, code: "duplicate" });
-      const nz = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
       if (f.channel === "sms" && f.category === "marketing" !== (f.dlt_category === "promotional") && nz(f.dlt_category)) return ok({ saved: false, code: "invalid", constraint: "templates_dlt_class" });
       const t: Tpl = {
         id: prev?.id ?? randomUUID(), code: String(f.code), name: String(f.name), channel: f.channel as Tpl["channel"], language: f.language as Tpl["language"], category: f.category as Tpl["category"], subject: nz(f.subject), body,
