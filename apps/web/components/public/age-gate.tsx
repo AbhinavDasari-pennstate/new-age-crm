@@ -27,12 +27,15 @@ export type AgeGateCopy = {
   noscript: string;
 };
 
+const heading = "mt-1.5 font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]";
+
 const randomId = (): string => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 // Blueprint 7.0 step 1. The date of birth is read here and nowhere else: this is not a form, nothing is posted, no request
 // is made. An adult sees the enquiry form (passed in as children) and the date travels with it as a hidden field of that
 // form; a person under 18, or one who leaves the date blank, gets a link to forward to a parent, built in this page.
-export function AgeGate({ lang, copy, programme, initialDob, scriptSrc, children }: { lang: Lang; copy: AgeGateCopy; programme: string | null; initialDob: string | null; scriptSrc: string | null; children: ReactNode }) {
+export function AgeGate({ lang, copy, programme, initialDob, scriptSrc, headingLevel = 1, children }: { lang: Lang; copy: AgeGateCopy; programme: string | null; initialDob: string | null; scriptSrc: string | null; headingLevel?: 1 | 2; children: ReactNode }) {
+  const Heading = headingLevel === 1 ? "h1" : "h2";
   const [day, setDay] = useState(initialDob ? String(Number(initialDob.slice(8, 10))) : "");
   const [month, setMonth] = useState(initialDob ? String(Number(initialDob.slice(5, 7))) : "");
   const [year, setYear] = useState(initialDob ? initialDob.slice(0, 4) : "");
@@ -108,7 +111,7 @@ export function AgeGate({ lang, copy, programme, initialDob, scriptSrc, children
     const text = copy.shareText.replace("{link}", link);
     return (
       <div>
-        <h1 className="mt-1.5 font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]">{copy.minorTitle}</h1>
+        <Heading className={heading}>{copy.minorTitle}</Heading>
         <p className="mt-2 mb-3 text-lead text-mut">{copy.minorBody}</p>
         <Input label={copy.linkLabel} readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
         <p className="mt-3 mb-1.5 text-lead font-semibold">{copy.shareLabel}</p>
@@ -138,7 +141,7 @@ export function AgeGate({ lang, copy, programme, initialDob, scriptSrc, children
   }
   return (
     <div>
-      <h1 className="mt-1.5 font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]">{copy.title}</h1>
+      <Heading className={heading}>{copy.title}</Heading>
       <p className="mt-2 mb-3 text-lead text-mut">{copy.lede}</p>
       <fieldset ref={boxes} disabled={!ready}>
         <legend className="sr-only">{copy.title}</legend>

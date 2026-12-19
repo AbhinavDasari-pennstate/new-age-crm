@@ -3,7 +3,7 @@ import { BlindIndexer, protectContact, normalisePhone } from "../crypto/contact"
 import { Envelope } from "../crypto/envelope";
 import { LocalKeyProvider } from "../crypto/keys";
 import {
-  createLeadArgs, csvCell, filtersToQuery, isAdultOn, istDayStart, istWeek, istWeekday, leadsCsv, openNote, parentStartLink, parseFilters, sealNote, toPgBytea, updateLeadContactArgs,
+  createLeadArgs, csvCell, filtersToQuery, isAdultOn, istDayStart, istWeek, istWeekday, leadsCsv, openNote, parseFilters, sealNote, toPgBytea, updateLeadContactArgs,
 } from "./leads";
 
 const provider = new LocalKeyProvider(Buffer.alloc(32, 9));
@@ -75,13 +75,6 @@ describe("notes", () => {
     expect(await openNote(env, LEAD, sealed)).toBe("Wants a hostel room");
     await expect(openNote(env, "77777777-7777-4777-8777-000000000002", sealed)).rejects.toThrow();
     expect(await openNote(env, LEAD, null)).toBeNull();
-  });
-});
-
-describe("the parent-start link", () => {
-  it("is the public parent route on the college's own origin", () => {
-    expect(parentStartLink("https://admissions.stjohns.edu")).toBe("https://admissions.stjohns.edu/start/parent?src=staff");
-    expect(parentStartLink("https://a.test", "33333333-3333-4333-8333-000000000001")).toBe("https://a.test/start/parent?programme=33333333-3333-4333-8333-000000000001&src=staff");
   });
 });
 

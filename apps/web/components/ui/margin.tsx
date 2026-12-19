@@ -85,9 +85,9 @@ export function MarginHeading({ count, aside, children }: { count?: ReactNode; a
 
 // The page headline. On phones the staff shell shows the title in its top bar, so pass
 // hideTitleOnPhone there and keep one visible h1 at every width.
-export function PageHeader({ title, sub, actions, hideTitleOnPhone }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; hideTitleOnPhone?: boolean }) {
+export function PageHeader({ title, sub, actions, hideTitleOnPhone, margin }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; hideTitleOnPhone?: boolean; margin?: ReactNode }) {
   return (
-    <MarginRow columnClassName={hideTitleOnPhone ? "md:pt-4" : undefined}>
+    <MarginRow margin={margin} marginClassName={margin ? "md:pt-5" : undefined} columnClassName={hideTitleOnPhone ? "md:pt-4" : undefined}>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div>
           <h1 className={cn("font-serif text-title-sm font-semibold tracking-[-0.025em] md:text-title", hideTitleOnPhone && "hidden md:block")}>{title}</h1>

@@ -69,19 +69,6 @@ export async function openNote(env: Envelope, subjectId: string, bytea: string |
   return bytea === null ? null : env.decrypt(fromPgBytea(bytea), { field: "note", subjectId });
 }
 
-// ---- the parent-start link --------------------------------------------------------------------------------------------------
-// A minor never has their details stored by staff. The page says so and shows the link the parent opens to begin the
-// application themselves (blueprint 7.0). The path is the parent-start route of the public site (R1-M6 owns it).
-
-export const PARENT_START_PATH = "/start/parent";
-
-export function parentStartLink(origin: string, programmeId?: string | null): string {
-  const u = new URL(PARENT_START_PATH, origin);
-  if (programmeId) u.searchParams.set("programme", programmeId);
-  u.searchParams.set("src", "staff");
-  return u.toString();
-}
-
 // ---- India Standard Time (UTC+5:30, no daylight saving) ---------------------------------------------------------------------
 
 const IST_MS = 330 * 60_000;

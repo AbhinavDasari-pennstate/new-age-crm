@@ -119,7 +119,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       searchAction="/staff/leads"
       phoneSearchHref="/staff/leads?find=1"
       showAsk={false}
-      userFoot={<LogOut lang={lang} variant="quiet" />}
+      userFoot={<div className="[&_button]:h-auto [&_button]:whitespace-normal [&_button]:py-2.5 [&_button]:text-left"><LogOut lang={lang} variant="quiet" /></div>}
       phoneActions={canAddLead(roles) ? <IconLink icon="plus" label={c("addLead")} href="/staff/leads/new" /> : undefined}
       actions={
         <>
