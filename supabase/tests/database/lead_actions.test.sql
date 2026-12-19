@@ -2,7 +2,7 @@
 -- sub-reason, assign, edit. Each is an api function; each runs under the caller's policies, and each leaves a line on the timeline
 -- and a row in audit_log. A refusal is returned with a code and written to audit_log; a minor writes nothing at all.
 begin;
-select plan(104);
+select plan(112);
 
 -- Call a statement that returns one value as an authenticated user. Nothing is undone: a later check may read what an earlier one wrote.
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
@@ -215,6 +215,18 @@ select is((select count(distinct enquiry_ref) from app.leads where id in ('88888
 select is((select count(*) from app.leads where id in ('88888888-8888-4888-8888-000000000011', '88888888-8888-4888-8888-000000000012') and enquiry_ref ~ '^NA-[0-9]{2}-[0-9]{6}$'), 2::bigint, 'both in the readable shape');
 create temp table answered_ref as select pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.create_lead('88888888-8888-4888-8888-000000000013', 'Again', null, '1999-09-09', decode('1e1f', 'hex'), 'bidx-phone-73', '98xxxxxx73', null, null, null, null, null, '{}'::uuid[], 'walk-in', false))->>'enquiry_ref'$$) as ref;
 select is((select ref from answered_ref), (select enquiry_ref from app.leads where id = '88888888-8888-4888-8888-000000000013'), 'the reference api.create_lead answers is the one stored');
+
+-- ---- a lead that leaves the pipeline takes its open follow-up with it (slop re-check round 2) ----------------------------------------
+-- Moved to a closed stage (Not pursuing), a lead keeps no open task: left open it would turn overdue for ever and the only way out
+-- would be Mark done, which counts as on time. The task is cancelled, not done, so the on-time figure is not touched.
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.schedule_follow_up('77777777-7777-4777-8777-000000000001', now() + interval '1 day', decode('beef', 'hex')))->>'scheduled'$$), 'true', 'a lead has an open follow-up');
+select is((select count(*) from app.tasks where lead_id = '77777777-7777-4777-8777-000000000001' and status = 'open'), 1::bigint, 'one is open');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.change_stage(array['77777777-7777-4777-8777-000000000001']::uuid[], 'contacted', 'interested'))->>'changed'$$), '1', 'a move to an open stage');
+select is((select count(*) from app.tasks where lead_id = '77777777-7777-4777-8777-000000000001' and status = 'open'), 1::bigint, 'leaves the follow-up open');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.change_stage(array['77777777-7777-4777-8777-000000000001']::uuid[], 'lost', 'fees'))->>'changed'$$), '1', 'a move to a closed stage');
+select is((select count(*) from app.tasks where lead_id = '77777777-7777-4777-8777-000000000001' and status = 'open'), 0::bigint, 'leaves no open follow-up');
+select is((select string_agg(status || ':' || n, ',' order by status) from (select status, count(*) n from app.tasks where lead_id = '77777777-7777-4777-8777-000000000001' group by status) x), 'cancelled:1,done:1', 'it is cancelled, not done, so the one finished earlier is the only one counted as done');
+select is((select count(*) from app.audit_log where table_name = 'tasks' and action = 'update' and row_id = (select id::text from app.tasks where lead_id = '77777777-7777-4777-8777-000000000001' and status = 'cancelled')), 1::bigint, 'and the cancellation is in the audit log');
 
 select * from finish();
 rollback;

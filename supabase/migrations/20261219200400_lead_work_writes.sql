@@ -572,6 +572,11 @@ begin
     values (app.tenant_id(), l.id, 'stage_change', jsonb_build_object('from', l.stage, 'to', s.code, 'sub_reason', v_sub), app.uid(), app.uid());
     if app.set_lead_stage(l.id, s.code, v_sub) then
       v_changed := v_changed + 1;
+      -- A lead that leaves the pipeline takes its open follow-up with it. Left open it would turn overdue for ever, and the only way out
+      -- would be Mark done, which counts as on time. The task is cancelled, so the on-time figure is not touched.
+      if s.kind = 'closed' then
+        update app.tasks set status = 'cancelled', updated_at = now() where lead_id = l.id and status = 'open';
+      end if;
     else
       raise exception 'stage change refused after its timeline line was written' using errcode = '42501';
     end if;
