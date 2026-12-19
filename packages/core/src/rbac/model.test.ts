@@ -63,7 +63,8 @@ const mutate = (from: string, to: string) => {
 describe("loadModel on rbac.yaml", () => {
   it("has the nine R1 roles and every permission of blueprint 4.3", () => {
     expect(model.roles.map((r) => r.code)).toEqual(["DIR", "LDR", "ADM", "DPO", "TL", "CNS", "TC", "APL", "GRD"]);
-    expect(model.permissions).toHaveLength(56);
+    // The 56 of blueprint 4.3, and the two of the identity check at turning 18 (R1-M7): record it, approve it.
+    expect(model.permissions).toHaveLength(58);
   });
 
   it("marks the director as the one role whose grant needs a second approver", () => {
@@ -131,7 +132,8 @@ describe("loadModel on rbac.yaml", () => {
         }
       }
     }
-    expect(model.tables).toHaveLength(22);
+    // Parent starts and the three tables of the turning-18 handover (R1-M7) join the 22 before them.
+    expect(model.tables).toHaveLength(26);
   });
 
   it("lists only nav items whose permission the role holds", () => {
