@@ -84,7 +84,15 @@ create table app.templates (
     case when category = 'marketing' then consent_purpose = 'marketing_' || channel
          else consent_purpose in ('counselling_contact', 'application_processing') end
   ),
-  constraint templates_system_use check (system_use is null or (category <> 'marketing' and channel in ('whatsapp', 'sms')))
+  -- The reply to an unknown sender is plain text with the enquiry link in it (no variable); the code fallback is a WhatsApp
+  -- authentication template with one variable, the code.
+  constraint templates_system_use check (
+    case system_use
+      when 'unknown_sender_reply' then category = 'utility' and channel in ('whatsapp', 'sms') and variable_count = 0
+      when 'otp_fallback' then category = 'authentication' and channel = 'whatsapp' and variable_count = 1
+      else true
+    end
+  )
 );
 create unique index templates_system_use_idx on app.templates (tenant_id, channel, language, system_use) where system_use is not null and active;
 create index templates_tenant_idx on app.templates (tenant_id, channel, code);
@@ -123,16 +131,16 @@ create table app.conversations (
   -- The WhatsApp service window runs 24 hours from this.
   last_inbound_at timestamptz not null,
   unread_count integer not null default 0 check (unread_count >= 0),
-  -- Unknown senders only: the text is kept until this time (seven days after the first message) unless the person completes an
-  -- enquiry first, and the one automatic reply goes out once.
+  -- Unknown senders only (a number no profile holds): the text is kept until this time (seven days after the message) unless the
+  -- person completes an enquiry first. The one automatic reply goes out once, ever.
   hold_until timestamptz,
   auto_reply_at timestamptz,
   text_purged_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (tenant_id, channel, phone_bidx),
-  -- An unknown sender has a hold date; a thread that belongs to an account holder has none.
-  constraint conversations_hold check ((account_holder_id is null) = (hold_until is not null))
+  -- A held conversation (an unknown sender) has no account holder yet: when the person completes an enquiry the hold ends.
+  constraint conversations_hold check (hold_until is null or account_holder_id is null)
 );
 create index conversations_holder_idx on app.conversations (tenant_id, account_holder_id) where account_holder_id is not null;
 create index conversations_hold_idx on app.conversations (hold_until) where hold_until is not null;

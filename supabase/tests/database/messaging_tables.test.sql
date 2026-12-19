@@ -7,7 +7,7 @@
 --   D. message_sends: a template or free text, never both, never free text outside WhatsApp; a cancelled send says why.
 --   E. the consent ledger remembers the number and address a consent was given for, and a caller cannot choose them.
 begin;
-select plan(50);
+select plan(53);
 
 insert into app.tenants (id, name) values ('11111111-1111-4111-8111-000000000001', 'College One');
 insert into app.settings (singleton, tenant_id) values (true, '11111111-1111-4111-8111-000000000001');
@@ -68,8 +68,11 @@ select is(
   false, 'and is not registered until Meta approves it'
 );
 select is((select app.template_registered(t) from app.templates t where t.channel = 'email' limit 1), true, 'an email template needs no registration');
-select is(pg_temp.tpl('{"code": "sys_one", "system_use": "unknown_sender_reply"}'), 'ok', 'a template can be marked as the unknown sender reply');
-select is(pg_temp.tpl('{"code": "sys_two", "system_use": "unknown_sender_reply"}'), 'error:23505', 'but only one active template per channel and language holds that use');
+select is(pg_temp.tpl('{"code": "sys_one", "system_use": "unknown_sender_reply", "body": "Hello", "variable_count": 0}'), 'ok', 'a template can be marked as the unknown sender reply');
+select is(pg_temp.tpl('{"code": "sys_two", "system_use": "unknown_sender_reply", "body": "Hello", "variable_count": 0}'), 'error:23505', 'but only one active template per channel and language holds that use');
+select is(pg_temp.tpl('{"code": "sys_var", "system_use": "unknown_sender_reply", "language": "hi"}'), 'error:23514', 'the reply to an unknown sender takes no variable');
+select is(pg_temp.tpl('{"code": "sys_otp", "category": "authentication", "system_use": "otp_fallback"}'), 'ok', 'the code fallback is an authentication template with one variable');
+select is(pg_temp.tpl('{"code": "sys_otp2", "category": "authentication", "system_use": "otp_fallback", "body": "Code", "variable_count": 0, "language": "hi"}'), 'error:23514', 'and without the variable it is refused');
 select is(pg_temp.tpl('{"code": "sys_mkt", "category": "marketing", "consent_purpose": "marketing_whatsapp", "system_use": "otp_fallback"}'), 'error:23514', 'a marketing template cannot be a system template');
 
 -- ---- B. interactions ----------------------------------------------------------------------------------------------------
@@ -85,7 +88,9 @@ select throws_ok($$ insert into app.interactions (tenant_id, lead_id, kind, deli
 
 -- ---- C. conversations -------------------------------------------------------------------------------------------------
 
-select throws_ok($$ insert into app.conversations (tenant_id, channel, phone_bidx, phone_masked, phone_enc, first_inbound_at, last_inbound_at) values ('11111111-1111-4111-8111-000000000001', 'sms', 'x1', '98xxxxxx52', decode('01', 'hex'), now(), now()) $$, '23514', null, 'an unknown sender needs a hold date');
+insert into auth.users (id, email) values ('55555555-5555-4555-8555-000000000001', 'holder@mt.invalid');
+insert into app.account_holders (id, tenant_id, kind) values ('55555555-5555-4555-8555-000000000001', '11111111-1111-4111-8111-000000000001', 'self');
+select throws_ok($$ insert into app.conversations (tenant_id, channel, phone_bidx, phone_masked, phone_enc, first_inbound_at, last_inbound_at, hold_until, account_holder_id) values ('11111111-1111-4111-8111-000000000001', 'sms', 'x1', '98xxxxxx52', decode('01', 'hex'), now(), now(), now(), '55555555-5555-4555-8555-000000000001') $$, '23514', null, 'a held conversation has no account holder: the hold ends when one exists');
 select throws_ok($$ insert into app.conversations (tenant_id, channel, phone_bidx, phone_masked, phone_enc, first_inbound_at, last_inbound_at, hold_until) values ('11111111-1111-4111-8111-000000000001', 'sms', 'x2', '9812345652', decode('01', 'hex'), now(), now(), now()) $$, '23514', null, 'a conversation holds only the masked number');
 select throws_ok($$ insert into app.conversations (tenant_id, channel, phone_bidx, phone_masked, phone_enc, first_inbound_at, last_inbound_at, hold_until) values ('11111111-1111-4111-8111-000000000001', 'whatsapp', 'conv-bidx-1', '98xxxxxx51', decode('01', 'hex'), now(), now(), now()) $$, '23505', null, 'one thread per number and channel');
 
