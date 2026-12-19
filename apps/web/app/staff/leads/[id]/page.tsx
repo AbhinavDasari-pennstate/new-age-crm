@@ -6,6 +6,7 @@ import { Notice } from "../../../../components/leads/notice";
 import { Pick, TextArea, TextBox } from "../../../../components/leads/field";
 import { LeadActions, type Panel } from "../../../../components/leads/lead-actions";
 import { Button } from "../../../../components/ui/button";
+import { Icon } from "../../../../components/ui/icon";
 import { MarginNote, MarginRow, PageHeader } from "../../../../components/ui/margin";
 import { StatusText } from "../../../../components/ui/status-text";
 import { cn } from "../../../../lib/cn";
@@ -51,14 +52,17 @@ const MESSAGE_TITLE: Record<string, [CopyKey, CopyKey]> = { sms: ["tlSmsOut", "t
 const WHY: Record<string, CopyKey> = {
   no_opt_in: "whyNoOptIn", no_opt_in_for_number: "whyNoOptInNumber", withdrawn: "whyWithdrawn", minor_marketing: "whyMinor", marketing_blocked: "whyMarketing", template_unregistered: "whyUnregistered",
   contact_changed: "whyContact", no_contact: "whyContact", template_unavailable: "whyGone", lead_unavailable: "whyGone", dnd: "whyDnd",
-  dnd_not_configured: "whyDndMissing", dnd_unavailable: "whyDndMissing", no_provider: "whyNoProvider", dlt_rejected: "whyRejected", lease_expired: "whyMaybeGone",
+  dnd_not_configured: "whyDndMissing", dnd_unavailable: "whyDndMissing", no_provider: "whyNoProvider", dlt_rejected: "whyRejected",
 };
 const MESSAGE_FAIL: Record<string, CopyKey> = { sms: "tlSmsFail", whatsapp: "tlWaFail", email: "tlMailFail" };
 
 // A message that did not reach the person says so first, then why, then what to do: the person reading the page is deciding whether to call.
+// One that may have reached them (the worker never heard back) says that instead, and what to do, in one line: it is not "not delivered".
 function notDelivered(channel: string, template: string | null, code: string | null, lang: Lang): string {
   const t = (k: CopyKey) => text(lang, k);
-  return `${t(MESSAGE_FAIL[channel] ?? "tlSmsFail")}${template ? `, ${template}` : ""}: ${t(WHY[code ?? ""] ?? "whyOther")}. ${t("callInstead")}`;
+  const named = template ? `, ${template}` : "";
+  if (code === "lease_expired") return fill(t("tlMaybeGone"), { channel: t(CHANNEL_WORD[channel] ?? "kSms"), template: named });
+  return `${t(MESSAGE_FAIL[channel] ?? "tlSmsFail")}${named}: ${t(WHY[code ?? ""] ?? "whyOther")}. ${t("callInstead")}`;
 }
 const SEND_STATE: Record<string, CopyKey> = { queued: "stQueued", sending: "stSending", failed: "stFailed", cancelled: "stCancelled" };
 const CHANNEL_WORD: Record<string, CopyKey> = { sms: "kSms", whatsapp: "kWhatsapp", email: "kEmail" };
@@ -262,10 +266,11 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
       <p className="text-note text-mut">{c("sendHint")}</p>
       {ready.length === 0 ? <p className="text-mut">{c("sendNone")}</p> : null}
       {ready.map((t) => (
-        <details key={t.id} className="border-t border-line">
+        <details key={t.id} className="group border-t border-line">
           <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 py-1">
             <span className="font-semibold">{t.name}</span>
             <span className="text-note text-mut">{c(CHANNEL_WORD[t.channel] as CopyKey)}, {t.language === "hi" ? "हिन्दी" : "English"}</span>
+            <Icon name="chevron" className="ml-auto text-mut transition-transform group-open:rotate-90" />
           </summary>
           <form method="post" action="/staff/leads/action" className="grid gap-3 pb-2">
             <input type="hidden" name="intent" value="send" />

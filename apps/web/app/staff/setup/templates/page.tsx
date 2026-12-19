@@ -31,8 +31,8 @@ export default async function Templates({ searchParams }: { searchParams: Promis
   const roles = who.kind === "staff" ? (who.roles ?? []) : [];
   const templates = await listTemplates(session);
 
-  // A refused save comes back with what was typed (a short sealed cookie, this page only). The form it was typed in opens, filled, and the
-  // refusal is said inside it, beside the fields.
+  // A refused save comes back with what was typed (a short sealed cookie, this page only). The form it was typed in opens, filled; the refusal
+  // is said at the top of the page, where a phone shows it without scrolling, and names the field.
   const kept = q.error ? keptTemplateForm((await cookies()).get(TPL_FORM_COOKIE)?.value, baseConfig().sessionSecret) : null;
   const keptFor = (t?: Template): TemplateFormValues | null => (kept && kept.id === (t?.id ?? "") && (!t || templates.some((x) => x.id === t.id)) ? kept : null);
   const valuesOf = (t?: Template): TemplateFormValues =>
@@ -43,7 +43,6 @@ export default async function Templates({ searchParams }: { searchParams: Promis
     };
   const refusal = errorNotice(q.error, lang);
   const formOpen = (t?: Template): boolean => keptFor(t) !== null;
-  const shown = templates.some((t) => formOpen(t)) || formOpen();
 
   // An edit shows only its own channel's fields (the others are never saved); a new template shows all, as its channel is chosen in the form.
   const TemplateForm = ({ t }: { t?: Template }) => {
@@ -113,7 +112,7 @@ export default async function Templates({ searchParams }: { searchParams: Promis
   return (
     <StaffFrame session={session} roles={roles} current="/staff/setup/templates" title={c("tplTitle")}>
       <PageHeader title={c("tplTitle")} hideTitleOnPhone />
-      <Notice done={doneNotice(q.done, lang)} error={shown ? null : refusal} />
+      <Notice done={doneNotice(q.done, lang)} error={refusal} />
       <MarginHeading count={templates.length}>{c("tplAll")}</MarginHeading>
       <MarginRow columnClassName="pb-3">
         <p className="text-mut">{c("tplSub")}</p>
@@ -130,7 +129,6 @@ export default async function Templates({ searchParams }: { searchParams: Promis
               <Icon name="chevron" className="ml-auto text-mut transition-transform group-open:rotate-90" />
             </summary>
             <div className="pt-3">
-              {formOpen(t) ? <Notice error={refusal} /> : null}
               <TemplateForm t={t} />
             </div>
           </details>
@@ -140,7 +138,6 @@ export default async function Templates({ searchParams }: { searchParams: Promis
         <details open={formOpen()}>
           <summary className="min-h-11 cursor-pointer py-2 font-semibold text-pri">{c("tplAdd")}</summary>
           <div className="pt-3">
-            {formOpen() ? <Notice error={refusal} /> : null}
             <TemplateForm />
           </div>
         </details>

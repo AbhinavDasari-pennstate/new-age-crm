@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { whatsappMessageBody } from "@newage/core/messaging";
@@ -134,6 +134,51 @@ test("the register shows messages that went out and came in, with their state an
   await expectAccessible(page);
 });
 
+// A refusal is said where a phone shows it: at the top of the page, in view on the smallest phone even when the list is long and the form that was refused
+// sits far below. (The form opens with what was typed; the refusal names the field.)
+test.describe("a refused template save on the smallest phone", () => {
+  test.use({ viewport: { width: 375, height: 667 } });
+  test("is in view at the top, with five templates on the page", async ({ page }) => {
+    await signInAndEnrol(page, "admin@college.test");
+    await setTemplates("email");
+    await setTemplates("system");
+    await page.goto("/staff/setup/templates");
+    expect(await page.locator("details").count(), "five templates and the Add form").toBe(6);
+    const add = page.locator("details").last();
+    await add.locator("summary").click();
+    await add.getByLabel("Code", { exact: true }).fill("bad_promo");
+    await add.getByLabel("Name", { exact: true }).fill("Bad promo");
+    await add.getByLabel("Channel").selectOption("sms");
+    await add.getByLabel("Kind of message").selectOption("marketing");
+    await add.getByLabel("DLT class (SMS)").selectOption("transactional");
+    await add.locator("textarea[name=body]").fill("Offer {#var#} Ref {{ref}}");
+    await add.getByRole("button", { name: "Add a template" }).click();
+    const status = page.getByRole("status");
+    await expect(status).toContainText("DLT class: a promotional SMS must be marketing");
+    await expect(status, "the refusal is in the first screen, not below it").toBeInViewport({ ratio: 1 });
+    // It is a line of the page, not one nested in the form's own margin: it starts where the list of templates starts.
+    const box = (await status.boundingBox())!;
+    const list = (await page.locator("details").first().boundingBox())!;
+    expect(box.x).toBeCloseTo(list.x, 0);
+    await expect(page.locator("details").last().getByLabel("Code", { exact: true })).toHaveValue("bad_promo");
+    expect(await page.getByRole("status").count(), "said once").toBe(1);
+  });
+});
+
+// A send that the worker never heard back about (its lease ran out) may have gone: the line says that and what to do, once, in either language,
+// and does not also say "call instead".
+test("a send that may have gone out says so in one line, in either language", async ({ page }) => {
+  await addMessageLine({ lead: ASHA, kind: "sms", direction: "outbound", text: "Dear Asha, your fee is due on 5 July.", status: "failed", template: "Fee reminder", failure: "lease_expired", agoMs: 600_000 });
+  await addSend({ lead: ASHA, template: "Fee reminder", status: "failed", code: "lease_expired", agoMs: 300_000 });
+  await signInAndEnrol(page, "ravi@college.test");
+  for (const [lang, line] of [["en", "SMS may have gone out, Fee reminder: ask the person before you send it again."], ["hi", "SMS शायद चला गया हो, Fee reminder: दोबारा भेजने से पहले व्यक्ति से पूछें।"]] as const) {
+    await page.goto(`/staff/leads/${ASHA}?lang=${lang}`);
+    // Once on the timeline and once in the list of sends, word for word.
+    await expect(page.getByText(line, { exact: true })).toHaveCount(2);
+    await expect(page.getByText(/Call instead|इसके बजाय कॉल करें|not delivered|नहीं पहुँचा/)).toHaveCount(0);
+  }
+});
+
 test("the webhook stores a signed event once however often it is delivered, and refuses one that is not signed", async () => {
   const body = whatsappMessageBody({ from: "+919876543210", id: "wamid.E2E1", text: "Is the hostel open?", at: Math.floor(Date.now() / 1000) });
   const post = (b: string, headers: Record<string, string>) => fetch(`${APP}/api/v1/hooks/messaging/whatsapp`, { method: "POST", body: b, headers });
@@ -148,6 +193,21 @@ test("the webhook stores a signed event once however often it is delivered, and 
   expect(stored[0]?.payload_enc, "the number and the words are not in the stored event").not.toMatch(/9876543210|hostel/);
   expect((await fetch(`${APP}/api/v1/hooks/messaging/telegram`, { method: "POST", body })).status).toBe(404);
 });
+
+// Every choice in a select fits the select at this width: none is cut off by the edge or the arrow. The widest choice is measured in the select's own font.
+async function expectChoicesFit(select: Locator): Promise<void> {
+  const r = await select.evaluate((el) => {
+    const s = el as HTMLSelectElement;
+    const cs = getComputedStyle(s);
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    // The arrow takes about 24 px at the right edge.
+    const room = s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 24;
+    const widest = [...s.options].map((o) => ({ text: o.text, width: ctx.measureText(o.text).width })).sort((a, b) => b.width - a.width)[0]!;
+    return { room, text: widest.text, width: widest.width };
+  });
+  expect(r.width, `"${r.text}" is ${Math.round(r.width)} px in a select with ${Math.round(r.room)} px of room`).toBeLessThanOrEqual(r.room);
+}
 
 // Each new screen and state, light and dark, English and Hindi, at the project's width (390 and 1440): no axe violation, nothing wider
 // than the screen, nothing under 44 px, nothing clipped. With SHOTS_DIR set, a picture of each.
@@ -177,7 +237,11 @@ for (const scheme of ["light", "dark"] as const) {
       await expectAccessible(page);
       await shot(page, info.project.name, `lead-register-${variant}`);
       await page.getByRole("button", { name: lang === "en" ? "Send a message" : "संदेश भेजें" }).click();
-      await page.locator("details summary").filter({ hasText: /Application update|Fee reminder/ }).first().click();
+      const row = page.locator("details summary").filter({ hasText: /Application update|Fee reminder/ }).first();
+      // A template row shows that it opens: the marker is there, and turned a quarter once it is open.
+      await expect(row.locator("svg")).toHaveCSS("rotate", "none");
+      await row.click();
+      await expect(row.locator("svg")).toHaveCSS("rotate", "90deg");
       await expectAccessible(page);
       await shot(page, info.project.name, `lead-send-${variant}`);
       await page.goto(`/staff/leads/${ASHA}?lang=${lang}&error=no_opt_in`);
@@ -215,6 +279,8 @@ for (const scheme of ["light", "dark"] as const) {
       await look("templates-edit-email");
       await page.goto(`/staff/setup/templates?lang=${lang}`);
       await page.locator("details", { hasText: "Application update" }).locator("summary").click();
+      const open = page.locator("details[open]");
+      for (const select of await open.locator("select").all()) await expectChoicesFit(select);
       await look("templates-edit-whatsapp");
       await page.goto(`/staff/setup/templates?lang=${lang}&error=tpl_dlt_id`);
       await look("templates-refused-field");
