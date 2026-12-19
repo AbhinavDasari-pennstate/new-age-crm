@@ -160,13 +160,23 @@ insert into app.consent_notices (id, tenant_id, version, language, body) values
    '{"title":"t","intro":"i","withdrawal":"w","fields":[{"key":"name","label":"Name"}],"purposes":[{"purpose":"counselling_contact","label":"l","detail":"d","required":true}]}');
 insert into app.consents (tenant_id, lead_id, purpose, given_at, notice_id, channel) values
   ('11111111-1111-4111-8111-000000000002', '77777777-7777-4777-8777-000000000002', 'counselling_contact', now(), 'aaaaaaaa-aaaa-4aaa-8aaa-000000000002', 'staff');
+-- R1-M12: a request, a retention rule and a queued notice in each college.
+insert into app.privacy_requests (tenant_id, kind, lead_id, enquiry_ref, requester_id, raised_by, verification_method, due_at) values
+  ('11111111-1111-4111-8111-000000000001', 'access', '77777777-7777-4777-8777-000000000001', 'NA-27-GUARD1', '55555555-5555-4555-8555-000000000001', 'portal', 'portal_session', now() + interval '90 days'),
+  ('11111111-1111-4111-8111-000000000002', 'access', '77777777-7777-4777-8777-000000000002', 'NA-27-GUARD2', '55555555-5555-4555-8555-000000000001', 'portal', 'portal_session', now() + interval '90 days');
+insert into app.retention_policies (tenant_id, rule_key) values
+  ('11111111-1111-4111-8111-000000000001', 'non_converted_lead'),
+  ('11111111-1111-4111-8111-000000000002', 'non_converted_lead');
+insert into app.privacy_notices (tenant_id, lead_id, enquiry_ref, erase_on, queued_at) values
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'NA-27-GUARD1', current_date + 2, now()),
+  ('11111111-1111-4111-8111-000000000002', '77777777-7777-4777-8777-000000000002', 'NA-27-GUARD2', current_date + 2, now());
 
 -- The check is not vacuous: there are tenant tables, and a new one added later fails here until the fixture covers it.
 select ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r') >= 12, 'at least 12 app tables carry a tenant_id');
 select is(
   (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r'
-   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views')),
+   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views', 'privacy_requests', 'retention_policies', 'privacy_notices')),
   null, 'every tenant table is covered by the fixture above'
 );
 

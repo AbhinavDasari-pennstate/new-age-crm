@@ -36,6 +36,9 @@ export const ID = {
   view: { cnsA: uuid("b", 41), tlATeam: uuid("b", 42), tlB: uuid("b", 43), x: uuid("b", 44) },
   notice: { n1: uuid("b", 51), nX: uuid("b", 52) },
   consent: { c1: uuid("f", 1), c2: uuid("f", 2), c3: uuid("f", 3), cX: uuid("f", 4) },
+  request: { r1: uuid("b", 61), r2: uuid("b", 62), rX: uuid("b", 63) },
+  retention: { rp1: uuid("b", 64), rp2: uuid("b", 65), rpX: uuid("b", 66) },
+  privNotice: { pn1: uuid("b", 67), pnX: uuid("b", 68) },
 };
 
 // A valid notice body (the database refuses one without its fields and purposes), as a SQL literal.
@@ -251,10 +254,36 @@ export function fixtureRows(): Record<string, Row[]> {
     consent("c3", ID.consent.c3, "T1", "L4", ID.notice.n1, "parent"),
     consent("cX", ID.consent.cX, "T2", "LX", ID.notice.nX, "self"),
   ];
+  // R1-M12: a request by the applicant on L1 and one by the parent on L4, one in the other college; the retention rules, one college
+  // with a period set and one blank; a queued notice in each college.
+  const request = (label: string, id: string, tenant: TenantKey, lead: LeadKey, ref: string, requester: string): Row => ({
+    label, id, tenant,
+    cols: {
+      id, tenant_id: t(tenant), kind: "access", lead_id: ID.lead[lead], enquiry_ref: ref, requester_id: requester, raised_by: "portal", verification_method: "portal_session",
+      due_at: raw("now() + interval '90 days'"),
+    },
+  });
+  rows.privacy_requests = [
+    request("r1", ID.request.r1, "T1", "L1", "NA-27-RQ0001", ID.holder.APL),
+    request("r2", ID.request.r2, "T1", "L4", "NA-27-RQ0002", ID.holder.GRD),
+    request("rX", ID.request.rX, "T2", "LX", "NA-27-RQ0003", ID.holder.HOLDER_X),
+  ];
+  rows.retention_policies = [
+    { label: "rp1", id: ID.retention.rp1, tenant: "T1", cols: { id: ID.retention.rp1, tenant_id: t("T1"), rule_key: "non_converted_lead", period_days: 730 } },
+    { label: "rp2", id: ID.retention.rp2, tenant: "T1", cols: { id: ID.retention.rp2, tenant_id: t("T1"), rule_key: "rejected_application" } },
+    { label: "rpX", id: ID.retention.rpX, tenant: "T2", cols: { id: ID.retention.rpX, tenant_id: t("T2"), rule_key: "non_converted_lead" } },
+  ];
+  const notice = (label: string, id: string, tenant: TenantKey, lead: LeadKey, ref: string): Row => ({
+    label, id, tenant, cols: { id, tenant_id: t(tenant), lead_id: ID.lead[lead], enquiry_ref: ref, erase_on: raw("current_date + 2"), queued_at: raw("now()") },
+  });
+  rows.privacy_notices = [
+    notice("pn1", ID.privNotice.pn1, "T1", "L1", "NA-27-RQ0001"),
+    notice("pnX", ID.privNotice.pnX, "T2", "LX", "NA-27-RQ0003"),
+  ];
   return rows;
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "stages", "assignment_rules", "interactions", "tasks", "saved_views"];
+export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "stages", "assignment_rules", "interactions", "tasks", "saved_views"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";

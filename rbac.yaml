@@ -530,6 +530,31 @@ tables:
     insert: none
     update: none
     delete: none
+  # Requests under the data-subject rights (R1-M12, blueprint 2.3, 7.30): access, correction, erasure, grievance, nomination. Rows arrive
+  # and change only through definer functions (api.create_privacy_request, the erasure approvals, the purge), never through a
+  # policy, so insert, update and delete are none for every role. The person who asked reads their own; the DPO reads all, with a
+  # second factor. The Director sees erasure requests awaiting approval through api.list_erasure_approvals, which names no content.
+  privacy_requests:
+    class: P2
+    select: self:requester_id or perm_wide:privacy.requests + mfa
+    insert: none
+    update: none
+    delete: none
+  # Retention periods per rule (R1-M12, C-6). Blank until the college sets one, never under one year. Read by the DPO; changed only
+  # through api.set_retention_period, which the DPO alone may call, with a second factor.
+  retention_policies:
+    class: P1
+    select: perm_wide:privacy.requests + mfa
+    insert: none
+    update: none
+    delete: none
+  # The 48 hour notice queued before a retention purge (R1-M12). A job's table: the DPO may see it, nobody writes it through a policy.
+  privacy_notices:
+    class: P2
+    select: perm_wide:privacy.requests + mfa
+    insert: none
+    update: none
+    delete: none
   # Append-only. Rows arrive only through the security definer writers (app.audit_event and the write triggers),
   # never through a policy, so insert, update and delete are none for every role, ADM included.
   audit_log:

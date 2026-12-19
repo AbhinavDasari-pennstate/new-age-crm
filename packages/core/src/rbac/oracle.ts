@@ -335,6 +335,25 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.consents set channel = 'staff'",
     deleteSql: `delete from app.consents where id = '${ID.consent.c1}'`, deleteRowId: ID.consent.c1,
   },
+  privacy_requests: {
+    selectMode: "ids", selectSql: "select id from app.privacy_requests",
+    insertSql: `insert into app.privacy_requests (tenant_id, kind, lead_id, enquiry_ref, raised_by, verification_method, due_at) values ('${tid("T1")}', 'access', '${ID.lead.L1}', 'NA-27-RQ0009', 'dpo', 'enquiry_ref_otp', now() + interval '90 days')`,
+    insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.privacy_requests set updated_at = now()",
+    deleteSql: `delete from app.privacy_requests where id = '${ID.request.r1}'`, deleteRowId: ID.request.r1,
+  },
+  retention_policies: {
+    selectMode: "ids", selectSql: "select id from app.retention_policies",
+    insertSql: `insert into app.retention_policies (tenant_id, rule_key) values ('${tid("T1")}', 'admitted_record')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.retention_policies set updated_at = now()",
+    deleteSql: `delete from app.retention_policies where id = '${ID.retention.rp2}'`, deleteRowId: ID.retention.rp2,
+  },
+  privacy_notices: {
+    selectMode: "ids", selectSql: "select id from app.privacy_notices",
+    insertSql: `insert into app.privacy_notices (tenant_id, lead_id, enquiry_ref, erase_on, queued_at) values ('${tid("T1")}', '${ID.lead.L2}', 'NA-27-RQ0010', current_date + 2, now())`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.privacy_notices set updated_at = now()",
+    deleteSql: `delete from app.privacy_notices where id = '${ID.privNotice.pn1}'`, deleteRowId: ID.privNotice.pn1,
+  },
   audit_log: {
     selectMode: "any", selectSql: "select gen_random_uuid() from app.audit_log",
     insertSql: `insert into app.audit_log (tenant_id, actor_kind, actor_id, action, prev_hash, hash) values ('${tid("T1")}', 'user', '${ID.staff.DIR}', 'insert', decode('00', 'hex'), decode('00', 'hex'))`, insertRow: { tenant: T1, cols: {} },
