@@ -50,6 +50,8 @@ test("the code screen says when the code went on WhatsApp because the text messa
   await page.getByRole("button", { name: "Send code" }).click();
   await expect(page).toHaveURL(/\/sign-in\/verify$/);
   await expect(page.getByText("We sent a code to +91 98••• ••210.")).toBeVisible();
+  // The number is one unbreakable piece: its spaces are non-breaking, so "+91" never ends one line while the rest starts the next.
+  expect(await page.getByText("We sent a code to").textContent()).toContain("+91\u00a098•••\u00a0••210");
   await expect(page.getByText("on WhatsApp")).toHaveCount(0);
   // The hook notes it on the request when the fallback takes the code; the screen reads the note.
   expect(await (await fetch(`${FAKE}/__test/otp-whatsapp?phone=${encodeURIComponent("+919876543210")}`)).json()).toEqual({ ok: true });
