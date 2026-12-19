@@ -6,13 +6,13 @@
 import { randomUUID } from "node:crypto";
 
 export type Who = { id: string; name: string; roles: string[]; aal: string };
-type Lead = {
+export type Lead = {
   id: string; enquiry_ref: string; first_name: string; last_name: string | null; phone_masked: string; email_masked: string | null; state: string | null; city: string | null;
   source: string; stage: string; sub_reason: string | null; owner_id: string | null; team_id: string | null; programme_ids: string[]; verified: boolean;
   created_at: string; last_activity_at: string | null; duplicate_of: string | null; merged_at: string | null; phone_bidx: string; not_duplicates: string[]; phone_enc: string | null;
 };
 type Line = { id: string; lead_id: string; kind: string; direction: string | null; outcome: string | null; duration_seconds: number | null; body_enc: string | null; detail: Record<string, unknown> | null; actor_id: string | null; actor_kind: string; occurred_at: string };
-type Task = { id: string; lead_id: string; due_at: string; status: "open" | "done" | "cancelled"; assignee_id: string | null; note_enc: string | null; completed_at: string | null };
+export type Task = { id: string; lead_id: string; due_at: string; status: "open" | "done" | "cancelled"; assignee_id: string | null; note_enc: string | null; completed_at: string | null };
 type Stage = { id: string; code: string; name_en: string; name_hi: string; position: number; kind: "open" | "qualified" | "closed"; sub_reasons: { code: string; name_en: string; name_hi: string }[]; active: boolean };
 type Rule = { id: string; name: string; team_id: string; programme_ids: string[]; priority: number; active: boolean };
 type View = { id: string; name: string; filters: Record<string, string>; team_id: string | null; owner_id: string };
@@ -22,8 +22,8 @@ export const TEAM = "00000000-0000-4000-8000-0000000001a1";
 // The two programmes of the catalogue the fake backend serves (list_programmes answers from fake-backend.ts).
 export const PROG_PHYSICS = "33333333-3333-4333-8333-000000000001";
 export const PROG_ENGLISH = "33333333-3333-4333-8333-000000000002";
-const COUNSELLOR = "00000000-0000-4000-8000-0000000000a3"; // Ravi, who signs in
-const COUNSELLOR2 = "00000000-0000-4000-8000-0000000000a4"; // Meera, who does not
+export const COUNSELLOR = "00000000-0000-4000-8000-0000000000a3"; // Ravi, who signs in
+export const COUNSELLOR2 = "00000000-0000-4000-8000-0000000000a4"; // Meera, who does not
 const NAMES: Record<string, string> = { "00000000-0000-4000-8000-0000000000a1": "Asha Admin", [COUNSELLOR]: "Ravi Counsellor", [COUNSELLOR2]: "Meera Counsellor" };
 const DEFAULT_STAGES: Omit<Stage, "id">[] = [
   { code: "new", name_en: "New", name_hi: "नई", position: 10, kind: "open", sub_reasons: [], active: true },
@@ -32,7 +32,14 @@ const DEFAULT_STAGES: Omit<Stage, "id">[] = [
   { code: "lost", name_en: "Lost", name_hi: "खोया", position: 90, kind: "closed", sub_reasons: [{ code: "fees", name_en: "Fees too high", name_hi: "फ़ीस ज़्यादा है" }, { code: "chose_other", name_en: "Chose another college", name_hi: "दूसरा कॉलेज चुना" }], active: true },
 ];
 
-export type LeadsState = { leads: Lead[]; lines: Line[]; tasks: Task[]; stages: Stage[]; rules: Rule[]; views: View[]; audit: Audit[]; ref: number };
+// What My Day, the rules, push and imports keep (fake-myday.ts).
+export type MyDayState = {
+  nba: { version: number; rules: { code: string; enabled: boolean }[]; params: Record<string, number>; note: string | null; published_at: string; published_by: string }[];
+  dismissals: { lead_id: string; staff_id: string; rule: string; version: number; reason: string; at: string }[];
+  pushes: { endpoint: string; staff_id: string; p256dh: string; auth: string; lang: string }[];
+  imports: { id: string; source: string; consent_basis: string; status: string; rows: number; to_create: number; created: number; dropped_dob: number; duplicates: number; errors: number; without_consent: number; created_at: string; finished_at: string | null; by: string; error_rows: { row: number; reason: string }[] }[];
+};
+export type LeadsState = { leads: Lead[]; lines: Line[]; tasks: Task[]; stages: Stage[]; rules: Rule[]; views: View[]; audit: Audit[]; ref: number; myday: MyDayState };
 
 const ago = (ms: number): string => new Date(Date.now() - ms).toISOString();
 const H = 3600_000;
@@ -51,26 +58,26 @@ export function freshLeads(): LeadsState {
     mk(6, "Divya", "Menon", { programme_ids: [PROG_ENGLISH] }),
     mk(7, "Karan", "Patel"),
   ];
-  return { leads, lines: [], tasks: [], stages: DEFAULT_STAGES.map((s) => ({ ...s, id: randomUUID() })), rules: [], views: [], audit: [], ref: 100 };
+  return { leads, lines: [], tasks: [], stages: DEFAULT_STAGES.map((s) => ({ ...s, id: randomUUID() })), rules: [], views: [], audit: [], ref: 100, myday: { nba: [], dismissals: [], pushes: [], imports: [] } };
 }
 
-const ok = (data: unknown) => ({ status: 200, data });
+export const ok = (data: unknown) => ({ status: 200, data });
 const refuse = (message: string) => ({ status: 403, data: { code: "42501", message } });
-const has = (who: Who, ...r: string[]): boolean => who.roles.some((x) => r.includes(x));
-const aal2 = (who: Who): boolean => who.aal === "aal2";
-const nameOf = (id: string | null): string | null => (id ? (NAMES[id] ?? null) : null);
+export const has = (who: Who, ...r: string[]): boolean => who.roles.some((x) => r.includes(x));
+export const aal2 = (who: Who): boolean => who.aal === "aal2";
+export const nameOf = (id: string | null): string | null => (id ? (NAMES[id] ?? null) : null);
 const leadName = (l: Lead): string => [l.first_name, l.last_name].filter(Boolean).join(" ");
 const visible = (st: LeadsState, who: Who): Lead[] => st.leads.filter((l) => !l.duplicate_of && (has(who, "DIR", "ADM", "TL") || (has(who, "CNS") && l.owner_id === who.id)));
-const canSee = (st: LeadsState, who: Who, id: string): Lead | undefined => st.leads.find((l) => l.id === id && (has(who, "DIR", "ADM", "TL") || (has(who, "CNS") && l.owner_id === who.id)));
-const survivor = (st: LeadsState, id: string): string => st.leads.find((l) => l.id === id)?.duplicate_of ?? id;
+export const canSee = (st: LeadsState, who: Who, id: string): Lead | undefined => st.leads.find((l) => l.id === id && (has(who, "DIR", "ADM", "TL") || (has(who, "CNS") && l.owner_id === who.id)));
+export const survivor = (st: LeadsState, id: string): string => st.leads.find((l) => l.id === id)?.duplicate_of ?? id;
 const touch = (st: LeadsState, lead: Lead, who: Who, kind: string, extra: Partial<Line> = {}): Line => {
   const line: Line = { id: randomUUID(), lead_id: lead.id, kind, direction: null, outcome: null, duration_seconds: null, body_enc: null, detail: null, actor_id: who.id, actor_kind: "staff", occurred_at: new Date().toISOString(), ...extra };
   st.lines.push(line);
   lead.last_activity_at = line.occurred_at;
   return line;
 };
-const audit = (st: LeadsState, action: string, table: string, row_id: string | null, detail: Record<string, unknown> = {}): void => void st.audit.push({ action, table, row_id, detail });
-const dayStart = (): number => {
+export const audit = (st: LeadsState, action: string, table: string, row_id: string | null, detail: Record<string, unknown> = {}): void => void st.audit.push({ action, table, row_id, detail });
+export const dayStart = (): number => {
   const ist = Date.now() + 330 * 60_000;
   return Math.floor(ist / 86_400_000) * 86_400_000 - 330 * 60_000;
 };

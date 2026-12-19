@@ -11,11 +11,13 @@ import { defaultNotices, isAdultOn, isoToday, type NoticeBody } from "@newage/co
 import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTILE_OK, appEnv } from "./env";
 import { accountParentRpc, handedOverEnquiry, parentState, publicParentRpc, resetParent, serviceParentRpc, setPath, staffParentRpc, turnEighteen } from "./fake-parent";
 import { freshLeads, leadRpc, type LeadsState } from "./fake-leads";
+import { mydayRpc, seedMyDay } from "./fake-myday";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
 const ACCOUNTS: Record<string, Account> = {
   admin: { id: "00000000-0000-4000-8000-0000000000a1", email: "admin@college.test", staff: true, roles: ["ADM"] },
   counsellor: { id: "00000000-0000-4000-8000-0000000000a3", email: "ravi@college.test", staff: true, roles: ["CNS"] },
+  leader: { id: "00000000-0000-4000-8000-0000000000a5", email: "tl@college.test", staff: true, roles: ["TL"] },
   stranger: { id: "00000000-0000-4000-8000-0000000000b2", email: "stranger@college.test", staff: false, roles: [] },
   // A team lead beside the counsellor above, for the identity check at 18: one records it, a different one approves.
   teamlead: { id: "00000000-0000-4000-8000-0000000000a5", email: "tara@college.test", staff: true, roles: ["TL"] },
@@ -192,8 +194,8 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   }
   if (bearer === ANON_KEY || !bearer) return fail(res, 401, "42501", "permission denied");
   const c = claimsOf(auth);
-  const who = { sub: c.sub, roles: Object.values(ACCOUNTS).find((a) => a.id === c.sub)?.roles ?? [], aal: c.aal, isStaff: Object.values(ACCOUNTS).some((a) => a.id === c.sub && a.staff) };
-  const mine = accountParentRpc(st, name, args, who);
+  const holder = { sub: c.sub, roles: Object.values(ACCOUNTS).find((a) => a.id === c.sub)?.roles ?? [], aal: c.aal, isStaff: Object.values(ACCOUNTS).some((a) => a.id === c.sub && a.staff) };
+  const mine = accountParentRpc(st, name, args, holder);
   if (mine) return json(res, mine.status, mine.body);
   if (name === "my_enquiry") return json(res, 200, handedOverEnquiry(st, c.sub) ?? myEnquiry(c.sub));
   if (name === "withdraw_consent") {
@@ -220,10 +222,11 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   // Reading the lists needs a staff account only; changing them needs the second factor (like the real functions).
   if (name === "list_programmes") return json(res, 200, st.programmes);
   if (name === "list_intakes") return json(res, 200, st.intakes);
-  const led = leadRpc(st.leads, name, args, { id: c.sub ?? "", name: account?.email ?? "", roles: account?.roles ?? [], aal: c.aal ?? "aal1" });
+  const who = { id: c.sub ?? "", name: account?.email ?? "", roles: account?.roles ?? [], aal: c.aal ?? "aal1" };
+  const led = leadRpc(st.leads, name, args, who) ?? mydayRpc(st.leads, name, args, who);
   if (led) return json(res, led.status, led.data);
   if (!aal2) return fail(res, 403, "42501", "second factor required");
-  const theirs = staffParentRpc(st, name, args, who);
+  const theirs = staffParentRpc(st, name, args, holder);
   if (theirs) return json(res, theirs.status, theirs.body);
   if (name === "save_programme" || name === "save_intake") {
     const p = args.p as Record<string, unknown>;
@@ -282,13 +285,14 @@ const server = createServer(async (req, res) => {
       const b = JSON.parse((await body(req)) || "{}") as { code?: string };
       return b.code === "dl-ok" ? json(res, 200, { token_ref: "dl-ref-1", name: digilocker.name, dob: digilocker.dob }) : fail(res, 403, "403", "declined");
     }
-    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, parent: parentState(), enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks });
+    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, parent: parentState(), enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks, myday: st.leads.myday });
     if (path === "/__test/third-duplicate") {
       // A third enquiry with the phone of the two duplicates (Neha Iyer): a pair can be merged and then the survivor is paired again.
       const x = st.leads.leads.find((l) => l.phone_bidx === "bidx-dup");
       if (x) st.leads.leads.push({ ...x, id: "00000000-0000-4000-8000-000000000008", enquiry_ref: "NA-26-000008", owner_id: null, team_id: null, duplicate_of: null, merged_at: null, programme_ids: [...x.programme_ids] });
       return json(res, 200, { ok: true });
     }
+    if (path === "/__test/myday-seed") { seedMyDay(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/clear-stages") { st.leads.stages = []; return json(res, 200, { ok: true }); }
     if (path === "/__test/seed-factor") {
       // A staff member who already set up an authenticator, so the next sign-in asks for the code only.

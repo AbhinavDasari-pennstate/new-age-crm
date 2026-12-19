@@ -132,8 +132,8 @@ describe("loadModel on rbac.yaml", () => {
         }
       }
     }
-    // Main's 28 tables, plus the parent starts and the three tables of the turning-18 handover (R1-M7).
-    expect(model.tables).toHaveLength(32);
+    // Main's 28 tables, plus the parent starts and the three tables of the turning-18 handover (R1-M7), plus the four of My Day, imports and push (R1-M9).
+    expect(model.tables).toHaveLength(36);
   });
 
   it("lists only nav items whose permission the role holds", () => {

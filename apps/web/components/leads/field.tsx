@@ -2,12 +2,13 @@ import type { ReactNode, SelectHTMLAttributes } from "react";
 import { cn } from "../../lib/cn";
 
 // A <select> with the look of the shared fields, for forms that sit inside a row (smaller label, no extra margin).
-export function Pick({ label, children, className, ...rest }: { label: string; children: ReactNode; className?: string } & Omit<SelectHTMLAttributes<HTMLSelectElement>, "className">) {
+export function Pick({ label, children, className, invalid, ...rest }: { label: string; children: ReactNode; className?: string; invalid?: boolean } & Omit<SelectHTMLAttributes<HTMLSelectElement>, "className">) {
   return (
     <label className={cn("block", className)}>
       <span className="mb-1 block text-small font-semibold">{label}</span>
       <select
-        className="h-11 w-full rounded-na border border-edge bg-paper px-2.5 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--na-focus)]"
+        className={cn("h-11 w-full rounded-na border bg-paper px-2.5 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--na-focus)]", invalid ? "border-hot" : "border-edge")}
+        aria-invalid={invalid || undefined}
         {...rest}
       >
         {children}
@@ -21,7 +22,11 @@ export function TextBox({ label, hint, className, ...rest }: { label: string; hi
     <label className={cn("block", className)}>
       <span className="mb-1 block text-small font-semibold">{label}</span>
       <input
-        className="h-11 w-full rounded-na border border-edge bg-paper px-2.5 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--na-focus)]"
+        className={cn(
+          "w-full rounded-na border border-edge bg-paper px-2.5 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--na-focus)]",
+          // The browser's own file button, boxed like ours: it sets the height, so the box grows round it.
+          rest.type === "file" ? "h-auto py-2 file:mr-3 file:h-9 file:rounded-na file:border file:border-line2 file:bg-paper file:px-3 file:font-semibold file:text-ink" : "h-11",
+        )}
         {...rest}
       />
       {hint ? <span className="mt-1 block text-note text-mut">{hint}</span> : null}

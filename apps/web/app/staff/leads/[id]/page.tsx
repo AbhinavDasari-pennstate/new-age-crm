@@ -123,7 +123,7 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
   const stageIndex = steps.findIndex((s) => s.code === lead.stage);
 
   const logForm = (
-    <form method="post" action="/staff/leads/action" className="grid gap-3">
+    <form id="outcome" method="post" action="/staff/leads/action" className="grid scroll-mt-20 gap-3">
       <input type="hidden" name="intent" value="log" />
       <input type="hidden" name="lead" value={lead.id} />
       <Pick label={c("logKind")} name="kind" defaultValue="call">

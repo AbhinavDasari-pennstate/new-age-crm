@@ -555,6 +555,36 @@ tables:
     insert: perm_wide:setup.manage + mfa
     update: perm_wide:setup.manage + mfa
     delete: perm_wide:setup.manage + mfa
+  # R1-M9 (blueprint 7.10, Imports). An import run: one upload, who ran it, the counts and the error rows (row numbers and reason codes, never contents).
+  # The file itself is never stored here. Whoever holds lead.import (the director and the administrator) reads and works the runs.
+  import_runs:
+    class: P2
+    select: perm_wide:lead.import + mfa
+    insert: perm_wide:lead.import + mfa
+    update: perm_wide:lead.import + mfa
+    delete: none
+  # The Next best action rules, versioned (blueprint 7.1, My Day). Every staff member reads them (My Day applies them); setup.manage publishes a new
+  # version. A version is never changed or deleted.
+  nba_rule_sets:
+    class: P1
+    select: staff
+    insert: perm_wide:setup.manage + mfa
+    update: none
+    delete: none
+  # A counsellor turning a suggestion down (blueprint 7.1), with a reason from a fixed list. The signed-in person's own; Setup sees counts only.
+  nba_dismissals:
+    class: P2
+    select: self:staff_id + staff + mfa
+    insert: self:staff_id + staff + mfa
+    update: none
+    delete: none
+  # A staff device that asked for reminders (blueprint section 5, Web Push). The signed-in person's own.
+  push_subscriptions:
+    class: P2
+    select: self:staff_id + staff + mfa
+    insert: self:staff_id + staff + mfa
+    update: self:staff_id + staff + mfa
+    delete: self:staff_id + staff + mfa
   # The consent ledger (R1-M6). Append-only: rows arrive only through the definer functions of the enquiry and the
   # withdrawal, never through a policy, so insert, update and delete are none for every role. Whoever may read the
   # profile may read what was consented to on it.
@@ -621,6 +651,9 @@ nav_items:
   - id: stages_rules
     label: Stages and Rules
     permission: setup.manage
+  - id: nba_rules
+    label: Next best action
+    permission: setup.manage
   - id: users_roles
     label: Users and Roles
     permission: user.manage
@@ -645,7 +678,7 @@ nav_items:
 nav:
   DIR:
     home: overview
-    items: [my_day, overview, leads, follow_ups, inbox, identity_checks, audit_log]
+    items: [my_day, overview, leads, follow_ups, imports, inbox, identity_checks, audit_log]
     mobile: [overview, leads]
   LDR:
     home: overview
@@ -653,7 +686,7 @@ nav:
     mobile: [overview]
   ADM:
     home: setup_home
-    items: [overview, leads, duplicates, imports, setup_home, stages_rules, users_roles, integrations, audit_log]
+    items: [overview, leads, duplicates, imports, setup_home, stages_rules, nba_rules, users_roles, integrations, audit_log]
     mobile: [setup_home, integrations, users_roles, audit_log]
   DPO:
     home: consent_requests

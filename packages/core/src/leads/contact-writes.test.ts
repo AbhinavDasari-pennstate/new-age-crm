@@ -20,7 +20,15 @@ const sources = (dir: string): string[] =>
 // the arguments the builders made, as the real functions do, and build none. The parent service (R1-M7) is the third builder of
 // this kind: addChild passes what the same EnvelopeContactProtector returned for the child's family contact to svc_parent_create_child,
 // and fake-parent.ts is its stand-in for the database. The student's claim at 18 (turning18.ts) passes the same kind of value to svc_turning18_claim_seal.
-const ALLOWED = new Set(["packages/core/src/leads/leads.ts", "packages/core/src/enquiry/service.ts", "packages/core/src/parent/parent.ts", "packages/core/src/parent/turning18.ts", "apps/web/e2e/support/fake-leads.ts", "apps/web/e2e/support/fake-backend.ts", "apps/web/e2e/support/fake-parent.ts"]);
+const ALLOWED = new Set([
+  "packages/core/src/leads/leads.ts",
+  "packages/core/src/enquiry/service.ts",
+  "packages/core/src/parent/parent.ts",
+  "packages/core/src/parent/turning18.ts",
+  "apps/web/e2e/support/fake-leads.ts",
+  "apps/web/e2e/support/fake-backend.ts",
+  "apps/web/e2e/support/fake-parent.ts",
+]);
 
 describe("contact data is written through protectContact only", () => {
   it("finds the sources it is meant to check", () => {

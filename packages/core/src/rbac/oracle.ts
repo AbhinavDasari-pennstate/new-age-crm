@@ -1,4 +1,4 @@
-import { HOLDERS, ID, LINKS, MEMBERSHIPS, NOTICE_BODY_SQL, fixtureRows, raw, type HolderKey, type Membership, type Row, type StaffKey, type TenantKey, type Val } from "./fixture";
+import { HOLDERS, ID, LINKS, MEMBERSHIPS, NBA_PARAMS_SQL, NBA_RULES_SQL, NOTICE_BODY_SQL, fixtureRows, raw, type HolderKey, type Membership, type Row, type StaffKey, type TenantKey, type Val } from "./fixture";
 import type { Grant, Model, Op, Rule, TableSpec, Term } from "./model";
 
 // The expected outcome of every (principal, table, operation), computed from rbac.yaml and the
@@ -347,6 +347,33 @@ export const TEMPLATES: Record<string, Template> = {
     insertSql: `insert into app.saved_views (tenant_id, owner_id, name) values ('${tid("T1")}', app.uid(), 'Tmp view')`, insertRow: { tenant: T1, cols: { owner_id: SELF } },
     updateSql: "update app.saved_views set updated_at = now()",
     deleteSql: `delete from app.saved_views where id = '${ID.view.cnsA}'`, deleteRowId: ID.view.cnsA,
+  },
+  import_runs: {
+    selectMode: "ids", selectSql: "select id from app.import_runs",
+    insertSql: `insert into app.import_runs (tenant_id, source) values ('${tid("T1")}', 'Tmp fair')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.import_runs set updated_at = now()",
+    deleteSql: `delete from app.import_runs where id = '${ID.importRun.r1}'`, deleteRowId: ID.importRun.r1,
+  },
+  nba_rule_sets: {
+    selectMode: "ids", selectSql: "select id from app.nba_rule_sets",
+    // The home college's second version: the guard wants the next number, so the fixture's first one stays the newest until this runs.
+    insertSql: `insert into app.nba_rule_sets (tenant_id, version, rules, params) values ('${tid("T1")}', 2, ${NBA_RULES_SQL}, ${NBA_PARAMS_SQL})`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.nba_rule_sets set note = 'x'",
+    deleteSql: `delete from app.nba_rule_sets where id = '${ID.nbaSet.v1}'`, deleteRowId: ID.nbaSet.v1,
+  },
+  nba_dismissals: {
+    selectMode: "ids", selectSql: "select id from app.nba_dismissals",
+    insertSql: `insert into app.nba_dismissals (tenant_id, lead_id, staff_id, rule_code, rule_version, reason) values ('${tid("T1")}', '${ID.lead.L1}', app.uid(), 'quiet', 0, 'other')`,
+    insertRow: { tenant: T1, cols: { staff_id: SELF } },
+    updateSql: "update app.nba_dismissals set reason = 'other'",
+    deleteSql: `delete from app.nba_dismissals where id = '${ID.dismissal.cnsA}'`, deleteRowId: ID.dismissal.cnsA,
+  },
+  push_subscriptions: {
+    selectMode: "ids", selectSql: "select id from app.push_subscriptions",
+    insertSql: `insert into app.push_subscriptions (tenant_id, staff_id, endpoint, p256dh, auth) values ('${tid("T1")}', app.uid(), 'https://push.example/tmp', 'AAAAAAAAAAAAAAAAAAAAAAAA', 'BBBBBBBBBBBBBBBBBBBBBBBB')`,
+    insertRow: { tenant: T1, cols: { staff_id: SELF } },
+    updateSql: "update app.push_subscriptions set updated_at = now()",
+    deleteSql: `delete from app.push_subscriptions where id = '${ID.push.cnsA}'`, deleteRowId: ID.push.cnsA,
   },
   consent_notices: {
     selectMode: "ids", selectSql: "select id from app.consent_notices",

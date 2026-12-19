@@ -40,7 +40,15 @@ export const ID = {
   consent: { c1: uuid("f", 1), c2: uuid("f", 2), c3: uuid("f", 3), cX: uuid("f", 4) },
   parentStart: { ps1: uuid("0", 1), psX: uuid("0", 2) },
   caseL4: uuid("0", 3), noticeL4: uuid("0", 4),
+  importRun: { r1: uuid("b", 61), rX: uuid("b", 62) },
+  nbaSet: { v1: uuid("b", 71), vX: uuid("b", 72) },
+  dismissal: { cnsA: uuid("b", 81), tc: uuid("b", 82), x: uuid("b", 83) },
+  push: { cnsA: uuid("b", 91), tc: uuid("b", 92), x: uuid("b", 93) },
 };
+
+// A valid Next best action rule set and its settings (the database refuses one without every rule once), as SQL literals.
+export const NBA_RULES_SQL = `'[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]'::jsonb`;
+export const NBA_PARAMS_SQL = `'{"call_after_hours":2,"quiet_days":3,"dismiss_days":3}'::jsonb`;
 
 // A valid notice body (the database refuses one without its fields and purposes), as a SQL literal.
 // It carries the section for parents too (R1-M7), so the flow tests can start a child through the real functions: the parent
@@ -275,10 +283,37 @@ export function fixtureRows(): Record<string, Row[]> {
   rows.consent_supersessions = [
     { label: "c3", id: ID.consent.c3, tenant: "T1", cols: { consent_id: ID.consent.c3, tenant_id: t("T1"), lead_id: ID.lead.L4 } },
   ];
+  // R1-M9. One import run of the home college and one of the other; the first rule set of each college; a dismissal each by a counsellor
+  // and the tele-caller, and one of the other college; a push subscription for the same three people.
+  rows.import_runs = [
+    { label: "IR1", id: ID.importRun.r1, tenant: "T1", cols: { id: ID.importRun.r1, tenant_id: t("T1"), source: "Kochi fair" } },
+    { label: "IRX", id: ID.importRun.rX, tenant: "T2", cols: { id: ID.importRun.rX, tenant_id: t("T2"), source: "Other college fair" } },
+  ];
+  rows.nba_rule_sets = [
+    { label: "NB1", id: ID.nbaSet.v1, tenant: "T1", cols: { id: ID.nbaSet.v1, tenant_id: t("T1"), version: 1, rules: raw(NBA_RULES_SQL), params: raw(NBA_PARAMS_SQL) } },
+    { label: "NBX", id: ID.nbaSet.vX, tenant: "T2", cols: { id: ID.nbaSet.vX, tenant_id: t("T2"), version: 1, rules: raw(NBA_RULES_SQL), params: raw(NBA_PARAMS_SQL) } },
+  ];
+  const dismissal = (label: string, id: string, tenant: TenantKey, lead: LeadKey, staff: StaffKey): Row => ({
+    label, id, tenant, cols: { id, tenant_id: t(tenant), lead_id: ID.lead[lead], staff_id: ID.staff[staff], rule_code: "quiet", rule_version: 0, reason: "other" },
+  });
+  rows.nba_dismissals = [
+    dismissal("ND_CNS_A", ID.dismissal.cnsA, "T1", "L1", "CNS_A"),
+    dismissal("ND_TC", ID.dismissal.tc, "T1", "L6", "TC"),
+    dismissal("ND_X", ID.dismissal.x, "T2", "LX", "STAFF_X"),
+  ];
+  const push = (label: string, id: string, tenant: TenantKey, staff: StaffKey, slug: string): Row => ({
+    label, id, tenant,
+    cols: { id, tenant_id: t(tenant), staff_id: ID.staff[staff], endpoint: `https://push.example/${slug}`, p256dh: "AAAAAAAAAAAAAAAAAAAAAAAA", auth: "BBBBBBBBBBBBBBBBBBBBBBBB" },
+  });
+  rows.push_subscriptions = [
+    push("PS_CNS_A", ID.push.cnsA, "T1", "CNS_A", "cns-a"),
+    push("PS_TC", ID.push.tc, "T1", "TC", "tc"),
+    push("PS_X", ID.push.x, "T2", "STAFF_X", "x"),
+  ];
   return rows;
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions"];
+export const INSERT_ORDER = ["tenants","campuses","sub_processors","departments","programmes","intakes","teams","staff_users","memberships","membership_grants","account_holders","leads","lead_contact","lead_sensitive","account_profile_links","consent_notices","consents","stages","assignment_rules","interactions","tasks","saved_views","parent_starts","handover_cases","handover_notices","consent_supersessions","import_runs","nba_rule_sets","nba_dismissals","push_subscriptions"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";

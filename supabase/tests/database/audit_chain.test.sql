@@ -414,7 +414,7 @@ select is((select count(*) from pg_trigger where tgrelid = 'app.audit_log'::regc
 select is(
   (select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'app' and t.tgname in ('audit_write', 'audit_truncate') and not t.tgisinternal and t.tgenabled = 'A'),
-  60::bigint, 'and there is a write and a truncate trigger on all 30 audited tables, each enabled always'
+  68::bigint, 'and there is a write and a truncate trigger on all 34 audited tables, each enabled always'
 );
 
 select * from finish();
