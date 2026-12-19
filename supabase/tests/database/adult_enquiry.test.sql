@@ -72,7 +72,7 @@ begin
          %L, %L, case when %L is null then null else decode('0a0b', 'hex') end, %L, %L, case when %L is null then null else decode('0c0d', 'hex') end)::text $$,
     p_user, p_lead, p_first, p_programmes, p_dob, p_source, p_lang, p_purposes,
     p_phone, case when p_phone is null then null else '98xxxxxx01' end, p_phone,
-    p_email, case when p_email is null then null else 'a***@x.example' end, p_email));
+    p_email, case when p_email is null then null else 'a***@x***.example' end, p_email));
 end $fn$;
 
 select is(pg_temp.call('anon', null, $$ select api.svc_adult_enquiry(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null)::text $$), 'error:42501', 'anon cannot call the enquiry function');
@@ -141,7 +141,7 @@ begin
          %L, %L, case when %L is null then null else decode('0a0b', 'hex') end, %L, %L, case when %L is null then null else decode('0c0d', 'hex') end)::text $$,
     p_user, p_lead, (current_date - interval '30 years')::date,
     p_phone, case when p_phone is null then null else '97xxxxxx02' end, p_phone,
-    p_email, case when p_email is null then null else 'z***@x.example' end, p_email));
+    p_email, case when p_email is null then null else 'z***@x***.example' end, p_email));
 end $fn$;
 -- The same person again, a new person with a phone that is on someone's profile, and a staff member who tries to enquire.
 select is(pg_temp.enquire2('55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-0000000000a1', 'bidx-phone-9'), '{"status": "taken"}', 'a user who already has an account gets taken');
