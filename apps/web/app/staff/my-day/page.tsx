@@ -100,7 +100,7 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
         {rule ? (
           <details className="col-span-2 md:col-span-1 md:self-start">
             <summary className="inline-flex h-12 w-full min-w-11 cursor-pointer list-none items-center justify-center rounded-na border border-line2 bg-paper font-semibold text-ink md:h-11 md:w-auto md:px-3.5 [&::-webkit-details-marker]:hidden">{c("actNotNow")}</summary>
-            <form method="post" action="/staff/my-day/action" className="mt-2 grid gap-1">
+            <form method="post" action="/staff/my-day/action" className="mt-2 grid w-max gap-1">
               <input type="hidden" name="intent" value="dismiss" />
               <input type="hidden" name="lead" value={row.lead_id} />
               <input type="hidden" name="rule" value={rule} />

@@ -31,7 +31,10 @@ export default async function NextBestAction({ searchParams }: { searchParams: P
       <PageHeader title={c("nbaTitle")} sub={c("nbaIntro")} hideTitleOnPhone />
       <Notice done={doneText(q.done, lang)} error={errorText(q.error, lang)} />
 
-      <MarginHeading aside={rules && rules.versions.length > 0 ? mfill(c("nbaVersion"), { n: active.version }) : c("nbaDefault")}>{c("nbaInForce")}</MarginHeading>
+      <MarginHeading>{c("nbaInForce")}</MarginHeading>
+      <MarginRow columnClassName="pb-2">
+        <p className="text-mut">{rules && rules.versions.length > 0 ? mfill(c("nbaVersion"), { n: active.version }) : c("nbaDefault")}</p>
+      </MarginRow>
       <form method="post" action="/staff/setup/next-best-action/action">
         {active.rules.map((r, i) => (
           <MarginRow key={r.code} margin={<MarginNote strong={mfill(c("nbaPosition"), { n: i + 1 })} />} marginClassName="pt-4" columnClassName="border-t border-line py-3">

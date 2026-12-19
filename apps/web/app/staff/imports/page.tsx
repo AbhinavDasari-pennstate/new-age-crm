@@ -2,7 +2,6 @@ import { guessMapping, IMPORT_FIELDS, sourceHeaders } from "@newage/core/imports
 import { Notice } from "../../../components/leads/notice";
 import { Pick, TextBox } from "../../../components/leads/field";
 import { Button } from "../../../components/ui/button";
-import { Figures } from "../../../components/ui/figures";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
 import { StatusText, type StatusTone } from "../../../components/ui/status-text";
 import { ConfigError } from "../../../lib/config";
@@ -61,10 +60,12 @@ export default async function Imports({ searchParams }: { searchParams: Promise<
           <MarginRow columnClassName="pt-1">
             <a href="/staff/imports" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{c("impBack")}</a>
           </MarginRow>
-          <MarginHeading aside={status(run.status)}>{run.source}</MarginHeading>
+          <MarginHeading>{run.source}</MarginHeading>
           <MarginRow margin={<MarginNote strong={fmtDate(run.created_at, lang)}>{fmtTime(run.created_at, lang)}</MarginNote>} columnClassName="pb-2">
+            <p>{status(run.status)}</p>
             <p className="text-mut">
-              {run.by ? mfill(c("impBy"), { name: run.by }) : null} · {c(`basis_${run.consent_basis}` as MyDayKey)}
+              {run.by ? `${mfill(c("impBy"), { name: run.by })} · ` : null}
+              {c(`basis_${run.consent_basis}` as MyDayKey)}
             </p>
           </MarginRow>
 
@@ -102,9 +103,14 @@ export default async function Imports({ searchParams }: { searchParams: Promise<
             )
           ) : (
             <MarginRow columnClassName="pb-2">
-              <div className="max-w-[420px]">
-                <Figures items={report(run)} />
-              </div>
+              <dl className="max-w-[420px]">
+                {report(run).map((f) => (
+                  <div key={f.label} className="flex items-baseline justify-between gap-4 border-t border-rule py-2.5">
+                    <dt>{f.label}</dt>
+                    <dd className="font-semibold tabular-nums">{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
               <p className="mt-2 text-note text-mut">{c("impBlockedNote")}</p>
             </MarginRow>
           )}
@@ -137,6 +143,10 @@ export default async function Imports({ searchParams }: { searchParams: Promise<
             </MarginRow>
           ) : null}
         </>
+      ) : runs === null ? (
+        <MarginRow columnClassName="py-4">
+          <p role="status" className="text-lead">{c("impNoAccess")}</p>
+        </MarginRow>
       ) : (
         <>
           <MarginHeading>{c("impNew")}</MarginHeading>
@@ -159,8 +169,8 @@ export default async function Imports({ searchParams }: { searchParams: Promise<
             </MarginRow>
           </form>
 
-          <MarginHeading count={runs?.length}>{c("impPast")}</MarginHeading>
-          {!runs || runs.length === 0 ? (
+          <MarginHeading count={runs.length}>{c("impPast")}</MarginHeading>
+          {runs.length === 0 ? (
             <MarginRow columnClassName="py-3">
               <p className="text-mut">{c("impNoRuns")}</p>
             </MarginRow>

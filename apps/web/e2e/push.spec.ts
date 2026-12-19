@@ -1,0 +1,51 @@
+import { expect, test } from "@playwright/test";
+import { backendState, resetBackend, signInAndEnrol } from "./support/helpers";
+
+test.beforeEach(resetBackend);
+
+// The browser would ask a push service on the internet for a subscription. The page is given a made-up one instead (random keys made when
+// the page loads, so no key-shaped value sits in the source); what is proved is what the app does with it.
+test.beforeEach(async ({ context, page }) => {
+  await context.grantPermissions(["notifications"]);
+  await page.addInitScript(() => {
+    const bytes = (n: number): ArrayBuffer => crypto.getRandomValues(new Uint8Array(n)).buffer as ArrayBuffer;
+    const keys = { p256dh: bytes(65), auth: bytes(16) };
+    const sub = {
+      endpoint: "https://push.example.test/e2e-device",
+      getKey: (name: "p256dh" | "auth") => keys[name],
+      unsubscribe: async () => {
+        sessionStorage.removeItem("e2e-subscribed");
+        return true;
+      },
+    };
+    PushManager.prototype.subscribe = async () => {
+      sessionStorage.setItem("e2e-subscribed", "1");
+      return sub as unknown as PushSubscription;
+    };
+    PushManager.prototype.getSubscription = async () => (sessionStorage.getItem("e2e-subscribed") ? (sub as unknown as PushSubscription) : null);
+  });
+});
+
+test("a counsellor turns reminders on for this device and off again", async ({ page }) => {
+  await signInAndEnrol(page, "ravi@college.test");
+  await page.goto("/staff/my-day");
+  await page.getByRole("button", { name: "Turn on reminders on this device" }).click();
+  await expect(page.getByText("Reminders are on for this device.")).toBeVisible();
+
+  // The staff worker is registered for the staff area only, and it serves no page: it has push and click handlers and nothing else.
+  const scope = await page.evaluate(async () => (await navigator.serviceWorker.getRegistration("/staff/"))?.scope);
+  expect(scope).toMatch(/\/staff\/$/);
+  const script = await (await page.request.get("/staff-sw.js")).text();
+  expect(script).toContain('addEventListener("push"');
+  expect(script).not.toContain('addEventListener("fetch"');
+
+  let state = await backendState();
+  expect(state.myday.pushes).toHaveLength(1);
+  expect(state.myday.pushes[0]).toMatchObject({ endpoint: "https://push.example.test/e2e-device", staff_id: "00000000-0000-4000-8000-0000000000a3", lang: "en" });
+  expect(state.myday.pushes[0]?.p256dh).toHaveLength(87);
+
+  await page.getByRole("button", { name: "Turn off" }).click();
+  await expect(page.getByRole("button", { name: "Turn on reminders on this device" })).toBeVisible();
+  state = await backendState();
+  expect(state.myday.pushes).toEqual([]);
+});

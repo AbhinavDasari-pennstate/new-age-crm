@@ -80,7 +80,7 @@ const C = {
   impNoRuns: ["No imports yet.", "अभी कोई आयात नहीं।"],
   impBack: ["All imports", "सभी आयात"],
   impRows: ["{n} rows", "{n} पंक्तियाँ"],
-  impOpen: ["Open", "खोलें"],
+  impNoAccess: ["Only a director or an administrator who has finished the authenticator step can import leads.", "केवल निदेशक या प्रशासक, जिसने ऑथेंटिकेटर का चरण पूरा किया हो, लीड आयात कर सकता है।"],
   stUploaded: ["Waiting for the column choices", "कॉलम चुनने का इंतज़ार"],
   stChecked: ["Checked, waiting for your go", "जाँच हो गई, आपकी हाँ का इंतज़ार"],
   stImporting: ["Importing", "आयात हो रहा है"],
