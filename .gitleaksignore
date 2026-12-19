@@ -2,3 +2,9 @@
 # wrapped by the dummy LOCAL_KEY_ROOT. Later commits derive it at run time. Ignoring this one
 # fingerprint avoids rewriting pushed history; every other finding still fails the scan.
 64c205c02e3e1d6d5b6a6acc1c3ea6b2a93e95ef:apps/web/e2e/support/env.ts:generic-api-key:39
+
+# Two published Web Push example subscription values (p256dh and auth from the Web Push docs), used as test
+# fixtures in r1-m9-myday commits a00cd3c and 35fce50. Not secrets; ignoring these two fingerprints avoids
+# rewriting pushed history. Every other finding still fails the scan.
+35fce50822509f71cb331a72de0348b7475846b9:apps/web/app/staff/my-day/push/route.test.ts:generic-api-key:12
+a00cd3c64c917cf94da538858695279d079edc49:packages/core/src/push/push-payload.test.ts:generic-api-key:58

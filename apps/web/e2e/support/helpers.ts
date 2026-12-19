@@ -24,9 +24,13 @@ export type BackendState = {
   inbound: { provider: string; event_id: string; kind: string; phone_bidx: string | null; payload_enc: string }[];
   sends: { id: string; lead_id: string; channel: string; status: string; cancel_code: string | null; vars_enc: string | null }[];
   templates: { id: string; code: string; name: string; channel: string; variable_count: number; active: boolean }[];
+  myday: { nba: { version: number; rules: { code: string; enabled: boolean }[]; params: Record<string, number>; note: string | null }[]; dismissals: { lead_id: string; staff_id: string; rule: string; version: number; reason: string }[]; pushes: { endpoint: string; staff_id: string; p256dh: string; auth: string; lang: string }[]; imports: { id: string; source: string; status: string; rows: number; to_create: number; created: number; dropped_dob: number; error_rows: { row: number; reason: string }[] }[] };
 };
 export const backendState = async (): Promise<BackendState> =>
   (await fetch(`${FAKE}/__test/state`)).json() as never;
+export const seedMyDay = async (): Promise<void> => {
+  await fetch(`${FAKE}/__test/myday-seed`);
+};
 export const clearStages = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/clear-stages`);
 };

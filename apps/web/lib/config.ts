@@ -1,6 +1,8 @@
 import { clientIp } from "@newage/core/auth";
 import type { AppEnv } from "@newage/core/crypto";
 import { createHmac } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 // Server configuration, read when a request needs it. A missing name is reported by name, never by value, and
 // the pages then say sign-in is not set up. No default stands in for a secret.
@@ -109,6 +111,25 @@ export function admissionsContact(env: Env = process.env): Admissions | null {
   const phone = env.ADMISSIONS_PHONE?.trim();
   const email = env.ADMISSIONS_EMAIL?.trim();
   return phone || email ? { phone: phone || undefined, email: email || undefined } : null;
+}
+
+// Web Push for staff (R1-M9). Only the public half of the VAPID key pair is the app's: it goes to the browser so a device can subscribe.
+// The private half belongs to the worker that sends. A missing or malformed key turns the reminders control off; nothing else changes.
+export function vapidPublicKey(env: Env = process.env): string | null {
+  const k = env.VAPID_PUBLIC_KEY?.trim();
+  // An uncompressed P-256 point is 65 bytes: 87 characters of base64url.
+  return k && /^[A-Za-z0-9_-]{87}$/.test(k) ? k : null;
+}
+
+// Where an uploaded import sheet waits between the upload and the end of the import (blueprint 7.10). A folder in dev and test; S3
+// in staging and production, which is not wired until the AWS account exists, so an import there is refused with a clear message
+// instead of falling back to a folder next to the data.
+export type ImportStoreConfig = { dir: string };
+
+export function importStoreConfig(env: Env = process.env): ImportStoreConfig {
+  const appEnv = env.APP_ENV?.trim();
+  if (appEnv !== "dev" && appEnv !== "test") throw new ConfigError("The import file store is not set up for this environment yet (S3 is not wired); imports are off");
+  return { dir: env.IMPORT_STORE_DIR?.trim() || join(tmpdir(), "newage-imports") };
 }
 
 export type EnquiryConfig = OtpConfig & { appEnv: AppEnv; collegeSlug: string; blindIndexWrapped: string | undefined; dpo: Dpo };

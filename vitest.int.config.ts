@@ -4,12 +4,13 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["apps/**/*.int.test.ts"],
-    // assignment.int.test.ts writes a thousand leads and runs afterwards on its own (vitest.int-load.config.ts). The three messaging
-    // tests change what the PostgREST probe reads (new leads, a withdrawn consent) and claim queued work for the whole database, so they run
+    // assignment.int.test.ts writes a thousand leads and import-dob.int.test.ts ten; both run afterwards on their own (vitest.int-load.config.ts).
+    // The three messaging tests change what the PostgREST probe reads (new leads, a withdrawn consent) and claim queued work for the whole database, so they run
     // afterwards, one file at a time (vitest.int-messaging.config.ts).
     exclude: [
       "**/node_modules/**",
       "apps/worker/test/assignment.int.test.ts",
+      "apps/worker/test/import-dob.int.test.ts",
       "apps/worker/test/webhook-idempotency.int.test.ts",
       "apps/worker/test/unknown-sender.int.test.ts",
       "apps/worker/test/withdrawal-stops.int.test.ts",

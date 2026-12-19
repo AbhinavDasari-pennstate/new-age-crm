@@ -1,6 +1,7 @@
 // One place for the addresses and secrets the end-to-end run uses. They are test values for a fake backend on
 // this machine; nothing here opens a real service.
-import { createCipheriv, createHmac, randomBytes } from "node:crypto";
+import { createCipheriv, createHmac, generateKeyPairSync, randomBytes } from "node:crypto";
+import { tmpdir } from "node:os";
 
 // Another session on this machine may hold the usual ports; E2E_APP_PORT and E2E_FAKE_PORT move the run.
 import path from "node:path";
@@ -37,6 +38,17 @@ function wrappedBlindIndexKey(): string {
   const body = Buffer.concat([c.update(randomBytes(32)), c.final()]);
   return Buffer.concat([nonce, body, c.getAuthTag()]).toString("base64");
 }
+
+// The public half of a Web Push (VAPID) key pair, made when the run starts so no key is ever committed (a secret scanner reads every ref).
+// A real P-256 point: 0x04, x, y, in base64url (87 characters). The private half is not needed here; the run never sends a push.
+function vapidPublicKey(): string {
+  const jwk = generateKeyPairSync("ec", { namedCurve: "P-256" }).publicKey.export({ format: "jwk" });
+  return Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x ?? "", "base64url"), Buffer.from(jwk.y ?? "", "base64url")]).toString("base64url");
+}
+
+// Where the import file store keeps a sheet between the upload and the end of the import. One folder per app port, so a spec can see
+// that it is empty after an import.
+export const IMPORT_STORE_DIR = path.join(tmpdir(), "newage-e2e-imports", String(APP_PORT));
 
 export const appEnv: Record<string, string> = {
   PORT: String(APP_PORT),
@@ -79,6 +91,8 @@ export const appEnv: Record<string, string> = {
   ADMISSIONS_PHONE: "+91 98765 11111",
   ADMISSIONS_EMAIL: "admissions@newage.test",
   PROSPECTUS_DIR: path.join(__dirname, "prospectus"),
+  VAPID_PUBLIC_KEY: vapidPublicKey(),
+  IMPORT_STORE_DIR,
 };
 
 // The same app, on its own port, with sending switched off.

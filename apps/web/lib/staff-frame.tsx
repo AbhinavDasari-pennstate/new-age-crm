@@ -9,14 +9,26 @@ import { Button, IconLink } from "../components/ui/button";
 import { trackStaffView } from "./analytics";
 import type { Lang } from "./messages";
 import { overdueFollowUps } from "./leads-api";
-import { copy, type CopyKey } from "./leads-copy";
+import { copy, text, type CopyKey } from "./leads-copy";
+import { mtext, type MyDayKey } from "./myday-copy";
 import { LogOut } from "./portal";
 
 // Which of the pages built so far this person's roles open (the generated nav lists every page by role).
 export const canManageUsers = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.items.some((i) => i.id === "users_roles"));
 
 // What a role is called on screen: the name rbac.yaml gives it. The code stays the value a form sends.
-export const roleName = (code: string): string => roleNames[code] ?? code;
+const ROLE_HI: Record<string, string> = {
+  DIR: "प्रवेश निदेशक",
+  LDR: "नेतृत्व दर्शक",
+  ADM: "सीआरएम प्रशासक",
+  DPO: "डेटा संरक्षण और शिकायत अधिकारी",
+  TL: "काउंसलिंग टीम लीड",
+  CNS: "प्रवेश काउंसलर",
+  TC: "टेली-कॉलर",
+  APL: "आवेदक",
+  GRD: "अभिभावक",
+};
+export const roleName = (code: string, lang: Lang = "en"): string => (lang === "hi" ? ROLE_HI[code] : undefined) ?? roleNames[code] ?? code;
 
 // Programmes and Intakes: the roles whose nav lists the Setup home.
 export const canSetup = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.items.some((i) => i.id === "setup_home"));
@@ -57,19 +69,28 @@ export const languageToggle = toggle;
 
 // Pages built so far: the generated nav lists every page by role, and these are the ones with a screen. An item shows when any
 // of the person's roles has it (rbac.yaml decides); the database still checks every request.
-const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: CopyKey; short?: CopyKey }> = {
-  leads: { href: "/staff/leads", icon: "user", label: "navLeads" },
-  follow_ups: { href: "/staff/follow-ups", icon: "flag", label: "navFollowUps" },
-  duplicates: { href: "/staff/duplicates", icon: "doc", label: "navDuplicates" },
-  stages_rules: { href: "/staff/setup/stages", icon: "matrix", label: "navStages" },
-  templates: { href: "/staff/setup/templates", icon: "template", label: "navTemplates" },
-  users_roles: { href: "/staff/users", icon: "user", label: "navUsers", short: "navUsersShort" },
+type Label = (lang: Lang) => string;
+const L = (k: CopyKey): Label => (lang) => text(lang, k);
+const M = (k: MyDayKey): Label => (lang) => mtext(lang, k);
+const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: Label; short?: Label }> = {
+  my_day: { href: "/staff/my-day", icon: "calendar", label: M("navMyDay"), short: M("navMyDayShort") },
+  leads: { href: "/staff/leads", icon: "user", label: L("navLeads") },
+  follow_ups: { href: "/staff/follow-ups", icon: "flag", label: L("navFollowUps") },
+  duplicates: { href: "/staff/duplicates", icon: "doc", label: L("navDuplicates") },
+  imports: { href: "/staff/imports", icon: "doc", label: M("navImports") },
+  stages_rules: { href: "/staff/setup/stages", icon: "matrix", label: L("navStages") },
+  nba_rules: { href: "/staff/setup/next-best-action", icon: "matrix", label: M("navNba") },
+  templates: { href: "/staff/setup/templates", icon: "template", label: L("navTemplates") },
+  users_roles: { href: "/staff/users", icon: "user", label: L("navUsers"), short: L("navUsersShort") },
 };
 
 const hasItem = (roles: string[], id: string): boolean => roles.some((r) => navByRole[r]?.items.some((i) => i.id === id));
 
 /** Roles whose rbac.yaml grants include lead.create: the ones that see the Add lead button. */
 export const canOpenStages = (roles: string[]): boolean => hasItem(roles, "stages_rules");
+export const canOpenNba = (roles: string[]): boolean => hasItem(roles, "nba_rules");
+export const canImport = (roles: string[]): boolean => hasItem(roles, "imports");
+export const canOpenMyDay = (roles: string[]): boolean => hasItem(roles, "my_day");
 
 export const canAddLead = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "TL", "CNS", "TC"].includes(r));
 
@@ -93,25 +114,26 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   }
   const item = (id: string): NavItem[] => {
     const p = PAGES[id];
-    return p && hasItem(roles, id) ? [{ label: c(p.label), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue ? { count: overdue, urgent: true } : {}) }] : [];
+    return p && hasItem(roles, id) ? [{ label: p.label(lang), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue ? { count: overdue, urgent: true } : {}) }] : [];
   };
   // Programmes and Intakes is the Setup home; it sits first in the Setup group.
   const programmes: NavItem[] = canSetup(roles) ? [{ label: t.programmes, href: "/staff/setup", icon: "doc" as const }] : [];
   const groups: NavGroup[] = [
-    { label: t.home, items: [{ label: t.staffHome, href: "/staff", icon: "home" as const }] },
-    { label: c("groupLeads"), items: ["leads", "follow_ups", "duplicates"].flatMap(item) },
-    { label: t.setup, items: [...programmes, ...["stages_rules", "templates", "users_roles"].flatMap(item)] },
+    { label: t.home, items: [...item("my_day"), { label: t.staffHome, href: "/staff", icon: "home" as const }] },
+    { label: c("groupLeads"), items: ["leads", "follow_ups", "duplicates", "imports"].flatMap(item) },
+    { label: t.setup, items: [...programmes, ...["stages_rules", "nba_rules", "templates", "users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
   // The phone bar holds up to five places with one short word each: Home, Leads, Follow-ups, Setup and Users. Setup opens the setup home
   // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
   const setupHref = canSetup(roles) ? "/staff/setup" : canOpenStages(roles) ? "/staff/setup/stages" : null;
-  const phoneNav = ["home", "leads", "follow_ups", "setup", "users_roles"]
+  const phoneNav = ["home", "my_day", "leads", "follow_ups", "setup", "users_roles"]
     .flatMap((id) => {
       if (id === "home") return [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
       if (id === "setup") return setupHref ? [{ label: t.setup, href: setupHref, icon: "doc" as const }] : [];
       const p = PAGES[id];
-      return p && hasItem(roles, id) ? [{ label: c(p.short ?? p.label), href: p.href, icon: p.icon }] : [];
+      return p && hasItem(roles, id) ? [{ label: (p.short ?? p.label)(lang), href: p.href, icon: p.icon }] : [];
     })
+    .slice(0, 5)
     .map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) || (i.href === "/staff/leads" && current === "/staff/duplicates") }));
   return (
     <StaffShell
@@ -119,7 +141,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       labels={t.shell}
       groups={groups}
       currentHref={current}
-      user={{ name, initials: name.slice(0, 2).toUpperCase(), role: roles.map(roleName).join(", ") || t.noRole }}
+      user={{ name, initials: name.slice(0, 2).toUpperCase(), role: roles.map((r) => roleName(r, lang)).join(", ") || t.noRole }}
       title={title}
       wide={wide}
       searchAction="/staff/leads"
