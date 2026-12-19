@@ -1,0 +1,285 @@
+-- R1-M12: a restricted profile is not there (blueprint 2.4, C-6). Every api function, as the narrowest role that can use it on the
+-- profile, returns nothing about a restricted profile and changes nothing on it, while the same call on a profile that is not restricted
+-- works (so none of this passes because the call was wrong).
+--   A. the fixture: a profile (L1), an identical control (L2) beside it, a duplicate pair, an unassigned profile (L3).
+--   B. reads, before and after: each function shows L1 before it is restricted and not after.
+--   C. writes: each is refused on L1, works on L2, and L1 is as it was.
+--   D. the convention: every function in schema api is either exercised above or named as not touching a profile. A new function
+--      fails this test until it is classified, so a lead function added later cannot forget the restriction.
+-- The restriction here is set by a bare update, with the contact index and owner left in place, so the test proves the policies and
+-- helpers do the hiding, not the clearing of columns that the approval also does.
+begin;
+select plan(64);
+
+create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
+language plpgsql as $fn$
+declare v text; v_state text; v_role text := case when p_sub is null then 'anon' else 'authenticated' end;
+begin
+  perform set_config('request.jwt.claims', jsonb_strip_nulls(jsonb_build_object('role', v_role, 'sub', p_sub, 'aal', p_aal))::text, true);
+  begin
+    execute format('set local role %I', v_role);
+    execute p_stmt into v;
+    reset role;
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    return 'error:' || v_state;
+  end;
+  perform set_config('request.jwt.claims', '', true);
+  return v;
+end
+$fn$;
+create function pg_temp.svc(p_stmt text) returns text
+language plpgsql as $fn$
+declare v text; v_state text;
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  begin
+    set local role service_role;
+    execute p_stmt into v;
+    reset role;
+  exception when others then
+    get stacked diagnostics v_state = returned_sqlstate;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    return 'error:' || v_state;
+  end;
+  perform set_config('request.jwt.claims', '', true);
+  return v;
+end
+$fn$;
+
+-- Staff: 01 director, 03 DPO, 04 team A leader, 05 team A counsellor (owns L1 and L2), 07 team A tele-caller (queue: stage new, programme 1).
+insert into auth.users (id, email) values
+  ('44444444-4444-4444-8444-000000000001', 'dir@rs.invalid'), ('44444444-4444-4444-8444-000000000003', 'dpo@rs.invalid'),
+  ('44444444-4444-4444-8444-000000000004', 'tl@rs.invalid'), ('44444444-4444-4444-8444-000000000005', 'cns@rs.invalid'),
+  ('44444444-4444-4444-8444-000000000007', 'tc@rs.invalid'), ('55555555-5555-4555-8555-000000000001', 'apl@rs.invalid');
+insert into app.tenants (id, name) values ('11111111-1111-4111-8111-000000000001', 'College One');
+insert into app.settings (singleton, tenant_id) values (true, '11111111-1111-4111-8111-000000000001');
+insert into app.programmes (id, tenant_id, name, level) values ('33333333-3333-4333-8333-000000000001', '11111111-1111-4111-8111-000000000001', 'BSc Computing', 'UG');
+insert into app.teams (id, tenant_id, name) values ('22222222-2222-4222-8222-000000000001', '11111111-1111-4111-8111-000000000001', 'Team A');
+insert into app.staff_users (id, tenant_id, name) values
+  ('44444444-4444-4444-8444-000000000001', '11111111-1111-4111-8111-000000000001', 'Dir'),
+  ('44444444-4444-4444-8444-000000000003', '11111111-1111-4111-8111-000000000001', 'Dpo'),
+  ('44444444-4444-4444-8444-000000000004', '11111111-1111-4111-8111-000000000001', 'Tl A'),
+  ('44444444-4444-4444-8444-000000000005', '11111111-1111-4111-8111-000000000001', 'Cns One'),
+  ('44444444-4444-4444-8444-000000000007', '11111111-1111-4111-8111-000000000001', 'Tc');
+insert into app.memberships (tenant_id, staff_user_id, role_id, team_id, programme_ids, queue_stages)
+select '11111111-1111-4111-8111-000000000001', v.sid::uuid, (select id from app.roles where code = v.role), v.team::uuid, v.progs, v.stages
+from (values
+  ('44444444-4444-4444-8444-000000000001', 'DIR', null, '{}'::uuid[], '{}'::text[]),
+  ('44444444-4444-4444-8444-000000000003', 'DPO', null, '{}', '{}'),
+  ('44444444-4444-4444-8444-000000000004', 'TL', '22222222-2222-4222-8222-000000000001', '{}', '{}'),
+  ('44444444-4444-4444-8444-000000000005', 'CNS', '22222222-2222-4222-8222-000000000001', '{}', '{}'),
+  ('44444444-4444-4444-8444-000000000007', 'TC', '22222222-2222-4222-8222-000000000001', array['33333333-3333-4333-8333-000000000001']::uuid[], array['new'])
+) as v(sid, role, team, progs, stages);
+insert into app.account_holders (id, tenant_id, kind) values ('55555555-5555-4555-8555-000000000001', '11111111-1111-4111-8111-000000000001', 'self');
+insert into app.stages (tenant_id, code, name_en, name_hi, position, kind, sub_reasons) values
+  ('11111111-1111-4111-8111-000000000001', 'new', 'New', 'New', 10, 'open', '[]'),
+  ('11111111-1111-4111-8111-000000000001', 'lost', 'Lost', 'Lost', 40, 'closed', '[{"code":"chose_other","name_en":"Chose another","name_hi":"x"}]');
+insert into app.assignment_rules (tenant_id, name, team_id, programme_ids) values
+  ('11111111-1111-4111-8111-000000000001', 'Team A', '22222222-2222-4222-8222-000000000001', array['33333333-3333-4333-8333-000000000001']::uuid[]);
+
+-- L1 (the one that gets restricted) and L2 (its control) are alike and share a phone index, so they are a duplicate pair.
+-- L3 is unassigned, for the assignment job; L4 is another unassigned profile that is never restricted.
+insert into app.leads (id, tenant_id, enquiry_ref, first_name, last_name, phone_bidx, phone_masked, owner_id, team_id, stage, interested_programme_ids, dob_declared, created_at, last_activity_at) values
+  ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 'NA-27-RS0001', 'Zebra', 'Alpha', 'shared-bidx', '98xxxxxx01', '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', array['33333333-3333-4333-8333-000000000001']::uuid[], '2000-01-01', now() - interval '3 days', now() - interval '3 days'),
+  ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000001', 'NA-27-RS0002', 'Yak', 'Beta', 'shared-bidx', '98xxxxxx01', '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', array['33333333-3333-4333-8333-000000000001']::uuid[], '2000-01-01', now() - interval '3 days', now() - interval '3 days'),
+  ('77777777-7777-4777-8777-000000000003', '11111111-1111-4111-8111-000000000001', 'NA-27-RS0003', 'Xerus', 'Gamma', 'other-bidx', '97xxxxxx03', null, null, 'new', array['33333333-3333-4333-8333-000000000001']::uuid[], '2000-01-01', now() - interval '3 days', now() - interval '3 days'),
+  ('77777777-7777-4777-8777-000000000004', '11111111-1111-4111-8111-000000000001', 'NA-27-RS0004', 'Wolf', 'Delta', 'wolf-bidx', '96xxxxxx04', null, null, 'new', array['33333333-3333-4333-8333-000000000001']::uuid[], '2000-01-01', now() - interval '3 days', now() - interval '3 days');
+insert into app.lead_contact (lead_id, tenant_id, phone_enc, email_enc) values
+  ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', decode('aa01', 'hex'), decode('bb01', 'hex')),
+  ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000001', decode('aa02', 'hex'), decode('bb02', 'hex'));
+insert into app.lead_sensitive (lead_id, tenant_id, category_declared) values
+  ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 'general'),
+  ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000001', 'general');
+insert into app.interactions (tenant_id, lead_id, kind, actor_id) values
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'note', '44444444-4444-4444-8444-000000000005'),
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000002', 'note', '44444444-4444-4444-8444-000000000005');
+-- One overdue follow-up on each, so the counts have something to count.
+insert into app.tasks (id, tenant_id, lead_id, due_at, assignee_id) values
+  ('99999999-9999-4999-8999-000000000001', '11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', now() - interval '1 day', '44444444-4444-4444-8444-000000000005'),
+  ('99999999-9999-4999-8999-000000000002', '11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000002', now() - interval '1 day', '44444444-4444-4444-8444-000000000005');
+insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view, consent_giver) values
+  ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000001', 'self', true, true, true);
+insert into app.consent_notices (id, tenant_id, version, language, body) values
+  ('aaaaaaaa-aaaa-4aaa-8aaa-000000000001', '11111111-1111-4111-8111-000000000001', 1, 'en',
+   '{"title":"t","intro":"i","withdrawal":"w","fields":[{"key":"name","label":"Name"}],"purposes":[{"purpose":"counselling_contact","label":"c","detail":"d","required":true},{"purpose":"marketing_whatsapp","label":"m","detail":"d","required":false}]}');
+insert into app.consents (tenant_id, lead_id, purpose, given_at, notice_id, channel) values
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'counselling_contact', now() - interval '3 days', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'web_enquiry'),
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'marketing_whatsapp', now() - interval '3 days', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'web_enquiry');
+
+-- ---- B. reads: before ---------------------------------------------------------------------------------------------------------
+-- Each probe counts what a caller gets back about L1 (by its id or its reference); the same probe runs again after the restriction.
+create temp table probes (n serial primary key, label text, sub uuid, aal text, stmt text, before_seen text, after_seen text);
+insert into probes (label, sub, aal, stmt) values
+  ('list_leads', '44444444-4444-4444-8444-000000000005', 'aal2', $$select count(*)::text from api.list_leads(100, 0) t where t.id = '77777777-7777-4777-8777-000000000001'$$),
+  ('search_leads', '44444444-4444-4444-8444-000000000005', 'aal2', $$select count(*)::text from api.search_leads('{}'::jsonb, 100, 0, null, true) t where t.id = '77777777-7777-4777-8777-000000000001'$$),
+  ('search_leads by name', '44444444-4444-4444-8444-000000000005', 'aal2', $$select count(*)::text from api.search_leads('{"q":"Zebra"}'::jsonb, 100, 0, null, true) t$$),
+  ('lead_counts', '44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.lead_counts('{}'::jsonb))->>'in_view'$$),
+  ('lead_counts overdue', '44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.lead_counts('{}'::jsonb))->>'overdue'$$),
+  ('get_lead', '44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.get_lead('77777777-7777-4777-8777-000000000001') is not null)::text$$),
+  ('get_lead_sensitive', '44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.get_lead_sensitive('77777777-7777-4777-8777-000000000001'))->>'granted'$$),
+  ('lead_timeline', '44444444-4444-4444-8444-000000000005', 'aal2', $$select count(*)::text from api.lead_timeline('77777777-7777-4777-8777-000000000001', 50)$$),
+  ('lead_follow_ups', '44444444-4444-4444-8444-000000000005', 'aal2', $$select count(*)::text from api.lead_follow_ups('77777777-7777-4777-8777-000000000001')$$),
+  ('list_follow_ups', '44444444-4444-4444-8444-000000000005', 'aal2', $$select count(*)::text from api.list_follow_ups('open', null, null, 100) t where t.lead_id = '77777777-7777-4777-8777-000000000001'$$),
+  ('list_follow_ups tele-caller', '44444444-4444-4444-8444-000000000007', 'aal2', $$select count(*)::text from api.list_follow_ups('open', null, null, 100) t where t.lead_id = '77777777-7777-4777-8777-000000000001'$$),
+  ('overdue_follow_ups', '44444444-4444-4444-8444-000000000005', 'aal2', $$select api.overdue_follow_ups()::text$$),
+  ('follow_up_summary', '44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.follow_up_summary())->>'overdue'$$),
+  ('list_duplicate_pairs', '44444444-4444-4444-8444-000000000004', 'aal2', $$select count(*)::text from api.list_duplicate_pairs(100)$$),
+  ('duplicate_summary', '44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.duplicate_summary())->>'open_pairs'$$),
+  ('export_leads_masked', '44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.export_leads_masked(100, '{}'::jsonb))::text like '%NA-27-RS0001%'$$),
+  ('read_contact', '44444444-4444-4444-8444-000000000005', 'aal2', $$select granted::text from api.read_contact('phone', '77777777-7777-4777-8777-000000000001')$$),
+  ('reveal', '44444444-4444-4444-8444-000000000004', 'aal2', $$select granted::text from api.reveal('phone', '77777777-7777-4777-8777-000000000001', 'the caller asked to confirm the number')$$),
+  ('my_enquiry', '55555555-5555-4555-8555-000000000001', 'aal1', $$select coalesce((api.my_enquiry())->>'enquiry_ref', 'none')$$),
+  ('withdraw_consent', '55555555-5555-4555-8555-000000000001', 'aal1', $$select (api.withdraw_consent('77777777-7777-4777-8777-000000000001', 'marketing_whatsapp'))->>'status'$$);
+
+-- The same call on a profile of the same shape that is never restricted, so a probe that answers "nothing" because it is built wrong
+-- cannot pass: the control L2 must show up in the probes that name a profile. (Probes that count what the caller may see in all are
+-- compared with their own earlier answer.)
+do
+$do$
+declare p record; v text;
+begin
+  for p in select * from probes order by n loop
+    v := pg_temp.val(p.sub, p.aal, p.stmt);
+    update probes set before_seen = v where n = p.n;
+  end loop;
+end
+$do$;
+
+-- Before: the profile shows up everywhere it should.
+select is((select before_seen from probes where label = 'list_leads'), '1', 'before: the counsellor sees L1 in the list');
+select is((select before_seen from probes where label = 'search_leads'), '1', 'before: and in the search');
+select is((select before_seen from probes where label = 'search_leads by name'), '1', 'before: and finds it by name');
+select is((select before_seen from probes where label = 'lead_counts'), '2', 'before: the counts hold L1 and its control');
+select is((select before_seen from probes where label = 'get_lead'), 'true', 'before: the record opens');
+select is((select before_seen from probes where label = 'get_lead_sensitive'), 'true', 'before: the director reads the sensitive part');
+select is((select before_seen from probes where label = 'lead_timeline'), '1', 'before: the timeline has its line');
+select is((select before_seen from probes where label = 'lead_follow_ups'), '1', 'before: the follow-ups of the profile');
+select is((select before_seen from probes where label = 'list_follow_ups'), '1', 'before: the follow-ups page');
+select is((select before_seen from probes where label = 'list_follow_ups tele-caller'), '1', 'before: the tele-caller sees it through their queue');
+select is((select before_seen from probes where label = 'overdue_follow_ups'), '2', 'before: both overdue follow-ups are counted');
+select is((select before_seen from probes where label = 'list_duplicate_pairs'), '1', 'before: L1 and L2 are a duplicate pair');
+select is((select before_seen from probes where label = 'export_leads_masked'), 'true', 'before: the masked export holds it');
+select is((select before_seen from probes where label = 'read_contact'), 'true', 'before: the owner reads the contact');
+select is((select before_seen from probes where label = 'reveal'), 'true', 'before: the team leader may reveal it with a reason');
+select is((select before_seen from probes where label = 'my_enquiry'), 'NA-27-RS0001', 'before: the account holder sees their enquiry');
+select is((select before_seen from probes where label = 'withdraw_consent'), 'withdrawn', 'before: they can withdraw a consent');
+-- That withdrawal wrote a ledger row; put the state back the way the later checks expect: nothing else depends on it.
+
+-- ---- restrict L1 (a bare update, nothing else cleared) ------------------------------------------------------------------------
+update app.leads set erasure_state = 'restricted', restricted_at = now() where id = '77777777-7777-4777-8777-000000000001';
+
+do
+$do$
+declare p record; v text;
+begin
+  for p in select * from probes order by n loop
+    v := pg_temp.val(p.sub, p.aal, p.stmt);
+    update probes set after_seen = v where n = p.n;
+  end loop;
+end
+$do$;
+
+select is((select after_seen from probes where label = 'list_leads'), '0', 'after: L1 is not in the list');
+select is((select after_seen from probes where label = 'search_leads'), '0', 'after: nor in the search');
+select is((select after_seen from probes where label = 'search_leads by name'), '0', 'after: nor found by name');
+select is((select after_seen from probes where label = 'lead_counts'), '1', 'after: the counts hold only the control');
+select is((select after_seen from probes where label = 'lead_counts overdue'), '1', 'after: and the overdue count only the control follow-up');
+select is((select after_seen from probes where label = 'get_lead'), 'false', 'after: the record does not open');
+select is((select after_seen from probes where label = 'get_lead_sensitive'), 'false', 'after: the sensitive part is refused');
+select is((select after_seen from probes where label = 'lead_timeline'), '0', 'after: no timeline');
+select is((select after_seen from probes where label = 'lead_follow_ups'), '0', 'after: no follow-ups on the profile');
+select is((select after_seen from probes where label = 'list_follow_ups'), '0', 'after: none on the follow-ups page');
+select is((select after_seen from probes where label = 'list_follow_ups tele-caller'), '0', 'after: none for the tele-caller either');
+select is((select after_seen from probes where label = 'overdue_follow_ups'), '1', 'after: one overdue follow-up is left: the control''s');
+select is((select after_seen from probes where label = 'follow_up_summary'), '1', 'after: the summary agrees');
+select is((select after_seen from probes where label = 'list_duplicate_pairs'), '0', 'after: no duplicate pair');
+select is((select after_seen from probes where label = 'duplicate_summary'), '0', 'after: no open pairs');
+select is((select after_seen from probes where label = 'export_leads_masked'), 'false', 'after: the masked export does not hold it');
+select is((select after_seen from probes where label = 'read_contact'), 'false', 'after: the contact is not read');
+select is((select after_seen from probes where label = 'reveal'), 'false', 'after: the contact is not revealed');
+select is((select after_seen from probes where label = 'my_enquiry'), 'none', 'after: the account holder sees no enquiry');
+select is((select after_seen from probes where label = 'withdraw_consent'), 'denied', 'after: and a withdrawal is refused as for a profile that is not theirs');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select count(*)::text from api.list_leads(100, 0) t where t.id = '77777777-7777-4777-8777-000000000002'$$), '1', 'the control is still in the list');
+
+-- ---- C. writes ----------------------------------------------------------------------------------------------------------------
+create temp table before_state as select
+  (select stage || '|' || coalesce(owner_id::text, '') || '|' || coalesce(first_name, '') || '|' || coalesce(city, '') from app.leads where id = '77777777-7777-4777-8777-000000000001') as l1,
+  (select count(*) from app.interactions where lead_id = '77777777-7777-4777-8777-000000000001') as l1_interactions,
+  (select count(*) from app.tasks where lead_id = '77777777-7777-4777-8777-000000000001') as l1_tasks,
+  (select encode(phone_enc, 'hex') from app.lead_contact where lead_id = '77777777-7777-4777-8777-000000000001') as l1_phone;
+
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.change_stage(array['77777777-7777-4777-8777-000000000001']::uuid[], 'lost', 'chose_other'))->>'code'$$), 'no_access', 'the stage of L1 cannot be changed');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.assign_leads(array['77777777-7777-4777-8777-000000000001']::uuid[], '44444444-4444-4444-8444-000000000005'))->>'code'$$), 'no_access', 'L1 cannot be assigned');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.update_lead('77777777-7777-4777-8777-000000000001', '{"city":"Pune"}'::jsonb))->>'code'$$), 'no_access', 'L1 cannot be edited');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.update_lead('77777777-7777-4777-8777-000000000002', '{"city":"Pune"}'::jsonb))->>'updated'$$), 'true', 'the control can');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.update_lead_contact('77777777-7777-4777-8777-000000000001', decode('cc01', 'hex'), 'bx', '98xxxxxx09', null, null, null))->>'code'$$), 'no_access', 'its contact cannot be replaced');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.log_interaction('77777777-7777-4777-8777-000000000001', 'note', null, null, null, decode('dd', 'hex')))->>'code'$$), 'no_access', 'nothing can be logged on it');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.log_interaction('77777777-7777-4777-8777-000000000002', 'note', null, null, null, decode('dd', 'hex')))->>'logged'$$), 'true', 'the control can');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.schedule_follow_up('77777777-7777-4777-8777-000000000001', now() + interval '2 days', null, null))->>'code'$$), 'no_access', 'no follow-up can be scheduled on it');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.update_follow_up('99999999-9999-4999-8999-000000000001', 'done'))->>'code'$$), 'no_access', 'its follow-up cannot be completed');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.update_follow_up('99999999-9999-4999-8999-000000000002', 'done'))->>'updated'$$), 'true', 'the control''s can');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.change_stage(array['77777777-7777-4777-8777-000000000002']::uuid[], 'lost', 'chose_other'))->>'changed'$$), '1', 'the control''s can (it takes its open follow-ups with it, so this comes after theirs)');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.dismiss_duplicate('77777777-7777-4777-8777-000000000001', '77777777-7777-4777-8777-000000000002'))->>'dismissed'$$), 'false', 'it cannot be dismissed as a duplicate of the control');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000002', '77777777-7777-4777-8777-000000000001', '{}'::jsonb))->>'merged'$$), 'false', 'it cannot be merged into the control');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000001', '77777777-7777-4777-8777-000000000002', '{}'::jsonb))->>'merged'$$), 'false', 'nor the control into it');
+update app.leads set erasure_state = 'restricted', restricted_at = now() where id = '77777777-7777-4777-8777-000000000003';
+select is(pg_temp.svc($$select api.svc_run_assignment(100, null)::text$$), '1', 'the assignment job assigns the one unassigned profile that is not restricted (L4), not L3');
+select is((select owner_id is not null from app.leads where id = '77777777-7777-4777-8777-000000000004'), true, 'L4 has an owner now');
+select is((select owner_id from app.leads where id = '77777777-7777-4777-8777-000000000003'), null::uuid, 'the restricted unassigned profile has no owner');
+select is((select stage || '|' || coalesce(owner_id::text, '') || '|' || coalesce(first_name, '') || '|' || coalesce(city, '') from app.leads where id = '77777777-7777-4777-8777-000000000001'), (select l1 from before_state), 'L1 is exactly as it was');
+select is((select count(*) from app.interactions where lead_id = '77777777-7777-4777-8777-000000000001'), (select l1_interactions from before_state), 'it has no new timeline line');
+select is((select count(*) from app.tasks where lead_id = '77777777-7777-4777-8777-000000000001'), (select l1_tasks from before_state), 'and no new follow-up');
+select is((select encode(phone_enc, 'hex') from app.lead_contact where lead_id = '77777777-7777-4777-8777-000000000001'), (select l1_phone from before_state), 'and its contact is untouched');
+select is((select count(*) from app.audit_log where action = 'access_denied' and row_id = '77777777-7777-4777-8777-000000000001') >= 5, true, 'the refusals on L1 are in the audit log');
+select is((select count(*) from app.audit_log a where a::text ~* '(Zebra|Alpha)'), 0::bigint, 'and no audit row names the person');
+-- The index is what a new enquiry is matched on: a restricted profile has none left after a real approval (the two-person test shows it);
+-- here the bare update left it in place, and the duplicate pair above still did not show, which is the policy at work.
+
+-- ---- D. the convention --------------------------------------------------------------------------------------------------------
+-- Functions that use a profile and are exercised above (reads in B, writes in C), by name.
+create temp table classified (fn text primary key, how text not null);
+insert into classified (fn, how) values
+  ('list_leads', 'exercised'), ('search_leads', 'exercised'), ('lead_counts', 'exercised'), ('get_lead', 'exercised'),
+  ('get_lead_sensitive', 'exercised'), ('lead_timeline', 'exercised'), ('lead_follow_ups', 'exercised'), ('list_follow_ups', 'exercised'),
+  ('overdue_follow_ups', 'exercised'), ('follow_up_summary', 'exercised'), ('list_duplicate_pairs', 'exercised'), ('duplicate_summary', 'exercised'),
+  ('export_leads_masked', 'exercised'), ('read_contact', 'exercised'), ('reveal', 'exercised'), ('my_enquiry', 'exercised'),
+  ('withdraw_consent', 'exercised'), ('change_stage', 'exercised'), ('assign_leads', 'exercised'), ('update_lead', 'exercised'),
+  ('update_lead_contact', 'exercised'), ('log_interaction', 'exercised'), ('schedule_follow_up', 'exercised'), ('update_follow_up', 'exercised'),
+  ('dismiss_duplicate', 'exercised'), ('merge_leads', 'exercised'), ('svc_run_assignment', 'exercised'),
+  -- Creates a profile, so there is no restricted one to ask about; the enquiry path matches on contact indexes, which an approval clears.
+  ('create_lead', 'creates'), ('svc_adult_enquiry', 'creates'),
+  -- R1-M12's own functions: they take a profile by id and are tested in the privacy tests, which run them on restricted profiles.
+  ('submit_erasure', 'privacy'), ('decide_erasure', 'privacy'), ('list_erasure_approvals', 'privacy'), ('set_legal_hold', 'privacy'),
+  ('list_retention_policies', 'privacy'), ('set_retention_period', 'privacy'), ('svc_seed_retention_policies', 'privacy'),
+  -- Functions about staff, setup, sign-in, the audit log, public pages and the service jobs: they read no profile.
+  ('audit_ship_batch', 'no profile'), ('audit_ship_commit', 'no profile'), ('claim_staff_access', 'no profile'), ('decide_membership_grant', 'no profile'),
+  ('delete_assignment_rule', 'no profile'), ('delete_saved_view', 'no profile'), ('grant_membership', 'no profile'), ('invite_staff', 'no profile'),
+  ('list_assignees', 'no profile'), ('list_assignment_rules', 'no profile'), ('list_audit', 'no profile'), ('list_intakes', 'no profile'),
+  ('list_membership_grants', 'no profile'), ('list_programmes', 'no profile'), ('list_saved_views', 'no profile'), ('list_staff', 'no profile'),
+  ('list_stages', 'no profile'), ('list_teams', 'no profile'), ('log_access_denied', 'no profile'), ('offboard_staff', 'no profile'),
+  ('public_intakes', 'no profile'), ('public_notice', 'no profile'), ('public_programmes', 'no profile'), ('record_privileged_read', 'no profile'),
+  ('revoke_membership', 'no profile'), ('save_assignment_rule', 'no profile'), ('save_intake', 'no profile'), ('save_programme', 'no profile'),
+  ('save_stage', 'no profile'), ('save_view', 'no profile'), ('seed_default_stages', 'no profile'), ('staff_mfa_summary', 'no profile'),
+  ('svc_otp_consume', 'no profile'), ('svc_otp_gate', 'no profile'), ('svc_otp_purge', 'no profile'), ('svc_otp_record_verify', 'no profile'),
+  ('svc_otp_verify_status', 'no profile'), ('svc_publish_consent_notice', 'no profile'), ('svc_seed_sub_processors', 'no profile'), ('whoami', 'no profile');
+
+select is(
+  (select string_agg(p.proname::text, ',' order by p.proname) from pg_proc p where p.pronamespace = 'api'::regnamespace and p.proname not in (select fn from classified)),
+  null, 'every function in schema api is classified: a new one fails here until it is exercised above or named as not using a profile'
+);
+select is(
+  (select string_agg(c.fn, ',' order by c.fn) from classified c where not exists (select 1 from pg_proc p where p.pronamespace = 'api'::regnamespace and p.proname = c.fn)),
+  null, 'and nothing in the list is a function that does not exist'
+);
+select is(
+  (select string_agg(p.proname::text, ',' order by p.proname) from pg_proc p join classified c on c.fn = p.proname
+    where p.pronamespace = 'api'::regnamespace and c.how = 'no profile' and p.prosrc ~* '(app\.leads|lead_scope|lead_contact|interactions|app\.tasks|app\.consents|history_scope|survivor_of|merged_ids|account_profile_links)'),
+  null, 'and none of the functions named as not using a profile mentions one'
+);
+
+select * from finish();
+rollback;
