@@ -3,9 +3,9 @@ import { Button } from "../../../components/ui/button";
 import { MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
 import { Notice } from "../../../components/leads/notice";
 import { Pick, TextBox } from "../../../components/leads/field";
-import { fmtDay, fmtTime } from "../../../lib/dates";
+import { fmtDM, fmtTime } from "../../../lib/dates";
 import { fullName, leadCounts, listAssignees, listProgrammes, listSavedViews, listStages, listTeams, overdueFollowUps, searchLeads, type LeadRow } from "../../../lib/leads-api";
-import { copy, doneNotice, errorNotice, reasonName, stageName } from "../../../lib/leads-copy";
+import { copy, doneNotice, errorNotice, fill, reasonName, stageName } from "../../../lib/leads-copy";
 import { api, requireStaff } from "../../../lib/session-server";
 import { StaffFrame, staffLang } from "../../../lib/staff-frame";
 
@@ -46,6 +46,10 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
   const active = stages.filter((s) => s.active);
   const bulk = canBulk(roles);
   const now = new Date();
+  // The filters again as form fields (dates back to a day), for the forms that carry the view: save it, export it.
+  const filterFields = [...new URLSearchParams(filtersToQuery(filters))];
+  // The filters that live under "Filters" on a phone: open when one is set. The search box and the quick tabs stay in view.
+  const narrowed = Object.keys(filters).some((k) => k !== "q" && k !== "quick") || sort !== "recent";
 
   const quick: { key: (typeof QUICK_FILTERS)[number] | null; label: string; n: number | undefined }[] = [
     { key: null, label: c("quickAll"), n: undefined },
@@ -72,6 +76,9 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
             ) : null}
             {canExport(roles) ? (
               <form method="post" action="/staff/leads/export">
+                {filterFields.map(([k, v]) => (
+                  <input key={k} type="hidden" name={k} value={v} />
+                ))}
                 <Button type="submit">{c("exportMasked")}</Button>
               </form>
             ) : null}
@@ -81,7 +88,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
       <Notice done={doneNotice(one("done"), lang)} error={errorNotice(one("error"), lang)} />
 
       <MarginRow columnClassName="pt-2">
-        <nav aria-label={c("filters")} className="flex flex-wrap gap-x-4 gap-y-1 text-body">
+        <nav aria-label={c("filters")} className="flex gap-x-4 overflow-x-auto whitespace-nowrap text-body">
           {quick.map((x) => {
             const on = (filters.quick ?? null) === x.key;
             return (
@@ -95,8 +102,16 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
       </MarginRow>
 
       <MarginRow columnClassName="pt-1 pb-3">
-        <form method="get" action="/staff/leads" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <TextBox label={c("fSearch")} name="q" defaultValue={filters.q ?? ""} className="sm:col-span-2" />
+        <form method="get" action="/staff/leads" className="grid gap-3">
+          <div className="flex items-end gap-2 sm:max-w-xl">
+            <TextBox label={c("fSearch")} name="q" defaultValue={filters.q ?? ""} autoFocus={one("find") === "1"} className="min-w-0 flex-1" />
+            <Button type="submit" variant="primary">{c("searchGo")}</Button>
+          </div>
+          {/* On a phone the other filters sit under "Filters" so the first lead is not pushed off the screen; from md up they are always open. */}
+          <details open={narrowed} className="peer md:hidden">
+            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center font-semibold text-pri underline underline-offset-4">{c("filters")}</summary>
+          </details>
+          <div className="grid grid-cols-1 gap-3 max-md:hidden max-md:peer-open:grid sm:grid-cols-2 lg:grid-cols-4">
           <Pick label={c("fStage")} name="stage" defaultValue={filters.stage ?? ""}>
             <option value="">{c("fAny")}</option>
             {active.map((s) => (
@@ -142,6 +157,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
               <a href="/staff/leads">{c("clear")}</a>
             </Button>
           </div>
+          </div>
         </form>
       </MarginRow>
 
@@ -168,8 +184,8 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
           {Object.keys(filters).length > 0 ? (
             <form method="post" action="/staff/leads/action" className="mt-1 flex flex-wrap items-end gap-3">
               <input type="hidden" name="intent" value="save_view" />
-              {Object.entries(filters).map(([k, v]) => (
-                <input key={k} type="hidden" name={k} value={String(v)} />
+              {filterFields.map(([k, v]) => (
+                <input key={k} type="hidden" name={k} value={v} />
               ))}
               <TextBox label={c("viewName")} name="name" required maxLength={60} className="w-56" />
               <label className="flex min-h-11 items-center gap-2 text-body">
@@ -191,7 +207,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
         ) : (
           <ul>
             {rows.map((l) => (
-              <LeadLine key={l.id} l={l} lang={lang} bulk={bulk} stage={stageName(stages, l.stage, lang)} reason={reasonName(stages, l.stage, l.sub_reason, lang)} now={now} unassigned={c("unassignedWord")} select={c("select")} />
+              <LeadLine key={l.id} l={l} lang={lang} bulk={bulk} stage={stageName(stages, l.stage, lang)} reason={reasonName(stages, l.stage, l.sub_reason, lang)} now={now} unassigned={c("unassignedWord")} select={c("select")} quietFor={c("quietFor")} />
             ))}
           </ul>
         )}
@@ -246,7 +262,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
   );
 }
 
-function LeadLine({ l, lang, bulk, stage, reason, now, unassigned, select }: { l: LeadRow; lang: "en" | "hi"; bulk: boolean; stage: string; reason: string | null; now: Date; unassigned: string; select: string }) {
+function LeadLine({ l, lang, bulk, stage, reason, now, unassigned, select, quietFor }: { l: LeadRow; lang: "en" | "hi"; bulk: boolean; stage: string; reason: string | null; now: Date; unassigned: string; select: string; quietFor: string }) {
   const quiet = now.getTime() - new Date(l.last_activity_at ?? l.created_at).getTime();
   // With a tick box the phone, stage and owner line up under the name, in the second column; without one there is only one column.
   const sub = bulk ? "col-start-2 md:col-start-auto" : "";
@@ -255,9 +271,9 @@ function LeadLine({ l, lang, bulk, stage, reason, now, unassigned, select }: { l
       <MarginRow
         marginClassName="pt-3"
         margin={
-          <MarginNote strong={fmtDay(l.created_at, lang)} short={fmtDay(l.created_at, lang)}>
+          <MarginNote strong={fmtDM(l.created_at, lang)}>
             <span className="block">{fmtTime(l.created_at, lang)}</span>
-            {quiet > 24 * 3600_000 ? <span className="block text-note">{Math.floor(quiet / 86_400_000)} d</span> : null}
+            {quiet > 24 * 3600_000 ? <span className="block text-note">{fill(quietFor, { n: Math.floor(quiet / 86_400_000) })}</span> : null}
           </MarginNote>
         }
         columnClassName="border-t border-line py-3"

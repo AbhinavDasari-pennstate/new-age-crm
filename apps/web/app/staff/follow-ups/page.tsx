@@ -1,12 +1,11 @@
 import { istWeek, istWeekday } from "@newage/core/leads";
 import { Notice } from "../../../components/leads/notice";
 import { Button } from "../../../components/ui/button";
-import { Figures } from "../../../components/ui/figures";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
-import { fmtDay, fmtTime, fmtWeekday, lateText } from "../../../lib/dates";
+import { fmtDay, fmtDM, fmtTime, fmtWeekday, lateText } from "../../../lib/dates";
 import { followUpSummary, listFollowUps, type FollowUpRow } from "../../../lib/leads-api";
 import { contactCrypto } from "../../../lib/leads-crypto";
-import { copy, doneNotice, errorNotice } from "../../../lib/leads-copy";
+import { copy, doneNotice, errorNotice, fill } from "../../../lib/leads-copy";
 import { api, requireStaff } from "../../../lib/session-server";
 import { StaffFrame, staffLang } from "../../../lib/staff-frame";
 import { openNote } from "@newage/core/leads";
@@ -43,7 +42,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
   const withNotes = await Promise.all(rows.map(async (f) => ({ f, note: await noteOf(f) })));
   const here = `/staff/follow-ups?view=${view}${view === "week" && q.on ? `&on=${q.on}` : ""}`;
   const step = (days: number): string => new Date(anchor.getTime() + days * 86_400_000).toISOString().slice(0, 10);
-  const discipline = summary && summary.due_30d > 0 ? `${Math.round((summary.on_time_30d / summary.due_30d) * 100)}%` : "-";
+  const onTime = summary && summary.due_30d > 0 ? Math.round((summary.on_time_30d / summary.due_30d) * 100) : null;
 
   const tabs: { v: View; label: string; n?: number }[] = [
     { v: "overdue", label: c("fuOverdue"), ...(summary ? { n: summary.overdue } : {}) },
@@ -59,7 +58,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
         <MarginRow
           margin={
             <MarginNote strong={fmtTime(f.due_at, lang)}>
-              {view !== "today" ? <span className="block">{fmtDay(f.due_at, lang)}</span> : null}
+              {view !== "today" ? <span className="block">{fmtDM(f.due_at, lang)}</span> : null}
               {late ? <span className="block text-note text-hot">{lateText(f.due_at, now, lang)}</span> : null}
             </MarginNote>
           }
@@ -95,14 +94,9 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
     <StaffFrame session={session} roles={roles} current="/staff/follow-ups" title={c("fuPageTitle")}>
       <PageHeader title={c("fuPageTitle")} hideTitleOnPhone />
       <Notice done={doneNotice(q.done, lang)} error={errorNotice(q.error, lang)} />
-      {summary ? (
-        <MarginRow columnClassName="pb-2">
-          <div className="grid gap-x-8 sm:grid-cols-4">
-            <Figures items={[{ value: summary.overdue, label: c("fuOverdue"), urgent: summary.overdue > 0, href: "/staff/follow-ups?view=overdue" }]} />
-            <Figures items={[{ value: summary.today, label: c("fuToday"), href: "/staff/follow-ups?view=today" }]} />
-            <Figures items={[{ value: summary.upcoming, label: c("fuUpcoming"), href: "/staff/follow-ups?view=upcoming" }]} />
-            <Figures items={[{ value: discipline, label: c("fuDiscipline"), compare: summary.due_30d === 0 ? c("fuNoDiscipline") : undefined }]} />
-          </div>
+      {onTime !== null ? (
+        <MarginRow columnClassName="pb-1">
+          <p className="text-body text-mut">{fill(c("fuOnTime"), { n: onTime })}</p>
         </MarginRow>
       ) : null}
       <MarginRow columnClassName="pt-1">

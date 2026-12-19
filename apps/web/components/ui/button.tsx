@@ -45,6 +45,24 @@ export function Button({ variant = "secondary", icon, wide, asChild, className, 
   );
 }
 
+// The same look for a link that goes somewhere (the phone top bar's search and Add lead).
+export function IconLink({ icon, label, href, className }: { icon: IconName; label: string; href: string; className?: string }) {
+  return (
+    <a
+      href={href}
+      aria-label={label}
+      title={label}
+      className={cn(
+        "inline-grid size-11 flex-none place-items-center rounded-na border border-line2 bg-paper text-ink hover-edge",
+        "transition-shadow duration-[var(--na-fast)] ease-na",
+        className,
+      )}
+    >
+      <Icon name={icon} />
+    </a>
+  );
+}
+
 export type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-label" | "children"> & {
   icon: IconName;
   // The accessible name. An icon-only control always needs one.

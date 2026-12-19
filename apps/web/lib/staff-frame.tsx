@@ -5,7 +5,7 @@ import { LanguageToggle } from "../components/ui/language-toggle";
 import { MarginRow } from "../components/ui/margin";
 import type { NavGroup, NavItem } from "../components/shell/staff-nav";
 import { StaffShell, staffShellLabels, type StaffShellLabels } from "../components/shell/staff-shell";
-import { Button } from "../components/ui/button";
+import { Button, IconLink } from "../components/ui/button";
 import type { Lang } from "./messages";
 import { overdueFollowUps } from "./leads-api";
 import { copy, type CopyKey } from "./leads-copy";
@@ -110,6 +110,10 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       title={title}
       wide={wide}
       searchAction="/staff/leads"
+      phoneSearchHref="/staff/leads?find=1"
+      showAsk={false}
+      userFoot={<LogOut lang={lang} variant="quiet" />}
+      phoneActions={canAddLead(roles) ? <IconLink icon="plus" label={c("addLead")} href="/staff/leads/new" /> : undefined}
       actions={
         <>
           {canAddLead(roles) ? (
@@ -123,8 +127,8 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       bottomNav={phoneNav}
     >
       {children}
-      <MarginRow columnClassName="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3">
-        <LogOut lang={lang} />
+      <MarginRow className="lg:hidden" columnClassName="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-1">
+        <LogOut lang={lang} variant="quiet" />
         {toggle(current, lang, t.language, "md:hidden")}
       </MarginRow>
     </StaffShell>

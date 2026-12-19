@@ -8,6 +8,8 @@ const fmt = (iso: string | Date, lang: Lang, o: Intl.DateTimeFormatOptions): str
 
 /** Fri 18 Dec */
 export const fmtDay = (iso: string | Date, lang: Lang): string => fmt(iso, lang, { weekday: "short", day: "numeric", month: "short" });
+/** 18 Dec: for a margin, which is too narrow on a phone for the weekday as well. */
+export const fmtDM = (iso: string | Date, lang: Lang): string => fmt(iso, lang, { day: "numeric", month: "short" });
 /** 18 Dec 2026 */
 export const fmtDate = (iso: string | Date, lang: Lang): string => fmt(iso, lang, { day: "numeric", month: "short", year: "numeric" });
 /** 10:40 am */

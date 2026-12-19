@@ -74,6 +74,8 @@ const C = {
   unassignedWord: ["Unassigned", "किसी को नहीं सौंपी"],
   untouchedNote: ["no contact since", "संपर्क नहीं, तब से"],
   addedWord: ["added", "जोड़ी गई"],
+  quietFor: ["quiet {n} d", "{n} दिन से चुप"],
+  searchGo: ["Search", "खोजें"],
 
   // add a lead
   newTitle: ["Add a lead", "लीड जोड़ें"],
@@ -118,6 +120,18 @@ const C = {
   notVerified: ["Phone not verified", "फ़ोन सत्यापित नहीं"],
   register: ["Register", "रजिस्टर"],
   registerSub: ["calls, messages, changes", "कॉल, संदेश, बदलाव"],
+  actReveal: ["Reveal and call", "दिखाएँ और कॉल करें"],
+  actWhatsapp: ["WhatsApp", "WhatsApp"],
+  actEmail: ["Email", "ईमेल"],
+  actLog: ["Log a call", "कॉल दर्ज करें"],
+  actSchedule: ["Schedule follow-up", "फ़ॉलो-अप तय करें"],
+  actStage: ["Change stage", "चरण बदलें"],
+  revealCancel: ["Cancel", "रद्द करें"],
+  stageOf: ["Stage {n} of {m}", "चरण {n}/{m}"],
+  stageStrip: ["Stages", "चरण"],
+  outcomeNone: ["Not recorded", "दर्ज नहीं"],
+  programmesField: ["Programmes of interest", "रुचि के कार्यक्रम"],
+  detailsEdit: ["Edit", "बदलें"],
   nothingYet: ["Nothing yet.", "अभी कुछ नहीं।"],
   logTitle: ["Log a call or note", "कॉल या नोट दर्ज करें"],
   logKind: ["What happened", "क्या हुआ"],
@@ -194,19 +208,17 @@ const C = {
   fuUpcoming: ["Next 7 days", "अगले 7 दिन"],
   fuWeek: ["Week", "सप्ताह"],
   fuDoneToday: ["Done today", "आज पूरे हुए"],
-  fuDiscipline: ["On time, last 30 days", "समय पर, पिछले 30 दिन"],
+  fuOnTime: ["On time in the last 30 days: {n}%", "पिछले 30 दिनों में समय पर: {n}%"],
   fuNoneHere: ["Nothing here.", "यहाँ कुछ नहीं।"],
   fuPrevWeek: ["Previous week", "पिछला सप्ताह"],
   fuNextWeek: ["Next week", "अगला सप्ताह"],
   fuThisWeek: ["This week", "यह सप्ताह"],
-  fuNoDiscipline: ["no follow-ups due yet", "अभी कोई फ़ॉलो-अप देय नहीं"],
 
   // duplicates
   dupTitle: ["Duplicates", "डुप्लिकेट"],
-  dupSub: ["Same phone number or email on two leads. Nothing merges by itself.", "दो लीड पर एक ही फ़ोन नंबर या ईमेल। अपने आप कुछ नहीं मिलता।"],
-  dupOpen: ["Open pairs", "खुले जोड़े"],
-  dupMerged: ["Merged this week", "इस सप्ताह मिलाए गए"],
-  dupAuto: ["Merged automatically", "अपने आप मिलाए गए"],
+  dupSub: ["Same phone number or email on two leads. Nothing merges by itself.", "दो लीड पर एक ही फ़ोन नंबर या ईमेल। कुछ भी अपने आप नहीं मिलाया जाता।"],
+  dupCounts: ["{open} open pairs, {merged} merged this week.", "{open} खुले जोड़े, इस सप्ताह {merged} मिलाए गए।"],
+  dupHolds: ["Others were merged into this one, so it can only be the one you keep.", "इसमें पहले दूसरी लीड मिलाई जा चुकी हैं, इसलिए इसे केवल रखा जा सकता है।"],
   dupNone: ["No duplicates to check.", "जाँचने के लिए कोई डुप्लिकेट नहीं।"],
   dupSamePhone: ["Same phone", "वही फ़ोन"],
   dupSameEmail: ["Same email", "वही ईमेल"],
@@ -252,7 +264,7 @@ const C = {
   ruMembers: ["people to hand leads to", "लोग जिन्हें लीड दी जा सकती है"],
   ruHanded: ["handed out", "सौंपी गईं"],
   ruNoOne: ["No one in this team can take leads yet.", "इस टीम में अभी कोई लीड नहीं ले सकता।"],
-  ruNone: ["There are no rules yet. Leads wait with no owner until a team leader assigns them.", "अभी कोई नियम नहीं है। टीम लीडर के सौंपने तक लीड बिना ज़िम्मेदार के रहती हैं।"],
+  ruNone: ["There are no rules yet. New enquiries wait with no owner until an administrator assigns them.", "अभी कोई नियम नहीं है। नई पूछताछ बिना ज़िम्मेदार के रहती है, जब तक कोई एडमिनिस्ट्रेटर उसे न सौंपे।"],
   ruWarn: ["A lead no rule takes stays unassigned and no team leader sees it. Add a rule with no programme, last, to catch the rest.", "जिस लीड को कोई नियम नहीं लेता वह बिना ज़िम्मेदार रहती है और कोई टीम लीडर उसे नहीं देखता। बाकी के लिए, बिना कार्यक्रम का एक नियम सबसे आख़िर में जोड़ें।"],
 
   // notices
@@ -286,6 +298,8 @@ const C = {
   errBulk: ["Changing several leads at once is for team leaders and above.", "एक साथ कई लीड बदलना टीम लीडर और ऊपर के लिए है।"],
   errBadOwner: ["That person cannot take leads.", "वह व्यक्ति लीड नहीं ले सकता।"],
   errAlreadyMerged: ["One of these leads was already merged.", "इनमें से एक लीड पहले ही मिलाई जा चुकी है।"],
+  errHasMerged: ["Other leads were merged into that one, so it cannot be merged into another. Keep it instead.", "उस लीड में पहले दूसरी लीड मिलाई जा चुकी हैं, इसलिए उसे किसी दूसरी में नहीं मिलाया जा सकता। उसे ही रखें।"],
+  errExportMany: ["More than 5,000 leads match. Filter the list first, then export.", "5,000 से ज़्यादा लीड मिलती हैं। पहले सूची को फ़िल्टर करें, फिर निकालें।"],
   errTaken: ["That code is already used.", "वह कोड पहले से उपयोग में है।"],
   errCode: ["The code or the kind is not in the right form.", "कोड या प्रकार सही रूप में नहीं है।"],
   errSubReasonForm: ["Each reason needs a code, an English name and a Hindi name.", "हर कारण में कोड, अंग्रेज़ी नाम और हिन्दी नाम चाहिए।"],
@@ -300,6 +314,13 @@ const C = {
 } as const satisfies Record<string, Pair>;
 
 export type CopyKey = keyof typeof C;
+
+/** One sentence with its {n}, {m}, {open} and {merged} filled in. */
+export const fill = (s: string, v: Record<string, string | number>): string => s.replace(/\{(\w+)\}/g, (_, k: string) => String(v[k] ?? ""));
+
+const SOURCES: Record<string, CopyKey> = { "walk-in": "srcWalkIn", call: "srcCall", referral: "srcReferral", event: "srcEvent", other: "srcOther" };
+/** The name of a lead source in the person's language. A source the list does not know (a campaign, a form) is shown as it was written. */
+export const sourceName = (code: string | null, lang: Lang): string => (code ? (SOURCES[code] ? text(lang, SOURCES[code] as CopyKey) : code) : "-");
 
 /** The text for a key in a language. */
 export const text = (lang: Lang, key: CopyKey): string => C[key][lang === "hi" ? 1 : 0];
@@ -317,7 +338,7 @@ const ERRORS: Record<string, CopyKey> = {
   contact_required: "errContactRequired", name_required: "errName", dob_required: "errDob", sub_reason_required: "errSubReason", unknown_stage: "errUnknownStage",
   bulk_not_permitted: "errBulk", bad_owner: "errBadOwner", bad_assignee: "errBadOwner", already_merged: "errAlreadyMerged", duplicate: "errTaken", check: "errCode",
   bad_sub_reason: "errSubReasonForm", bad_team: "errBadTeam", no_file: "errNoFile", crypto: "errCrypto", failed: "errFailed", reason_short: "errReasonShort", no_value: "errNoValue",
-  bad_selection: "errBadInput", already_has_stages: "errTaken", bad_kind: "errBadInput", bad_due: "errBadInput", nothing_to_change: "errBadInput", no_team: "errNoTeam", not_found: "errNoAccess",
+  has_merged: "errHasMerged", too_many: "errExportMany", bad_selection: "errBadInput", already_has_stages: "errTaken", bad_kind: "errBadInput", bad_due: "errBadInput", nothing_to_change: "errBadInput", no_team: "errNoTeam", not_found: "errNoAccess",
 };
 
 /** The sentence for a ?done= code, or null for one we do not know. */

@@ -103,7 +103,6 @@ export default async function StagesAndRules({ searchParams }: { searchParams: P
             <details>
               <summary className="flex min-h-11 cursor-pointer items-center gap-3">
                 <span className="font-serif text-name font-semibold">{lang === "hi" ? s.name_hi : s.name_en}</span>
-                <span className="text-note text-mut">{s.code}, {s.position}</span>
                 {!s.active ? <StatusText tone="muted">{c("stOff")}</StatusText> : null}
               </summary>
               <div className="pt-3">
@@ -126,7 +125,7 @@ export default async function StagesAndRules({ searchParams }: { searchParams: P
       <MarginRow columnClassName="pb-3">
         <p className="text-mut">{c("setupRulesSub")}</p>
         {rules.length === 0 ? <p className="mt-2 text-mut">{c("ruNone")}</p> : null}
-        {!hasCatchAll ? (
+        {rules.length > 0 && !hasCatchAll ? (
           <p className="mt-2">
             <StatusText tone="warn">{c("ruWarn")}</StatusText>
           </p>

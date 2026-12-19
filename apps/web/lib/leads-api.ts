@@ -36,8 +36,10 @@ export type SavedView = { id: string; name: string; filters: Record<string, stri
 export type DuplicatePair = {
   a_id: string; a_name: string; a_ref: string; a_stage: string; a_created_at: string; a_owner_name: string | null;
   b_id: string; b_name: string; b_ref: string; b_stage: string; b_created_at: string; b_owner_name: string | null; reasons: string[];
+  // Others were merged into this lead before: it can be kept, but not merged into another.
+  a_has_merged: boolean; b_has_merged: boolean;
 };
-export type DuplicateSummary = { open_pairs: number; auto_merged: number; merged_this_week: number };
+export type DuplicateSummary = { open_pairs: number; merged_this_week: number };
 export type AssignmentRule = { id: string; name: string; team_id: string; team_name: string; programme_ids: string[]; priority: number; active: boolean; members: number; assigned: number };
 
 /** One page of leads. The paging total is `counts.in_view` of leadCounts with the same filters: counting twice over 50,000 leads is slow. */
