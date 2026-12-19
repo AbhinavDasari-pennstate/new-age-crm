@@ -141,6 +141,29 @@ describe("the log drain token", () => {
   });
 });
 
+describe("analytics for the pilot (decision L21: none)", () => {
+  it("tells both services analytics are off, with no address and no key", () => {
+    const tasks = resources(prod, "AWS::ECS::TaskDefinition");
+    expect(tasks.length).toBeGreaterThan(0);
+    for (const t of tasks) {
+      const env = Object.fromEntries((t.Properties.ContainerDefinitions[0].Environment as Json[]).map((e) => [e.Name, e.Value]));
+      expect(env.ANALYTICS_PROVIDER).toBe("none");
+      expect(env.ANALYTICS_URL).toBeUndefined();
+      expect(env.ANALYTICS_KEY).toBeUndefined();
+    }
+  });
+
+  it("deploys no analytics service, whichever the college later chooses", () => {
+    for (const stack of [prod, glitch]) {
+      const template = stack.toJSON() as { Resources: Record<string, { Type: string }> };
+      // No resource is named for one, no ECS service or task runs one, and the only trace of analytics is the setting that says none.
+      expect(Object.keys(template.Resources).filter((id) => /umami|posthog|analytics/i.test(id))).toEqual([]);
+      const ecs = Object.entries(template.Resources).filter(([, r]) => r.Type === "AWS::ECS::Service" || r.Type === "AWS::ECS::TaskDefinition");
+      expect(JSON.stringify(ecs).replace(/"ANALYTICS_PROVIDER"/g, "")).not.toMatch(/umami|posthog|analytics/i);
+    }
+  });
+});
+
 describe("GlitchTip, when the college has an errors domain", () => {
   it("is absent without one: no database, no extra service", () => {
     expect(resources(prod, "AWS::RDS::DBInstance")).toEqual([]);

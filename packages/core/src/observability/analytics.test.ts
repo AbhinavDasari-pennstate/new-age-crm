@@ -74,6 +74,9 @@ describe("the adapters", () => {
   it("is off with no provider, and refuses an address outside India's own hosting", () => {
     expect(analyticsFromEnv({})).toBeUndefined();
     expect(analyticsFromEnv({ ANALYTICS_PROVIDER: "none" })).toBeUndefined();
+    // The pilot setting (decision L21) is off even when an address and key are left in the environment.
+    expect(analyticsFromEnv({ ANALYTICS_PROVIDER: "none", ANALYTICS_URL: "https://stats.college.example", ANALYTICS_KEY: "site-1" })).toBeUndefined();
+    expect(analyticsFromEnv({ ANALYTICS_URL: "https://stats.college.example", ANALYTICS_KEY: "site-1" })).toBeUndefined();
     expect(analyticsFromEnv({ ANALYTICS_PROVIDER: "posthog", ANALYTICS_URL: "https://analytics.college.example" })).toBeUndefined();
     for (const url of ["https://us.i.posthog.com", "https://eu.posthog.com", "https://app.posthog.com", "https://cloud.umami.is", "https://api-gateway.umami.dev", "http://analytics.college.example", "not a url", "https://user:pw@analytics.college.example"]) {
       expect(() => analyticsFromEnv({ ANALYTICS_PROVIDER: "posthog", ANALYTICS_URL: url, ANALYTICS_KEY: "k" }), url).toThrow(/analytics/i);

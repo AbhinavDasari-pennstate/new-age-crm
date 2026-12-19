@@ -91,6 +91,9 @@ export class CollegeService extends Construct {
       // Tags on every log line and error event: the image the code came from, and where the error tracker is, if the college has one.
       RELEASE: props.imageTag,
       ...(college.errorsDsn ? { GLITCHTIP_DSN: college.errorsDsn } : {}),
+      // The pilot runs with no analytics (decision L21) and deploys no analytics service. Umami in ap-south-1 is the chosen tool
+      // for when a college wants visitor numbers: set this to "umami" and add ANALYTICS_URL and ANALYTICS_KEY (runbooks/observability.md).
+      ANALYTICS_PROVIDER: "none",
     };
     const secrets = Object.fromEntries(APP_SECRET_KEYS.map((k) => [k, ecs.Secret.fromSecretsManager(appSecret, k)]));
 
