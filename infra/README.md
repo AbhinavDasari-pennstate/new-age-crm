@@ -22,6 +22,7 @@ A college stack has exactly this set of CloudFormation resources, in every envir
 | CloudFormation type | Count |
 |---|---|
 | AWS::CloudFront::Distribution | 1 |
+| AWS::CloudWatch::Alarm | 1 |
 | AWS::EC2::SecurityGroup | 3 |
 | AWS::EC2::SecurityGroupEgress | 1 |
 | AWS::EC2::SecurityGroupIngress | 1 |
@@ -32,18 +33,22 @@ A college stack has exactly this set of CloudFormation resources, in every envir
 | AWS::ElasticLoadBalancingV2::ListenerRule | 1 |
 | AWS::ElasticLoadBalancingV2::LoadBalancer | 1 |
 | AWS::ElasticLoadBalancingV2::TargetGroup | 1 |
-| AWS::IAM::Policy | 3 |
-| AWS::IAM::Role | 3 |
+| AWS::IAM::Policy | 6 |
+| AWS::IAM::Role | 6 |
 | AWS::KMS::Alias | 1 |
 | AWS::KMS::Key | 1 |
-| AWS::Logs::LogGroup | 2 |
-| AWS::S3::Bucket | 2 |
-| AWS::S3::BucketPolicy | 2 |
+| AWS::KinesisFirehose::DeliveryStream | 1 |
+| AWS::Logs::LogGroup | 3 |
+| AWS::Logs::LogStream | 1 |
+| AWS::Logs::MetricFilter | 2 |
+| AWS::Logs::SubscriptionFilter | 2 |
+| AWS::S3::Bucket | 3 |
+| AWS::S3::BucketPolicy | 3 |
 | AWS::SES::ConfigurationSet | 1 |
 | AWS::SES::EmailIdentity | 1 |
 <!-- resource-set:end -->
 
-In words: web and worker on ECS Fargate from one image; an internet-facing ALB that answers 403 to anything without CloudFront's secret header; CloudFront in front; a documents bucket (SSE-KMS with the college's own key, `quarantine/` and `documents/` prefixes, erasable) and a separate Object Lock bucket for audit logs; SES in ap-south-1 with DKIM; web and worker log groups kept 365 days; three roles (execution, web, worker). Only the worker may call Bedrock, only on `in.anthropic.claude-sonnet-5`, and every role has an explicit deny for Bedrock outside ap-south-1 and ap-south-2.
+In words: web and worker on ECS Fargate from one image; an internet-facing ALB that answers 403 to anything without CloudFront's secret header; CloudFront in front; a documents bucket (SSE-KMS with the college's own key, `quarantine/` and `documents/` prefixes, erasable) and a separate Object Lock bucket for audit logs; SES in ap-south-1 with DKIM; web and worker log groups kept 365 days, every line also archived to a log archive bucket (S3, the college key, expires after 365 days) through a Firehose stream, and an alarm on error lines that notifies the account's `newage-alerts` topic; the roles are execution, web, worker and the two that move logs (the Firehose delivery role and the role CloudWatch Logs uses to put on the stream). A college that sets `errorsDomain` also gets its own error tracker (GlitchTip) with its own database: `infra/src/glitchtip.ts`, not part of this table because the fake colleges leave it off. Not verified: no part of this has been through CloudFormation. Only the worker may call Bedrock, only on `in.anthropic.claude-sonnet-5`, and every role has an explicit deny for Bedrock outside ap-south-1 and ap-south-2.
 
 ## Adding a college
 
@@ -58,8 +63,9 @@ Inputs a person supplies once per college, because they depend on the college's 
 | Check | Where | What it proves |
 |---|---|---|
 | `infra/test/infra-plan.test.ts` | `unit` job | A fake second college plans to exactly the table above, in every environment, with no credentials, no context lookup and no parameter that needs a person |
+| `infra/test/observability.test.ts` | `unit` job | The log archive (private, college key, expires at 365 days), the Firehose stream and subscription filters that fill it, the error-line alarm into `newage-alerts`, the log drain token as an app secret key, and the optional GlitchTip service (private encrypted database, no registration, 365 day event life, only its own host name routed). Plan only: nothing has been through CloudFormation |
 | `infra/test/college-stack.test.ts`, `baseline-stack.test.ts` | `unit` job | Encryption, private buckets, Object Lock 365 days, TLS-only, 365 day logs, Bedrock only for the worker and only on the India profile, caching rules, break-glass limits |
-| `pnpm infra:synth` then `pnpm lint:infra` | `infra` job | The synthesized templates have no IAM user or key, no public bucket, no log group under 365 days, no wildcard action, no administrator role outside break-glass. Proven to fail by four bad fixtures |
+| `pnpm infra:synth` then `pnpm lint:infra` | `infra` job | The synthesized templates have no IAM user or key, no public bucket, no log group under 365 days, no log archive bucket that expires at any other number of days, no wildcard action, no administrator role outside break-glass. Proven to fail by five bad fixtures |
 | `pnpm lint:workflows` | `workflow-lint` job | The production deploy: manual trigger only, a guard job, the `production` environment, main only, OIDC, no stored AWS keys. Every workflow: a job that assumes an AWS role names its `environment:`, because each role trusts one environment only. Proven to fail by eight bad fixtures |
 | `ci/src/deploy-guard.test.ts` | `unit` job | The guard refuses non-main refs, a missing or failed `master-reviewer` status, and a missing AWS role |
 | `infra/test/live-logic.test.ts` | `unit` job | The logic of the live checks, against invented answers. It says nothing about a real account |

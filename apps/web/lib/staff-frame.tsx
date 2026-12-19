@@ -6,6 +6,7 @@ import { MarginRow } from "../components/ui/margin";
 import type { NavGroup, NavItem } from "../components/shell/staff-nav";
 import { StaffShell, staffShellLabels, type StaffShellLabels } from "../components/shell/staff-shell";
 import { Button, IconLink } from "../components/ui/button";
+import { trackStaffView } from "./analytics";
 import type { Lang } from "./messages";
 import { overdueFollowUps } from "./leads-api";
 import { copy, type CopyKey } from "./leads-copy";
@@ -77,7 +78,9 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   const lang = staffLang(session);
   const t = FRAME[lang];
   const c = copy(lang);
-  const email = decodeClaims(session.accessToken).email ?? "";
+  const claims = decodeClaims(session.accessToken);
+  const email = claims.email ?? "";
+  trackStaffView(claims.sub, current);
   const name = email.split("@")[0] || "Staff";
   let overdue: number | undefined;
   if (hasItem(roles, "follow_ups")) {

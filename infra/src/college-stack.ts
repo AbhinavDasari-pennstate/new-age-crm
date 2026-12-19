@@ -3,7 +3,9 @@ import type * as ec2 from "aws-cdk-lib/aws-ec2";
 import type * as ecr from "aws-cdk-lib/aws-ecr";
 import { Construct } from "constructs";
 import { REGION, validateCollege, type CollegeConfig, type Environment } from "./college-config";
+import { CollegeGlitchtip } from "./glitchtip";
 import { CollegeMail } from "./mail";
+import { CollegeObservability } from "./observability";
 import { CollegeService } from "./service";
 import { CollegeStorage } from "./storage";
 
@@ -28,6 +30,8 @@ export class CollegeStack extends Stack {
     const storage = new CollegeStorage(this, "Storage", { college, environment, account });
     const mail = new CollegeMail(this, "Mail", { college, environment });
     const service = new CollegeService(this, "Service", { ...props, storage, mail });
+    new CollegeObservability(this, "Observability", { college, environment, account, storage, appLogGroups: service.appLogGroups });
+    if (college.errorsDomain) new CollegeGlitchtip(this, "Glitchtip", { college, environment, vpc: props.vpc, storage, service });
 
     new CfnOutput(this, "PublicUrl", { value: `https://${college.cloudFrontCertificateArn ? college.domain : service.distribution.distributionDomainName}` });
     new CfnOutput(this, "CloudFrontDomain", { value: service.distribution.distributionDomainName, description: `Point ${college.domain} here (CNAME)` });

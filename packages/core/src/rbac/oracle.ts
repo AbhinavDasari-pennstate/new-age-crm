@@ -185,6 +185,12 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.campuses set updated_at = now()",
     deleteSql: `delete from app.campuses where id = '${ID.campusDisposable}'`, deleteRowId: ID.campusDisposable,
   },
+  sub_processors: {
+    selectMode: "ids", selectSql: "select id from app.sub_processors",
+    insertSql: `insert into app.sub_processors (tenant_id, sort_order, vendor, purpose, data_classes, processing_location, country, residency) values ('${tid("T1")}', 9, 'Tmp Provider', 'Tmp', array['phone_number'], 'India', 'India', 'india')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.sub_processors set updated_at = now()",
+    deleteSql: `delete from app.sub_processors where id = '${ID.subProcDisposable}'`, deleteRowId: ID.subProcDisposable,
+  },
   departments: {
     selectMode: "ids", selectSql: "select id from app.departments",
     insertSql: `insert into app.departments (tenant_id, name) values ('${tid("T1")}', 'Tmp Dept')`, insertRow: { tenant: T1, cols: {} },

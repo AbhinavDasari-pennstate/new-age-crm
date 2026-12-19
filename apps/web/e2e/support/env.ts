@@ -56,6 +56,13 @@ export const appEnv: Record<string, string> = {
   COLLEGE_SLUG,
   BLIND_INDEX_KEY_WRAPPED: wrappedBlindIndexKey(),
   APP_ENV: "test",
+  // The college's own analytics server is the fake backend, so a spec can see exactly what the app sends it.
+  // The college's own error tracker is the fake backend too: the browser and the server both send their errors there.
+  GLITCHTIP_DSN: `http://e2ekey@127.0.0.1:${FAKE_PORT}/__glitchtip/1`,
+  RELEASE: "sha-e2e0e2e",
+  ANALYTICS_PROVIDER: "posthog",
+  ANALYTICS_URL: `${FAKE}/__analytics`,
+  ANALYTICS_KEY: "e2e-analytics-key",
   COLLEGE_NAME_HI: "न्यू एज",
   DPO_NAME: "Dr Meera Rao",
   DPO_EMAIL: "dpo@newage.test",

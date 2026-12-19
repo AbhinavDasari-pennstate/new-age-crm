@@ -83,6 +83,9 @@ insert into app.settings (singleton, tenant_id) values (true, '11111111-1111-411
 insert into app.campuses (id, tenant_id, name) values
   ('cccccccc-cccc-4ccc-8ccc-000000000001', '11111111-1111-4111-8111-000000000001', 'Main'),
   ('cccccccc-cccc-4ccc-8ccc-000000000002', '11111111-1111-4111-8111-000000000002', 'Other');
+insert into app.sub_processors (id, tenant_id, sort_order, vendor, purpose, data_classes, processing_location, country, residency) values
+  ('ffffffff-ffff-4fff-8fff-000000000011', '11111111-1111-4111-8111-000000000001', 1, 'Provider', 'Mail', array['email_address'], 'India', 'India', 'india'),
+  ('ffffffff-ffff-4fff-8fff-000000000012', '11111111-1111-4111-8111-000000000002', 1, 'Other Provider', 'Mail', array['email_address'], 'India', 'India', 'india');
 insert into app.departments (id, tenant_id, name) values
   ('dddddddd-dddd-4ddd-8ddd-000000000001', '11111111-1111-4111-8111-000000000001', 'Computing'),
   ('dddddddd-dddd-4ddd-8ddd-000000000002', '11111111-1111-4111-8111-000000000002', 'Other');
@@ -163,7 +166,7 @@ select ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.reln
 select is(
   (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r'
-   and c.relname not in ('campuses', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views')),
+   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views')),
   null, 'every tenant table is covered by the fixture above'
 );
 
