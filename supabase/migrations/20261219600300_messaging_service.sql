@@ -209,8 +209,8 @@ $$;
 -- One inbound message, applied once. The two locks: the event's own processed mark, and the provider's message id on the
 -- interaction (a provider that redelivers under a new event id still lands on the same message).
 create function app.apply_inbound_message_impl(
-  p_event_id uuid, p_conversation_id uuid, p_channel text, p_provider_message_id text, p_phone_bidx text, p_phone_masked text,
-  p_phone_enc bytea, p_body_enc bytea, p_occurred_at timestamptz, p_now timestamptz
+  p_event_id uuid, p_conversation_id uuid, p_channel text, p_provider_message_id text, p_number_bidx text, p_number_masked text,
+  p_number_enc bytea, p_body_enc bytea, p_occurred_at timestamptz, p_now timestamptz
 )
 returns jsonb
 language plpgsql
@@ -247,9 +247,9 @@ begin
     return jsonb_build_object('status', 'duplicate');
   end if;
 
-  v_leads := app.live_leads_for_phone(p_phone_bidx);
+  v_leads := app.live_leads_for_phone(p_number_bidx);
   v_unknown := cardinality(v_leads) = 0;
-  select * into c from app.conversations x where x.tenant_id = v_tenant and x.channel = p_channel and x.phone_bidx = p_phone_bidx for update;
+  select * into c from app.conversations x where x.tenant_id = v_tenant and x.channel = p_channel and x.phone_bidx = p_number_bidx for update;
   -- The text arrives encrypted with a conversation id bound in. If the thread already exists under another id (the caller could not
   -- know), nothing is written and the caller encrypts again for the right id.
   if found and c.id <> p_conversation_id then
@@ -258,7 +258,7 @@ begin
   if not found then
     v_holders := coalesce((select array_agg(distinct a.account_holder_id) from app.account_profile_links a where a.tenant_id = v_tenant and a.lead_id = any (v_leads)), '{}'::uuid[]);
     insert into app.conversations (id, tenant_id, channel, phone_bidx, phone_masked, phone_enc, account_holder_id, first_inbound_at, last_inbound_at, hold_until, unread_count)
-    values (p_conversation_id, v_tenant, p_channel, p_phone_bidx, p_phone_masked, p_phone_enc,
+    values (p_conversation_id, v_tenant, p_channel, p_number_bidx, p_number_masked, p_number_enc,
             case when cardinality(v_holders) = 1 then v_holders[1] end, v_at, v_at, case when v_unknown then v_at + interval '7 days' end, 1)
     returning * into c;
   else
@@ -266,7 +266,7 @@ begin
     update app.conversations set
       last_inbound_at = greatest(last_inbound_at, v_at), unread_count = unread_count + 1, updated_at = v_now,
       text_purged_at = case when text_purged_at is not null then null else text_purged_at end,
-      phone_enc = case when text_purged_at is not null then p_phone_enc else phone_enc end,
+      phone_enc = case when text_purged_at is not null then p_number_enc else phone_enc end,
       hold_until = case when text_purged_at is not null and v_unknown then v_at + interval '7 days' else hold_until end
     where id = c.id returning * into c;
   end if;
@@ -526,11 +526,11 @@ returns jsonb language sql security definer set search_path = '' as $$ select ap
 create function api.svc_fail_event(p_event_id uuid, p_code text default null)
 returns jsonb language sql security definer set search_path = '' as $$ select app.fail_event_impl(p_event_id, p_code) $$;
 create function api.svc_apply_inbound_message(
-  p_event_id uuid, p_conversation_id uuid, p_channel text, p_provider_message_id text, p_phone_bidx text, p_phone_masked text,
-  p_phone_enc bytea, p_body_enc bytea, p_occurred_at timestamptz, p_now timestamptz default null
+  p_event_id uuid, p_conversation_id uuid, p_channel text, p_provider_message_id text, p_number_bidx text, p_number_masked text,
+  p_number_enc bytea, p_body_enc bytea, p_occurred_at timestamptz, p_now timestamptz default null
 )
 returns jsonb language sql security definer set search_path = '' as $$
-  select app.apply_inbound_message_impl(p_event_id, p_conversation_id, p_channel, p_provider_message_id, p_phone_bidx, p_phone_masked, p_phone_enc, p_body_enc, p_occurred_at, p_now)
+  select app.apply_inbound_message_impl(p_event_id, p_conversation_id, p_channel, p_provider_message_id, p_number_bidx, p_number_masked, p_number_enc, p_body_enc, p_occurred_at, p_now)
 $$;
 create function api.svc_apply_status(p_event_id uuid, p_channel text, p_provider_message_id text, p_status text, p_failure_code text default null, p_now timestamptz default null)
 returns jsonb language sql security definer set search_path = '' as $$ select app.apply_status_impl(p_event_id, p_channel, p_provider_message_id, p_status, p_failure_code, p_now) $$;

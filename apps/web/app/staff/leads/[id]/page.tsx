@@ -1,4 +1,6 @@
+import { fromPgBytea } from "@newage/core/crypto";
 import { openNote } from "@newage/core/leads";
+import { fieldNames } from "@newage/core/messaging";
 import type { ReactNode } from "react";
 import { Notice } from "../../../../components/leads/notice";
 import { Pick, TextArea, TextBox } from "../../../../components/leads/field";
@@ -9,6 +11,7 @@ import { StatusText } from "../../../../components/ui/status-text";
 import { cn } from "../../../../lib/cn";
 import { fmtDM, fmtTime, lateText, toInputValue } from "../../../../lib/dates";
 import { fullName, getLead, leadFollowUps, leadTimeline, listAssignees, listProgrammes, listStages, type LeadDetail, type Stage, type TimelineLine } from "../../../../lib/leads-api";
+import { leadSends, listTemplates, type LeadSend, type Template } from "../../../../lib/messaging-api";
 import { contactCrypto } from "../../../../lib/leads-crypto";
 import { copy, doneNotice, errorNotice, fill, reasonName, sourceName, sourceOptions, stageName, text, type CopyKey } from "../../../../lib/leads-copy";
 import type { Lang } from "../../../../lib/messages";
@@ -31,6 +34,28 @@ async function open(subject: string, bytea: string | null): Promise<string | nul
   }
 }
 
+// A message line is bound to its conversation (or its profile), under its own field name, so a note cannot be opened as a message.
+async function openMessage(subject: string, bytea: string | null): Promise<string | null> {
+  if (!bytea) return null;
+  try {
+    return await (await contactCrypto()).env.decrypt(fromPgBytea(bytea), { field: fieldNames.body, subjectId: subject });
+  } catch {
+    return null;
+  }
+}
+
+const MESSAGE_KINDS = ["sms", "whatsapp", "email"];
+// A sent or received message, not a call someone logged by hand: the system wrote it (a received one) or it carries a delivery state (a sent one).
+const isMessage = (l: TimelineLine): boolean => MESSAGE_KINDS.includes(l.kind) && (l.delivery_status !== null || l.actor_kind === "system");
+const MESSAGE_TITLE: Record<string, [CopyKey, CopyKey]> = { sms: ["tlSmsOut", "tlSmsIn"], whatsapp: ["tlWaOut", "tlWaIn"], email: ["tlMailOut", "tlMailIn"] };
+const WHY: Record<string, CopyKey> = {
+  no_opt_in: "whyNoOptIn", no_opt_in_for_number: "whyNoOptInNumber", withdrawn: "whyWithdrawn", minor_marketing: "whyMinor", marketing_blocked: "whyMarketing", template_unregistered: "whyUnregistered",
+  contact_changed: "whyContact", no_contact: "whyContact", template_unavailable: "whyGone", lead_unavailable: "whyGone", dnd: "whyDnd",
+};
+const SEND_STATE: Record<string, CopyKey> = { queued: "stQueued", sending: "stSending", failed: "stFailed", cancelled: "stCancelled" };
+const CHANNEL_WORD: Record<string, CopyKey> = { sms: "kSms", whatsapp: "kWhatsapp", email: "kEmail" };
+const DELIVERY: Record<string, CopyKey> = { queued: "stQueued", sent: "stSent", delivered: "stDelivered", read: "stRead", failed: "stFailed" };
+
 const KIND_LABEL: Record<string, CopyKey> = { call: "kCall", whatsapp: "kWhatsapp", sms: "kSms", email: "kEmail", visit: "kVisit", note: "kNote" };
 const OUTCOME_LABEL: Record<string, CopyKey> = { connected: "oConnected", no_answer: "oNoAnswer", wrong_number: "oWrongNumber", call_back: "oCallBack", not_interested: "oNotInterested" };
 
@@ -38,6 +63,13 @@ function lineTitle(l: TimelineLine, lang: Lang, stages: Stage[], assignees: Map<
   const t = (k: CopyKey) => text(lang, k);
   const d = l.detail ?? {};
   const str = (k: string): string | null => (typeof d[k] === "string" ? (d[k] as string) : null);
+  if (isMessage(l)) {
+    const [out, inn] = MESSAGE_TITLE[l.kind] as [CopyKey, CopyKey];
+    const parts = [t(l.direction === "inbound" ? inn : out)];
+    if (l.template_name) parts.push(l.template_name);
+    if (l.delivery_status && DELIVERY[l.delivery_status]) parts.push(t(DELIVERY[l.delivery_status] as CopyKey));
+    return parts.join(", ");
+  }
   switch (l.kind) {
     case "stage_change": {
       const to = str("to");
@@ -96,15 +128,19 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
     );
   }
 
-  const [stages, timeline, followUps, assignees, programmes] = await Promise.all([
+  const [stages, timeline, followUps, assignees, programmes, templates, sends] = await Promise.all([
     listStages(session),
     leadTimeline(session, id),
     leadFollowUps(session, id),
     lead.can_assign ? listAssignees(session) : Promise.resolve([]),
     lead.can_edit ? listProgrammes(session) : Promise.resolve([]),
+    lead.can_edit ? listTemplates(session) : Promise.resolve([] as Template[]),
+    lead.can_edit ? leadSends(session, id) : Promise.resolve([] as LeadSend[]),
   ]);
   const names = new Map(assignees.map((a) => [a.id, a.name]));
-  const lines = await Promise.all(timeline.map(async (l) => ({ l, body: await open(l.subject_id, l.body_enc) })));
+  // What is still on its way or was stopped; what went out is on the Register.
+  const pending = sends.filter((s) => s.status !== "sent").slice(0, 10);
+  const lines = await Promise.all(timeline.map(async (l) => ({ l, body: isMessage(l) ? await openMessage(l.subject_id, l.body_enc) : await open(l.subject_id, l.body_enc) })));
   const open_ = await Promise.all(followUps.filter((f) => f.status === "open").map(async (f) => ({ f, note: await open(f.subject_id, f.note_enc) })));
   const now = new Date();
   const name = fullName(lead);
@@ -205,8 +241,39 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
     </div>
   );
 
+  // Only templates a provider would accept, and not the two the system sends by itself. Each opens its own small form: the number of
+  // values differs by template, and a plain form needs no script.
+  const ready = templates.filter((t) => t.active && t.registered && t.system_use === null);
+  const sendForm = (
+    <div className="grid gap-3">
+      <p className="text-note text-mut">{c("sendHint")}</p>
+      {ready.length === 0 ? <p className="text-mut">{c("sendNone")}</p> : null}
+      {ready.map((t) => (
+        <details key={t.id} className="border-t border-line">
+          <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 py-1">
+            <span className="font-semibold">{t.name}</span>
+            <span className="text-note text-mut">{c(CHANNEL_WORD[t.channel] as CopyKey)}, {t.language === "hi" ? "हिन्दी" : "English"}</span>
+          </summary>
+          <form method="post" action="/staff/leads/action" className="grid gap-3 pb-2">
+            <input type="hidden" name="intent" value="send" />
+            <input type="hidden" name="lead" value={lead.id} />
+            <input type="hidden" name="template" value={t.id} />
+            <p className="whitespace-pre-wrap text-mut" lang={t.language}>{t.body}</p>
+            {Array.from({ length: t.variable_count }, (_, i) => (
+              <TextBox key={i} label={fill(c("sendValue"), { n: i + 1 })} name={`v${i + 1}`} required maxLength={200} autoComplete="off" />
+            ))}
+            <div>
+              <Button type="submit" variant="primary">{c("sendGo")}</Button>
+            </div>
+          </form>
+        </details>
+      ))}
+    </div>
+  );
+
   const panels: Panel[] = canAct
     ? [
+        { id: "send", label: c("actSend"), body: sendForm },
         { id: "log", label: c("actLog"), body: logForm },
         { id: "schedule", label: c("actSchedule"), body: scheduleForm },
         { id: "stage", label: c("actStage"), body: stageForms },
@@ -361,6 +428,22 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
               );
             })}
           </div>
+          {pending.length > 0 ? (
+            <div className="border-t border-line pt-3 pb-3">
+              <h2 className="font-serif text-section font-semibold text-pri">{c("sendsTitle")}</h2>
+              <ul>
+                {pending.map((s) => (
+                  <li key={s.id} className="mt-2">
+                    <p className="font-semibold">{s.template_name ?? c(CHANNEL_WORD[s.channel] ?? "kNote")}</p>
+                    <p className="text-note text-mut">
+                      {c(SEND_STATE[s.status] as CopyKey)}
+                      {s.cancel_code ? `, ${c(WHY[s.cancel_code] ?? "whyOther")}` : ""}, {fmtDM(s.created_at, lang)} {fmtTime(s.created_at, lang)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </section>
 
         {canAct ? (

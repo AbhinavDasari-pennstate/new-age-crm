@@ -21,6 +21,9 @@ export type BackendState = {
   consents: { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string }[];
   enquiryCalls: Record<string, unknown>[]; saves: { name: string; p: Record<string, unknown> }[]; programmes: { slug: string | null; name: string; listed: boolean }[];
   audit: { action: string; table: string; row_id: string | null; detail: Record<string, unknown> }[]; leads: Record<string, unknown>[]; timeline: Record<string, unknown>[]; tasks: Record<string, unknown>[];
+  inbound: { provider: string; event_id: string; kind: string; phone_bidx: string | null; payload_enc: string }[];
+  sends: { id: string; lead_id: string; channel: string; status: string; cancel_code: string | null; vars_enc: string | null }[];
+  templates: { id: string; code: string; name: string; channel: string; variable_count: number; active: boolean }[];
 };
 export const backendState = async (): Promise<BackendState> =>
   (await fetch(`${FAKE}/__test/state`)).json() as never;

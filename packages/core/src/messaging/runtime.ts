@@ -15,7 +15,8 @@ export class MessagingConfigError extends Error {}
 
 type Env = Record<string, string | undefined>;
 
-export type MessagingRuntime = { name: string; api: MessagingApi; env: Envelope; bidx: BlindIndexer; providers: MessagingProviders };
+/** `local` is the one provider there is (dev and test): the messages it was asked to send are on it, for a test to read. */
+export type MessagingRuntime = { name: string; api: MessagingApi; env: Envelope; bidx: BlindIndexer; providers: MessagingProviders; local: LocalProvider };
 
 /** "none" when messaging is off; "local" in dev and test; an error for anything else. */
 export function messagingMode(e: Env): "none" | "local" {
@@ -74,5 +75,6 @@ async function build(e: Env, deps: { fetch?: typeof fetch }): Promise<MessagingR
     env: new Envelope(provider, cfg.college),
     bidx,
     providers: local.providers(),
+    local,
   };
 }

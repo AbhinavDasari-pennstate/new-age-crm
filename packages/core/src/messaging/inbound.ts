@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { maskPhone, normalisePhone, type BlindIndexer } from "../crypto/contact";
+import { normalisePhone, protectContact, type BlindIndexer } from "../crypto/contact";
 import type { Envelope } from "../crypto/envelope";
 import type { MessagingApi } from "./api";
 import { fieldNames, type ParsedEvent } from "./types";
@@ -29,8 +29,7 @@ export async function processInbound(d: { api: MessagingApi; env: Envelope; bidx
         continue;
       }
       const phone = normalisePhone(ev.from);
-      const phoneBidx = phone ? d.bidx.phone(phone) : null;
-      if (!phone || !phoneBidx) {
+      if (!phone || !d.bidx.phone(phone)) {
         await d.api.finishEvent(e.id, "bad_number", d.now);
         out.failed += 1;
         continue;
@@ -40,12 +39,13 @@ export async function processInbound(d: { api: MessagingApi; env: Envelope; bidx
       // in advance, so the database answers with it and the text is encrypted again for that id.
       let conversationId: string = randomUUID();
       for (let tries = 0; tries < 2; tries += 1) {
-        const [phoneEnc, bodyEnc] = await Promise.all([
-          d.env.encrypt(phone, { field: fieldNames.phone, subjectId: conversationId }),
-          d.env.encrypt(text, { field: fieldNames.body, subjectId: conversationId }),
-        ]);
+        // The number is protected the way a lead's is (protectContact: ciphertext, blind index, mask), with the conversation id bound in.
+        const [number, bodyEnc] = await Promise.all([protectContact(d.env, d.bidx, conversationId, { phone }), d.env.encrypt(text, { field: fieldNames.body, subjectId: conversationId })]);
         const r = await d.api.applyMessage(
-          { eventId: e.id, conversationId, channel: ev.channel, messageId: ev.messageId, phoneBidx, phoneMasked: maskPhone(phone), phoneEnc, bodyEnc, occurredAt: sane(ev.occurredAt, now) },
+          {
+            eventId: e.id, conversationId, channel: ev.channel, messageId: ev.messageId, phoneBidx: number.leads.phone_bidx as string, phoneMasked: number.leads.phone_masked as string,
+            phoneEnc: number.leadContact.phone_enc as Buffer, bodyEnc, occurredAt: sane(ev.occurredAt, now),
+          },
           d.now,
         );
         if (r.status === "wrong_conversation") {

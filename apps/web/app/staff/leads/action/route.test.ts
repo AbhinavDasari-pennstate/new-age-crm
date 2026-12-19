@@ -228,3 +228,59 @@ describe("who may post", () => {
     expect(f.calls).toEqual([]);
   });
 });
+
+// R1-M10: queue one templated message. The values are encrypted with the lead's id bound in, and the refusal codes the database
+// returns (no consent for this number, a minor's profile) reach the person as sentences.
+describe("send a message", () => {
+  const TPL = "77777777-7777-4777-8777-777777777777";
+  const templates = { json: [{ id: TPL, variable_count: 2 }] };
+  const sendFields = { intent: "send", lead: LEAD, template: TPL, v1: "Asha", v2: "Friday" };
+
+  it("sends the values as ciphertext bound to the lead, with the count, and says it is queued", async () => {
+    const f = fakeFetch({ list_templates: templates, queue_message: { json: { queued: true, id: OTHER } } });
+    vi.stubGlobal("fetch", f.fetch);
+    const res = await POST(post(sendFields));
+    expect(location(res)).toBe(`https://app.test/staff/leads/${LEAD}?done=queued`);
+    const sent = body(f.calls, 1);
+    expect(f.calls[1]?.url).toBe("https://sb.test/rest/v1/rpc/queue_message");
+    expect(sent).toMatchObject({ p_lead_id: LEAD, p_template_id: TPL, p_var_count: 2 });
+    expect(String(sent.p_vars_enc)).toMatch(/^\\x[0-9a-f]+$/);
+    expect(f.calls[1]?.body).not.toContain("Asha");
+    const bytes = Buffer.from(String(sent.p_vars_enc).slice(2), "hex");
+    expect(JSON.parse(await opener.decrypt(bytes, { field: "message_vars", subjectId: LEAD }))).toEqual(["Asha", "Friday"]);
+    await expect(opener.decrypt(bytes, { field: "message_vars", subjectId: OTHER })).rejects.toThrow();
+  });
+
+  it("sends a template with no values with no ciphertext", async () => {
+    const f = fakeFetch({ list_templates: { json: [{ id: TPL, variable_count: 0 }] }, queue_message: { json: { queued: true } } });
+    vi.stubGlobal("fetch", f.fetch);
+    await POST(post({ intent: "send", lead: LEAD, template: TPL }));
+    expect(body(f.calls, 1)).toMatchObject({ p_vars_enc: null, p_var_count: 0 });
+  });
+
+  it("refuses a missing, over long or multi-line value before the database is asked, and a template that is not on the list", async () => {
+    const f = fakeFetch({ list_templates: templates });
+    vi.stubGlobal("fetch", f.fetch);
+    for (const bad of [{ v2: "" }, { v1: "x".repeat(201) }, { v1: "two\nlines" }]) {
+      expect(location(await POST(post({ ...sendFields, ...bad })))).toBe(`https://app.test/staff/leads/${LEAD}?error=bad_variables`);
+    }
+    expect(location(await POST(post({ ...sendFields, template: OWNER })))).toBe(`https://app.test/staff/leads/${LEAD}?error=template_unavailable`);
+    expect(location(await POST(post({ ...sendFields, template: "junk" })))).toBe(`https://app.test/staff/leads/${LEAD}?error=bad_input`);
+    expect(f.calls.every((c) => c.url.endsWith("list_templates"))).toBe(true);
+  });
+
+  it("turns the database's refusals into codes the page has sentences for", async () => {
+    for (const code of ["no_opt_in", "no_opt_in_for_number", "withdrawn", "minor_marketing", "template_unregistered", "no_access", "mfa_required"]) {
+      vi.stubGlobal("fetch", fakeFetch({ list_templates: templates, queue_message: { json: { queued: false, code } } }).fetch);
+      expect(location(await POST(post(sendFields)))).toBe(`https://app.test/staff/leads/${LEAD}?error=${code}`);
+    }
+  });
+
+  it("is refused for a person who did not come from college sign-in, and sends nothing", async () => {
+    const f = fakeFetch({});
+    vi.stubGlobal("fetch", f.fetch);
+    const res = await POST(post(sendFields, { origin: "https://app.test", cookie: staffCookie("email") }));
+    expect(location(res)).toContain("/staff/sign-in");
+    expect(f.calls).toEqual([]);
+  });
+});

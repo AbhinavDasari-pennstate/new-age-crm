@@ -62,6 +62,7 @@ const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: CopyKe
   follow_ups: { href: "/staff/follow-ups", icon: "flag", label: "navFollowUps" },
   duplicates: { href: "/staff/duplicates", icon: "doc", label: "navDuplicates" },
   stages_rules: { href: "/staff/setup/stages", icon: "matrix", label: "navStages" },
+  templates: { href: "/staff/setup/templates", icon: "doc", label: "navTemplates" },
   users_roles: { href: "/staff/users", icon: "user", label: "navUsers", short: "navUsersShort" },
 };
 
@@ -99,7 +100,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   const groups: NavGroup[] = [
     { label: t.home, items: [{ label: t.staffHome, href: "/staff", icon: "home" as const }] },
     { label: c("groupLeads"), items: ["leads", "follow_ups", "duplicates"].flatMap(item) },
-    { label: t.setup, items: [...programmes, ...["stages_rules", "users_roles"].flatMap(item)] },
+    { label: t.setup, items: [...programmes, ...["stages_rules", "templates", "users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
   // The phone bar holds up to five places with one short word each: Home, Leads, Follow-ups, Setup and Users. Setup opens the setup home
   // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
