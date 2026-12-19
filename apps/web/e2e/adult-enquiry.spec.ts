@@ -188,6 +188,21 @@ async function tabTo(page: Page, name: RegExp): Promise<void> {
   throw new Error(`Tab never reached ${name}`);
 }
 
+test("the labels in the margin fit in the widest fallback font, which is what a phone shows until the web font has arrived", async ({ page }) => {
+  await page.goto("/enquire");
+  await passAgeGate(page);
+  await sendDetails(page, { contact: "98765 43210" });
+  await confirmWithCode(page);
+  await expect(page).toHaveURL(/\/account\?done=1$/);
+  for (const url of ["/account", "/account?lang=hi"]) {
+    await page.goto(url);
+    // Verdana is wider than the faces a phone or a build machine falls back to, so a label that fits here fits there.
+    await page.addStyleTag({ content: 'html { --font-sans: Verdana, "DejaVu Sans", sans-serif !important; }' });
+    await expect(page.getByTestId("enquiry-ref")).toBeVisible();
+    await expectAccessible(page);
+  }
+});
+
 test("the whole enquiry can be done with the keyboard alone", async ({ page }) => {
   await page.goto("/enquire");
   await tabTo(page, /^Day/);
