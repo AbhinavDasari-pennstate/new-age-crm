@@ -20,7 +20,8 @@ export const dynamic = "force-dynamic";
 type Who = { kind: string; roles?: string[] };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATE: Record<string, InboxKey> = { sent: "stSent", delivered: "stDelivered", read: "stRead", failed: "stFailed", queued: "stQueued", sending: "stSending", cancelled: "stCancelled" };
-const BLOCK: Record<string, InboxKey> = { pick_profile: "replyNeedPick", profile_not_yours: "replyNotYours", no_profile: "stranger", text_not_allowed: "replySms" };
+// A stranger's thread has no Reply section at all (see below), so no_profile here is a thread still on hold under a profile that now holds the number.
+const BLOCK: Record<string, InboxKey> = { pick_profile: "replyNeedPick", profile_not_yours: "replyNotYours", no_profile: "onHold", text_not_allowed: "replySms" };
 
 // A message, opened with the id of the conversation it is bound to (the text of a reply waiting to go is bound the same way, under its own field).
 async function open(field: string, subject: string, hex: string | null): Promise<string | null> {
@@ -63,7 +64,9 @@ export default async function Thread({ params, searchParams }: { params: Promise
   const closesAt = conv.channel === "whatsapp" ? conv.window_closes_at : null;
   const untilText = closesAt ? `${fmtDM(closesAt, lang)}, ${fmtTime(closesAt, lang)}` : "";
 
+  // A stranger's messages are on no profile and cannot be: they say nothing about one.
   const messageTag = (m: ThreadMessage): string => {
+    if (conv.unknown) return "";
     if (m.lead_hidden) return c("hiddenProfile");
     if (m.lead_name) return ifill(c("aboutLine"), { name: m.lead_name, ref: m.lead_ref ?? "" });
     return c("noProfileYet");
@@ -71,6 +74,8 @@ export default async function Thread({ params, searchParams }: { params: Promise
   const who_ = (m: ThreadMessage): string => (m.direction === "inbound" ? c("received") : m.actor_name ? ifill(c("sentBy"), { name: m.actor_name }) : c("sentSystem"));
   const stateText = (m: ThreadMessage): string | null => (m.direction !== "inbound" && m.delivery_status && STATE[m.delivery_status] ? c(STATE[m.delivery_status] as InboxKey) : null);
 
+  // The caller has a profile to pick whenever the thread is not on one of theirs: nothing picked yet, or a colleague picked another profile on the number.
+  const ownPick = !conv.effective_lead_id && thread.candidates.length > 0;
   const pickForm = (
     <form method="post" action="/staff/inbox/action" className="grid gap-2" data-form={conv.effective_lead_id ? "change-profile" : "pick-profile"}>
       <input type="hidden" name="intent" value="pick" />
@@ -93,7 +98,7 @@ export default async function Thread({ params, searchParams }: { params: Promise
             <Button type="submit" name="move" value="1">{c("pickAll")}</Button>
           </>
         ) : (
-          <Button type="submit" variant="primary">{c("pickNew")}</Button>
+          <Button type="submit" variant="primary">{c("pickFile")}</Button>
         )}
       </div>
     </form>
@@ -118,12 +123,12 @@ export default async function Thread({ params, searchParams }: { params: Promise
           <p className="text-lead">{c("stranger")}</p>
         </MarginRow>
       ) : (
-        <section aria-label={c("pickTitle")}>
-          <MarginHeading>{c("pickTitle")}</MarginHeading>
+        <section aria-label={ownPick || thread.candidates.length > 1 ? c("pickTitle") : c("profileTitle")}>
+          <MarginHeading>{ownPick || thread.candidates.length > 1 ? c("pickTitle") : c("profileTitle")}</MarginHeading>
           <MarginRow columnClassName="pb-3">
-            {conv.needs_pick ? (
+            {ownPick ? (
               <>
-                <p className="mb-2 text-lead">{ifill(c("pickIntro"), { n: thread.candidates.length + conv.other_profiles })}</p>
+                <p className="mb-2 text-lead">{conv.needs_pick ? ifill(c("pickIntro"), { n: thread.candidates.length + conv.other_profiles }) : c("pickColleague")}</p>
                 {pickForm}
               </>
             ) : effective ? (
@@ -174,8 +179,7 @@ export default async function Thread({ params, searchParams }: { params: Promise
                       </p>
                       {body ? <p className="whitespace-pre-wrap">{body}</p> : <p className="text-mut">{c("noBody")}</p>}
                       <p className="text-note text-mut" data-profile={m.lead_id ?? "none"}>
-                        {messageTag(m)}
-                        {stateText(m) ? `. ${stateText(m)}` : ""}
+                        {[messageTag(m), stateText(m)].filter(Boolean).join(". ")}
                       </p>
                     </div>
                   </MarginRow>
@@ -201,25 +205,27 @@ export default async function Thread({ params, searchParams }: { params: Promise
         ) : null}
       </section>
 
-      <section aria-label={c("replyTitle")}>
-        <MarginHeading>{c("replyTitle")}</MarginHeading>
-        <MarginRow columnClassName="pb-3">
-          {!sendOn ? (
-            <p className="text-lead text-mut">{c("sendingOff")}</p>
-          ) : (
-            <ReplyBox
-              action="/staff/inbox/action"
-              conversation={id}
-              back={here}
-              serverNow={thread.now}
-              closesAt={closesAt}
-              blocked={blockKey !== undefined}
-              blockedText={blockKey ? c(blockKey) : null}
-              labels={{ field: c("replyLabel"), send: c("replySend"), open: c("windowOpen"), openShort: c("windowOpenShort"), closed: c("replyClosed"), hint: ifill(c("replyHint"), { time: untilText }) }}
-            />
-          )}
-        </MarginRow>
-      </section>
+      {conv.unknown ? null : (
+        <section aria-label={c("replyTitle")}>
+          <MarginHeading>{c("replyTitle")}</MarginHeading>
+          <MarginRow columnClassName="pb-3">
+            {!sendOn ? (
+              <p className="text-lead text-mut">{c("sendingOff")}</p>
+            ) : (
+              <ReplyBox
+                action="/staff/inbox/action"
+                conversation={id}
+                back={here}
+                serverNow={thread.now}
+                closesAt={closesAt}
+                blocked={blockKey !== undefined}
+                blockedText={blockKey ? c(blockKey) : null}
+                labels={{ field: c("replyLabel"), send: c("replySend"), open: c("windowOpen"), openShort: c("windowOpenShort"), closed: c("replyClosed"), hint: ifill(c("replyHint"), { time: untilText }) }}
+              />
+            )}
+          </MarginRow>
+        </section>
+      )}
 
       {sendOn && conv.template_block === null ? (
         <section aria-label={c("tplTitle")}>

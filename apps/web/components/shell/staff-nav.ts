@@ -5,7 +5,7 @@ export type NavItem = {
   href: string;
   icon: IconName;
   // Count shown at the right of the item. Rules for each count are in blueprint section 6.2.
-  count?: number;
+  count?: number | string;
   // The count means "needs action now" (overdue follow-ups, for example).
   urgent?: boolean;
 };

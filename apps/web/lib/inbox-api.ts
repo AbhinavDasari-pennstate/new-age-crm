@@ -11,7 +11,7 @@ export type InboxRow = {
   id: string; channel: "whatsapp" | "sms"; phone_masked: string; unknown: boolean; candidates: number;
   selected_lead_id: string | null; selected_name: string | null; selected_ref: string | null;
   assigned_to: string | null; assigned_name: string | null; unread_count: number; last_inbound_at: string; window_closes_at: string | null; window_open: boolean;
-  awaiting_reply: boolean; last_at: string; last_direction: string | null; last_body_enc: string | null; server_now: string;
+  awaiting_reply: boolean; answerable: boolean; last_at: string; last_direction: string | null; last_body_enc: string | null; server_now: string;
 };
 
 export type ThreadConversation = {
@@ -34,4 +34,6 @@ export const parseFilter = (v: string | undefined): InboxFilter => INBOX_FILTERS
 export const listConversations = (s: SessionData, filter: InboxFilter) => api<InboxRow[]>(s, "list_conversations", { p_filter: filter, p_limit: 100 });
 export const conversationThread = (s: SessionData, id: string) => api<InboxThread | null>(s, "conversation_thread", { p_conversation_id: id });
 export const inboxSummary = (s: SessionData) => api<InboxSummary | null>(s, "inbox_summary");
+// The count beside Inbox in the navigation: the unread threads this person may open, never more than 100 (the page itself counts every one).
+export const inboxUnreadCount = (s: SessionData) => api<number | null>(s, "inbox_unread_count");
 export const conversationAssignees = (s: SessionData, id: string) => api<Assignee[]>(s, "conversation_assignees", { p_conversation_id: id });

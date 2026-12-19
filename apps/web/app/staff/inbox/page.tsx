@@ -114,7 +114,9 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
                 </p>
                 {text ? <p className={r.unread_count > 0 ? "font-semibold" : "text-mut"}>{text}</p> : null}
                 <p className="text-note text-mut">
-                  {r.awaiting_reply ? c("yourTurn") : c("answered")}. {windowLine(r, lang)}. {r.assigned_name ? ifill(c("assignedTo"), { name: r.assigned_name }) : c("notAssigned")}.
+                  {r.answerable
+                    ? `${r.awaiting_reply ? c("yourTurn") : c("answered")}. ${windowLine(r, lang)}. ${r.assigned_name ? ifill(c("assignedTo"), { name: r.assigned_name }) : c("notAssigned")}.`
+                    : `${c("cannotAnswer")}${r.assigned_name ? ` ${ifill(c("assignedTo"), { name: r.assigned_name })}.` : ""}`}
                 </p>
               </MarginRow>
             </li>

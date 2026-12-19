@@ -8,7 +8,7 @@ import { StaffShell, staffShellLabels, type StaffShellLabels } from "../componen
 import { Button, IconLink } from "../components/ui/button";
 import { trackStaffView } from "./analytics";
 import type { Lang } from "./messages";
-import { inboxSummary } from "./inbox-api";
+import { inboxUnreadCount } from "./inbox-api";
 import { itext } from "./inbox-copy";
 import { overdueFollowUps } from "./leads-api";
 import { copy, text, type CopyKey } from "./leads-copy";
@@ -119,18 +119,18 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       overdue = undefined;
     }
   }
-  // The Inbox count is the threads with something unread that this person can open, or nothing when it cannot be read.
+  // The Inbox count is the threads with something unread that this person can open (up to 100, shown as 99+), or nothing when it cannot be read.
   let unread: number | undefined;
   if (hasItem(roles, "inbox")) {
     try {
-      unread = (await inboxSummary(session))?.unread ?? undefined;
+      unread = (await inboxUnreadCount(session)) ?? undefined;
     } catch {
       unread = undefined;
     }
   }
   const item = (id: string): NavItem[] => {
     const p = PAGES[id];
-    return p && hasItem(roles, id) ? [{ label: p.label(lang), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue ? { count: overdue, urgent: true } : {}), ...(id === "inbox" && unread ? { count: unread } : {}) }] : [];
+    return p && hasItem(roles, id) ? [{ label: p.label(lang), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue ? { count: overdue, urgent: true } : {}), ...(id === "inbox" && unread ? { count: unread > 99 ? "99+" : unread } : {}) }] : [];
   };
   // Programmes and Intakes is the Setup home; it sits first in the Setup group.
   const programmes: NavItem[] = canSetup(roles) ? [{ label: t.programmes, href: "/staff/setup", icon: "doc" as const }] : [];
