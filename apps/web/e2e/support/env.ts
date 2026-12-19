@@ -7,6 +7,9 @@ import path from "node:path";
 
 export const FAKE_PORT = Number(process.env.E2E_FAKE_PORT ?? 3199);
 export const APP_PORT = Number(process.env.E2E_APP_PORT ?? 3100);
+// A second copy of the app with no messaging provider configured, as a real deployment is until a provider is chosen: one spec uses it.
+export const OFF_PORT = Number(process.env.E2E_OFF_PORT ?? 3101);
+export const OFF_APP = `http://127.0.0.1:${OFF_PORT}`;
 export const FAKE = `http://127.0.0.1:${FAKE_PORT}`;
 export const APP = `http://127.0.0.1:${APP_PORT}`;
 export const SESSION_SECRET = "e2e-session-secret-0123456789-abcdefghij";
@@ -77,3 +80,6 @@ export const appEnv: Record<string, string> = {
   ADMISSIONS_EMAIL: "admissions@newage.test",
   PROSPECTUS_DIR: path.join(__dirname, "prospectus"),
 };
+
+// The same app, on its own port, with sending switched off.
+export const offEnv: Record<string, string> = { ...appEnv, PORT: String(OFF_PORT), APP_URL: OFF_APP, MESSAGING_PROVIDER: "" };

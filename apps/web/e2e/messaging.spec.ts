@@ -2,9 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { whatsappMessageBody } from "@newage/core/messaging";
-import { APP } from "./support/env";
+import { APP, OFF_APP } from "./support/env";
 import { backendState, expectAccessible, resetBackend, signInAndEnrol } from "./support/helpers";
-import { addMessageLine, local } from "./support/messaging";
+import { addMessageLine, addSend, local, setTemplates } from "./support/messaging";
 
 test.beforeEach(resetBackend);
 
@@ -41,12 +41,13 @@ test("an administrator enters a template; a counsellor queues it, is refused for
   await add.getByRole("button", { name: "Add a template" }).click();
   await expect(page.getByRole("status")).toContainText("{{ref}}");
   expect((await backendState()).templates.map((t) => t.code)).not.toContain("welcome_mail");
+  // The form is still open with what was typed, so only the missing slot has to be added.
   const again0 = page.locator("details").last();
-  await again0.locator("summary").click();
-  await again0.getByLabel("Code", { exact: true }).fill("welcome_mail");
-  await again0.getByLabel("Name", { exact: true }).fill("Welcome email");
-  await again0.getByLabel("Channel").selectOption("email");
-  await again0.getByLabel("Subject (email only)").fill("Welcome to the college");
+  await expect(again0.getByLabel("Code", { exact: true })).toHaveValue("welcome_mail");
+  await expect(again0.getByLabel("Name", { exact: true })).toHaveValue("Welcome email");
+  await expect(again0.getByLabel("Channel")).toHaveValue("email");
+  await expect(again0.getByLabel("Subject (email only)")).toHaveValue("Welcome to the college");
+  await expect(again0.locator("textarea[name=body]")).toHaveValue("Hello {{1}}, thank you for your enquiry.");
   await again0.locator("textarea[name=body]").fill("Hello {{1}}, thank you for your enquiry.\n\nRef {{ref}}");
   await again0.getByRole("button", { name: "Add a template" }).click();
   await expect(page.getByRole("status")).toContainText("Saved.");
@@ -63,7 +64,20 @@ test("an administrator enters a template; a counsellor queues it, is refused for
   await again.getByLabel("DLT class (SMS)").selectOption("transactional");
   await again.locator("textarea[name=body]").fill("Offer {#var#} Ref {{ref}}");
   await again.getByRole("button", { name: "Add a template" }).click();
-  await expect(page.getByRole("status")).toContainText("not in the form the register needs");
+  // The refusal names the field, inside the form, and the form keeps what was typed.
+  await expect(page.getByRole("status")).toContainText("DLT class: a promotional SMS must be marketing");
+  const kept = page.locator("details").last();
+  await expect(kept.getByLabel("Code", { exact: true })).toHaveValue("bad_promo");
+  await expect(kept.locator("textarea[name=body]")).toHaveValue("Offer {#var#} Ref {{ref}}");
+  await expect(kept.getByLabel("DLT class (SMS)")).toHaveValue("transactional");
+  // Editing one template shows its own channel's fields only.
+  await page.goto("/staff/setup/templates");
+  const wa = page.locator("details", { hasText: "Application update" });
+  await wa.locator("summary").click();
+  await expect(wa.getByLabel("WhatsApp template name")).toBeVisible();
+  await expect(wa.getByLabel("DLT template id")).toHaveCount(0);
+  await expect(wa.getByLabel("Subject (email only)")).toHaveCount(0);
+  await expect(wa.locator("input[name=code]")).toHaveAttribute("readonly", "");
 });
 
 test("a counsellor queues a template for a person who agreed, and is refused for one who did not", async ({ page }) => {
@@ -76,11 +90,12 @@ test("a counsellor queues a template for a person who agreed, and is refused for
   await expect(page.getByText("Open day invitation")).toHaveCount(0);
   const update = page.locator("details", { hasText: "Application update" });
   await update.locator("summary").click();
-  await update.getByLabel("Value 1").fill("Asha");
-  await update.getByLabel("Value 2").fill("under review");
+  await expect(update.getByText("Hi [1], your application is [2]. Ref NA-26-000001")).toBeVisible();
+  await update.getByLabel("[1]", { exact: true }).fill("Asha");
+  await update.getByLabel("[2]", { exact: true }).fill("under review");
   await update.getByRole("button", { name: "Queue the message" }).click();
   await expect(page.getByRole("status")).toContainText("The message is queued");
-  await expect(page.getByText("Messages queued, sent and stopped")).toBeVisible();
+  await expect(page.getByText("Messages waiting or stopped")).toBeVisible();
   const state = await backendState();
   expect(state.sends).toHaveLength(1);
   expect(state.sends[0]?.vars_enc, "the values are stored as ciphertext").toMatch(/^\\x[0-9a-f]+$/);
@@ -92,8 +107,8 @@ test("a counsellor queues a template for a person who agreed, and is refused for
   await page.getByRole("button", { name: "Send a message" }).click();
   const vikram = page.locator("details", { hasText: "Application update" });
   await vikram.locator("summary").click();
-  await vikram.getByLabel("Value 1").fill("Vikram");
-  await vikram.getByLabel("Value 2").fill("received");
+  await vikram.getByLabel("[1]", { exact: true }).fill("Vikram");
+  await vikram.getByLabel("[2]", { exact: true }).fill("received");
   await vikram.getByRole("button", { name: "Queue the message" }).click();
   await expect(page.getByRole("status")).toContainText("has not agreed to be contacted on this channel");
   const after = await backendState();
@@ -111,7 +126,7 @@ test("the register shows messages that went out and came in, with their state an
   await expect(page.getByText("Hi Asha, your application is under review.")).toBeVisible();
   await expect(page.getByText("WhatsApp received")).toBeVisible();
   await expect(page.getByText("Thank you. When is the interview?")).toBeVisible();
-  await expect(page.getByText("SMS sent, Fee reminder, failed")).toBeVisible();
+  await expect(page.getByText("SMS not delivered, Fee reminder: the number is on the do-not-disturb register. Call instead, or try another channel.")).toBeVisible();
   // A message line bound to another lead's id does not open: the page shows its title and no words.
   await addMessageLine({ lead: VIKRAM, kind: "whatsapp", direction: "inbound", text: "Only for Vikram", agoMs: 1000 });
   await page.goto(`/staff/leads/${VIKRAM}`);
@@ -171,3 +186,78 @@ for (const scheme of ["light", "dark"] as const) {
     });
   }
 }
+
+// The states the first set leaves out: the pending list, no template ready, an empty Templates page, the Add form, a WhatsApp, an email and
+// a system template in edit, the queued notice and each refusal. Same checks and the same pictures as above.
+const OPEN_SEND = { en: "Send a message", hi: "संदेश भेजें" } as const;
+for (const scheme of ["light", "dark"] as const) {
+  for (const lang of ["en", "hi"] as const) {
+    test(`the rest of the messaging states hold up: ${scheme}, ${lang === "en" ? "English" : "Hindi"}`, async ({ page }, info) => {
+      const variant = `${scheme}-${lang}`;
+      const look = async (name: string): Promise<void> => {
+        await expectAccessible(page);
+        await shot(page, info.project.name, `${name}-${variant}`);
+      };
+      await page.emulateMedia({ colorScheme: scheme });
+      await addSend({ lead: ASHA, template: "Application update", status: "queued", agoMs: 60_000 });
+      await addSend({ lead: ASHA, template: "Fee reminder", status: "failed", code: "dnd", agoMs: 1_200_000 });
+      await addSend({ lead: ASHA, template: "Open day invitation", status: "cancelled", code: "withdrawn", agoMs: 3_600_000 });
+
+      await signInAndEnrol(page, "admin@college.test");
+      await page.goto(`/staff/setup/templates?lang=${lang}`);
+      await page.locator("details").last().locator("summary").click();
+      await look("templates-add");
+      await setTemplates("email");
+      await setTemplates("system");
+      await page.goto(`/staff/setup/templates?lang=${lang}`);
+      await look("templates-system");
+      await page.locator("details", { hasText: "Welcome email" }).locator("summary").click();
+      await look("templates-edit-email");
+      await page.goto(`/staff/setup/templates?lang=${lang}`);
+      await page.locator("details", { hasText: "Application update" }).locator("summary").click();
+      await look("templates-edit-whatsapp");
+      await page.goto(`/staff/setup/templates?lang=${lang}&error=tpl_dlt_id`);
+      await look("templates-refused-field");
+      await setTemplates("clear");
+      await page.goto(`/staff/setup/templates?lang=${lang}`);
+      await look("templates-empty");
+      await setTemplates("restore");
+      await page.context().clearCookies();
+
+      await signInAndEnrol(page, "ravi@college.test");
+      await page.goto(`/staff/leads/${ASHA}?lang=${lang}`);
+      await look("lead-pending");
+      await page.goto(`/staff/leads/${ASHA}?lang=${lang}&done=queued`);
+      await look("lead-queued");
+      for (const code of ["minor_marketing", "withdrawn", "template_unregistered", "no_contact", "marketing_blocked", "template_unavailable", "sending_off"]) {
+        await page.goto(`/staff/leads/${ASHA}?lang=${lang}&error=${code}`);
+        await look(`lead-refused-${code}`);
+      }
+      await setTemplates("unready");
+      await page.goto(`/staff/leads/${ASHA}?lang=${lang}`);
+      await page.getByRole("button", { name: OPEN_SEND[lang] }).click();
+      await look("lead-send-none");
+    });
+  }
+}
+
+// A college that has not chosen a provider yet: the app starts with none, the panel says so and offers nothing to queue.
+test.describe("sending is not switched on", () => {
+  test.use({ baseURL: OFF_APP });
+  for (const scheme of ["light", "dark"] as const) {
+    for (const lang of ["en", "hi"] as const) {
+      test(`the send panel offers nothing and says to call: ${scheme}, ${lang === "en" ? "English" : "Hindi"}`, async ({ page }, info) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await signInAndEnrol(page, "ravi@college.test");
+        await page.goto(`/staff/leads/${ASHA}?lang=${lang}`);
+        await page.getByRole("button", { name: OPEN_SEND[lang] }).click();
+        await expect(page.getByText(lang === "en" ? "Sending is not switched on yet. Call instead." : "भेजना अभी चालू नहीं है। इसके बजाय कॉल करें।")).toBeVisible();
+        await expect(page.getByRole("button", { name: "Queue the message" })).toHaveCount(0);
+        await expect(page.getByText("goes out in the next minute")).toHaveCount(0);
+        await expectAccessible(page);
+        await shot(page, info.project.name, `lead-send-off-${scheme}-${lang}`);
+        expect((await backendState()).sends).toHaveLength(0);
+      });
+    }
+  }
+});

@@ -21,3 +21,15 @@ export async function addMessageLine(o: { lead: string; kind: "whatsapp" | "sms"
   if (o.failure) q.set("failure", o.failure);
   await fetch(`${FAKE}/__test/message-line?${q.toString()}`);
 }
+
+/** One row of a lead's pending list (waiting, failed or stopped), as the worker leaves it. */
+export async function addSend(o: { lead: string; template: string; status: "queued" | "sending" | "failed" | "cancelled"; code?: string; agoMs?: number }): Promise<void> {
+  const q = new URLSearchParams({ lead: o.lead, template: o.template, status: o.status, ago: String(o.agoMs ?? 0) });
+  if (o.code) q.set("code", o.code);
+  await fetch(`${FAKE}/__test/send?${q.toString()}`);
+}
+
+/** Change what the college's templates are: none (and back again), an email one or a system one added, or none that a person could send. */
+export async function setTemplates(op: "clear" | "restore" | "email" | "system" | "unready"): Promise<void> {
+  await fetch(`${FAKE}/__test/templates?op=${op}`);
+}

@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { appEnv, FAKE, APP_PORT } from "./e2e/support/env";
+import { appEnv, FAKE, APP_PORT, OFF_PORT, offEnv } from "./e2e/support/env";
 
 // Smoke runs against a built app by default. Set SMOKE_URL to point it at any
 // page instead (ci-selftest uses this to run it against a deliberately bad page).
@@ -33,5 +33,6 @@ export default defineConfig({
     : [
         { command: "pnpm exec tsx e2e/support/fake-backend.ts", url: `${FAKE}/__health`, reuseExistingServer: false, timeout: 60_000 },
         { command: "pnpm start", url: `http://127.0.0.1:${port}/`, reuseExistingServer: false, timeout: 120_000, env: appEnv },
+        { command: "pnpm start", url: `http://127.0.0.1:${OFF_PORT}/`, reuseExistingServer: false, timeout: 120_000, env: offEnv },
       ],
 });
