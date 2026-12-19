@@ -1,0 +1,38 @@
+import type { Lang } from "@newage/core/enquiry-client";
+
+// The applicant's own enquiry as api.my_enquiry returns it, checked. A shape the code does not know is "no enquiry shown",
+// never a page with holes.
+export type MyEnquiry = {
+  leadId: string;
+  enquiryRef: string;
+  firstName: string;
+  contactMasked: string | null;
+  programmes: { slug: string; name: Record<Lang, string> }[];
+  consents: { purpose: string; state: "given" | "withdrawn"; since: string; noticeVersion: number; label: Record<Lang, string> }[];
+};
+
+const obj = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+
+export function parseMyEnquiry(json: unknown): MyEnquiry | null {
+  const r = obj(json);
+  if (!r || typeof r.lead_id !== "string" || typeof r.enquiry_ref !== "string") return null;
+  const name = (v: unknown, fallback: string): Record<Lang, string> => {
+    const o = obj(v);
+    return { en: typeof o?.en === "string" ? o.en : fallback, hi: typeof o?.hi === "string" ? o.hi : typeof o?.en === "string" ? o.en : fallback };
+  };
+  return {
+    leadId: r.lead_id,
+    enquiryRef: r.enquiry_ref,
+    firstName: typeof r.first_name === "string" ? r.first_name : "",
+    contactMasked: typeof r.contact_masked === "string" ? r.contact_masked : null,
+    programmes: (Array.isArray(r.programmes) ? r.programmes : []).flatMap((p) => {
+      const o = obj(p);
+      return o && typeof o.slug === "string" ? [{ slug: o.slug, name: name(o.name, o.slug) }] : [];
+    }),
+    consents: (Array.isArray(r.consents) ? r.consents : []).flatMap((c) => {
+      const o = obj(c);
+      if (!o || typeof o.purpose !== "string" || (o.state !== "given" && o.state !== "withdrawn") || typeof o.since !== "string") return [];
+      return [{ purpose: o.purpose, state: o.state, since: o.since, noticeVersion: typeof o.notice_version === "number" ? o.notice_version : 0, label: name(o.label, o.purpose) }];
+    }),
+  };
+}

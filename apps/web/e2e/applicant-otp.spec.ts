@@ -23,7 +23,10 @@ test("an applicant signs in with an emailed code", async ({ page, context }) => 
   await page.getByLabel("Code", { exact: true }).fill(mail?.code ?? "");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/account$/);
-  await expect(page.getByRole("heading", { name: "You are signed in" })).toBeVisible();
+  // R1-M6 replaced the signed-in placeholder with the applicant's home; someone who signed in without enquiring is invited to.
+  await expect(page.getByRole("heading", { name: "Your enquiry" })).toBeVisible();
+  await expect(page.getByText("You do not have an enquiry yet.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Make an enquiry" })).toBeVisible();
   expect((await context.cookies()).find((c) => c.name === "na_session")?.httpOnly).toBe(true);
 });
 

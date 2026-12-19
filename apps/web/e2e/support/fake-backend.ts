@@ -6,6 +6,7 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { hashIdentifier, signWebhook } from "@newage/core/auth";
 import { InMemoryOtpGate } from "@newage/core/auth-fakes";
+import { defaultNotices, isAdultOn, isoToday, type NoticeBody } from "@newage/core/enquiry";
 import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTILE_OK, appEnv } from "./env";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
@@ -18,11 +19,89 @@ const PEOPLE = [
   { id: "00000000-0000-4000-8000-0000000000a3", name: "Ravi Counsellor", work_email: "ravi@college.test", status: "active", roles: [{ membership_id: "00000000-0000-4000-8000-0000000000c3", role: "CNS", team_id: null, valid_to: null }], mfa_enrolled: false, deleted_at: null },
 ];
 
+
+const P1 = "33333333-3333-4333-8333-000000000001";
+const P2 = "33333333-3333-4333-8333-000000000002";
+function seedCatalogue(): Pick<State, "programmes" | "intakes" | "notices"> {
+  const body = defaultNotices({ en: "New Age", hi: "न्यू एज" });
+  return {
+    programmes: [
+      {
+        id: P1, slug: "bsc-physics", name: "BSc Physics", name_hi: "बीएससी भौतिकी", level: "UG", duration_months: 36,
+        summary: { en: "A three year degree in physics with laboratory work in every term.", hi: "तीन वर्ष की भौतिकी की डिग्री, हर सत्र में प्रयोगशाला कार्य के साथ।" },
+        fees: [{ label: { en: "Tuition", hi: "ट्यूशन" }, amount_inr: 45000, per: "year" }, { label: { en: "Examination", hi: "परीक्षा" }, amount_inr: 2500, per: "semester" }],
+        scholarships: [{ name: { en: "Merit scholarship", hi: "मेरिट छात्रवृत्ति" }, detail: { en: "Half the tuition for the top ten ranks.", hi: "शीर्ष दस रैंक के लिए आधी ट्यूशन फ़ीस।" } }],
+        requirements: [{ en: "Class 12 marksheet", hi: "कक्षा 12 की अंकतालिका" }, { en: "Passport size photograph", hi: "पासपोर्ट आकार का फ़ोटो" }],
+        eligibility_rule: { qualification: { en: "Class 12 with science", hi: "विज्ञान के साथ कक्षा 12" }, min_percent: 60, subjects: [{ name: { en: "Physics", hi: "भौतिकी" }, min_percent: 55 }] },
+        entrance_basis: "Class 12 marks", entrance_basis_hi: "कक्षा 12 के अंक", prospectus_file: "bsc-physics.pdf", listed: true,
+      },
+      {
+        id: P2, slug: "ma-english", name: "MA English", name_hi: "एमए अंग्रेज़ी", level: "PG", duration_months: 24,
+        summary: { en: "Two years of literature and writing.", hi: "दो वर्ष साहित्य और लेखन के।" },
+        fees: [], scholarships: [], requirements: [], eligibility_rule: {}, entrance_basis: null, entrance_basis_hi: null, prospectus_file: null, listed: true,
+      },
+    ],
+    intakes: [{ id: "44444444-4444-4444-8444-000000000001", academic_year: "2027-28", opens_on: "2027-01-10", closes_on: "2027-06-30" }],
+    notices: [
+      { id: "11111111-1111-4111-8111-0000000000e1", version: 1, language: "en", body: body.en },
+      { id: "11111111-1111-4111-8111-0000000000a1", version: 1, language: "hi", body: body.hi },
+    ],
+  };
+}
+
+const publicProgramme = (p: Programme) => ({
+  id: p.id, slug: p.slug, name: { en: p.name, hi: p.name_hi }, level: p.level, duration_months: p.duration_months, summary: p.summary, fees: p.fees,
+  scholarships: p.scholarships, requirements: p.requirements, eligibility: p.eligibility_rule, entrance_basis: p.entrance_basis, entrance_basis_hi: p.entrance_basis_hi, prospectus_file: p.prospectus_file,
+});
+
+// The rules of app.svc_adult_enquiry_impl that the pages depend on (the SQL tests prove the real ones).
+function adultEnquiry(a: Record<string, unknown>): Record<string, unknown> {
+  st.enquiryCalls.push(a);
+  const purposes = (a.p_purposes as string[]) ?? [];
+  const notice = st.notices.find((n) => n.id === a.p_notice_id);
+  const current = notice && st.notices.filter((n) => n.language === notice.language).every((n) => n.version <= notice.version);
+  if (!isAdultOn(String(a.p_dob_declared), isoToday())) return { status: "not_adult" };
+  if (!purposes.includes("counselling_contact")) return { status: "counselling_required" };
+  if (!notice || !current) return { status: "notice_changed" };
+  const ids = (a.p_programme_ids as string[]) ?? [];
+  if (ids.some((id) => !st.programmes.some((p) => p.id === id && p.listed))) return { status: "programme_unavailable" };
+  const bidx = String(a.p_phone_bidx ?? a.p_email_bidx);
+  if (st.enquiries.some((e) => e.userId === a.p_user_id || e.bidx === bidx)) return { status: "taken" };
+  const ref = `NA-26-${String(st.enquiries.length + 1).padStart(6, "0")}`;
+  st.enquiries.push({ userId: String(a.p_user_id), leadId: String(a.p_lead_id), ref, firstName: String(a.p_first_name), lastName: (a.p_last_name as string | null) ?? null, state: String(a.p_state), programmeIds: ids, dob: String(a.p_dob_declared), source: String(a.p_source), noticeId: notice.id, bidx });
+  for (const purpose of purposes) st.consents.push({ leadId: String(a.p_lead_id), purpose, kind: "given", noticeId: notice.id, channel: String(a.p_source) });
+  return { status: "created", enquiry_ref: ref, lead_id: a.p_lead_id };
+}
+
+function myEnquiry(sub: string | undefined): unknown {
+  const e = st.enquiries.find((x) => x.userId === sub);
+  if (!e) return null;
+  const labels = (purpose: string) => Object.fromEntries(st.notices.filter((n) => n.version === 1).map((n) => [n.language, n.body.purposes.find((x) => x.purpose === purpose)?.label]));
+  const last = new Map<string, Consent>();
+  for (const c of st.consents.filter((x) => x.leadId === e.leadId)) last.set(c.purpose, c);
+  return {
+    lead_id: e.leadId, enquiry_ref: e.ref, first_name: e.firstName, contact_masked: "98xxxxxx10",
+    programmes: e.programmeIds.map((id) => st.programmes.find((p) => p.id === id)).filter(Boolean).map((p) => ({ slug: p!.slug, name: { en: p!.name, hi: p!.name_hi ?? p!.name } })),
+    consents: [...last.values()].sort((a, b) => a.purpose.localeCompare(b.purpose)).map((c) => ({ purpose: c.purpose, state: c.kind, since: new Date().toISOString(), notice_version: 1, label: labels(c.purpose) })),
+  };
+}
+
 const b64 = (o: unknown): string => Buffer.from(JSON.stringify(o)).toString("base64url");
 const mask = (e: string): string => (e.indexOf("@") < 2 ? e : `${e[0]}***${e.slice(e.indexOf("@"))}`);
 
 type Factor = { id: string; userId: string; status: "unverified" | "verified" };
+type Programme = { id: string; slug: string | null; name: string; name_hi: string | null; level: string; duration_months: number | null; summary: Record<string, string>; fees: unknown[]; scholarships: unknown[]; requirements: unknown[]; eligibility_rule: Record<string, unknown>; entrance_basis: string | null; entrance_basis_hi: string | null; prospectus_file: string | null; listed: boolean };
+type Intake = { id: string; academic_year: string; opens_on: string | null; closes_on: string | null };
+type Enquiry = { userId: string; leadId: string; ref: string; firstName: string; lastName: string | null; state: string; programmeIds: string[]; dob: string; source: string; noticeId: string; bidx: string };
+type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string };
 type State = {
+  programmes: Programme[];
+  intakes: Intake[];
+  notices: { id: string; version: number; language: "en" | "hi"; body: NoticeBody }[];
+  enquiries: Enquiry[];
+  consents: Consent[];
+  enquiryCalls: Record<string, unknown>[];
+  saves: Record<string, unknown>[];
   gate: InMemoryOtpGate;
   codes: Map<string, { code: string; channel: "email" | "phone" }>; // identifier -> the code Supabase Auth would have sent
   authCodes: Map<string, { user: string; challenge: string }>;
@@ -33,7 +112,9 @@ type State = {
   logouts: string[];
   invites: unknown[];
 };
-const fresh = (): State => ({ gate: new InMemoryOtpGate(), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], logouts: [], invites: [] });
+// A spec moves the sign-in gate's clock forward instead of waiting out the resend cooldown.
+let skewMs = 0;
+const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], logouts: [], invites: [] });
 let st = fresh();
 
 function tokens(user: { id: string; email: string }, aal: "aal1" | "aal2", provider: string, refreshToken?: string) {
@@ -82,8 +163,28 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
     const v = name === "svc_otp_verify_status" ? await g.verifyStatus(String(args.p_identifier_hash)) : await g.recordVerify(String(args.p_identifier_hash), args.p_success === true);
     return json(res, 200, v.locked ? { locked: true, retry_after_seconds: v.retryAfterSeconds } : { locked: false });
   }
+  if (name === "public_programmes") return json(res, 200, st.programmes.filter((p) => p.listed).map(publicProgramme));
+  if (name === "public_intakes") return json(res, 200, st.intakes.map((i) => ({ academic_year: i.academic_year, opens_on: i.opens_on, closes_on: i.closes_on })));
+  if (name === "public_notice") {
+    const n = st.notices.filter((x) => x.language === args.p_lang).sort((a, b) => b.version - a.version)[0];
+    return json(res, 200, n ?? null);
+  }
+  if (name === "svc_adult_enquiry") {
+    if (bearer !== SERVICE_KEY) return fail(res, 401, "42501", "permission denied");
+    return json(res, 200, adultEnquiry(args));
+  }
+  if (name === "log_access_denied") return json(res, 200, null);
   if (bearer === ANON_KEY || !bearer) return fail(res, 401, "42501", "permission denied");
   const c = claimsOf(auth);
+  if (name === "my_enquiry") return json(res, 200, myEnquiry(c.sub));
+  if (name === "withdraw_consent") {
+    const e = st.enquiries.find((x) => x.userId === c.sub && x.leadId === args.p_lead_id);
+    if (!e) return json(res, 200, { status: "denied" });
+    const last = [...st.consents].reverse().find((x) => x.leadId === e.leadId && x.purpose === args.p_purpose);
+    if (!last || last.kind === "withdrawn") return json(res, 200, { status: "not_given" });
+    st.consents.push({ leadId: e.leadId, purpose: last.purpose, kind: "withdrawn", noticeId: last.noticeId, channel: "portal" });
+    return json(res, 200, { status: "withdrawn", purpose: last.purpose });
+  }
   const account = Object.values(ACCOUNTS).find((a) => a.id === c.sub);
   const isStaff = account?.staff === true;
   const aal2 = c.aal === "aal2";
@@ -97,7 +198,27 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   if (name === "list_staff") return json(res, 200, PEOPLE.map((p) => ({ ...p, work_email: aal2 ? p.work_email : mask(p.work_email), mfa_enrolled: st.factors.some((f) => f.userId === p.id && f.status === "verified") })));
   if (name === "staff_mfa_summary") return json(res, 200, { active: PEOPLE.length, without_mfa: PEOPLE.filter((p) => !st.factors.some((f) => f.userId === p.id && f.status === "verified")).length });
   if (name === "list_membership_grants") return json(res, 200, []);
+  // Reading the lists needs a staff account only; changing them needs the second factor (like the real functions).
+  if (name === "list_programmes") return json(res, 200, st.programmes);
+  if (name === "list_intakes") return json(res, 200, st.intakes);
   if (!aal2) return fail(res, 403, "42501", "second factor required");
+  if (name === "save_programme" || name === "save_intake") {
+    const p = args.p as Record<string, unknown>;
+    st.saves.push({ name, p });
+    if (name === "save_intake") {
+      const row: Intake = { id: String(p.id ?? `44444444-4444-4444-8444-${String(st.intakes.length + 1).padStart(12, "0")}`), academic_year: String(p.academic_year), opens_on: (p.opens_on as string) || null, closes_on: (p.closes_on as string) || null };
+      st.intakes = [...st.intakes.filter((i) => i.id !== row.id), row];
+      return json(res, 200, row.id);
+    }
+    if (p.listed === true && (!p.slug || !p.name_hi || !(p.summary as Record<string, string>).en || !(p.summary as Record<string, string>).hi)) return fail(res, 400, "23514", "programmes_listed_complete");
+    const row: Programme = {
+      id: String(p.id ?? `33333333-3333-4333-8333-${String(st.programmes.length + 1).padStart(12, "0")}`), slug: (p.slug as string) || null, name: String(p.name), name_hi: (p.name_hi as string) || null, level: String(p.level),
+      duration_months: p.duration_months ? Number(p.duration_months) : null, summary: p.summary as Record<string, string>, fees: p.fees as unknown[], scholarships: p.scholarships as unknown[], requirements: p.requirements as unknown[],
+      eligibility_rule: p.eligibility_rule as Record<string, unknown>, entrance_basis: (p.entrance_basis as string) || null, entrance_basis_hi: (p.entrance_basis_hi as string) || null, prospectus_file: (p.prospectus_file as string) || null, listed: p.listed === true,
+    };
+    st.programmes = [...st.programmes.filter((x) => x.id !== row.id), row];
+    return json(res, 200, row.id);
+  }
   if (name === "invite_staff") {
     st.invites.push(args);
     return json(res, 200, { grant_id: "00000000-0000-4000-8000-0000000000d1", status: "approved", second_approval_required: false });
@@ -114,8 +235,14 @@ const server = createServer(async (req, res) => {
   const auth = req.headers.authorization;
   try {
     if (path === "/__health") return json(res, 200, { ok: true });
+    if (path === "/__test/advance") { skewMs += Number(url.searchParams.get("ms") ?? 0); return json(res, 200, { ok: true }); }
     if (path === "/__test/reset") { st = fresh(); return json(res, 200, { ok: true }); }
-    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, logouts: st.logouts, invites: st.invites, factors: st.factors });
+    if (path === "/__test/new-notice") {
+      // The college publishes the next version of the notice (the same words, a new id), as the database does.
+      for (const n of [...st.notices]) st.notices.push({ ...n, id: n.id.replace(/.$/, "9"), version: n.version + 1 });
+      return json(res, 200, { ok: true });
+    }
+    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes });
     if (path === "/__test/seed-factor") {
       // A staff member who already set up an authenticator, so the next sign-in asks for the code only.
       st.factors.push({ id: "00000000-0000-4000-8000-0000000000f1", userId: ACCOUNTS.admin!.id, status: "verified" });

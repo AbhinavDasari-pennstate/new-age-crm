@@ -1,4 +1,4 @@
-import { HOLDERS, ID, LINKS, MEMBERSHIPS, fixtureRows, raw, type HolderKey, type Membership, type Row, type StaffKey, type TenantKey, type Val } from "./fixture";
+import { HOLDERS, ID, LINKS, MEMBERSHIPS, NOTICE_BODY_SQL, fixtureRows, raw, type HolderKey, type Membership, type Row, type StaffKey, type TenantKey, type Val } from "./fixture";
 import type { Grant, Model, Op, Rule, TableSpec, Term } from "./model";
 
 // The expected outcome of every (principal, table, operation), computed from rbac.yaml and the
@@ -278,6 +278,19 @@ export const TEMPLATES: Record<string, Template> = {
     insertRow: { tenant: T1, cols: { lead_id: ID.lead.L6 } },
     updateSql: "update app.lead_contact set updated_at = now()",
     deleteSql: `delete from app.lead_contact where lead_id = '${ID.lead.L1}'`, deleteRowId: ID.lead.L1,
+  },
+  consent_notices: {
+    selectMode: "ids", selectSql: "select id from app.consent_notices",
+    insertSql: `insert into app.consent_notices (tenant_id, version, language, body) values ('${tid("T1")}', 9, 'en', ${NOTICE_BODY_SQL})`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.consent_notices set version = version",
+    deleteSql: `delete from app.consent_notices where id = '${ID.notice.n1}'`, deleteRowId: ID.notice.n1,
+  },
+  consents: {
+    selectMode: "ids", selectSql: "select id from app.consents",
+    insertSql: `insert into app.consents (tenant_id, lead_id, purpose, given_at, notice_id, channel) values ('${tid("T1")}', '${ID.lead.L1}', 'counselling_contact', now(), '${ID.notice.n1}', 'staff')`,
+    insertRow: { tenant: T1, cols: { lead_id: ID.lead.L1 } },
+    updateSql: "update app.consents set channel = 'staff'",
+    deleteSql: `delete from app.consents where id = '${ID.consent.c1}'`, deleteRowId: ID.consent.c1,
   },
   audit_log: {
     selectMode: "any", selectSql: "select gen_random_uuid() from app.audit_log",

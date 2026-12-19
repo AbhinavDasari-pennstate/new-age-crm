@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { baseConfig, ConfigError, otpConfig, smsHookConfig } from "./config";
+import { admissionsContact, baseConfig, ConfigError, otpConfig, smsHookConfig } from "./config";
 
 const BASE = { SUPABASE_URL: "https://x.supabase.test", SUPABASE_ANON_KEY: "anon", SESSION_SECRET: "s".repeat(32), APP_URL: "https://app.example/" };
+
+describe("admissionsContact", () => {
+  it("is the phone and the email the college set, either alone is enough, and nothing when neither is set", () => {
+    expect(admissionsContact({ ADMISSIONS_PHONE: " +91 98765 11111 ", ADMISSIONS_EMAIL: "admissions@college.test" })).toEqual({ phone: "+91 98765 11111", email: "admissions@college.test" });
+    expect(admissionsContact({ ADMISSIONS_EMAIL: "admissions@college.test" })).toEqual({ phone: undefined, email: "admissions@college.test" });
+    expect(admissionsContact({ ADMISSIONS_PHONE: "+91 98765 11111", ADMISSIONS_EMAIL: " " })).toEqual({ phone: "+91 98765 11111", email: undefined });
+    expect(admissionsContact({})).toBeNull();
+  });
+});
 
 describe("config", () => {
   it("reads the base settings and treats https as secure cookies", () => {

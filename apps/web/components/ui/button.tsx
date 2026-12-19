@@ -6,17 +6,17 @@ import { Icon, type IconName } from "./icon";
 type Variant = "primary" | "secondary" | "quiet";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-na font-semibold whitespace-nowrap select-none " +
+  "inline-flex items-center gap-2 rounded-na font-semibold whitespace-nowrap select-none " +
   "transition-shadow duration-[var(--na-fast)] ease-na disabled:cursor-not-allowed disabled:opacity-55";
 
 // Phones get 48px controls, desks 44px. Nothing is ever smaller than a 44px tap target.
-const sized = "h-12 min-w-11 px-[18px] text-control md:h-11 md:px-3.5 md:text-small";
+const sized = "h-12 min-w-11 justify-center px-[18px] text-control md:h-11 md:px-3.5 md:text-small";
 
 const variants: Record<Variant, string> = {
   primary: cn(sized, "border border-pri bg-pri text-pri-ink hover-edge"),
   secondary: cn(sized, "border border-line2 bg-paper text-ink hover-edge"),
   // Quiet is a text action: no box, mulberry ink, underline on hover.
-  quiet: "min-h-11 min-w-11 px-0 text-body text-pri hover:underline underline-offset-4",
+  quiet: "min-h-11 min-w-11 justify-start px-0 text-body text-pri hover:underline underline-offset-4",
 };
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {

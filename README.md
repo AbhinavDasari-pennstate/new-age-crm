@@ -72,7 +72,7 @@ To add a check: add the job, a bad fixture in `ci/fixtures/bad/`, and a case in 
 - **Materialised views** never go in `public`, `api` or `graphql_public`; use a private schema.
 - **P2 and P3 tables** (`leads`, `lead_contact`, `lead_sensitive`, `applicants`, `applicant_sensitive`, `guardians`, `academic_records`, `documents`, `interactions`, `payments`): migrations never grant on them or disable RLS for them.
 - **Dropping a column** takes two migrations. First one runs `comment on column t.c is 'deprecated: ...'`. The dropping migration starts with `-- two-step: <that earlier file name>`.
-- **Applicant routes**: `pnpm budget:bundle` checks `/` today. Add each new applicant route to that script in `package.json`. It reads the prerendered HTML, so an applicant route must be static or the check must be extended.
+- **Applicant routes**: `pnpm budget:bundle` checks the static design routes. Every real applicant page reads the database or the query string, so it is dynamic and has no prerendered HTML; those (`/sign-in`, `/`, `/programmes`, `/programmes/<slug>`, `/enquire`, `/privacy`) are measured in a browser by `apps/web/e2e/applicant-bundle.spec.ts`. Add each new applicant page to that spec.
 
 ## RBAC and row-level security
 
@@ -172,7 +172,32 @@ Staff sign in with the college's Google or Microsoft account, then a TOTP code. 
 
 **Behind CloudFront and the load balancer.** The per-address limit counts the visitor's address from `X-Forwarded-For`. Each trusted proxy appends the address it saw, so anything the visitor wrote sits on the left and is ignored. `TRUSTED_PROXY_HOPS` is how many entries were added after the visitor's own (default 1: CloudFront records the visitor, the load balancer then records CloudFront). Use 0 if the load balancer is the only proxy. Check it with one real request before launch: a wrong value makes every visitor share one address, or lets a visitor choose theirs. Not verified against a real CloudFront and load balancer.
 
-**Known limits.** (1) The limits guard the app's own form. Someone who calls Supabase Auth's `/otp` or `/verify` endpoints directly with the public key is limited only by Supabase Auth's own rate limits for email codes; for phone codes the hook sends nothing without a ticket. (2) An email address with plus-addressing (`a+1@x.in`) counts as a new identifier, so only the per-address limit stops it. (3) Applicant accounts get their `account_holders` row in R1-M6, so until then a signed-in applicant has no data and `whoami` says `none`. (4) The 12 hour staff session and the 30 minute idle limits are this milestone's defaults, not blueprint numbers.
+**Known limits.** (1) The limits guard the app's own form. Someone who calls Supabase Auth's `/otp` or `/verify` endpoints directly with the public key is limited only by Supabase Auth's own rate limits for email codes; for phone codes the hook sends nothing without a ticket. (2) An email address with plus-addressing (`a+1@x.in`) counts as a new identifier, so only the per-address limit stops it. (3) Applicant accounts get their `account_holders` row from the adult enquiry (R1-M6); a person who signs in without having enquired has no data and `whoami` says `none`. (4) The 12 hour staff session and the 30 minute idle limits are this milestone's defaults, not blueprint numbers.
+
+## Enquiry and consent (R1-M6)
+
+The public site (`/`, `/programmes`, `/programmes/<slug>`, `/privacy`, `/accessibility`) and the adult enquiry (`/enquire`). Step 0 pages send no personal data, set no cookie and load nothing from another site; the age gate and the eligibility checker run in the browser, so a date of birth or a mark never leaves the phone unless an adult submits the enquiry form.
+
+| Piece | Where |
+|---|---|
+| Consent ledger and notices (append-only), `enquiry_ref` on every profile | `supabase/migrations/20261219100100_consents.sql`; tests `consents_append_only.test.sql`, `enquiry_ref.test.sql` |
+| Public catalogue (anon reads) and the Setup writes | `20261219100200_public_catalogue.sql`; page `apps/web/app/staff/setup` |
+| One account holder, one profile with `dob_declared`, consent rows for ticked purposes only | `api.svc_adult_enquiry` in `20261219100300_adult_enquiry.sql` (service key only); `my_enquiry`, `withdraw_consent` for the signed-in applicant |
+| Age rule, eligibility, notices, enquiry service, adapters | `packages/core/src/enquiry` (the browser imports only `@newage/core/enquiry-client`) |
+| Pages, routes, sealed draft cookie | `apps/web/app/enquire`, `apps/web/app/api/v1/enquiry/*`, `apps/web/lib/enquiry-draft.ts` |
+| Embeddable widget | `apps/web/public/widget.js` |
+
+**Settings added.** `APP_ENV` (`dev`, `test`, `staging` or `production`; no default, so a server that forgot to say which it is never falls back to the one that allows a local key), `DPO_NAME` with `DPO_EMAIL` or `DPO_PHONE` (the footer and the privacy page name this person; the enquiry answers 503 without them), `COLLEGE_SLUG` and `BLIND_INDEX_KEY_WRAPPED` (both required in staging and production; see "Provisioning"). Optional: `COLLEGE_NAME_HI` (the college's name on Hindi pages and in the Hindi notice), `ADMISSIONS_PHONE` and `ADMISSIONS_EMAIL` (the admissions office a parent is sent to from the under-18 share link, either one is enough; with neither the page says to ask the office and shows no number), `PROSPECTUS_DIR` (folder of PDFs; a file is served only when a listed programme names it).
+
+**Install the privacy notice once per college, and again for each new version.** The enquiry refuses to run until a current notice exists in both languages. Run `COLLEGE_NAME="<college>" COLLEGE_NAME_HI="<college in Hindi>" pnpm notices:sql` (the Hindi name falls back to the English one), review the printed SQL (the wording needs the college's lawyer, and the AI-use line in blueprint item 9 is still open), and run it as the college's operator through `api.svc_publish_consent_notice`. It publishes English and Hindi together under one new version. Notices are never edited; a consent row points at the exact version the person saw, and a form built from an older version is refused with "the notice changed" so nobody consents to words they did not see.
+
+**What the person can and cannot do.** The counselling box is not ticked for them and is needed to send the form; the three marketing boxes are optional and also start unticked. A consent is withdrawn from the account page, and withdrawal is a new row, never an edit. A contact that already has an account reaches the same generic screen as a new one up to the code, and after the code a screen that names nobody (audit H4).
+
+**The widget.** A college adds `<script src="https://<this app>/widget.js" data-programme="<slug>" data-lang="hi" async></script>` (all attributes optional, plus `data-label`) and a link appears. It opens the enquiry in a new tab. It makes no request of its own and sets no cookie.
+
+**Under 18.** The page builds a share link in the browser (`/parent/start?r=<random id>&p=<programme>`), holds no date and keeps nothing. The parent page is a closed placeholder until R1-M7.
+
+**What needs live services and is not verified here.** AWS KMS and S3 (the SDK is not approved yet, so the enquiry in staging and production answers 503 "unavailable"; dev and test use a local key), live Turnstile, a DLT SMS gateway, WhatsApp, DigiLocker, and the real Supabase image for pgTAP.
 
 ## Test data
 

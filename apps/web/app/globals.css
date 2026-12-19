@@ -66,6 +66,42 @@
   --na-focus: #edb3ca;
 }
 
+/*
+  A visitor whose phone is set to dark sees the dark theme on pages with no cookie and no script: the same values as
+  above, chosen by the browser. A page or container that sets data-theme="light" keeps light. globals.test.ts checks
+  that this block and the one above never drift apart.
+*/
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --na-bg: #17161a;
+    --na-paper: #2c2931;
+    --na-paper2: #352c39;
+    --na-line: #3b3640;
+    --na-line2: #6d6373;
+    --na-rule: #302c35;
+    --na-edge: #877d8d;
+    --na-ink: #f1edea;
+    --na-mut: #b6adb7;
+    --na-pri: #edb3ca;
+    --na-pri-ink: #3a1024;
+    --na-tint: #4a2236;
+    --na-tint-ink: #f7d9e4;
+    --na-ok: #7ccbb3;
+    --na-warn: #e9b872;
+    --na-hot: #f2a08f;
+    --na-mar: #5f2039;
+    --na-mar-ink: #fcf3f6;
+    --na-mar-mut: #e4becc;
+    --na-nav-bg: #1b1a1f;
+    --na-nav-ink: #d8d2d6;
+    --na-nav-mut: #a9a0aa;
+    --na-nav-hi: #f1edea;
+    --na-nav-line: #2c2931;
+    --na-focus: #edb3ca;
+  }
+}
+
 :root {
   /* Margin widths. Phones get the narrow margin, desks the full one. */
   --na-mw-phone: 74px;

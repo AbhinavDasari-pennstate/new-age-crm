@@ -1,6 +1,8 @@
 // One place for the addresses and secrets the end-to-end run uses. They are test values for a fake backend on
 // this machine; nothing here opens a real service.
 // Another session on this machine may hold the usual ports; E2E_APP_PORT and E2E_FAKE_PORT move the run.
+import path from "node:path";
+
 export const FAKE_PORT = Number(process.env.E2E_FAKE_PORT ?? 3199);
 export const APP_PORT = Number(process.env.E2E_APP_PORT ?? 3100);
 export const FAKE = `http://127.0.0.1:${FAKE_PORT}`;
@@ -31,4 +33,12 @@ export const appEnv: Record<string, string> = {
   DLT_TEMPLATE_TEXT: "{#var#} is your New Age sign-in code.",
   SMS_GATEWAY_URL: `${FAKE}/sms/send`,
   SMS_GATEWAY_KEY: "e2e-gateway-key",
+  APP_ENV: "test",
+  COLLEGE_NAME_HI: "न्यू एज",
+  DPO_NAME: "Dr Meera Rao",
+  DPO_EMAIL: "dpo@newage.test",
+  DPO_PHONE: "+91 98765 00000",
+  ADMISSIONS_PHONE: "+91 98765 11111",
+  ADMISSIONS_EMAIL: "admissions@newage.test",
+  PROSPECTUS_DIR: path.join(__dirname, "prospectus"),
 };
