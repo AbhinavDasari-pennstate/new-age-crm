@@ -220,7 +220,7 @@ A child under 18 cannot make an enquiry alone. The link the child forwards (`/pa
 
 **A verified date of birth that shows under 18 with no parent** freezes the profile: it leaves queues, campaigns and agent tools, and is erased after 15 days unless a parent starts it. The recording function is `api.svc_record_verified_dob` (service key); no screen or import calls it yet, so a later milestone must (the document check at the front desk, an admission form).
 
-**What needs outside things and is not verified here.** The lawyer sign-off (open roadmap items 10 and 11), DigiLocker (no partner approval), notice delivery by SMS, email and WhatsApp (R1-M10), the real Supabase image for pgTAP, and real PostgREST and GoTrue for the flow tests (here they ran against a local PostgREST stand-in, not the real service; the first CI run of `postgrest-flows` is their first real execution).
+**What needs outside things and is not verified here.** The lawyer sign-off (open roadmap items 10 and 11), DigiLocker (no partner approval), notice delivery by SMS, email and WhatsApp (R1-M10), the real Supabase image for pgTAP, and real PostgREST for the flow tests (`pnpm test:flows` was not run here; the first CI run of `postgrest-flows` is its first execution, so read that job before trusting those two files).
 
 ## Test data
 
