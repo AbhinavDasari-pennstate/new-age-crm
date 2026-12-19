@@ -239,7 +239,10 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
       <MarginRow columnClassName="pt-1">
         <nav className="flex flex-col">
           {canOpenStages(roles) ? (
-            <a href="/staff/setup/stages" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{copy(lang)("setupStagesLink")}</a>
+            <>
+              <a href="/staff/setup/stages" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{copy(lang)("setupStagesLink")}</a>
+              <a href="/staff/setup/templates" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{copy(lang)("setupTemplatesLink")}</a>
+            </>
           ) : null}
           {canOpenNba(roles) ? (
             <a href="/staff/setup/next-best-action" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{mtext(lang, "navNba")}</a>

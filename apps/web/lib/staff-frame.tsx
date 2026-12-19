@@ -83,6 +83,7 @@ const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: Label;
   imports: { href: "/staff/imports", icon: "doc", label: M("navImports") },
   stages_rules: { href: "/staff/setup/stages", icon: "matrix", label: L("navStages") },
   nba_rules: { href: "/staff/setup/next-best-action", icon: "matrix", label: M("navNba") },
+  templates: { href: "/staff/setup/templates", icon: "template", label: L("navTemplates") },
   users_roles: { href: "/staff/users", icon: "user", label: L("navUsers"), short: L("navUsersShort") },
 };
 
@@ -127,7 +128,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
     { label: t.home, items: [...item("my_day"), { label: t.staffHome, href: "/staff", icon: "home" as const }] },
     { label: c("groupLeads"), items: ["leads", "follow_ups", "duplicates", "imports"].flatMap(item) },
     { label: t.people, items: people },
-    { label: t.setup, items: [...programmes, ...["stages_rules", "nba_rules"].flatMap(item), ...parentPath, ...["users_roles"].flatMap(item)] },
+    { label: t.setup, items: [...programmes, ...["stages_rules", "nba_rules", "templates"].flatMap(item), ...parentPath, ...["users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
   // The phone bar holds up to five places with one short word each: Home, My Day, Leads, Follow-ups, Identity checks, Setup and Users. A person whose roles hold more than five loses Users first, then Setup, which comes last: both have a button on Staff home, while Identity checks has none. Setup opens the setup home
   // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.

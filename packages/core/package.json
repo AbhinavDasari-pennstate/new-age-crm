@@ -17,6 +17,8 @@
     "./push": "./src/push/index.ts",
     "./nav": "./src/rbac/nav.generated.ts",
     "./enquiry": "./src/enquiry/index.ts",
+    "./messaging": "./src/messaging/index.ts",
+    "./messaging-test-support": "./src/messaging/test-support.ts",
     "./enquiry-client": "./src/enquiry/client.ts",
     "./enquiry-fakes": "./src/enquiry/fakes.ts",
     "./parent": "./src/parent/index.ts",

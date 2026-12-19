@@ -31,7 +31,7 @@ test("a phone number that already has an enquiry shows the same generic screen a
     const seen = recordRequests(p);
     await sendDetails(p, { first: "Someone", contact });
     await expect(p).toHaveURL(/\/enquire\/verify$/);
-    answers.push((await p.getByRole("main").innerText()).replace(/\+91 \d\d••• ••\d+/, "NUMBER"));
+    answers.push((await p.getByRole("main").innerText()).replace(/\+91\s\d\d•••\s••\d+/, "NUMBER"));
     const html = await p.content();
     expect(html).not.toMatch(/Asha|NA-\d\d-\d{6}/);
     expect(seen.map((r) => r.url).join(" ")).not.toMatch(/Asha/);

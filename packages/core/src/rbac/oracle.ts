@@ -388,6 +388,31 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.consents set channel = 'staff'",
     deleteSql: `delete from app.consents where id = '${ID.consent.c1}'`, deleteRowId: ID.consent.c1,
   },
+  // R1-M10. Only the administrator writes templates; the other three tables have no policy at all (definer functions only).
+  templates: {
+    selectMode: "ids", selectSql: "select id from app.templates",
+    insertSql: `insert into app.templates (tenant_id, code, name, channel, language, category, body, consent_purpose, wa_template_name, wa_approval_status) values ('${tid("T1")}', 'tmp', 'Tmp', 'whatsapp', 'en', 'utility', 'Hello', 'counselling_contact', 'tmp_name', 'draft')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.templates set updated_at = now()",
+    deleteSql: `delete from app.templates where id = '${ID.template.wa}'`, deleteRowId: ID.template.wa,
+  },
+  message_sends: {
+    selectMode: "ids", selectSql: "select id from app.message_sends",
+    insertSql: `insert into app.message_sends (tenant_id, lead_id, channel, template_id, purpose, dest_bidx) values ('${tid("T1")}', '${ID.lead.L1}', 'whatsapp', '${ID.template.wa}', 'counselling_contact', 'tmp-dest')`, insertRow: { tenant: T1, cols: { lead_id: ID.lead.L1 } },
+    updateSql: "update app.message_sends set updated_at = now()",
+    deleteSql: `delete from app.message_sends where id = '${ID.send.s1}'`, deleteRowId: ID.send.s1,
+  },
+  conversations: {
+    selectMode: "ids", selectSql: "select id from app.conversations",
+    insertSql: `insert into app.conversations (tenant_id, channel, phone_bidx, phone_masked, phone_enc, first_inbound_at, last_inbound_at, hold_until) values ('${tid("T1")}', 'sms', 'tmp-bidx', '98xxxxxx00', decode('0506', 'hex'), now(), now(), now())`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.conversations set updated_at = now()",
+    deleteSql: `delete from app.conversations where id = '${ID.conversation.c1}'`, deleteRowId: ID.conversation.c1,
+  },
+  inbound_events: {
+    selectMode: "ids", selectSql: "select id from app.inbound_events",
+    insertSql: `insert into app.inbound_events (tenant_id, provider, event_id, kind, payload_enc) values ('${tid("T1")}', 'whatsapp', 'tmp-event', 'message', decode('0708', 'hex'))`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.inbound_events set attempts = attempts",
+    deleteSql: `delete from app.inbound_events where id = '${ID.event.e1}'`, deleteRowId: ID.event.e1,
+  },
   audit_log: {
     selectMode: "any", selectSql: "select gen_random_uuid() from app.audit_log",
     insertSql: `insert into app.audit_log (tenant_id, actor_kind, actor_id, action, prev_hash, hash) values ('${tid("T1")}', 'user', '${ID.staff.DIR}', 'insert', decode('00', 'hex'), decode('00', 'hex'))`, insertRow: { tenant: T1, cols: {} },

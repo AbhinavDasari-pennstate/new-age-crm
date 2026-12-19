@@ -8,6 +8,9 @@ import path from "node:path";
 
 export const FAKE_PORT = Number(process.env.E2E_FAKE_PORT ?? 3199);
 export const APP_PORT = Number(process.env.E2E_APP_PORT ?? 3100);
+// A second copy of the app with no messaging provider configured, as a real deployment is until a provider is chosen: one spec uses it.
+export const OFF_PORT = Number(process.env.E2E_OFF_PORT ?? 3101);
+export const OFF_APP = `http://127.0.0.1:${OFF_PORT}`;
 export const FAKE = `http://127.0.0.1:${FAKE_PORT}`;
 export const APP = `http://127.0.0.1:${APP_PORT}`;
 export const SESSION_SECRET = "e2e-session-secret-0123456789-abcdefghij";
@@ -17,7 +20,10 @@ export const ANON_KEY = "e2e-anon-key";
 export const TOTP_CODE = "123456";
 export const TURNSTILE_OK = "e2e-ok-token";
 
-const COLLEGE_SLUG = "e2e-college";
+export const COLLEGE_SLUG = "e2e-college";
+
+// The messaging webhook secret: worked out from the session secret, so the app and the specs agree without a value written down.
+export const MESSAGING_WEBHOOK_SECRET = createHmac("sha256", SESSION_SECRET).update("e2e-messaging-webhook").digest("hex");
 
 // The blind-index key, wrapped under the local root the way LocalKeyProvider wraps a data key (a key per college from the
 // root, AES-256-GCM, the college and purpose as associated data). The root is the one the app derives from the session
@@ -68,6 +74,9 @@ export const appEnv: Record<string, string> = {
   COLLEGE_SLUG,
   BLIND_INDEX_KEY_WRAPPED: wrappedBlindIndexKey(),
   APP_ENV: "test",
+  // Messaging runs on the local provider only: nothing leaves this machine, and no real provider is configured anywhere.
+  MESSAGING_PROVIDER: "local",
+  MESSAGING_WEBHOOK_SECRET,
   // The college's own analytics server is the fake backend, so a spec can see exactly what the app sends it.
   // The college's own error tracker is the fake backend too: the browser and the server both send their errors there.
   GLITCHTIP_DSN: `http://e2ekey@127.0.0.1:${FAKE_PORT}/__glitchtip/1`,
@@ -88,3 +97,6 @@ export const appEnv: Record<string, string> = {
   VAPID_PUBLIC_KEY: vapidPublicKey(),
   IMPORT_STORE_DIR,
 };
+
+// The same app, on its own port, with sending switched off.
+export const offEnv: Record<string, string> = { ...appEnv, PORT: String(OFF_PORT), APP_URL: OFF_APP, MESSAGING_PROVIDER: "" };

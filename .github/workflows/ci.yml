@@ -143,6 +143,14 @@ jobs:
       - run: pnpm test:int
       # The assignment job under load (a thousand parallel enquiries). It writes leads the probe above would see, so it runs after it.
       - run: pnpm test:int:load
+      # The messaging tests (R1-M10): one webhook event five times, the unknown sender on a fake clock, a withdrawal in one job cycle. They claim queued
+      # work for the whole database and withdraw a consent of the probe's fixture, so they run after everything above, one file at a time.
+      # They run even when the load step above failed (a known runner problem), so a red there does not hide these results.
+      - if: ${{ !cancelled() }}
+        run: pnpm test:int:messaging
+      # The webhook acknowledgement at 50 requests a second; it logs its timings. Last, because it stores a few hundred raw events.
+      - if: ${{ !cancelled() }}
+        run: pnpm test:int:ack
 
   # Roadmap R1-M7: the parent start, turning 18 and the frozen profile, end to end through PostgREST with the product's own services
   # and a fake clock. These tests change data (they make people, move ownership, freeze and erase profiles), so they get a stack of

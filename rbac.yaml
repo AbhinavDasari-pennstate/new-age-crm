@@ -602,6 +602,36 @@ tables:
     insert: none
     update: none
     delete: none
+  # R1-M10, messaging. The college's message templates: every staff member reads them (the send form lists them),
+  # template.manage (the administrator) writes them. A template is switched off, never deleted: sends and the
+  # timeline point at it.
+  templates:
+    class: P1
+    select: staff
+    insert: perm_wide:template.manage + mfa
+    update: perm_wide:template.manage + mfa
+    delete: none
+  # The queue of messages waiting to go out, the conversations of numbers that wrote to us, and the raw inbound events.
+  # No role reads or writes them through a policy: they are reached only through definer functions (api.queue_message,
+  # api.lead_sends, the service-role functions of the worker), each of which checks the caller itself.
+  message_sends:
+    class: P2
+    select: none
+    insert: none
+    update: none
+    delete: none
+  conversations:
+    class: P2
+    select: none
+    insert: none
+    update: none
+    delete: none
+  inbound_events:
+    class: P2
+    select: none
+    insert: none
+    update: none
+    delete: none
   # Append-only. Rows arrive only through the security definer writers (app.audit_event and the write triggers),
   # never through a policy, so insert, update and delete are none for every role, ADM included.
   audit_log:
@@ -660,6 +690,9 @@ nav_items:
   - id: integrations
     label: Integrations
     permission: integration.manage
+  - id: templates
+    label: Templates
+    permission: template.manage
   - id: my_application
     label: My Application
     permission: lead.read
@@ -686,7 +719,7 @@ nav:
     mobile: [overview]
   ADM:
     home: setup_home
-    items: [overview, leads, duplicates, imports, setup_home, stages_rules, nba_rules, users_roles, integrations, audit_log]
+    items: [overview, leads, duplicates, imports, setup_home, stages_rules, nba_rules, templates, users_roles, integrations, audit_log]
     mobile: [setup_home, integrations, users_roles, audit_log]
   DPO:
     home: consent_requests
