@@ -3,6 +3,10 @@ import { Button } from "../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow } from "../../components/ui/margin";
 import { StatusText } from "../../components/ui/status-text";
 import { parseMyEnquiry } from "../../lib/my-enquiry";
+import { parseMyProfiles } from "../../lib/my-profiles";
+import { Say } from "../../lib/page-bits";
+import { loadNotice } from "../../lib/public-data";
+import { ParentAccount } from "./parent-view";
 import { parseLang, type Lang } from "../../lib/messages";
 import { LogOut, SignInFrame } from "../../lib/portal";
 import { api, requireSession } from "../../lib/session-server";
@@ -11,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 type Copy = {
   title: string; none: string; enquire: string; thanks: string; reference: string; referenceHint: string; programmes: string; noProgramme: string; contact: string;
-  consents: string; consentsLede: string; given: string; withdrawn: string; since: (d: string, v: number) => string; withdraw: string; withdrawnNow: string; notGiven: string; denied: string; unavailable: string;
+  consents: string; consentsLede: string; given: string; withdrawn: string; superseded: string; frozen: (d: string) => string; giveTitle: string; giveLede: string; give: string; givenNow: string; giveFailed: string; claimTitle: string; claimOpen: (d: string) => string; claimRecovery: string; claimGo: string; since: (d: string, v: number) => string; withdraw: string; withdrawnNow: string; notGiven: string; denied: string; unavailable: string;
 };
 const COPY: Record<Lang, Copy> = {
   en: {
@@ -28,6 +32,17 @@ const COPY: Record<Lang, Copy> = {
     consentsLede: "You can take back any of these at any time. We then stop, and keep a record that you did.",
     given: "Agreed",
     withdrawn: "Withdrawn",
+    superseded: "Ended when you turned 18",
+    frozen: (d) => `Your profile is on hold. Your date of birth, once checked, shows that you are under 18, and no parent or guardian is linked to it. Nobody at the college can see it. It will be erased on ${d} unless a parent or guardian starts it for you.`,
+    giveTitle: "Agree for yourself",
+    giveLede: "Your parent or guardian agreed for you before. Those agreements ended when you turned 18. Choose what you agree to now. Nothing is ticked for you.",
+    give: "Save my choices",
+    givenNow: "Saved. Thank you.",
+    giveFailed: "That did not save. Choose at least the first box, or try again in a few minutes.",
+    claimTitle: "Taking over your profile",
+    claimOpen: (d) => `Your request is open. Confirm who you are with DigiLocker, or ask a counsellor to check your identity. You have until ${d}.`,
+    claimRecovery: "A counsellor is checking your identity. You will be told what is decided.",
+    claimGo: "Choose how to confirm",
     since: (d, v) => `since ${d}, notice version ${v}`,
     withdraw: "Withdraw this consent",
     withdrawnNow: "Done. That consent is withdrawn.",
@@ -49,6 +64,17 @@ const COPY: Record<Lang, Copy> = {
     consentsLede: "आप इनमें से कोई भी कभी भी वापस ले सकते हैं। फिर हम रुक जाते हैं, और इसका रिकॉर्ड रखते हैं।",
     given: "सहमत",
     withdrawn: "वापस ली गई",
+    superseded: "18 साल के होने पर समाप्त हुई",
+    frozen: (d) => `आपकी प्रोफ़ाइल रोकी गई है। जाँच के बाद आपकी जन्मतिथि बताती है कि आप 18 साल से कम के हैं, और इससे कोई माता-पिता या अभिभावक नहीं जुड़ा है। कॉलेज में कोई इसे नहीं देख सकता। यदि कोई माता-पिता या अभिभावक इसे आपके लिए शुरू नहीं करते, तो यह ${d} को मिटा दी जाएगी।`,
+    giveTitle: "अपनी ओर से सहमति दें",
+    giveLede: "पहले आपके माता-पिता या अभिभावक ने आपकी ओर से सहमति दी थी। 18 साल के होते ही वे सहमतियाँ समाप्त हो गईं। अब चुनें कि आप किस पर सहमत हैं। कोई भी विकल्प आपके लिए पहले से चुना हुआ नहीं है।",
+    give: "मेरे चुनाव सहेजें",
+    givenNow: "सहेज लिया। धन्यवाद।",
+    giveFailed: "यह सहेजा नहीं जा सका। कम से कम पहला बॉक्स चुनें, या कुछ मिनट बाद दोबारा कोशिश करें।",
+    claimTitle: "आपकी प्रोफ़ाइल आपके पास आ रही है",
+    claimOpen: (d) => `आपका अनुरोध खुला है। DigiLocker से अपनी पहचान की पुष्टि करें, या किसी काउंसलर से अपनी पहचान जँचवाएँ। आपके पास ${d} तक का समय है।`,
+    claimRecovery: "एक काउंसलर आपकी पहचान जाँच रहा है। जो तय होगा, आपको बताया जाएगा।",
+    claimGo: "पुष्टि का तरीका चुनें",
     since: (d, v) => `${d} से, सूचना संस्करण ${v}`,
     withdraw: "यह सहमति वापस लें",
     withdrawnNow: "हो गया। वह सहमति वापस ले ली गई है।",
@@ -58,13 +84,22 @@ const COPY: Record<Lang, Copy> = {
   },
 };
 
-type Search = Promise<{ lang?: string; done?: string; withdraw?: string }>;
+type Search = Promise<{ lang?: string; done?: string; withdraw?: string; child?: string; added?: string; give?: string }>;
 
 export default async function Account({ searchParams }: { searchParams: Search }) {
   const session = await requireSession("applicant");
   const q = await searchParams;
   const lang = q.lang ? parseLang(q.lang) : (session.lang ?? "en");
   const c = COPY[lang];
+  // Which kind of account this is: a parent (each child they own), a student claiming a profile, or a person with one enquiry of their own.
+  const me = await api(session, "my_profiles").then(parseMyProfiles, () => null);
+  if (me?.kind === "parent") {
+    return (
+      <SignInFrame lang={lang} path="/account" query={{ child: q.child, added: q.added }} explicitLang>
+        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} />
+      </SignInFrame>
+    );
+  }
   let mine = null;
   let failed = false;
   try {
@@ -72,7 +107,8 @@ export default async function Account({ searchParams }: { searchParams: Search }
   } catch {
     failed = true;
   }
-  const note = q.withdraw === "done" ? c.withdrawnNow : q.withdraw === "not_given" ? c.notGiven : q.withdraw === "denied" ? c.denied : q.withdraw === "failed" ? c.unavailable : null;
+  const regive = mine?.consents.some((k) => k.state === "superseded") ? await loadNotice(lang) : null;
+  const note = q.give === "done" ? c.givenNow : q.give === "failed" ? c.giveFailed : q.withdraw === "done" ? c.withdrawnNow : q.withdraw === "not_given" ? c.notGiven : q.withdraw === "denied" ? c.denied : q.withdraw === "failed" ? c.unavailable : null;
   return (
     <SignInFrame lang={lang} path="/account" query={{ done: q.done }} explicitLang>
       <MarginRow>
@@ -84,7 +120,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
         ) : null}
         {note ? (
           <p role="status" className="mt-2 text-lead">
-            <StatusText tone={q.withdraw === "done" ? "ok" : "warn"}>{note}</StatusText>
+            <StatusText tone={q.withdraw === "done" || q.give === "done" ? "ok" : "warn"}>{note}</StatusText>
           </p>
         ) : null}
         {failed ? (
@@ -93,6 +129,26 @@ export default async function Account({ searchParams }: { searchParams: Search }
           </p>
         ) : null}
       </MarginRow>
+      {me?.claim && me.profiles.length === 0 ? (
+        <>
+          <MarginHeading>{c.claimTitle}</MarginHeading>
+          <MarginRow>
+            <p className="mb-3 text-lead" data-testid="claim-status">
+              {me.claim.recoveryRequested ? c.claimRecovery : c.claimOpen(formatDate(me.claim.windowEndsOn.slice(0, 10), lang))}
+            </p>
+            {me.claim.recoveryRequested ? null : (
+              <Button variant="primary" asChild>
+                <a href={lang === "hi" ? "/claim/identify?lang=hi" : "/claim/identify"}>{c.claimGo}</a>
+              </Button>
+            )}
+          </MarginRow>
+        </>
+      ) : null}
+      {mine?.frozen ? (
+        <MarginRow columnClassName="pt-3">
+          <Say tone="warn">{c.frozen(formatDate(mine.frozen.eraseOn.slice(0, 10), lang))}</Say>
+        </MarginRow>
+      ) : null}
       {mine ? (
         <>
           <MarginRow margin={<b className="block pt-3 font-semibold text-mar-ink">{c.reference}</b>} columnClassName="pt-3">
@@ -127,7 +183,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
               <p className="py-1 text-lead">
                 <b className="font-semibold">{k.label[lang]}</b>
                 <br />
-                <StatusText tone={k.state === "given" ? "ok" : "muted"}>{k.state === "given" ? c.given : c.withdrawn}</StatusText>
+                <StatusText tone={k.state === "given" ? "ok" : "muted"}>{k.state === "given" ? c.given : k.state === "withdrawn" ? c.withdrawn : c.superseded}</StatusText>
                 <span className="text-body text-mut"> {c.since(formatDate(k.since.slice(0, 10), lang), k.noticeVersion)}</span>
               </p>
               {k.state === "given" ? (
@@ -142,8 +198,37 @@ export default async function Account({ searchParams }: { searchParams: Search }
               ) : null}
             </MarginRow>
           ))}
+          {regive ? (
+            <>
+              <MarginHeading>{c.giveTitle}</MarginHeading>
+              <MarginRow>
+                <form method="post" action="/api/v1/account/consent/give">
+                  <input type="hidden" name="lead_id" value={mine.leadId} />
+                  <input type="hidden" name="notice_id" value={regive.id} />
+                  <input type="hidden" name="lang" value={lang} />
+                  <p className="mb-2 text-body text-mut">{c.giveLede}</p>
+                  <fieldset className="mb-3">
+                    <legend className="sr-only">{c.giveTitle}</legend>
+                    {regive.body.purposes.map((p) => (
+                      <label key={p.purpose} className="flex min-h-11 items-start gap-3 py-2">
+                        <input type="checkbox" name="purpose" value={p.purpose} required={p.required} className="mt-0.5 size-6 flex-none accent-[var(--na-pri)]" />
+                        <span className="text-lead">
+                          <b className="font-semibold">{p.label}</b>
+                          <br />
+                          <span className="text-body text-mut">{p.detail}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </fieldset>
+                  <Button variant="primary" type="submit">
+                    {c.give}
+                  </Button>
+                </form>
+              </MarginRow>
+            </>
+          ) : null}
         </>
-      ) : failed ? null : (
+      ) : failed || (me?.claim && me.profiles.length === 0) ? null : (
         <MarginRow columnClassName="pt-3">
           <p className="mb-3 text-lead text-mut">{c.none}</p>
           <Button variant="primary" asChild>

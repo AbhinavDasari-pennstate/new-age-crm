@@ -127,6 +127,13 @@ function setup(digilocker = new FakeDigiLocker({ good: { tokenRef: "tok-1", name
 const ctx = { ip: "203.0.113.9", captchaToken: "valid-captcha" };
 const parent = { channel: "sms" as const, contact: "98765 43210", linkRef: "0123456789abcdef", programmeHint: "bsc-physics" };
 
+describe("the notice", () => {
+  it("comes from the database as it is, or is null", async () => {
+    const s = setup();
+    expect(await s.service.notice("en")).toBeNull();
+  });
+});
+
 describe("the path is closed", () => {
   it("sends no code and writes no link row", async () => {
     const s = setup();

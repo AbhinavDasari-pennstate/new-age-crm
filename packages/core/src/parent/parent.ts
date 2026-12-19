@@ -116,6 +116,11 @@ export class ParentService {
     return this.deps.writer.pathState();
   }
 
+  /** The notice to parents in the page language, or null when none is published (the path then cannot take a consent). */
+  notice(lang: Lang): Promise<{ id: string; version: number; body: unknown } | null> {
+    return this.deps.writer.notice(lang);
+  }
+
   /** The way offered today: DigiLocker only when the database allows it AND an adapter is set up. */
   async method(): Promise<"closed" | "digilocker" | "interim_declaration"> {
     const s = await this.deps.writer.pathState();
@@ -191,7 +196,7 @@ export class ParentService {
 
 // ---- adapter ---------------------------------------------------------------------------------------------------------------
 
-type Cfg = { baseUrl: string; serviceKey: string; anonKey?: string; fetch?: typeof fetch };
+type Cfg = { baseUrl: string; serviceKey?: string; anonKey?: string; fetch?: typeof fetch };
 const bad = (): ApiError => new ApiError("The parent start function gave an answer that makes no sense", 502, "bad_response");
 const oneOf = <T extends string>(v: unknown, allowed: readonly T[]): v is T => typeof v === "string" && (allowed as readonly string[]).includes(v);
 
@@ -200,6 +205,7 @@ export class PostgrestParentWriter implements ParentWriter {
   constructor(private readonly cfg: Cfg) {}
   private call<T>(name: string, args: Record<string, unknown> = {}, anon = false): Promise<T> {
     const key = anon ? (this.cfg.anonKey ?? this.cfg.serviceKey) : this.cfg.serviceKey;
+    if (!key) throw new ApiError("The parent start is not set up with a key for this call", 500, "not_configured");
     return rpc<T>({ baseUrl: this.cfg.baseUrl, apiKey: key, token: key, ...(this.cfg.fetch ? { fetch: this.cfg.fetch } : {}) }, name, args);
   }
   async pathState(): Promise<ParentPathState> {

@@ -1,7 +1,9 @@
 import { GoTrue, OtpService, PostgrestOtpGate, TurnstileVerifier } from "@newage/core/auth";
+import { ClaimService, HttpDigiLocker, NotConfiguredDigiLocker, ParentService, PostgrestParentWriter, PostgrestTurning18Writer, type DigiLockerVerifier } from "@newage/core/parent";
 import { EnquiryService, PostgrestEnquiryWriter, PostgrestPublicCatalogue } from "@newage/core/enquiry";
 import { contactProtector } from "./contact-crypto";
 import type { EnquiryConfig, OtpConfig } from "./config";
+import { maskIdentifier } from "./signed";
 
 // The real adapters, built from configuration. Nothing here imports a fake: tests change the addresses in the
 // environment and answer the calls at the other end.
@@ -25,5 +27,37 @@ export async function enquiryService(cfg: EnquiryConfig): Promise<EnquiryService
     writer: new PostgrestEnquiryWriter({ baseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey }),
     protector: await contactProtector(cfg),
     endSession: (accessToken) => new GoTrue({ baseUrl: cfg.supabaseUrl, anonKey: cfg.anonKey }).logout(accessToken, "local"),
+  });
+}
+
+// DigiLocker is off unless an address and a client id are set. NOT VERIFIED: the college holds no DigiLocker partner approval
+// yet, so no real call has been made; the adapter speaks this app's own small contract (see core/parent/digilocker.ts).
+export function digiLocker(cfg: { appUrl: string }, env: Record<string, string | undefined> = process.env): DigiLockerVerifier {
+  const baseUrl = env.DIGILOCKER_BASE_URL?.trim();
+  const clientId = env.DIGILOCKER_CLIENT_ID?.trim();
+  return baseUrl && clientId ? new HttpDigiLocker({ baseUrl, clientId, redirectUri: `${cfg.appUrl}/api/v1/digilocker/callback` }) : new NotConfiguredDigiLocker();
+}
+
+const endSession = (cfg: { supabaseUrl: string; anonKey: string }) => (accessToken: string) => new GoTrue({ baseUrl: cfg.supabaseUrl, anonKey: cfg.anonKey }).logout(accessToken, "local");
+
+// The parent-led start: the same sign-in service and contact keys as the adult enquiry, and a writer that holds the service key.
+export async function parentService(cfg: EnquiryConfig): Promise<ParentService> {
+  return new ParentService({
+    otp: otpService(cfg),
+    writer: new PostgrestParentWriter({ baseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey, anonKey: cfg.anonKey }),
+    protector: await contactProtector(cfg),
+    digilocker: digiLocker(cfg),
+    endSession: endSession(cfg),
+  });
+}
+
+// The student's claim at 18: a code on their own contact, then DigiLocker or a staff check.
+export function claimService(cfg: OtpConfig): ClaimService {
+  return new ClaimService({
+    otp: otpService(cfg),
+    writer: new PostgrestTurning18Writer({ baseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey }),
+    digilocker: digiLocker(cfg),
+    endSession: endSession(cfg),
+    mask: maskIdentifier,
   });
 }
