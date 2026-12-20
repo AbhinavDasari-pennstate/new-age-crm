@@ -40,7 +40,8 @@ export function EnableReminders({ publicKey, lang, labels }: { publicKey: string
   async function turnOn(): Promise<void> {
     setBusy(true);
     try {
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await navigator.serviceWorker.getRegistration("/");
+      if (!reg?.active) return setState("failed");
       if ((await Notification.requestPermission()) !== "granted") return setState("blocked");
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64(publicKey) as BufferSource });
       const ok = await post({ intent: "save", endpoint: sub.endpoint, p256dh: toB64(sub.getKey("p256dh")), auth: toB64(sub.getKey("auth")), lang });

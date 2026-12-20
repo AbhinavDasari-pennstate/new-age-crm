@@ -30,6 +30,8 @@ async function clearStorage() {
     deletion.onsuccess = resolve;
     deletion.onerror = deletion.onblocked = reject;
   })));
+  const subscription = await self.registration.pushManager.getSubscription();
+  if (subscription && !(await subscription.unsubscribe())) throw new Error("Push unsubscribe failed");
 }
 
 async function store(event, response, started) {
@@ -67,7 +69,7 @@ async function respond(event, action) {
       const saved = await caches.match(request.url, { cacheName: runtime });
       if (saved) return saved;
     }
-    if (request.mode === "navigate") return caches.match("/offline", { cacheName: precache });
+    if (request.method === "GET" && request.mode === "navigate") return caches.match("/offline", { cacheName: precache });
     throw error;
   }
   if (action === "cache" && response.status === 200 && response.url === request.url && !response.redirected) {

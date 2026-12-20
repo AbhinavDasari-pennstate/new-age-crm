@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { appCopy } from "../lib/app-copy";
 import { Button } from "./ui/button";
+import { MarginPage, MarginRow } from "./ui/margin";
 
 type InstallEvent = Event & { prompt(): Promise<void> };
 let visit: string | undefined;
@@ -36,10 +38,17 @@ export function InstallApp() {
   if (!offer) return null;
   const hi = document.querySelector("body [lang]")?.getAttribute("lang") === "hi";
   const i = hi ? 1 : 0;
-  return (
-    <aside lang={hi ? "hi" : "en"} className="flex flex-wrap justify-center gap-x-5 border-b border-line bg-paper px-4">
-      <Button variant="quiet" onClick={() => { setOffer(null); void offer.prompt(); }}>{appCopy.install[i]}</Button>
-      <Button variant="quiet" onClick={() => { setOffer(null); localStorage.setItem("app-visits", "dismissed"); }}>{appCopy.later[i]}</Button>
-    </aside>
+  const line = (
+    <MarginPage as="aside">
+      <MarginRow>
+        <div lang={hi ? "hi" : "en"} className="flex flex-wrap gap-x-5">
+          <Button variant="quiet" onClick={() => { setOffer(null); void offer.prompt(); }}>{appCopy.install[i]}</Button>
+          <Button variant="quiet" onClick={() => { setOffer(null); localStorage.setItem("app-visits", "dismissed"); }}>{appCopy.later[i]}</Button>
+        </div>
+      </MarginRow>
+    </MarginPage>
   );
+  // Every move to another page is a full load (the app has no client router), so the slot found here is never stale.
+  const slot = document.querySelector("[data-install-line]");
+  return slot ? createPortal(line, slot) : line;
 }

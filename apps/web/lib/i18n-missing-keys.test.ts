@@ -23,6 +23,12 @@ function check(paths: string[], inspect: (node: ts.Node) => string | undefined) 
   expect(problems).toEqual([]);
 }
 
+function hasHindi(en: string, hi: string) {
+  if (!hi.trim()) return false;
+  if (en === hi && ["CERT-In", "WhatsApp", "New Age", "SMS"].includes(en)) return true;
+  return !/[A-Za-z]/.test(en.replace(/\{\w+\}/g, "")) || /(?=\p{Script=Devanagari})\p{Letter}/u.test(hi);
+}
+
 test("every English pair has Hindi copy", () => {
   check(files.filter((p) => /(-copy|\/messages)\.ts$/.test(p)), (node) => {
     if (!ts.isArrayLiteralExpression(node) || node.elements.length !== 2) return;
@@ -31,10 +37,35 @@ test("every English pair has Hindi copy", () => {
     // This map lists workflow outcomes, not translations.
     if (ts.isPropertyAssignment(node.parent) && ts.isVariableDeclaration(node.parent.parent.parent)
         && node.parent.parent.parent.name.getText() === "OUTCOMES_BY_KIND") return;
-    if (!ts.isStringLiteralLike(hi) || !hi.text.trim()) return node.getText();
-    if (en.text === hi.text && ["CERT-In", "WhatsApp", "New Age"].includes(en.text)) return;
-    const words = en.text.replace(/\{\w+\}/g, "");
-    if (/[A-Za-z]/.test(words) && !/(?=\p{Script=Devanagari})\p{Letter}/u.test(hi.text)) return node.getText();
+    if (!ts.isStringLiteralLike(hi) || !hasHindi(en.text, hi.text)) return node.getText();
+  });
+});
+
+function properties(node: ts.ObjectLiteralExpression) {
+  const values = new Map<string, ts.Node>();
+  for (const p of node.properties) {
+    if (!p.name) continue;
+    const key = ts.isComputedPropertyName(p.name) ? p.name.getText() : p.name.text;
+    values.set(key, ts.isPropertyAssignment(p) ? p.initializer : p);
+  }
+  return values;
+}
+
+test("English and Hindi copy objects have matching keys and Hindi strings", () => {
+  check(files.filter((p) => /\.tsx?$/.test(p)), (node) => {
+    if (!ts.isObjectLiteralExpression(node)) return;
+    const props = properties(node);
+    const en = props.get("en");
+    const hi = props.get("hi");
+    if (!en || !hi || !ts.isObjectLiteralExpression(en) || !ts.isObjectLiteralExpression(hi)) return;
+    const english = properties(en);
+    const hindi = properties(hi);
+    for (const key of new Set([...english.keys(), ...hindi.keys()])) {
+      const a = english.get(key);
+      const b = hindi.get(key);
+      if (!a || !b) return "Missing " + (a ? "hi." : "en.") + key;
+      if (ts.isStringLiteralLike(b) && !hasHindi(ts.isStringLiteralLike(a) ? a.text : "", b.text)) return "Invalid hi." + key;
+    }
   });
 });
 

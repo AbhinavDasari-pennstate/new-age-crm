@@ -2,14 +2,17 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import Offline from "../app/offline/page";
 import config from "../next.config";
 
 const origin = "https://app.test";
 test("the offline HTML has both retry links without waiting for scripts or stylesheets", () => {
   const html = renderToStaticMarkup(Offline());
-  expect(html).toContain("Offline. Showing nothing personal until you reconnect.");
+  expect(html).toContain("You are offline.");
+  expect(html).toContain("आप ऑफ़लाइन हैं।");
+  expect(html).toContain("English");
+  expect(html).toContain("हिन्दी");
   expect(html).toContain('lang="hi"');
   expect(html.match(/<a href=""[^>]*>[^<]+<\/a>/g)).toHaveLength(2);
   expect(html.match(/min-height:44px/g)).toHaveLength(2);
@@ -45,6 +48,44 @@ test("session boundaries clear storage even for form posts and RSC requests", ()
   for (const path of ["/sign-out", "/staff/sign-in?lang=hi", "/sign-in", "/sign-in/verify?_rsc=1"]) {
     expect(route({ url: origin + path, mode: "cors", method: path === "/sign-out" ? "POST" : "GET", headers: new Headers(), referrer: "" }, origin)).toBe("clear");
   }
+});
+
+test("sign-out and sign-in unsubscribe before reporting storage cleared", async () => {
+  const unsubscribe = vi.fn(async () => true);
+  let subscribed = true;
+  const pushManager = { getSubscription: async () => subscribed ? { unsubscribe } : null };
+  const scope = {
+    self: { addEventListener() {}, registration: { pushManager } },
+    importScripts() {}, Headers,
+    caches: { keys: async () => [] },
+    indexedDB: { databases: async () => [] },
+    fetch: async (_request: Request, options?: RequestInit) => new Headers(options?.headers).get("x-storage-cleared"),
+  };
+  const respond = vm.runInNewContext(readFileSync(join(__dirname, "../public/sw.js"), "utf8") + "\nrespond", scope);
+  const post = { request: new Request(origin + "/sign-out", { method: "POST" }) };
+  expect(await respond(post, "clear")).toBe("1");
+  expect(unsubscribe).toHaveBeenCalledOnce();
+  await respond({ request: new Request(origin + "/staff/sign-in") }, "clear");
+  expect(unsubscribe).toHaveBeenCalledTimes(2);
+  unsubscribe.mockResolvedValueOnce(false);
+  expect(await respond(post, "clear")).toBeNull();
+  unsubscribe.mockRejectedValueOnce(new Error("push unavailable"));
+  expect(await respond(post, "clear")).toBeNull();
+  subscribed = false;
+  expect(await respond(post, "clear")).toBe("1");
+});
+
+test("only offline GET navigations get the retry page, form posts fail for browser resubmission", async () => {
+  const offline = new Error("offline");
+  const scope = {
+    self: { addEventListener() {} }, importScripts() {},
+    fetch: async () => { throw offline; },
+    caches: { match: async (path: string) => path },
+  };
+  const respond = vm.runInNewContext(readFileSync(join(__dirname, "../public/sw.js"), "utf8") + "\nrespond", scope);
+  const navigate = (method: string) => respond({ request: { mode: "navigate", method } }, "network");
+  await expect(navigate("GET")).resolves.toBe("/offline");
+  await expect(navigate("POST")).rejects.toBe(offline);
 });
 
 test("fonts requested by a sign-in stylesheet cannot recreate runtime storage", async () => {

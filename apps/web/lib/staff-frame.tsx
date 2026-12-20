@@ -2,7 +2,6 @@ import { decodeClaims, type SessionData } from "@newage/core/auth";
 import { navByRole, roleNames } from "@newage/core/nav";
 import type { ReactNode } from "react";
 import { OfflineBanner } from "../components/offline-banner";
-import { appCopy } from "./app-copy";
 import { LanguageToggle } from "../components/ui/language-toggle";
 import { MarginRow } from "../components/ui/margin";
 import type { NavGroup, NavItem } from "../components/shell/staff-nav";
@@ -17,7 +16,7 @@ import { overdueFollowUps } from "./leads-api";
 import { copy, text, type CopyKey } from "./leads-copy";
 import { mtext, type MyDayKey } from "./myday-copy";
 import { otext } from "./overview-copy";
-import { LogOut } from "./portal";
+import { college, LogOut } from "./portal";
 import { ptext, type PrivacyKey } from "./privacy-copy";
 import { ctext, type ComplianceKey } from "./compliance-copy";
 
@@ -231,5 +230,5 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       </MarginRow>
     </StaffShell>
   );
-  return <OfflineBanner lang={lang} message={appCopy.offline[lang === "hi" ? 1 : 0]}>{shell}</OfflineBanner>;
+  return <OfflineBanner lang={lang} seal={college().seal}>{shell}</OfflineBanner>;
 }
