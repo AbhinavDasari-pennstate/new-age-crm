@@ -50,13 +50,13 @@ test("session boundaries clear storage even for form posts and RSC requests", ()
   }
 });
 
-test("sign-out and sign-in unsubscribe before reporting storage cleared", async () => {
+test("only sign-out ends the reminder subscription, before reporting storage cleared", async () => {
   const unsubscribe = vi.fn(async () => true);
   let subscribed = true;
   const pushManager = { getSubscription: async () => subscribed ? { unsubscribe } : null };
   const scope = {
     self: { addEventListener() {}, registration: { pushManager } },
-    importScripts() {}, Headers,
+    importScripts() {}, Headers, URL,
     caches: { keys: async () => [] },
     indexedDB: { databases: async () => [] },
     fetch: async (_request: Request, options?: RequestInit) => new Headers(options?.headers).get("x-storage-cleared"),
@@ -66,7 +66,8 @@ test("sign-out and sign-in unsubscribe before reporting storage cleared", async 
   expect(await respond(post, "clear")).toBe("1");
   expect(unsubscribe).toHaveBeenCalledOnce();
   await respond({ request: new Request(origin + "/staff/sign-in") }, "clear");
-  expect(unsubscribe).toHaveBeenCalledTimes(2);
+  // A sign-in page is also reached by someone still signed in, or signing in again after the session ran out: reminders stay.
+  expect(unsubscribe).toHaveBeenCalledOnce();
   unsubscribe.mockResolvedValueOnce(false);
   expect(await respond(post, "clear")).toBeNull();
   unsubscribe.mockRejectedValueOnce(new Error("push unavailable"));

@@ -22,7 +22,7 @@ self.addEventListener("install", (event) => {
 });
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
-async function clearStorage() {
+async function clearStorage(signOut) {
   generation++;
   await Promise.all((await caches.keys()).filter((name) => name !== precache).map((name) => caches.delete(name)));
   await Promise.all((await indexedDB.databases()).map(({ name }) => new Promise((resolve, reject) => {
@@ -30,6 +30,8 @@ async function clearStorage() {
     deletion.onsuccess = resolve;
     deletion.onerror = deletion.onblocked = reject;
   })));
+  // Only signing out ends reminders. A sign-in page is also reached by someone still signed in, and after a session runs out.
+  if (!signOut) return;
   const subscription = await self.registration.pushManager.getSubscription();
   if (subscription && !(await subscription.unsubscribe())) throw new Error("Push unsubscribe failed");
 }
@@ -51,7 +53,7 @@ async function respond(event, action) {
   let options;
   if (action === "clear") {
     try {
-      await clearStorage();
+      await clearStorage(new URL(request.url).pathname === "/sign-out");
       if (request.method === "POST") {
         const headers = new Headers(request.headers);
         headers.set("x-storage-cleared", "1");
