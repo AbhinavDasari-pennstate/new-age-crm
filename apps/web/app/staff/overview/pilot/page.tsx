@@ -20,11 +20,6 @@ const STATUS: Record<Status, { key: OverviewKey; tone: StatusTone }> = {
   no_baseline: { key: "sNoBaseline", tone: "muted" },
   too_few: { key: "sTooFew", tone: "muted" },
 };
-const list = (o: Record<string, number>): string =>
-  Object.entries(o)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([k, n]) => `${k} ${n}`)
-    .join(", ");
 
 export default async function PilotTargets({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
   const session = await requireStaff();
@@ -83,7 +78,7 @@ export default async function PilotTargets({ searchParams }: { searchParams: Pro
         <p className="mt-1 text-note text-mut">{c("aDefine")}</p>
         {a.days.length > 0 ? (
           <details className="mt-1">
-            <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-pri">{c("aByDay")}</summary>
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold text-pri">{c("aByDay")}</summary>
             <ul className="pb-2">
               {a.days.map((day) => (
                 <li key={day.day} className="py-0.5">
@@ -114,7 +109,7 @@ export default async function PilotTargets({ searchParams }: { searchParams: Pro
       </MarginRow>
 
       <MarginHeading>{c("rTitle")}</MarginHeading>
-      <MarginRow margin={target("-50%")} columnClassName="pb-3">
+      <MarginRow margin={r.baseline ? target("-50%") : undefined} columnClassName="pb-3">
         <p data-status="first-response">{word(r.status)}</p>
         {r.median_minutes !== null ? (
           <>
@@ -139,7 +134,7 @@ export default async function PilotTargets({ searchParams }: { searchParams: Pro
         <p className="mt-1 text-note text-mut">{c("rDefine")}</p>
         {d.can_set_baseline ? (
           <details className="mt-1" open={!r.baseline}>
-            <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-pri">{c("bfTitle")}</summary>
+            <summary className="min-h-11 cursor-pointer py-2 font-semibold text-pri">{r.baseline ? c("bfChange") : c("bfTitle")}</summary>
             <form method="post" action="/staff/overview/pilot/action" className="grid max-w-xl gap-3 pb-2 sm:grid-cols-2">
               <input type="hidden" name="intent" value="baseline" />
               <TextBox label={c("bfMinutes")} name="minutes" type="number" min={1} step="0.1" required defaultValue={r.baseline?.minutes ?? ""} className="sm:col-span-2" />
@@ -167,9 +162,7 @@ export default async function PilotTargets({ searchParams }: { searchParams: Pro
           <>
             {x.denied_total === 0 && x.privileged_total === 0 ? <p data-figure="access-none">{c("xNone")}</p> : null}
             <p data-figure="denied-total">{ofill(c("xDenied"), { n: x.denied_total })}</p>
-            {x.denied_total > 0 ? <p className="text-note text-mut">{ofill(c("xByKind"), { list: list(x.denied_by_kind) })}</p> : null}
-            {x.denied_total > 0 ? <p className="text-note text-mut">{ofill(c("xByCode"), { list: list(x.denied_by_code) })}</p> : null}
-            {x.repeat_actors.length > 0 ? <p>{ofill(c("xRepeat"), { list: x.repeat_actors.map((p) => `${p.name} ${p.count}`).join(", ") })}</p> : null}
+            {x.repeat_actors.length > 0 ? <p>{ofill(c("xRepeat"), { list: x.repeat_actors.map((p) => ofill(c("xTimes"), { name: p.name, n: p.count })).join(", ") })}</p> : null}
             <p data-figure="privileged-total">{ofill(c("xPriv"), { n: x.privileged_total, b: x.break_glass })}</p>
             <p className="mt-1 text-note text-mut">{c("xReview")}</p>
           </>

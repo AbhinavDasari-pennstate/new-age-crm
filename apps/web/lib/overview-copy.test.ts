@@ -26,7 +26,19 @@ describe("the Overview words", () => {
     expect(listTitle("en", "stuck", "New")).toBe("Past the target in New");
     expect(listTitle("en", "waiting", "New")).toBe("Waiting in New");
     expect(listTitle("en", "qualified", "")).toBe("Qualified enquiries");
-    expect(listTitle("hi", "stuck", "नई")).toContain("नई");
+    expect(listTitle("hi", "stuck", "नई")).toBe("'नई' में लक्ष्य से ज़्यादा समय से");
+    expect(listTitle("hi", "waiting", "नई")).toBe("'नई' में इंतज़ार में");
+  });
+  it("says a repeat actor as a name and a count in words, and has no audit-code lines", () => {
+    expect(ofill(otext("en", "xTimes"), { name: "Tc", n: 4 })).toBe("Tc (4 times)");
+    expect(ofill(otext("hi", "xTimes"), { name: "Tc", n: 4 })).toBe("Tc (4 बार)");
+    expect(Object.keys(OVERVIEW_PAIRS)).not.toContain("xByKind");
+    expect(Object.keys(OVERVIEW_PAIRS)).not.toContain("xByCode");
+  });
+  it("counts the first response as waited so far, in words that say it", () => {
+    expect(ofill(otext("en", "rMedian"), { m: 90, a: 2, w: 5 })).toBe("Half of the enquiries waited 90 minutes or less for a first call or message. 2 answered, 5 still waiting, counted at their wait so far.");
+    expect(otext("hi", "alerts")).toBe("ध्यान दें");
+    expect(otext("hi", "same")).toBe("बराबर");
   });
   it("knows its codes, and reads an unknown error code as a plain failure, never as the code", () => {
     expect(overviewDone("baseline", "en")).toBe("Baseline recorded.");

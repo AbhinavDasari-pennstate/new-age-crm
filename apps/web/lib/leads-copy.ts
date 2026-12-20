@@ -257,6 +257,7 @@ const C = {
   stNameHi: ["Name in Hindi", "हिन्दी में नाम"],
   stPosition: ["Order", "क्रम"],
   stKind: ["Kind", "प्रकार"],
+  stKindHint: ["A stage of kind Qualified is what the Overview counts as Qualified.", "'योग्य' प्रकार का चरण ही ओवरव्यू में योग्य गिना जाता है।"],
   kOpen: ["Open", "खुला"],
   kQualified: ["Qualified", "योग्य"],
   kClosed: ["Closed", "बंद"],

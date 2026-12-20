@@ -31,7 +31,7 @@ export default async function StagesAndRules({ searchParams }: { searchParams: P
       <TextBox label={c("stPosition")} name="position" type="number" defaultValue={s?.position ?? (stages.at(-1)?.position ?? 0) + 10} required />
       <TextBox label={c("stNameEn")} name="name_en" defaultValue={s?.name_en ?? ""} required maxLength={60} />
       <TextBox label={c("stNameHi")} name="name_hi" defaultValue={s?.name_hi ?? ""} required maxLength={60} lang="hi" />
-      <Pick label={c("stKind")} name="kind" defaultValue={s?.kind ?? "open"}>
+      <Pick label={c("stKind")} hint={c("stKindHint")} name="kind" defaultValue={s?.kind ?? "open"}>
         <option value="open">{c("kOpen")}</option>
         <option value="qualified">{c("kQualified")}</option>
         <option value="closed">{c("kClosed")}</option>

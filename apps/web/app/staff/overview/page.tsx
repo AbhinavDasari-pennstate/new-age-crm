@@ -116,7 +116,9 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                   <a href="/staff/setup/stages" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">
                     {c("qualifiedSetup")}
                   </a>
-                ) : null}
+                ) : (
+                  <p className="text-note text-mut">{c("qualifiedAsk")}</p>
+                )}
               </>
             ) : (
               <>
