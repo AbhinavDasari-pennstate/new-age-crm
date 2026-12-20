@@ -163,15 +163,6 @@ test("on My Day and the lead record, a person who withdrew has a line where Call
   await expect(page.getByRole("link", { name: "Call now" })).toBeVisible();
   await expect(page.getByTestId("calls-off")).toHaveCount(0);
 
-  // Everyone left in the queue has withdrawn: no start line and no row open, and every row is still listed.
-  for (const l of (await backendState()).leads) await ledger(String(l.id), "withdrawn", AT);
-  await page.goto("/staff/my-day");
-  await expect(page.getByRole("button", { name: /Asha Rao/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Vikram Shah/ })).toBeVisible();
-  await expect(page.getByText(/^Start with /)).toHaveCount(0);
-  await expect(page.getByTestId("calls-off")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Call now" })).toHaveCount(0);
-
   // The lead records: Vikram has the line and no buttons, Asha keeps hers.
   await page.goto(`/staff/leads/${VIKRAM}`);
   await expect(page.getByTestId("calls-off")).toHaveText(line(AT));
@@ -180,6 +171,15 @@ test("on My Day and the lead record, a person who withdrew has a line where Call
   await page.goto(`/staff/leads/${ASHA}`);
   await expect(page.getByTestId("calls-off")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Reveal and call" })).toBeVisible();
+
+  // Everyone left in the queue has withdrawn: no start line and no row open, and every row is still listed.
+  for (const l of (await backendState()).leads) await ledger(String(l.id), "withdrawn", AT);
+  await page.goto("/staff/my-day");
+  await expect(page.getByRole("button", { name: /Asha Rao/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Vikram Shah/ })).toBeVisible();
+  await expect(page.getByText(/^Start with /)).toHaveCount(0);
+  await expect(page.getByTestId("calls-off")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Call now" })).toHaveCount(0);
 });
 
 // Each new screen and state, light and dark, English and Hindi, at the project's width (390 and 1440): no axe violation, nothing wider than the screen,
