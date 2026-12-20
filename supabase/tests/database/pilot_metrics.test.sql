@@ -84,7 +84,7 @@ from (values
 ) as v(sid, role, team, vf);
 
 -- The leads. B: one hundred live, owned, made ten days ago. U1 and U2 arrive with no owner six days ago and are given one two and three hours after;
--- U3 five days ago and stays unowned. R1 to R5 are answered after 10, 20, 30, 40 and 50 minutes, R6 and R7 not yet, all made on db at ten in the
+-- U3 five days ago and stays unowned. R1 to R5 are answered after 10, 20, 30, 40 and 150 minutes, R6 and R7 not yet, all made on db at ten in the
 -- morning. R8 is restricted but was answered. X1 to X4, all without an owner, are restricted, frozen, deleted and merged: none of them counts.
 insert into app.leads (tenant_id, enquiry_ref, first_name, phone_masked, phone_bidx, owner_id, team_id, stage, dob_declared, created_at)
 select '11111111-1111-4111-8111-000000000001', 'NA-27-B' || lpad(g::text, 5, '0'), 'Bulk', '98xxxxxx00', 'ph-b' || g, '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', '2000-01-01', now() - interval '10 days'
@@ -103,13 +103,13 @@ select ('77777777-7777-4777-8777-0000000002' || lpad(g::text, 2, '0'))::uuid, '1
        case when g = 8 then now() end, case when g = 8 then 'restricted' else 'none' end
 from generate_series(1, 8) g;
 
--- What staff did. The assignments are the system's, two and three hours in. Calls answer R1 to R5 after 10 to 50 minutes (R8 after 1 minute).
+-- What staff did. The assignments are the system's, two and three hours in. Calls answer R1 to R5 after 10, 20, 30, 40 and 150 minutes (R8 after 1 minute).
 insert into app.interactions (tenant_id, lead_id, kind, direction, delivery_status, actor_id, actor_kind, detail, occurred_at)
 select '11111111-1111-4111-8111-000000000001', v.lead::uuid, v.kind, v.dir, null, v.actor::uuid, v.actor_kind, v.detail::jsonb, v.at
 from (
   select '77777777-7777-4777-8777-000000000101' as lead, 'assignment' as kind, null as dir, null as actor, 'system' as actor_kind, '{"to":"44444444-4444-4444-8444-000000000005","rule":"r1"}' as detail, now() - interval '6 days' + interval '2 hours' as at
   union all select '77777777-7777-4777-8777-000000000102', 'assignment', null, null, 'system', '{"to":"44444444-4444-4444-8444-000000000006","rule":"r1"}', now() - interval '6 days' + interval '3 hours'
-  union all select '77777777-7777-4777-8777-0000000002' || lpad(g::text, 2, '0'), 'call', 'outbound', '44444444-4444-4444-8444-000000000005', 'staff', '{}', (select pg_temp.at(db, '10:00') from fx) + (g * 10) * interval '1 minute'
+  union all select '77777777-7777-4777-8777-0000000002' || lpad(g::text, 2, '0'), 'call', 'outbound', '44444444-4444-4444-8444-000000000005', 'staff', '{}', (select pg_temp.at(db, '10:00') from fx) + (case when g = 5 then 150 else g * 10 end) * interval '1 minute'
     from generate_series(1, 5) g
   union all select '77777777-7777-4777-8777-000000000208', 'call', 'outbound', '44444444-4444-4444-8444-000000000005', 'staff', '{}', (select pg_temp.at(db, '10:00') from fx) + interval '1 minute'
 ) v;
@@ -173,7 +173,7 @@ select is(pg_temp.pm('{unassigned,status}'), 'not_met', 'the target is below 1 p
 
 select is(pg_temp.pm('{first_response,answered}'), '5', 'five enquiries were answered: the restricted one that was answered after a minute is not among them');
 select is(pg_temp.pm('{first_response,not_answered}'), '105', 'and 105 have not been, shown beside the median so that leaving them out never flatters it');
-select is(pg_temp.pm('{first_response,median_minutes}'), '30.0', 'the median of 10, 20, 30, 40 and 50 minutes is 30');
+select is(pg_temp.pm('{first_response,median_minutes}'), '30.0', 'the median of 10, 20, 30, 40 and 150 minutes is 30, where the mean would be 50: one very late answer does not move it');
 select is(pg_temp.pm('{first_response,status}'), 'no_baseline', 'with no baseline recorded the report says so');
 select is(pg_temp.pm('{first_response,baseline}'), null, 'it has no baseline figure to show, not a zero');
 select is(pg_temp.pm('{first_response,target_minutes}'), null, 'and no target either');
