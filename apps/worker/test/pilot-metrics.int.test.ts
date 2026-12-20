@@ -5,9 +5,12 @@ import { isoToday } from "@newage/core/enquiry-client";
 import { addDays, call, serviceToken, userToken } from "./support/stack";
 
 // R1-M15 acceptance: the four pilot targets compute correctly on a fixture whose answers are known, read through PostgREST as each role would.
-// The database's own history (adoption over past days, the worst moment of the unassigned share) is proven on dated rows in
-// supabase/tests/database/pilot_metrics.test.sql; a running stack cannot backdate anything, so this test creates the fixture live and checks the
-// DIFFERENCE it makes to the report (six more enquiries, none owned, then all owned, two of them answered), and the role and baseline rules on the wire.
+// The database's own history (adoption over past days, the worst moment of the unassigned share, the median of the first response with the enquiries
+// still waiting counted at their wait so far) is proven on dated rows in supabase/tests/database/pilot_metrics.test.sql; a running stack cannot backdate
+// anything, so this test creates the fixture live and checks the DIFFERENCE it makes (six more enquiries, none owned, then all owned, two of them
+// called), and the role and baseline rules on the wire. Everything made here is made today, and the report's fortnight ends yesterday: so the report's
+// first response counts must NOT move, while the Overview (which counts today) must. The Overview and the report read a snapshot that the worker
+// refreshes every 15 minutes; no worker runs here, so the test refreshes it itself (the service role's api.svc_refresh_overview) after it writes.
 // It writes leads and the college's baseline, and reads whole-college counts, so it runs on its own, one file at a time, after the others
 // (vitest.int-pilot.config.ts, `pnpm test:int:pilot`): a test writing leads beside it would move the very counts it compares.
 // Not run on the author's machine (no local stack there); the postgrest-probe CI job is what runs it.
@@ -23,12 +26,24 @@ type Report = {
   unassigned: { now_total: number; now_unassigned: number; status: string };
   first_response: { answered: number; not_answered: number; median_minutes: number | null; target_minutes: number | null; status: string; baseline: { minutes: number; from: string; to: string } | null };
   adoption: { status: string; days: unknown[]; target_pct: number };
+  window: { from: string; to: string };
   access: { denied_total: number; privileged_total: number } | null;
 };
 const report = async (token: string): Promise<Report> => {
   const r = await call(token, "pilot_metrics", { p_days: 14 });
   expect(r.status).toBe(200);
   return r.json as Report;
+};
+
+type Overview = { granted: boolean; current: { leads: number; contacted: number } };
+const overview = async (token: string): Promise<Overview> => {
+  const r = await call(token, "overview", {});
+  expect(r.status).toBe(200);
+  return r.json as Overview;
+};
+const refresh = async (): Promise<void> => {
+  const r = await call(service, "svc_refresh_overview", {});
+  expect(r.status).toBe(200);
 };
 
 const RUN = randomBytes(4).toString("hex");
@@ -48,9 +63,12 @@ afterAll(async () => {
 });
 
 describe("the pilot report on a live stack", () => {
-  it("counts six new unowned enquiries, then none unowned once assigned, and two answered calls, exactly", async () => {
+  it("counts six new unowned enquiries, then none unowned once assigned; two calls show in the Overview and not in a fortnight that ended yesterday", async () => {
+    await refresh();
     const before = await report(director);
     expect(before.granted).toBe(true);
+    const seen = await overview(director);
+    expect(seen.granted).toBe(true);
 
     const ids: string[] = [];
     for (let i = 0; i < COUNT; i += 1) {
@@ -63,8 +81,9 @@ describe("the pilot report on a live stack", () => {
     const waiting = await report(director);
     expect(waiting.unassigned.now_total - before.unassigned.now_total).toBe(COUNT);
     expect(waiting.unassigned.now_unassigned - before.unassigned.now_unassigned).toBe(COUNT);
-    expect(waiting.first_response.not_answered - before.first_response.not_answered).toBe(COUNT);
+    // Made today, so outside the fortnight that ends yesterday: neither first response count moves.
     expect(waiting.first_response.answered).toBe(before.first_response.answered);
+    expect(waiting.first_response.not_answered).toBe(before.first_response.not_answered);
 
     // The job gives every one an owner: the unassigned count falls back, the total stays.
     expect((await call(service, "svc_run_assignment", { p_limit: 100, p_lead_ids: ids })).json).toBe(COUNT);
@@ -72,7 +91,7 @@ describe("the pilot report on a live stack", () => {
     expect(assigned.unassigned.now_total - before.unassigned.now_total).toBe(COUNT);
     expect(assigned.unassigned.now_unassigned).toBe(before.unassigned.now_unassigned);
 
-    // Their owners (programme 1 goes to team A's counsellors) answer two of them: a real call, by a person, counts; nothing else does.
+    // Their owners (programme 1 goes to team A's counsellors) call two of them: a real call, by a person, counts; nothing else does.
     const owned = await call(director, "search_leads", { p_filters: { source: SOURCE }, p_limit: 50, p_offset: 0, p_sort: "recent", p_total: false });
     const rows = owned.json as { id: string; owner_id: string }[];
     expect(rows).toHaveLength(COUNT);
@@ -80,15 +99,20 @@ describe("the pilot report on a live stack", () => {
       const logged = await call(userToken(row.owner_id, "aal2"), "log_interaction", { p_lead_id: row.id, p_kind: "call", p_direction: "outbound", p_outcome: "connected", p_duration_seconds: 60, p_body_enc: null });
       expect(logged.json).toMatchObject({ logged: true });
     }
+    // The first call reaches the figures with the snapshot (a refresh every 15 minutes in production, here at once): the Overview's Contacted moves by two.
+    await refresh();
+    const after = await overview(director);
+    expect(after.current.leads - seen.current.leads).toBe(COUNT);
+    expect(after.current.contacted - seen.current.contacted).toBe(ANSWERED);
+    // The report's fortnight still ends yesterday, so these calls on today's enquiries leave its counts and the window where they were.
     const answered = await report(director);
-    expect(answered.first_response.answered - before.first_response.answered).toBe(ANSWERED);
-    expect(answered.first_response.not_answered - before.first_response.not_answered).toBe(COUNT - ANSWERED);
-    // The median is a real number of minutes (its arithmetic is proven on dated rows in pilot_metrics.test.sql).
-    expect(answered.first_response.median_minutes).not.toBeNull();
-    expect(answered.first_response.median_minutes as number).toBeGreaterThanOrEqual(0);
+    expect(answered.first_response.answered).toBe(before.first_response.answered);
+    expect(answered.first_response.not_answered).toBe(before.first_response.not_answered);
+    const indiaToday = isoToday(new Date(Date.now() + 330 * 60_000));
+    expect(answered.window.to).toBe(addDays(indiaToday, -1));
   }, 120_000);
 
-  it("shows 'no baseline yet' until the administrator records one, then halves it into a target", async () => {
+  it("shows 'no baseline yet' until the administrator records one, then halves it into a target that is never 'met' on nothing", async () => {
     await call(admin, "set_pilot_baseline", { p_minutes: null, p_from: null, p_to: null, p_note: null });
     const none = await report(director);
     expect(none.first_response.baseline).toBeNull();
@@ -99,11 +123,14 @@ describe("the pilot report on a live stack", () => {
     const from = addDays(to, -13);
     const saved = await call(admin, "set_pilot_baseline", { p_minutes: 600, p_from: from, p_to: to, p_note: "front desk register" });
     expect(saved.json).toMatchObject({ saved: true });
+    await refresh();
     const set = await report(director);
     expect(set.first_response.baseline).toMatchObject({ minutes: 600, from, to });
     expect(set.first_response.target_minutes).toBe(300);
-    // A median of a few minutes against a target of 300 is met; before this there was nothing to meet.
-    expect(set.first_response.status).toBe("met");
+    // Every enquiry on this stack was made today, which is outside the fortnight, so there is nothing to judge: "no data", never "met". (On a stack that
+    // has run across midnight, the enquiries of yesterday count, each at the time it took or its wait so far: the status then follows the median.)
+    const median = set.first_response.median_minutes;
+    expect(set.first_response.status).toBe(median === null ? "no_data" : median <= 300 ? "met" : "not_met");
   });
 
   it("records a baseline only for the administrator at the second factor, over a real two weeks that is not in the future", async () => {
