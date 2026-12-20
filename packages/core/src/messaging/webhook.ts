@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { redactAadhaar } from "../aadhaar";
 import type { BlindIndexer } from "../crypto/contact";
 import type { Envelope } from "../crypto/envelope";
 import type { MessagingApi, StoreInput } from "./api";
@@ -39,7 +40,10 @@ export async function handleMessagingWebhook(input: {
       events.map(async (e) => {
         const id = randomUUID();
         // The whole event, with its row id bound in: the number and the text are in it, and the ciphertext opens only for this row.
-        const payload = await input.env.encrypt(JSON.stringify(e), { field: fieldNames.event, subjectId: id });
+        // An Aadhaar number a person writes is replaced here, before anything is encrypted or stored: this row lives as long as the profile does,
+        // and nothing clears it after the worker has applied the event (blueprint C-4: never stored, not even encrypted).
+        const kept = e.kind === "message" ? { ...e, text: redactAadhaar(e.text).text } : e;
+        const payload = await input.env.encrypt(JSON.stringify(kept), { field: fieldNames.event, subjectId: id });
         return { id, provider: input.channel, event_id: e.eventId, kind: e.kind, phone_bidx: e.kind === "message" ? input.bidx.phone(e.from) : null, payload_enc: payload.toString("hex") };
       }),
     );

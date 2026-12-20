@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { verhoeffCheckDigit } from "../aadhaar";
 import { LocalProvider, whatsappMessageBody, whatsappStatusBody } from "./local-provider";
 import { StubApi, testCrypto, testSecret } from "./test-support";
 import { handleMessagingWebhook } from "./webhook";
@@ -31,6 +32,18 @@ describe("the WhatsApp webhook", () => {
     expect(Buffer.from(row.payload_enc, "hex").toString("latin1")).not.toMatch(/9876543210|hostel/);
     expect(JSON.parse(await s.c.env.decrypt(Buffer.from(row.payload_enc, "hex"), { field: "inbound_event", subjectId: row.id }))).toMatchObject({ kind: "message", text: "Is the hostel open?", from: "+919876543210" });
     await expect(s.c.env.decrypt(Buffer.from(row.payload_enc, "hex"), { field: "inbound_event", subjectId: "00000000-0000-4000-8000-000000000000" })).rejects.toThrow();
+  });
+
+  it("keeps no Aadhaar number a person writes, not even in the encrypted raw event (blueprint C-4)", async () => {
+    const s = await setup();
+    const number = "23456789012" + verhoeffCheckDigit("23456789012");
+    const text = `my aadhaar ${number.slice(0, 4)} ${number.slice(4, 8)} ${number.slice(8)} for the form`;
+    const raw = message("wamid.AAD", text);
+    expect((await s.call("whatsapp", raw, s.local.signWhatsApp(raw))).status).toBe(200);
+    const row = s.api.stored[0]!;
+    const opened = await s.c.env.decrypt(Buffer.from(row.payload_enc, "hex"), { field: "inbound_event", subjectId: row.id });
+    expect(opened).not.toContain(number);
+    expect(JSON.parse(opened)).toMatchObject({ kind: "message", text: "my aadhaar [Aadhaar removed] for the form" });
   });
 
   it("delivered five times is stored once", async () => {

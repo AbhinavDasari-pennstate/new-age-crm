@@ -2,8 +2,10 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { verhoeffCheckDigit } from "../aadhaar";
 import { processInbound } from "./inbound";
-import { StubApi, testCrypto } from "./test-support";
+import { LocalProvider, whatsappMessageBody } from "./local-provider";
+import { StubApi, testCrypto, testSecret } from "./test-support";
 import type { ParsedEvent, RawEvent } from "./types";
+import { handleMessagingWebhook } from "./webhook";
 
 const NOW = new Date("2027-01-10T10:00:10Z");
 
@@ -26,11 +28,15 @@ describe("applying stored events", () => {
     expect(await c.env.decrypt(a.phoneEnc, { field: "phone", subjectId: a.conversationId })).toBe("+919876543210");
   });
 
-  it("keeps no Aadhaar number a person writes: the text the database gets has it replaced", async () => {
+  it("keeps no Aadhaar number a person writes, from the webhook to the text the database gets (the webhook replaces it before the raw event is stored)", async () => {
     const c = await testCrypto();
+    const secret = testSecret();
+    const local = new LocalProvider({ webhookSecret: secret });
     const api = new StubApi();
     const n = "23456789012" + verhoeffCheckDigit("23456789012");
-    api.inbound = [await event(c.env, msg({ text: `my aadhaar ${n.slice(0, 4)} ${n.slice(4, 8)} ${n.slice(8)} for the form` }))];
+    const raw = whatsappMessageBody({ from: "+919876543210", id: "wamid.AAD", text: `my aadhaar ${n.slice(0, 4)} ${n.slice(4, 8)} ${n.slice(8)} for the form`, at: 1_800_000_000 });
+    await handleMessagingWebhook({ channel: "whatsapp", codec: local.providers().webhooks.whatsapp!, rawBody: raw, headers: local.signWhatsApp(raw), nowSeconds: 1_800_000_000, env: c.env, bidx: c.bidx, api });
+    api.inbound = api.stored.map((r) => ({ ...r, attempts: 1 }));
     expect(await processInbound({ api, ...c, now: NOW })).toMatchObject({ applied: 1 });
     const a = api.applied[0]!;
     expect(await c.env.decrypt(a.bodyEnc, { field: "message_body", subjectId: a.conversationId })).toBe("my aadhaar [Aadhaar removed] for the form");
