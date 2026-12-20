@@ -15,15 +15,16 @@ export type Clock = {
   elapsed_minutes: number;
 };
 
-/** "1 h 5 min", "45 min", "3 d 2 h": the length of a span of minutes, in the two largest units that apply. */
-export function formatElapsed(minutes: number): string {
+/** "1 h 5 min", "45 min", "3 d 2 h" (Hindi: "1 घंटे 5 मिनट", "3 दिन 2 घंटे"): the length of a span of minutes, in the two largest units that apply. */
+export function formatElapsed(minutes: number, lang: "en" | "hi" = "en"): string {
   const m = Math.max(0, Math.floor(minutes));
   const d = Math.floor(m / 1440);
   const h = Math.floor((m % 1440) / 60);
   const r = m % 60;
-  if (d > 0) return h > 0 ? `${d} d ${h} h` : `${d} d`;
-  if (h > 0) return r > 0 ? `${h} h ${r} min` : `${h} h`;
-  return `${r} min`;
+  const [D, H, M] = lang === "hi" ? ["दिन", "घंटे", "मिनट"] : ["d", "h", "min"];
+  if (d > 0) return h > 0 ? `${d} ${D} ${h} ${H}` : `${d} ${D}`;
+  if (h > 0) return r > 0 ? `${h} ${H} ${r} ${M}` : `${h} ${H}`;
+  return `${r} ${M}`;
 }
 
 /** Minutes left to a deadline, negative once it has passed; null for a clock with no deadline or one already met. */
@@ -34,3 +35,17 @@ export function minutesLeft(c: Clock, now: Date): number | null {
 
 /** Clocks that need someone now: a deadline that has passed with nothing sent. */
 export const overdueClocks = (clocks: Clock[]): Clock[] => clocks.filter((c) => c.state === "overdue");
+
+/**
+ * The nearest thing that needs doing on an incident: the first clock past its time (minutes past), else the open one with a deadline due soonest
+ * (minutes left). Null when every clock with a deadline is met.
+ */
+export function nextClock(clocks: Clock[], now: Date): { clock: Clock; overdue: boolean; minutes: number } | null {
+  const late = overdueClocks(clocks)[0];
+  if (late) return { clock: late, overdue: true, minutes: Math.max(0, -(minutesLeft(late, now) ?? 0)) };
+  const open = clocks.filter((c) => c.state === "open" && c.due_at).sort((a, b) => Date.parse(a.due_at as string) - Date.parse(b.due_at as string))[0];
+  return open ? { clock: open, overdue: false, minutes: Math.max(0, minutesLeft(open, now) ?? 0) } : null;
+}
+
+/** The duties the Rules give no number for ("without delay") that are not done yet. */
+export const owedWithoutDelay = (clocks: Clock[]): Clock[] => clocks.filter((c) => c.state === "open_no_deadline");

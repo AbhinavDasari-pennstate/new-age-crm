@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatElapsed, minutesLeft, overdueClocks, type Clock } from "./clocks";
+import { formatElapsed, minutesLeft, nextClock, overdueClocks, owedWithoutDelay, type Clock } from "./clocks";
 
 const clock = (over: Partial<Clock>): Clock => ({ to: "cert_in", rule: "cert_in_6h", due_at: "2030-03-13T06:00:00Z", sent_at: null, state: "open", minutes_to_send: null, elapsed_minutes: 0, ...over });
 
@@ -12,6 +12,15 @@ describe("reading the clocks", () => {
     expect(formatElapsed(1440)).toBe("1 d");
     expect(formatElapsed(1440 + 125)).toBe("1 d 2 h");
     expect(formatElapsed(-5)).toBe("0 min");
+  });
+
+  it("writes a span in Hindi in the same two units: दिन, घंटे, मिनट", () => {
+    expect(formatElapsed(0, "hi")).toBe("0 मिनट");
+    expect(formatElapsed(45, "hi")).toBe("45 मिनट");
+    expect(formatElapsed(60, "hi")).toBe("1 घंटे");
+    expect(formatElapsed(65, "hi")).toBe("1 घंटे 5 मिनट");
+    expect(formatElapsed(1440, "hi")).toBe("1 दिन");
+    expect(formatElapsed(1440 + 125, "hi")).toBe("1 दिन 2 घंटे");
   });
 
   it("counts the minutes left to a deadline, negative once it has passed", () => {
@@ -27,5 +36,30 @@ describe("reading the clocks", () => {
   it("names the clocks that are overdue and no others", () => {
     const cs = [clock({ to: "college", state: "overdue" }), clock({ to: "cert_in", state: "open" }), clock({ to: "board_initial", state: "open_no_deadline" }), clock({ to: "board_report", state: "sent_late" })];
     expect(overdueClocks(cs).map((c) => c.to)).toEqual(["college"]);
+  });
+});
+
+describe("what is next on an incident", () => {
+  const NOW = new Date("2030-03-13T01:30:00Z");
+  const five = (over: Partial<Record<Clock["to"], Partial<Clock>>> = {}): Clock[] => [
+    clock({ to: "college", rule: "contract", due_at: "2030-03-13T02:00:00Z", ...over.college }),
+    clock({ to: "cert_in", due_at: "2030-03-13T06:00:00Z", ...over.cert_in }),
+    clock({ to: "board_initial", rule: "without_delay", due_at: null, state: "open_no_deadline", ...over.board_initial }),
+    clock({ to: "board_report", rule: "board_72h", due_at: "2030-03-16T00:00:00Z", ...over.board_report }),
+    clock({ to: "principals", rule: "without_delay", due_at: null, state: "open_no_deadline", ...over.principals }),
+  ];
+
+  it("is the first clock past its time, else the open one due soonest, in minutes", () => {
+    expect(nextClock(five(), NOW)).toEqual({ clock: expect.objectContaining({ to: "college" }), overdue: false, minutes: 30 });
+    const late = five({ college: { state: "overdue" } });
+    expect(nextClock(late, new Date("2030-03-13T02:20:00Z"))).toEqual({ clock: expect.objectContaining({ to: "college" }), overdue: true, minutes: 20 });
+    expect(nextClock(five({ college: { sent_at: "2030-03-13T01:00:00Z", state: "sent_on_time" } }), NOW)?.clock.to).toBe("cert_in");
+  });
+
+  it("is nothing when every clock with a deadline is met, and the without-delay duties are listed on their own", () => {
+    const done = five({ college: { sent_at: "x", state: "sent_on_time" }, cert_in: { sent_at: "x", state: "sent_on_time" }, board_report: { sent_at: "x", state: "sent_on_time" } });
+    expect(nextClock(done, NOW)).toBeNull();
+    expect(owedWithoutDelay(done).map((c) => c.to)).toEqual(["board_initial", "principals"]);
+    expect(owedWithoutDelay(five({ board_initial: { sent_at: "x", state: "sent" } })).map((c) => c.to)).toEqual(["principals"]);
   });
 });
