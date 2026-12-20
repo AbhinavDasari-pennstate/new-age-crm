@@ -52,6 +52,10 @@ describe("POST /staff/imports/upload", () => {
     const res = await POST(upload(new Blob([CSV]), { source, basis: "none" }));
     expect(location(res)).toBe("https://app.test/staff/imports?error=has_aadhaar");
     expect(f.calls).toEqual([]);
+    // A number that the 80-character cut would split is still found: the check reads what was typed.
+    const long = "x".repeat(68) + " 23456789012" + verhoeffCheckDigit("23456789012");
+    expect(location(await POST(upload(new Blob([CSV]), { source: long, basis: "none" })))).toBe("https://app.test/staff/imports?error=has_aadhaar");
+    expect(f.calls).toEqual([]);
   });
 
   it("refuses a file over the limit with 413 and stores nothing", async () => {

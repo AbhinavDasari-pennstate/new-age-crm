@@ -17,11 +17,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     req,
     async (c) => {
       const file = c.form.get("file");
-      const source = c.get("source").slice(0, 80);
+      const typed = c.get("source");
+      const source = typed.slice(0, 80);
       const basis = c.get("basis");
       if (!(file instanceof File) || file.size === 0) return c.go(HOME, { error: "no_file" });
       if (!source) return c.go(HOME, { error: "no_source" });
-      if (containsAadhaar(source)) return c.go(HOME, { error: "has_aadhaar" });
+      if (containsAadhaar(typed)) return c.go(HOME, { error: "has_aadhaar" });
       if (!BASES.includes(basis)) return c.go(HOME, { error: "bad_input" });
       let store;
       try {

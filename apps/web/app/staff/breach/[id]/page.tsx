@@ -35,7 +35,7 @@ function ClockRow({ c, id, lang, now, frozen, hours }: { c: Clock; id: string; l
         <p className="text-body">
           <StatusText tone={tone}>{stateName(c.state, lang)}</StatusText>
           {c.sent_at
-            ? <span className="text-mut">. {cfill(t("sentAfter"), { when: `${fmtDM(c.sent_at, lang)}, ${fmtTime(c.sent_at, lang)}`, span: formatElapsed(c.minutes_to_send ?? 0, lang) })}</span>
+            ? <span className="text-mut">. {cfill(t("sentAfter"), { when: `${fmtDM(c.sent_at, lang)}, ${fmtTime(c.sent_at, lang)}`, span: formatElapsed(c.minutes_to_send ?? 0, lang, true) })}</span>
             : left !== null
               ? <span className="text-mut">. {left >= 0 ? cfill(t("leftSpan"), { span: formatElapsed(left, lang) }) : cfill(t("lateSpan"), { span: formatElapsed(-left, lang) })}</span>
               : <span className="text-mut">. {cfill(t("sinceSpan"), { span: formatElapsed(c.elapsed_minutes, lang) })}</span>}

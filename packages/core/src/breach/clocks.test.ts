@@ -25,6 +25,7 @@ describe("reading the clocks", () => {
 
   it("keeps the singular Hindi hour up to 119 minutes", () => {
     expect(formatElapsed(119, "hi")).toBe("1 घंटा 59 मिनट");
+    expect(formatElapsed(60, "hi", true)).toBe("1 घंटे");
   });
 
   it("counts the minutes left to a deadline, negative once it has passed", () => {

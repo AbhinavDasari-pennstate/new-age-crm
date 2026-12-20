@@ -15,13 +15,14 @@ export type Clock = {
   elapsed_minutes: number;
 };
 
-/** "1 h 5 min", "45 min", "3 d 2 h" (Hindi: "1 घंटा 5 मिनट", "3 दिन 2 घंटे"): the length of a span of minutes, in the two largest units that apply. */
-export function formatElapsed(minutes: number, lang: "en" | "hi" = "en"): string {
+/** "1 h 5 min", "45 min", "3 d 2 h" (Hindi: "1 घंटा 5 मिनट", "3 दिन 2 घंटे"): the length of a span of minutes, in the two largest units that apply.
+ * `oblique` is for a Hindi span before a postposition such as बाद ("1 घंटे बाद"), where one hour is घंटे too. */
+export function formatElapsed(minutes: number, lang: "en" | "hi" = "en", oblique = false): string {
   const m = Math.max(0, Math.floor(minutes));
   const d = Math.floor(m / 1440);
   const h = Math.floor((m % 1440) / 60);
   const r = m % 60;
-  const [D, H, M] = lang === "hi" ? ["दिन", h === 1 ? "घंटा" : "घंटे", "मिनट"] : ["d", "h", "min"];
+  const [D, H, M] = lang === "hi" ? ["दिन", h === 1 && !oblique ? "घंटा" : "घंटे", "मिनट"] : ["d", "h", "min"];
   if (d > 0) return h > 0 ? `${d} ${D} ${h} ${H}` : `${d} ${D}`;
   if (h > 0) return r > 0 ? `${h} ${H} ${r} ${M}` : `${h} ${H}`;
   return `${r} ${M}`;
