@@ -24,7 +24,7 @@ function ClockRow({ c, id, lang, now, frozen }: { c: Clock; id: string; lang: La
   const left = minutesLeft(c, now);
   const tone = c.state === "overdue" ? "warn" : c.state === "sent_on_time" || c.state === "sent" ? "ok" : c.state === "sent_late" ? "warn" : "plain";
   return (
-    <li>
+    <li data-testid="clock">
       <MarginRow
         margin={c.due_at ? <MarginNote strong={fmtDM(c.due_at, lang)} short={fmtDM(c.due_at, lang)}>{fmtTime(c.due_at, lang)}</MarginNote> : <MarginNote strong="-" />}
         columnClassName="border-t border-line py-3"
@@ -40,11 +40,12 @@ function ClockRow({ c, id, lang, now, frozen }: { c: Clock; id: string; lang: La
               : <span className="text-mut">. {cfill(t("sinceSpan"), { span: formatElapsed(c.elapsed_minutes) })}</span>}
         </p>
         {c.sent_at || frozen ? null : (
-          <form method="post" action="/staff/breach/action" className="mt-2 grid max-w-md gap-2">
+          <details className="mt-1">
+            <summary className="inline-flex min-h-11 cursor-pointer items-center text-body font-semibold text-pri underline underline-offset-4">{t("recTitle")}</summary>
+          <form method="post" action="/staff/breach/action" className="mt-1 grid max-w-md gap-2">
             <input type="hidden" name="intent" value="record" />
             <input type="hidden" name="breach" value={id} />
             <input type="hidden" name="recipient" value={c.to} />
-            <p className="text-small font-semibold">{t("recTitle")}</p>
             <TextBox name="when" type="datetime-local" label={t("recAt")} />
             <Pick name="via" label={t("recVia")} defaultValue={c.to === "cert_in" || c.to.startsWith("board") ? "filing" : "email"}>
               {(["email", "phone", "filing"] as const).map((v) => <option key={v} value={v}>{viaName(v, lang)}</option>)}
@@ -52,6 +53,7 @@ function ClockRow({ c, id, lang, now, frozen }: { c: Clock; id: string; lang: La
             <TextBox name="note" maxLength={500} label={t("recNote")} />
             <div><Button variant="secondary" type="submit" aria-label={`${t("recBtn")}: ${clockName(c.to, lang)}`}>{t("recBtn")}</Button></div>
           </form>
+          </details>
         )}
       </MarginRow>
     </li>
@@ -111,8 +113,8 @@ export default async function BreachPage({ params, searchParams }: { params: Pro
   return (
     <StaffFrame session={session} roles={roles} current="/staff/breach" title={b.reference}>
       <PageHeader
-        title={<>{b.reference}{b.is_drill ? <span className="ml-3 font-sans text-small font-normal text-mut">{t("drillWord")}</span> : null}</>}
-        sub={cfill(t("noticedAt"), { when: `${fmtDM(b.noticed_at, lang)}, ${fmtTime(b.noticed_at, lang)}` })}
+        title={b.reference}
+        sub={cfill(t("noticedAt"), { when: `${fmtDM(b.noticed_at, lang)}, ${fmtTime(b.noticed_at, lang)}` }) + (b.is_drill ? `. ${t("drillWord")}` : "")}
         hideTitleOnPhone
         actions={<Button variant="quiet" asChild><a href="/staff/breach">{t("back")}</a></Button>}
       />
@@ -147,7 +149,7 @@ export default async function BreachPage({ params, searchParams }: { params: Pro
       {d.notifications.length === 0 ? (
         <MarginRow columnClassName="pb-2"><p className="text-body text-mut">{t("logNone")}</p></MarginRow>
       ) : (
-        <ul>
+        <ul data-testid="notice-log">
           {d.notifications.map((n) => (
             <li key={n.id}>
               <MarginRow margin={<MarginNote strong={fmtDM(n.sent_at, lang)} short={fmtDM(n.sent_at, lang)}>{fmtTime(n.sent_at, lang)}</MarginNote>} columnClassName="border-t border-line py-2">

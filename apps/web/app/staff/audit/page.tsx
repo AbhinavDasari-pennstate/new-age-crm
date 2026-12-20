@@ -51,7 +51,7 @@ function Row({ r, lang }: { r: AuditRow; lang: Lang }) {
   const kind = typeof r.detail?.kind === "string" ? r.detail.kind : null;
   const what = r.action === "privileged_read" && kind ? kindName(kind, lang) : actionName(r.action, lang);
   return (
-    <li>
+    <li data-testid="audit-row">
       <MarginRow margin={<MarginNote strong={fmtDM(r.at, lang)} short={fmtDM(r.at, lang)}>{fmtTime(r.at, lang)}</MarginNote>} columnClassName="border-t border-line py-3">
         <p className="text-body">
           <span className="font-semibold">{actor(r, lang)}</span>
@@ -74,7 +74,9 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
   const who = await api<Who>(session, "whoami");
   const roles = who.kind === "staff" ? (who.roles ?? []) : [];
   const before = q.before && /^\d{1,18}$/.test(q.before) ? Number(q.before) : null;
-  const [kpis, found] = await Promise.all([auditKpis(session), auditSearch(session, filtersOf(q), before)]);
+  // The figures are asked for only once the log itself was allowed, so a refusal is one row in the log, not two.
+  const found = await auditSearch(session, filtersOf(q), before);
+  const kpis = found ? await auditKpis(session) : null;
 
   const top = kpis?.reveals_today_top[0];
   const figures: Figure[] = kpis

@@ -15,6 +15,11 @@ const C = {
   back: ["Back", "वापस"],
   save: ["Save", "सहेजें"],
 
+  // the notice a person sees on their own page
+  bnTitle: ["A notice about your information", "आपकी जानकारी के बारे में एक सूचना"],
+  bnFrom: ["From the college, {when}", "कॉलेज की ओर से, {when}"],
+  bnProfile: ["About the enquiry for {name}", "{name} की पूछताछ के बारे में"],
+
   // the register
   bTitle: ["Breach Register", "उल्लंघन रजिस्टर"],
   bSub: ["Every incident, with the clocks the rules set from the moment it was noticed.", "हर घटना, और वे घड़ियाँ जो पता चलने के क्षण से नियम तय करते हैं।"],
@@ -131,7 +136,7 @@ const C = {
   // the audit log
   aTitle: ["Audit Log", "ऑडिट लॉग"],
   aSub: ["Who read or changed what, who was refused, and every export. Nothing here can be edited or deleted.", "किसने क्या पढ़ा या बदला, किसे मना किया गया, और हर निर्यात। यहाँ कुछ भी बदला या हटाया नहीं जा सकता।"],
-  kTitle: ["This week", "इस सप्ताह"],
+  kTitle: ["In brief", "संक्षेप में"],
   kReveals: ["Reveals today", "आज के खुलासे"],
   kRevealsBy: ["Most reveals today", "आज सबसे ज़्यादा खुलासे"],
   kExports: ["Exports this week", "इस सप्ताह निर्यात"],
@@ -159,6 +164,8 @@ const C = {
   k_any: ["Any", "कोई भी"],
   k_any_export: ["Any export", "कोई भी निर्यात"],
   k_break_glass: ["Break-glass session", "ब्रेक-ग्लास सत्र"],
+  k_access_export: ["A person's data file exported", "किसी व्यक्ति की डेटा फ़ाइल निर्यात की गई"],
+  k_export: ["An export", "एक निर्यात"],
   k_contact_read: ["Contact read", "संपर्क पठन"],
   k_send_destination: ["Where a message went", "संदेश कहाँ गया"],
   k_breach_pack: ["Incident pack", "घटना पैक"],
@@ -294,6 +301,6 @@ export const itemName = (k: string, lang: Lang): string => pick("it_", k, lang, 
 export const statusName = (s: string, lang: Lang): string => (s === "open" ? ctext(lang, "sOpen") : s === "contained" ? ctext(lang, "sContained") : s === "closed" ? ctext(lang, "sClosed") : s);
 export const whoName = (w: string, lang: Lang): string => pick("w_", w, lang, ["any", "user", "agent", "system"]);
 export const actionName = (a: string, lang: Lang): string => pick("ac_", a, lang, ["any", "insert", "update", "delete", "reveal", "access_denied", "privileged_read", "alert"]);
-export const kindName = (k: string, lang: Lang): string => pick("k_", k, lang, ["any", "any_export", "break_glass", "contact_read", "send_destination", "breach_pack"]);
+export const kindName = (k: string, lang: Lang): string => pick("k_", k, lang, ["any", "any_export", "access_export", "export", "break_glass", "contact_read", "send_destination", "breach_pack"]);
 export const skipName = (c: string, lang: Lang): string => pick("sk_", c, lang, ["lead_unavailable", "template_unregistered", "template_unavailable", "contact_changed", "no_contact"]).replace(/_/g, " ");
 export const missingName = (m: string, lang: Lang): string => pick("oM_", m, lang, ["agreement", "dlt", "waba_inr", "cert_in_contact", "sub_processors"]);

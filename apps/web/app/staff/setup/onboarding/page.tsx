@@ -22,7 +22,7 @@ const str = (v: unknown): string => (typeof v === "string" ? v : "");
 function Row({ item, lang, title, hint, children }: { item: OnboardingItem; lang: Lang; title: string; hint: string; children: React.ReactNode }) {
   const t = ccopy(lang);
   return (
-    <li>
+    <li data-testid="onboarding-item">
       <MarginRow margin={<MarginNote strong={item.done ? t("oDone") : t("oNotDone")} />} columnClassName="border-t border-line py-3">
         <p className="font-semibold">{title}</p>
         <p className="max-w-xl text-small text-mut">{hint}</p>
@@ -73,7 +73,9 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
           <ul>
             <Row item={a} lang={lang} title={t("oAgreement")} hint={t("oAgreementHint")}>
               {a.done ? <p className="text-small text-mut">{cfill(t("oAgreementLine"), { v: str(a.version), when: a.signed_on ? fmtDate(str(a.signed_on), lang) : "", h: String(a.breach_notice_hours ?? "") })}</p> : null}
-              <form method="post" action="/staff/setup/onboarding/action" className="mt-2 grid max-w-md gap-2">
+              <details open={!a.done} className="mt-1">
+              <summary className="inline-flex min-h-11 cursor-pointer items-center text-body font-semibold text-pri underline underline-offset-4">{t("oRecord")}</summary>
+              <form method="post" action="/staff/setup/onboarding/action" className="mt-1 grid max-w-md gap-2">
                 <input type="hidden" name="intent" value="agreement" />
                 <TextBox name="version" required maxLength={40} label={t("oVersion")} />
                 <TextBox name="signed_on" type="date" required label={t("oSignedOn")} />
@@ -83,6 +85,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
                 <TextBox name="file_key" required maxLength={200} label={t("oFile")} />
                 <div><Button variant="secondary" type="submit">{t("oRecord")}</Button></div>
               </form>
+              </details>
             </Row>
             <Row item={dlt} lang={lang} title={t("oDlt")} hint={t("oDltHint")}>
               <form method="post" action="/staff/setup/onboarding/action" className="mt-2 grid max-w-md gap-2">

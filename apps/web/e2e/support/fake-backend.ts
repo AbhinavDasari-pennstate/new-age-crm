@@ -12,6 +12,7 @@ import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTIL
 import { accountParentRpc, handedOverEnquiry, parentState, publicParentRpc, resetParent, serviceParentRpc, setPath, staffParentRpc, turnEighteen } from "./fake-parent";
 import { arrive, deliverPending, inboxRpc, type FakeConversation } from "./fake-inbox";
 import { freshLeads, leadRpc, withdrawnAtOf, type Lead, type LeadsState, type Tpl } from "./fake-leads";
+import { complianceRpc, freshCompliance, type ComplianceState } from "./fake-compliance";
 import { freshPrivacy, privacyRpc, privacyService, type PrivacyState } from "./fake-privacy";
 import { mydayRpc, seedMyDay } from "./fake-myday";
 
@@ -137,10 +138,11 @@ export type State = {
   invites: unknown[];
   leads: LeadsState;
   privacy: PrivacyState;
+  compliance: ComplianceState;
 };
 // A spec moves the sign-in gate's clock forward instead of waiting out the resend cooldown.
 let skewMs = 0;
-const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], analytics: [], glitchtip: [], logouts: [], invites: [], leads: freshLeads(), privacy: freshPrivacy() });
+const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], analytics: [], glitchtip: [], logouts: [], invites: [], leads: freshLeads(), privacy: freshPrivacy(), compliance: freshCompliance() });
 let st = fresh();
 
 function tokens(user: { id: string; email: string }, aal: "aal1" | "aal2", provider: string, refreshToken?: string) {
@@ -176,6 +178,7 @@ async function sendHook(phone: string, code: string): Promise<boolean> {
   return r.ok;
 }
 
+const complianceEnv = () => ({ c: st.compliance, leads: st.leads, people: PEOPLE.map((p) => ({ id: p.id, name: p.name, status: p.status })), enquiries: st.enquiries });
 const privacyEnv = () => ({ p: st.privacy, leads: st.leads, enquiries: st.enquiries, consents: st.consents, notices: st.notices });
 
 // The college's templates, set aside by a spec that shows the empty Templates page and then puts them back (same ids, so sends still point at them).
@@ -247,6 +250,8 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   const aal2 = c.aal === "aal2";
   const priv = privacyRpc(privacyEnv(), name, args, { id: c.sub ?? "", roles: account?.roles ?? [], aal: c.aal ?? "aal1", staff: isStaff, name: account ? account.email.split("@")[0]! : "" });
   if (priv) return json(res, priv.status, priv.data);
+  const comp = complianceRpc(complianceEnv(), name, args, { id: c.sub ?? "", roles: account?.roles ?? [], aal: c.aal ?? "aal1", staff: isStaff, name: account ? (PEOPLE.find((p) => p.id === account.id)?.name ?? account.email.split("@")[0]!) : "" });
+  if (comp) return json(res, comp.status, comp.data);
   if (name === "claim_staff_access") {
     if (c.app_metadata?.provider !== "google" && c.app_metadata?.provider !== "azure") return fail(res, 403, "42501", "sso_required");
     if (!isStaff) return fail(res, 403, "42501", "no_invitation");
@@ -327,7 +332,7 @@ const server = createServer(async (req, res) => {
       const b = JSON.parse((await body(req)) || "{}") as { code?: string };
       return b.code === "dl-ok" ? json(res, 200, { token_ref: "dl-ref-1", name: digilocker.name, dob: digilocker.dob }) : fail(res, 403, "403", "declined");
     }
-    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, parent: parentState(), enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks, privacy: st.privacy, inbound: st.leads.inbound, sends: st.leads.sends, templates: st.leads.templates, myday: st.leads.myday, inbox: st.leads.inbox.conversations });
+    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, parent: parentState(), enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks, privacy: st.privacy, compliance: st.compliance, inbound: st.leads.inbound, sends: st.leads.sends, templates: st.leads.templates, myday: st.leads.myday, inbox: st.leads.inbox.conversations });
     if (path === "/__test/third-duplicate") {
       // A third enquiry with the phone of the two duplicates (Neha Iyer): a pair can be merged and then the survivor is paired again.
       const x = st.leads.leads.find((l) => l.phone_bidx === "bidx-dup");
