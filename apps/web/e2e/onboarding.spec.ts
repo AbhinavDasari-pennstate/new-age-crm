@@ -16,6 +16,9 @@ test("the administrator works down the checklist, and Finish opens only when all
   await expect(page.getByTestId("onboarding-item")).toHaveCount(5);
   await expect(page.getByTestId("onboarding-item").filter({ hasText: "Not done" })).toHaveCount(5);
   await expect(page.getByRole("button", { name: "Finish onboarding" })).toBeDisabled();
+  // Why it is off is on the page, beside the button, and each state is said once (in the margin), not again in the column.
+  await expect(page.getByTestId("onboarding-missing")).toHaveText("Still missing: the signed agreement, the DLT registration, billing in INR, the CERT-In contact, the sub-processor register");
+  await expect(page.getByTestId("onboarding-item").first().getByText("Not done")).toHaveCount(1);
   await expectFits(page);
   await shot(page, info, "onboarding-blocked");
 
@@ -31,6 +34,7 @@ test("the administrator works down the checklist, and Finish opens only when all
   await expect(row(page, "Signed processing agreement")).toContainText("Version 2027-01");
   await expect(row(page, "Signed processing agreement")).toContainText("within 2 hours");
   await expect(page.getByRole("button", { name: "Finish onboarding" })).toBeDisabled();
+  await expect(page.getByTestId("onboarding-missing")).toHaveText("Still missing: the DLT registration, billing in INR, the CERT-In contact, the sub-processor register");
 
   await row(page, "DLT registration for SMS").getByLabel("DLT registration for SMS").fill("1101234567890123456");
   await row(page, "DLT registration for SMS").getByRole("button", { name: "Save" }).click();
@@ -43,6 +47,7 @@ test("the administrator works down the checklist, and Finish opens only when all
   await expect(page.getByText("Saved.")).toBeVisible();
   await expect(page.getByTestId("onboarding-item").filter({ hasText: "Not done" })).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Finish onboarding" })).toBeDisabled();
+  await expect(page.getByTestId("onboarding-missing")).toHaveText("Still missing: the sub-processor register");
   await shot(page, info, "onboarding-one-left");
 
   await row(page, "Sub-processor register read").getByLabel("Yes, confirmed").check();
@@ -50,8 +55,10 @@ test("the administrator works down the checklist, and Finish opens only when all
   await expect(page.getByTestId("onboarding-item").filter({ hasText: "Not done" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Finish onboarding" })).toBeEnabled();
   await page.getByRole("button", { name: "Finish onboarding" }).click();
-  await expect(page.getByText("Onboarding is finished.")).toBeVisible();
+  // One line says it is finished, with the date; the flash that said the same is gone.
   await expect(page.getByText(/^Onboarding finished /)).toBeVisible();
+  await expect(page.getByText("Onboarding is finished.")).toHaveCount(0);
+  await expect(page.getByTestId("onboarding-missing")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Finish onboarding" })).toBeDisabled();
   await expectFits(page);
   await shot(page, info, "onboarding-done");
@@ -78,7 +85,7 @@ test("the agreement's hours decide the college's clock on the Breach Register", 
   await dpo.getByLabel("Contact details").check();
   await dpo.getByLabel("People affected (best estimate)").fill("30");
   await dpo.getByRole("button", { name: "Open the breach" }).click();
-  await expect(dpo.getByTestId("clock").filter({ hasText: "The college" })).toContainText(/Open\. (5\d|\d) min left|Open\. 1 h left/);
+  await expect(dpo.getByTestId("clock").filter({ hasText: "New Age tells the college" })).toContainText(/Open\. (5\d|\d) min left|Open\. 1 h left/);
   await other.close();
 });
 

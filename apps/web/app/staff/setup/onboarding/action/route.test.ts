@@ -88,7 +88,7 @@ describe("finish", () => {
     vi.stubGlobal("fetch", fakeFetch({ finish_onboarding: { json: { finished: true } } }).fetch);
     expect(location(await POST(post({ intent: "finish" })))).toBe(`${HERE}?done=finished`);
     vi.stubGlobal("fetch", fakeFetch({ finish_onboarding: { json: { finished: false, code: "incomplete", missing: ["agreement", "dlt"] } } }).fetch);
-    expect(location(await POST(post({ intent: "finish" })))).toBe(`${HERE}?missing=agreement%2Cdlt&error=incomplete`);
+    expect(location(await POST(post({ intent: "finish" })))).toBe(`${HERE}?error=incomplete`);
   });
   it("sends a refusal back as its code, and an unknown intent as bad input", async () => {
     vi.stubGlobal("fetch", fakeFetch({ finish_onboarding: { json: { finished: false, code: "mfa_required" } } }).fetch);

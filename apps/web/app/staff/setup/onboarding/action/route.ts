@@ -8,7 +8,7 @@ import { raisedCode, staffPost } from "../../../../../lib/staff-route";
 const HERE = "/staff/setup/onboarding";
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-type Reply = { code?: string; missing?: string[] } & Record<string, unknown>;
+type Reply = { code?: string } & Record<string, unknown>;
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   return staffPost(req, async (c) => {
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       if (intent === "finish") {
         const r = await c.call<Reply & { finished?: boolean }>("finish_onboarding");
         if (r.finished) return c.go(HERE, { done: "finished" });
-        return c.go(HERE, { error: r.code ?? "failed", ...(Array.isArray(r.missing) ? { keep: { missing: r.missing.join(",") } } : {}) });
+        return c.go(HERE, { error: r.code ?? "failed" });
       }
       const item = { dlt: "dlt", waba: "waba_inr", cert: "cert_in_contact", subs: "sub_processors" }[intent];
       if (!item) return fail("bad_input");

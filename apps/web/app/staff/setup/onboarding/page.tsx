@@ -15,10 +15,10 @@ export const dynamic = "force-dynamic";
 
 type Who = { kind: string; aal: string; roles?: string[] };
 type Staff = { id: string; name: string; status: string; deleted_at: string | null };
-type Search = { done?: string; error?: string; missing?: string };
+type Search = { done?: string; error?: string };
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
-// A row of the checklist: the margin says done or not, the column says what it is and holds the form that records it. Not done is amber words, never a red page.
+// A row of the checklist: the margin says done or not (said once), the column says what it is and holds the form that records it.
 function Row({ item, lang, title, hint, children }: { item: OnboardingItem; lang: Lang; title: string; hint: string; children: React.ReactNode }) {
   const t = ccopy(lang);
   return (
@@ -26,7 +26,6 @@ function Row({ item, lang, title, hint, children }: { item: OnboardingItem; lang
       <MarginRow margin={<MarginNote strong={item.done ? t("oDone") : t("oNotDone")} />} columnClassName="border-t border-line py-3">
         <p className="font-semibold">{title}</p>
         <p className="max-w-xl text-small text-mut">{hint}</p>
-        <p className="text-body"><StatusText tone={item.done ? "ok" : "warn"}>{item.done ? t("oDone") : t("oNotDone")}</StatusText></p>
         {children}
       </MarginRow>
     </li>
@@ -50,7 +49,8 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
     }
   }
   const item = (id: OnboardingItem["id"]): OnboardingItem => status?.items.find((i) => i.id === id) ?? { id, done: false };
-  const missing = (q.missing ?? "").split(",").filter((m) => ["agreement", "dlt", "waba_inr", "cert_in_contact", "sub_processors"].includes(m));
+  // What still blocks Finish, read from the checklist itself, so the reason is on the page whenever the button is off and never depends on a redirect.
+  const missing = status ? status.items.filter((i) => !i.done).map((i) => i.id) : [];
   const a = item("agreement");
   const dlt = item("dlt");
   const waba = item("waba_inr");
@@ -60,10 +60,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
   return (
     <StaffFrame session={session} roles={roles} current="/staff/setup/onboarding" title={t("oTitle")} wide>
       <PageHeader title={t("oTitle")} sub={t("oSub")} hideTitleOnPhone actions={<Button variant="quiet" asChild><a href="/staff/setup">{t("back")}</a></Button>} />
-      <Notice done={complianceDone(q.done, lang)} error={complianceError(q.error, lang)} />
-      {missing.length > 0 ? (
-        <MarginRow columnClassName="pb-2"><p className="text-body"><StatusText tone="warn">{cfill(t("oMissing"), { list: missing.map((m) => missingName(m, lang)).join(", ") })}</StatusText></p></MarginRow>
-      ) : null}
+      <Notice done={q.done === "finished" && status?.finished_at ? null : complianceDone(q.done, lang)} error={complianceError(q.error, lang)} />
       {!status ? (
         <MarginRow columnClassName="pt-3"><p role="status" className="text-lead"><StatusText tone="warn">{ctext(lang, "errNotPermitted")}</StatusText></p></MarginRow>
       ) : (
@@ -130,6 +127,9 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
               <input type="hidden" name="intent" value="finish" />
               <Button variant="primary" type="submit" disabled={!status.ready || status.finished_at !== null}>{t("oFinish")}</Button>
             </form>
+            {!status.ready && status.finished_at === null ? (
+              <p className="mt-2 max-w-xl text-body" data-testid="onboarding-missing"><StatusText tone="warn">{cfill(t("oMissing"), { list: missing.map((m) => missingName(m, lang)).join(", ") })}</StatusText></p>
+            ) : null}
           </MarginRow>
         </>
       )}
