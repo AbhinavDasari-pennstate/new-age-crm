@@ -61,7 +61,8 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
     { g: 2, title: c("mdToday") },
     { g: 3, title: mfill(c("mdQuiet"), { d: day?.rules.params.quiet_days ?? 3 }) },
   ];
-  const first = rows[0];
+  // The row to start with and the one that opens: never a person who took back the counselling contact (the line says why, the row stays in its group).
+  const first = rows.find((x) => !x.row.contact_withdrawn_at);
   const shown = rows.length;
   const waiting = day ? counts[1] + counts[2] + counts[3] - shown : 0;
 
