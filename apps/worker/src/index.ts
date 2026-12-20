@@ -1,5 +1,6 @@
 import { messagingRuntime } from "@newage/core/messaging";
 import { initServerObservability } from "@newage/core/observability-node";
+import { createAlertWatcher } from "./audit-alerts";
 import { runJob } from "./jobs";
 import { startMessagingLoop } from "./messaging-loop";
 import { runPrivacyPurge } from "./privacy-purge";
@@ -63,6 +64,17 @@ if (name) {
     };
     tick();
     setInterval(tick, 3_600_000);
+  }
+  // The on-call path (R1-M13): once a minute, the alert rows the audit log wrote since the last look become log lines the cloud's alarm counts. A read that
+  // fails is logged and tried again the next minute from the same place, so no alert is skipped.
+  if (baseUrl && serviceKey) {
+    jobs += 1;
+    const watch = createAlertWatcher({ baseUrl, serviceKey, log: obs.log });
+    const look = (): void => {
+      watch().catch((e: unknown) => obs.log.error("audit-alerts.failed", { error: e instanceof Error ? e.name : "error" }));
+    };
+    look();
+    setInterval(look, 60_000);
   }
   obs.log.info("worker.started", { count: jobs });
 }

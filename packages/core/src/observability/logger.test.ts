@@ -140,3 +140,14 @@ describe("logger: ids only", () => {
     expect(leaksIn(message, corpus)).toEqual([]);
   });
 });
+
+describe("logger: the kind of an audit alert (R1-M13)", () => {
+  it("keeps a kind from the closed list and drops anything else, so an alert line never carries what it was about", () => {
+    const { log, records } = capture();
+    log.error("audit.alert", { alertKind: "breach_opened" });
+    log.error("audit.alert", { alertKind: "Priya Sharma 9876543210" });
+    expect(records()[0]).toMatchObject({ event: "audit.alert", level: "error", alertKind: "breach_opened" });
+    expect(records()[1]).not.toHaveProperty("alertKind");
+    expect(JSON.stringify(records()[1])).not.toContain("Priya");
+  });
+});

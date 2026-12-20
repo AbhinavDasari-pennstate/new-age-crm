@@ -75,6 +75,7 @@ export class CollegeObservability extends Construct {
     const logsToStream = new iam.Role(this, "LogsToStream", { assumedBy: new iam.ServicePrincipal("logs.amazonaws.com") });
     const alerts = sns.Topic.fromTopicArn(this, "Alerts", alertsTopicArn(account));
     const metricName = `${prefix}-ErrorLines`;
+    const alertMetricName = `${prefix}-AuditAlerts`;
     appLogGroups.forEach((group, i) => {
       new logs.SubscriptionFilter(this, `Archive${i}`, { logGroup: group, destination: new logsDestinations.FirehoseDestination(stream, { role: logsToStream }), filterPattern: logs.FilterPattern.allEvents() });
       new logs.MetricFilter(this, `ErrorLines${i}`, {
@@ -82,6 +83,15 @@ export class CollegeObservability extends Construct {
         metricNamespace: "NewAge/Logs",
         metricName,
         filterPattern: logs.FilterPattern.stringValue("$.level", "=", "error"),
+        metricValue: "1",
+      });
+      // The worker writes one `audit.alert` line for each alert row the audit log wrote (a broken chain, a reveal limit, a flood of refused access, an
+      // opened incident, a break-glass session). A rehearsal is logged as `audit.drill` and is not counted.
+      new logs.MetricFilter(this, `AuditAlerts${i}`, {
+        logGroup: group,
+        metricNamespace: "NewAge/Logs",
+        metricName: alertMetricName,
+        filterPattern: logs.FilterPattern.stringValue("$.event", "=", "audit.alert"),
         metricValue: "1",
       });
     });
@@ -94,5 +104,15 @@ export class CollegeObservability extends Construct {
       alarmDescription: `${college.id} ${environment}: error lines in the web and worker logs. Open GlitchTip, then the matching line in CloudWatch (infra/runbooks/observability.md).`,
     });
     alarm.addAlarmAction(new cwActions.SnsAction(alerts));
+    // One alert row is enough, and the watch runs every minute, so someone is told within a few minutes of it (roadmap R1-M13 on-call alerting).
+    const auditAlarm = new cloudwatch.Alarm(this, "AuditAlertsAlarm", {
+      metric: new cloudwatch.Metric({ namespace: "NewAge/Logs", metricName: alertMetricName, statistic: "Sum", period: Duration.minutes(1) }),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+      alarmDescription: `${college.id} ${environment}: the audit log wrote an alert (broken chain, reveal limit, refused-access flood, an opened breach, a break-glass session). Open Audit Log, filter by action alert (infra/runbooks/observability.md).`,
+    });
+    auditAlarm.addAlarmAction(new cwActions.SnsAction(alerts));
   }
 }

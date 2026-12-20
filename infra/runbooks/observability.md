@@ -49,6 +49,14 @@ Public page totals: Logs Insights, `filter event = "public.page_counts" | stats 
 
 The alarm `<college>-<env>` error lines (5 or more `level: error` lines in five minutes in the web and worker groups) notifies the SNS topic `newage-alerts` of the account: the owner and the college DPO (`breakGlassNotifyEmails`), the same two people as the break-glass alerts. The threshold is a first guess: tune `ERROR_LINES_ALARM_THRESHOLD` in `infra/src/observability.ts` against real traffic. When it fires: open GlitchTip for the newest events, take an event's id to the matching line, then the `requestId` to everything that request logged.
 
+### Audit alerts (R1-M13)
+
+A second alarm, `AuditAlertsAlarm`, fires on one line in a minute and notifies the same topic. The database writes an alert row to the audit log when the hash chain breaks (`chain_broken`), a person passes the reveal limit (`reveal_limit`), refused access floods (`access_denied_flood`), a breach is opened in the Breach Register (`breach_opened`), or a break-glass session is recorded (`break_glass`). The worker reads `api.svc_recent_alerts` every minute (`apps/worker/src/audit-alerts.ts`) and writes one line `audit.alert` with a `alertKind` for each; the metric filter counts those lines. The line carries the kind and nothing else, so open the Audit Log page, filter by action "alert" (or "privileged read" and kind "break_glass"), and read the row.
+
+A rehearsal is logged as `audit.drill` and is not counted: opening a breach with the "this is a drill" box ticked exercises the path up to the worker, and the tabletop drill (`breach-drill.md`) asks for one real alarm as well, by opening a non-drill incident marked closed at once in a test project, so the notification itself is seen to arrive.
+
+If the alarm does not fire after an alert row exists: the worker is not running or has no `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (`audit-alerts.failed` lines say so), or the topic has no subscribers.
+
 ## Checks
 
 - Every `/newage/` log group and every log archive bucket keeps 365 days: `pnpm --filter @newage/infra check:account` (against a real account), and offline `pnpm infra:synth` then `pnpm lint:infra`, which fails on an archive bucket that expires at any other number.

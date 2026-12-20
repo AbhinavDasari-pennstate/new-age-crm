@@ -39,6 +39,8 @@ const FIELDS: Record<string, Kind> = {
   status: int(100, 599),
   outcome: oneOf("ok", "accepted", "refused", "failed", "skipped", "retried", "dropped"),
   role: oneOf("DIR", "LDR", "ADM", "DPO", "TL", "CNS", "TC", "APL", "GRD"),
+  // The kind of an audit alert the worker raises (R1-M13): a closed list, so the line never carries what the alert was about.
+  alertKind: oneOf("chain_broken", "reveal_limit", "access_denied_flood", "breach_opened", "break_glass", "other"),
   spanKind: oneOf("server", "client", "internal", "producer", "consumer"),
   spanStatus: oneOf("unset", "ok", "error"),
   pgClass: oneOf("READ", "WRITE", "FUNCTION", "ROLE", "DDL", "MISC", "MISC_SET"),
