@@ -211,6 +211,7 @@ const REASONS: Record<ImportReason, Pair> = {
   duplicate_in_file: ["Same person twice in the file", "फ़ाइल में एक ही व्यक्ति दो बार"],
   already_a_lead: ["Already a lead", "पहले से लीड है"],
   create_failed: ["Could not be saved", "सहेजी नहीं जा सकी"],
+  has_aadhaar: ["Aadhaar number in the row", "पंक्ति में आधार संख्या"],
 };
 export const reasonLabels = (lang: Lang): Record<ImportReason, string> =>
   Object.fromEntries(Object.entries(REASONS).map(([k, v]) => [k, v[at(lang)]])) as Record<ImportReason, string>;

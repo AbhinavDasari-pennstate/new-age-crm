@@ -156,6 +156,8 @@ async function assign(c: StaffPost, ids: string[]): Promise<Reply> {
 async function details(c: StaffPost, lead: string): Promise<Reply> {
   const fields: Record<string, unknown> = { first_name: c.get("first_name"), last_name: c.get("last_name"), state: c.get("state"), city: c.get("city"), source: c.get("source") };
   if (!c.get("first_name")) return { code: "name_required" };
+  // An Aadhaar number is never kept, in any field (blueprint C-4), here as in a new lead.
+  if (["first_name", "last_name", "state", "city", "source"].some((k) => containsAadhaar(c.get(k)))) return { code: "has_aadhaar" };
   // The programmes ticked replace the list, so they are sent only when the person changed them: a form that was opened with
   // two programmes on it and saved without a touch must not turn them into one.
   const ticked = c.uuids("programme");

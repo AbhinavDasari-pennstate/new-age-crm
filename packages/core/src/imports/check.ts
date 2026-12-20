@@ -1,3 +1,4 @@
+import { containsAadhaar } from "../aadhaar";
 import { normaliseEmail, normalisePhone, type ContactInput, type ProtectedContact } from "../crypto/contact";
 import { createLeadArgs } from "../leads/leads";
 import { adultDob } from "./dob";
@@ -10,7 +11,7 @@ import type { Mapping } from "./mapping";
 // in storage either.
 
 /** The reasons a row is left out, as the error file and the database know them (the database refuses any other word). */
-export const IMPORT_REASONS = ["no_adult_dob", "name_missing", "contact_missing", "phone_invalid", "email_invalid", "duplicate_in_file", "already_a_lead", "create_failed"] as const;
+export const IMPORT_REASONS = ["no_adult_dob", "name_missing", "contact_missing", "phone_invalid", "email_invalid", "duplicate_in_file", "already_a_lead", "create_failed", "has_aadhaar"] as const;
 export type ImportReason = (typeof IMPORT_REASONS)[number];
 
 export type RowError = { row: number; reason: ImportReason };
@@ -80,6 +81,11 @@ export async function checkRows(rows: string[][], m: Mapping, source: string, d:
     }
     if (first === "") {
       fail("name_missing");
+      continue;
+    }
+    // An Aadhaar number is never kept, in any field (blueprint C-4): the row is left out whole, and the report says only that it held one.
+    if ([first, last, full, clean(row, m.state), clean(row, m.city)].some(containsAadhaar)) {
+      fail("has_aadhaar");
       continue;
     }
     const phone = clean(row, m.phone);

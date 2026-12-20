@@ -80,6 +80,22 @@ describe("checkRows", () => {
     for (const s of ["A One", "B Two", "C Three", "9876543201", "98xxxxxx01", "2012", "soon"]) expect(shown).not.toContain(s);
   });
 
+  it("leaves out a row that has an Aadhaar number in a name or a place, whole, and never protects or keeps it (blueprint C-4)", async () => {
+    const d = await deps();
+    const r = await checkRows(
+      rows(
+        ["2345 6789 0124", "9876543201", "", "01/01/2000", "", "", ""],
+        ["Good One", "9876543202", "", "01/01/2000", "Kochi 234567890124", "", ""],
+        ["Good Two", "9876543203", "", "01/01/2000", "Kochi", "", ""],
+      ),
+      MAP, "s", d,
+    );
+    expect(r.errors).toEqual([{ row: 2, reason: "has_aadhaar" }, { row: 3, reason: "has_aadhaar" }]);
+    expect(r.kept).toHaveLength(1);
+    expect(JSON.stringify(r)).not.toMatch(/2345|6789|0124/);
+    expect(r.counts).toMatchObject({ rows: 3, to_create: 1, errors: 2 });
+  });
+
   it("reads nothing but the date of birth cell of a row it drops (not even held in memory past the gate)", async () => {
     const seen: number[] = [];
     const watched = (cells: string[]) => new Proxy(cells, { get: (t, p, rcv) => (/^\d+$/.test(String(p)) ? (seen.push(Number(p)), Reflect.get(t, p, rcv)) : Reflect.get(t, p, rcv)) });

@@ -1,3 +1,4 @@
+import { containsAadhaar } from "../aadhaar";
 import { ApiError, normaliseEmail, normalisePhone, rpc, type OtpChannel, type OtpService, type Session, type TokenClaims } from "../auth";
 import { isAdultOn, isoToday, type IsoDate } from "../enquiry/age";
 import type { Lang } from "../enquiry/catalogue";
@@ -38,7 +39,10 @@ export function validateChild(d: ChildDraft, today: IsoDate = isoToday()): Child
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.dob) || d.dob > today) return "invalid_name";
   if (isAdultOn(d.dob, today)) return "child_is_adult";
   if (clean(d.firstName, 100) === "" || clean(d.firstName, 100) !== d.firstName || clean(d.lastName, 100) !== d.lastName) return "invalid_name";
+  // An Aadhaar number is never kept, in any field (blueprint C-4).
+  if (containsAadhaar(d.firstName) || containsAadhaar(d.lastName)) return "invalid_name";
   if (clean(d.state, 100) === "" || clean(d.state, 100) !== d.state) return "invalid_state";
+  if (containsAadhaar(d.state)) return "invalid_state";
   if (d.relation !== "parent" && d.relation !== "legal_guardian") return "bad_relation";
   if (!Array.isArray(d.purposes) || d.purposes.some((p) => !PARENT_PURPOSES.includes(p)) || new Set(d.purposes).size !== d.purposes.length) return "bad_purposes";
   if (!d.purposes.includes("counselling_contact")) return "counselling_required";

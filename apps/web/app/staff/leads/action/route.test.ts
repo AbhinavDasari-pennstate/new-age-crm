@@ -322,6 +322,17 @@ describe("an Aadhaar number typed into a form", () => {
     expect(f.calls).toEqual([]);
   });
 
+  it("is refused when a lead's details are changed: the name, the state, the city and the source, with nothing sent to the database", async () => {
+    const f = fakeFetch({ update_lead: { json: { updated: true } } });
+    vi.stubGlobal("fetch", f.fetch);
+    const base = { intent: "details", lead: LEAD, first_name: "Asha", last_name: "Rao", state: "Kerala", city: "Kochi", source: "call" };
+    const overs: Record<string, string>[] = [{ first_name: AADHAAR }, { last_name: `Rao ${AADHAAR}` }, { state: AADHAAR }, { city: AADHAAR }, { source: AADHAAR }];
+    for (const over of overs) {
+      expect(location(await POST(post({ ...base, ...over }))), JSON.stringify(over)).toBe(`https://app.test/staff/leads/${LEAD}?error=has_aadhaar`);
+    }
+    expect(f.calls.filter((c) => /update_lead/.test(c.url))).toEqual([]);
+  });
+
   it("is refused in a logged note, a follow-up note and a template value, with nothing sent to the database", async () => {
     vi.stubEnv("MESSAGING_PROVIDER", "local");
     vi.stubEnv("APP_ENV", "test");

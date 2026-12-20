@@ -9,7 +9,7 @@
 --      open run is closed.
 --   Every write above leaves a row in audit_log, and no audit row carries an endpoint, a key or a value.
 begin;
-select plan(92);
+select plan(93);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -206,6 +206,8 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (
 select throws_ok($$update app.import_runs set status = 'checked' where id = '99999999-9999-4999-8999-000000000001'$$, '23001', null, 'and nothing, not even the migration role, can move it back');
 select throws_ok($$update app.import_runs set status = 'done' where id = '99999999-9999-4999-8999-000000000002'$$, '23514', null, 'a run cannot jump from uploaded to done');
 select throws_ok($$update app.import_runs set source = 'Another name' where id = '99999999-9999-4999-8999-000000000002'$$, '42501', null, 'and the name of a run does not change after it was opened');
+
+select lives_ok($$update app.import_runs set errors = '[{"row": 4, "reason": "has_aadhaar"}]'::jsonb where id = '99999999-9999-4999-8999-000000000002'$$, 'a row left out for an Aadhaar number in it is a reason the error list may hold (R1-M13)');
 
 -- The list, and expiry.
 select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select jsonb_array_length(api.list_imports())::text$$), '3', 'the page lists the three runs');
