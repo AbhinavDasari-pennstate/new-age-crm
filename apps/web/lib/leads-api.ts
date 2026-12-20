@@ -33,7 +33,7 @@ export type FollowUpRow = {
 };
 export type LeadFollowUp = Omit<FollowUpRow, "lead_id" | "lead_name" | "enquiry_ref" | "stage" | "phone_masked">;
 export type FollowUpSummary = { overdue: number; today: number; upcoming: number; done_today: number; due_30d: number; on_time_30d: number };
-export type Stage = { id: string; code: string; name_en: string; name_hi: string; position: number; kind: "open" | "qualified" | "closed"; sub_reasons: { code: string; name_en: string; name_hi: string }[]; active: boolean };
+export type Stage = { id: string; code: string; name_en: string; name_hi: string; position: number; kind: "open" | "qualified" | "closed"; sub_reasons: { code: string; name_en: string; name_hi: string }[]; active: boolean; target_days: number | null };
 export type Assignee = { id: string; name: string; team_id: string; team_name: string };
 export type Option = { id: string; name: string };
 export type SavedView = { id: string; name: string; filters: Record<string, string>; team_id: string | null; owner_id: string; mine: boolean };
