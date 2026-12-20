@@ -86,6 +86,9 @@ describe("the bulk notice", () => {
     expect(noNotice.json).toMatchObject({ queued: false, code: "no_notice" });
 
     expect((await rpc<{ saved: boolean }>(dpo(), "set_breach_notice", { p_id: id, p_items: ITEMS })).json.saved).toBe(true);
+    // This incident is a drill, and a drill's notice goes for real: it takes a list, never every live profile.
+    const every = await rpc<{ added: boolean; code?: string }>(dpo(), "add_breach_affected", { p_id: id, p_refs: [], p_all: true });
+    expect(every.json).toMatchObject({ added: false, code: "drill_list_only" });
     const added = await rpc<{ added: boolean; new: number }>(dpo(), "add_breach_affected", { p_id: id, p_refs: [person.enquiryRef], p_all: false });
     expect(added.json).toMatchObject({ added: true, new: 1 });
 

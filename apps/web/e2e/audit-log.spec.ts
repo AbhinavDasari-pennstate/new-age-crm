@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { resetBackend, signInAndEnrol } from "./support/helpers";
-import { expectFits, lookEverywhere, shot } from "./support/look";
+import { expectFits, lookEverywhere, lookWhenShooting, shot } from "./support/look";
 
 test.beforeEach(resetBackend);
 
@@ -35,6 +35,7 @@ test("the DPO reads the figures of the day and filters the log by who, what and 
   await expect(rows(page)).toContainText("Tara Menon");
   await expect(page.getByTestId("audit-one")).toContainText("Only Tara Menon.");
   await shot(page, info, "audit-person");
+  await lookWhenShooting(page, info, "audit-person");
   await page.getByTestId("audit-one").getByRole("link", { name: "Show everyone" }).click();
   await expect(page).toHaveURL(/\/staff\/audit\?action=reveal$/);
   await expect(rows(page)).toHaveCount(6);

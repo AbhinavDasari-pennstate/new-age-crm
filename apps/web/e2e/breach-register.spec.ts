@@ -3,7 +3,7 @@ import { verhoeffCheckDigit } from "@newage/core/aadhaar";
 import { expect, test, type Page } from "@playwright/test";
 import { confirmWithCode, passAgeGate, sendDetails } from "./support/enquiry";
 import { resetBackend, signInAndEnrol } from "./support/helpers";
-import { expectFits, lookEverywhere, shot } from "./support/look";
+import { expectFits, lookEverywhere, lookWhenShooting, shot } from "./support/look";
 
 test.beforeEach(resetBackend);
 
@@ -47,6 +47,12 @@ test("the DPO opens a breach and the five clocks run from the moment it was noti
   // A drill's notice goes for real, so it takes a list of test enquiries and never every live profile.
   await expect(page.getByText("Drill: the notice goes for real to every enquiry listed here. List test enquiries only.")).toBeVisible();
   await expect(page.getByLabel("Every live profile instead of a list")).toHaveCount(0);
+  // The notice written, so the Send button and the drill's warning above it are in the picture.
+  for (const [k, v] of Object.entries(ITEMS)) await page.locator(`textarea[name="en_${k}"]`).fill(v);
+  await page.getByRole("button", { name: "Save the notice" }).click();
+  await expect(page.getByText("The notice is saved.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send to everyone not yet told" })).toBeVisible();
+  await lookWhenShooting(page, info, "breach-drill");
   await expect(clock(page, "CERT-In")).toContainText("Within 6 hours");
   await expect(clock(page, "Data Protection Board, detailed report")).toContainText("Within 72 hours");
   for (const name of ["Data Protection Board, first intimation", "The people affected"]) {
@@ -107,6 +113,17 @@ test("the five items, the people affected, the bulk notice and the incident pack
   await expect(page.getByText("The words around these five are a placeholder of ours, not yet confirmed by the college's lawyer. The administrator can change them in Setup, Templates.")).toBeVisible();
   await page.locator('textarea[name="en_consequences"]').fill(ITEMS.consequences);
   await shot(page, info, "breach-notice-items");
+  // A full 200 characters, saved and read back, in the box a person edits it in.
+  const long = "Your name, your phone number and the programme you asked about may have been seen by someone who should not have seen them, so watch for calls or messages that use them.";
+  expect(long.length).toBeLessThanOrEqual(200);
+  await page.locator('textarea[name="en_consequences"]').fill(long);
+  await page.getByRole("button", { name: "Save the notice" }).click();
+  await expect(page.getByText("The notice is saved.")).toBeVisible();
+  await expect(page.locator('textarea[name="en_consequences"]')).toHaveValue(long);
+  await lookWhenShooting(page, info, "breach-notice-long");
+  await page.locator('textarea[name="en_consequences"]').fill(ITEMS.consequences);
+  await page.getByRole("button", { name: "Save the notice" }).click();
+  await expect(page.getByText("The notice is saved.")).toBeVisible();
 
   // A text that holds an Aadhaar number is sent back; the product never keeps one.
   const number = "23456789012" + verhoeffCheckDigit("23456789012");
@@ -137,6 +154,7 @@ test("the five items, the people affected, the bulk notice and the incident pack
   await expect(clock(page, "The people affected")).toContainText("Sent");
   await expectFits(page);
   await shot(page, info, "breach-after-send");
+  await lookWhenShooting(page, info, "breach-sent-frozen");
 
   // The pack is a text file that names no one, and its download is in the audit log.
   const download = page.waitForEvent("download");
@@ -197,6 +215,7 @@ test("a person told about a breach sees the notice on their own page", async ({ 
   await expect(banner).toContainText("About the enquiry for ");
   await expectFits(page);
   await shot(page, info, "portal-breach-banner");
+  await lookWhenShooting(page, info, "portal-breach-banner");
   await context.clearCookies();
 });
 

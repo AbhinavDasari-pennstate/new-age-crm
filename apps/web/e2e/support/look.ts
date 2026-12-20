@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import type { Page, TestInfo } from "@playwright/test";
+import { test, type Page, type TestInfo } from "@playwright/test";
 import { expectAccessible } from "./helpers";
 
 // What the R1-M13 specs share (the same devices as privacy-self-service.spec.ts): a screenshot of a state for whoever judges the look (written to E2E_SHOTS_DIR when it
@@ -29,4 +29,11 @@ export async function lookEverywhere(page: Page, info: TestInfo, name: string): 
     }
   }
   await page.emulateMedia({ colorScheme: "light" });
+}
+
+/** The same, only when shots are being taken (E2E_SHOTS_DIR is set), so a state a spec only passes through is photographed in all four looks without making every CI run longer. */
+export async function lookWhenShooting(page: Page, info: TestInfo, name: string): Promise<void> {
+  if (!process.env.E2E_SHOTS_DIR) return;
+  test.slow();
+  await lookEverywhere(page, info, name);
 }
