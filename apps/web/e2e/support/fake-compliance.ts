@@ -35,7 +35,7 @@ export function freshCompliance(): ComplianceState {
   const row = (id: number, o: Partial<AuditRec> & Pick<AuditRec, "action">): AuditRec => ({ id, at: at(id), actor_kind: "user", actor_id: null, actor_label: null, actor_name: null, table_name: null, row_id: null, fields: [], reason: null, detail: {}, ...o });
   const RAVI = "00000000-0000-4000-8000-0000000000a3";
   const ASHA = "00000000-0000-4000-8000-0000000000a1";
-  const MEERA = "00000000-0000-4000-8000-0000000000a8";
+  const ANITA = "00000000-0000-4000-8000-0000000000a8";
   return {
     ref: 0,
     breaches: [],
@@ -44,8 +44,8 @@ export function freshCompliance(): ComplianceState {
       row(1, { action: "reveal", actor_id: RAVI, actor_name: "Ravi Counsellor", table_name: "lead_contact", row_id: "00000000-0000-4000-8000-000000000001", fields: ["phone"] }),
       row(2, { action: "reveal", actor_id: RAVI, actor_name: "Ravi Counsellor", table_name: "lead_contact", row_id: "00000000-0000-4000-8000-000000000002", fields: ["phone"] }),
       row(3, { action: "reveal", actor_kind: "agent", actor_id: ASHA, actor_name: "Asha Admin", actor_label: "Intake assistant", table_name: "lead_contact", row_id: "00000000-0000-4000-8000-000000000003", fields: ["phone"] }),
-      row(4, { action: "privileged_read", actor_id: MEERA, actor_name: "Dr Meera Rao", table_name: "leads", row_id: "00000000-0000-4000-8000-000000000004", detail: { kind: "access_export" }, fields: ["export"] }),
-      row(5, { action: "privileged_read", actor_id: MEERA, actor_name: "Dr Meera Rao", detail: { kind: "break_glass" }, reason: "Production database unreachable, restoring from backup." }),
+      row(4, { action: "privileged_read", actor_id: ANITA, actor_name: "Dr Anita Verma", table_name: "leads", row_id: "00000000-0000-4000-8000-000000000004", detail: { kind: "access_export" }, fields: ["export"] }),
+      row(5, { action: "privileged_read", actor_id: ANITA, actor_name: "Dr Anita Verma", detail: { kind: "break_glass" }, reason: "Production database unreachable, restoring from backup." }),
       row(6, { action: "access_denied", actor_id: RAVI, actor_name: "Ravi Counsellor", table_name: "privacy_requests", row_id: "00000000-0000-4000-8000-000000000005", detail: { kind: "privacy_respond", code: "not_permitted" } }),
       row(7, { action: "alert", actor_kind: "system", detail: { kind: "chain_broken" } }),
       row(8, { action: "update", actor_id: ASHA, actor_name: "Asha Admin", table_name: "leads", row_id: "00000000-0000-4000-8000-000000000001", fields: ["stage"] }),

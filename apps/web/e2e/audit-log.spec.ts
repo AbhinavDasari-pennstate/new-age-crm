@@ -38,7 +38,7 @@ test("the DPO reads the figures of the day and filters the log by who, what and 
   // Exports, whatever kind.
   await page.goto("/staff/audit?kind=any_export");
   await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page)).toContainText("Dr Meera Rao");
+  await expect(rows(page)).toContainText("Dr Anita Verma");
   await shot(page, info, "audit-exports");
 
   // Break-glass sessions, with the reason that was given.
