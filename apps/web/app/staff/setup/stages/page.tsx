@@ -40,6 +40,7 @@ export default async function StagesAndRules({ searchParams }: { searchParams: P
         <input type="checkbox" name="active" value="1" defaultChecked={s?.active ?? true} className="size-5" />
         {c("stActive")}
       </label>
+      <TextBox label={c("stTarget")} hint={c("stTargetHint")} name="target_days" type="number" min={1} max={365} defaultValue={s?.target_days ?? ""} className="sm:col-span-2" />
       <TextArea label={c("stReasons")} hint={c("stReasonsHint")} name="reasons" defaultValue={s ? reasonsText(s.sub_reasons) : ""} className="sm:col-span-2" lang="hi" />
       <div className="sm:col-span-2">
         <Button type="submit">{s ? c("stSave") : c("stAdd")}</Button>

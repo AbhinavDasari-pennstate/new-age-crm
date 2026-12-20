@@ -1,6 +1,7 @@
 import { ApiError } from "@newage/core/auth";
 import type { NextRequest, NextResponse } from "next/server";
 import { raisedCode, staffPost, type StaffPost } from "../../../../../lib/staff-route";
+import { parseTargetDays } from "../../../../../lib/overview-api";
 import { parseReasons } from "../../../../../lib/setup-forms";
 
 // The Stages and Rules page: seed the default stages, write a stage, write or delete an assignment rule. Setup is for the
@@ -12,10 +13,15 @@ async function saveStage(c: StaffPost): Promise<NextResponse> {
   const reasons = parseReasons(c.form.get("reasons")?.toString() ?? "");
   const position = Number(c.get("position"));
   if (!reasons || !Number.isInteger(position) || !KINDS.includes(c.get("kind")) || !c.get("name_en") || !c.get("name_hi")) return c.go(PAGE, { error: reasons ? "bad_input" : "bad_sub_reason" });
-  const r = await c.call<{ saved: boolean; code?: string }>("save_stage", {
+  // The target is optional: blank clears it. It is checked before anything is written, so a bad one leaves the stage as it was.
+  const target = parseTargetDays(c.get("target_days"));
+  if (target === "bad") return c.go(PAGE, { error: "bad_target" });
+  const r = await c.call<{ saved: boolean; id?: string; code?: string }>("save_stage", {
     p_id: c.uuid("id"), p_code: c.get("code"), p_name_en: c.get("name_en"), p_name_hi: c.get("name_hi"), p_position: position, p_kind: c.get("kind"), p_sub_reasons: reasons, p_active: c.get("active") === "1",
   });
-  return c.go(PAGE, r.saved ? { done: "saved" } : { error: r.code ?? "failed" });
+  if (!r.saved || !r.id) return c.go(PAGE, { error: r.code ?? "failed" });
+  const t = await c.call<{ saved: boolean; code?: string }>("set_stage_target", { p_stage_id: r.id, p_days: target });
+  return c.go(PAGE, t.saved ? { done: "saved" } : { error: t.code ?? "failed" });
 }
 
 async function saveRule(c: StaffPost): Promise<NextResponse> {
