@@ -1,0 +1,227 @@
+import { formatElapsed, minutesLeft, NOTICE_KEYS, type Clock } from "@newage/core/breach";
+import { notFound } from "next/navigation";
+import { Notice } from "../../../../components/leads/notice";
+import { Pick, TextArea, TextBox } from "../../../../components/leads/field";
+import { Button } from "../../../../components/ui/button";
+import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../../components/ui/margin";
+import { StatusText } from "../../../../components/ui/status-text";
+import { getBreach, type BreachDetail } from "../../../../lib/breach-api";
+import { ccopy, cfill, className, clockName, complianceDone, complianceError, ctext, DATA_CLASSES, itemName, ruleName, skipName, stateName, statusName, viaName } from "../../../../lib/compliance-copy";
+import { fmtDM, fmtTime } from "../../../../lib/dates";
+import type { Lang } from "../../../../lib/messages";
+import { api, requireStaff } from "../../../../lib/session-server";
+import { StaffFrame, staffLang } from "../../../../lib/staff-frame";
+
+export const dynamic = "force-dynamic";
+
+type Who = { kind: string; roles?: string[] };
+type Search = { done?: string; error?: string; told?: string; email?: string; sms?: string; portal?: string; skipped?: string };
+const num = (v: string | undefined): number => (v && /^\d{1,7}$/.test(v) ? Number(v) : 0);
+
+// One clock, as a row: the margin holds the deadline and the elapsed time; the column says in words where it stands. Overdue is amber words, never a red page.
+function ClockRow({ c, id, lang, now, frozen }: { c: Clock; id: string; lang: Lang; now: Date; frozen: boolean }) {
+  const t = ccopy(lang);
+  const left = minutesLeft(c, now);
+  const tone = c.state === "overdue" ? "warn" : c.state === "sent_on_time" || c.state === "sent" ? "ok" : c.state === "sent_late" ? "warn" : "plain";
+  return (
+    <li>
+      <MarginRow
+        margin={c.due_at ? <MarginNote strong={fmtDM(c.due_at, lang)} short={fmtDM(c.due_at, lang)}>{fmtTime(c.due_at, lang)}</MarginNote> : <MarginNote strong="-" />}
+        columnClassName="border-t border-line py-3"
+      >
+        <p className="font-semibold">{clockName(c.to, lang)}</p>
+        <p className="text-small text-mut">{ruleName(c.rule, lang)}</p>
+        <p className="text-body">
+          <StatusText tone={tone}>{stateName(c.state, lang)}</StatusText>
+          {c.sent_at
+            ? <span className="text-mut">. {cfill(t("sentAfter"), { when: `${fmtDM(c.sent_at, lang)}, ${fmtTime(c.sent_at, lang)}`, span: formatElapsed(c.minutes_to_send ?? 0) })}</span>
+            : left !== null
+              ? <span className="text-mut">. {left >= 0 ? cfill(t("leftSpan"), { span: formatElapsed(left) }) : cfill(t("lateSpan"), { span: formatElapsed(-left) })}</span>
+              : <span className="text-mut">. {cfill(t("sinceSpan"), { span: formatElapsed(c.elapsed_minutes) })}</span>}
+        </p>
+        {c.sent_at || frozen ? null : (
+          <form method="post" action="/staff/breach/action" className="mt-2 grid max-w-md gap-2">
+            <input type="hidden" name="intent" value="record" />
+            <input type="hidden" name="breach" value={id} />
+            <input type="hidden" name="recipient" value={c.to} />
+            <p className="text-small font-semibold">{t("recTitle")}</p>
+            <TextBox name="when" type="datetime-local" label={t("recAt")} />
+            <Pick name="via" label={t("recVia")} defaultValue={c.to === "cert_in" || c.to.startsWith("board") ? "filing" : "email"}>
+              {(["email", "phone", "filing"] as const).map((v) => <option key={v} value={v}>{viaName(v, lang)}</option>)}
+            </Pick>
+            <TextBox name="note" maxLength={500} label={t("recNote")} />
+            <div><Button variant="secondary" type="submit" aria-label={`${t("recBtn")}: ${clockName(c.to, lang)}`}>{t("recBtn")}</Button></div>
+          </form>
+        )}
+      </MarginRow>
+    </li>
+  );
+}
+
+function Sends({ d, lang, q }: { d: BreachDetail; lang: Lang; q: Search }) {
+  const t = ccopy(lang);
+  const totals = { queued: 0, sent: 0, waiting: 0, failed: 0 };
+  for (const ch of Object.values(d.sends.by_channel)) {
+    totals.queued += ch.queued ?? 0;
+    totals.sent += (ch.sent ?? 0) + (ch.delivered ?? 0) + (ch.read ?? 0);
+    totals.waiting += (ch.scheduled ?? 0) + (ch.sending ?? 0);
+    totals.failed += (ch.failed ?? 0) + (ch.cancelled ?? 0);
+  }
+  const notSent = Object.entries(d.sends.not_sent).map(([code, n]) => `${skipName(code, lang)} (${n})`).join(", ");
+  return (
+    <>
+      {q.told !== undefined ? <p className="text-body">{cfill(t("sendTold"), { told: num(q.told), email: num(q.email), sms: num(q.sms), portal: num(q.portal), skipped: num(q.skipped) })}</p> : null}
+      {Object.keys(d.sends.by_channel).length > 0 ? <p className="text-small text-mut">{cfill(t("sendStats"), totals)}</p> : null}
+      {notSent ? <p className="text-small text-mut">{cfill(t("sendSkipped"), { list: notSent })}</p> : null}
+    </>
+  );
+}
+
+export default async function BreachPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
+  const session = await requireStaff();
+  const lang = staffLang(session);
+  const t = ccopy(lang);
+  const { id } = await params;
+  const q = await searchParams;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) notFound();
+  const who = await api<Who>(session, "whoami");
+  const roles = who.kind === "staff" ? (who.roles ?? []) : [];
+  const d = await getBreach(session, id);
+  const now = new Date();
+  const header = (
+    <>
+      <Notice done={complianceDone(q.done, lang)} error={complianceError(q.error, lang)} />
+    </>
+  );
+  if (!d) {
+    return (
+      <StaffFrame session={session} roles={roles} current="/staff/breach" title={t("pageTitle")}>
+        <PageHeader title={t("pageTitle")} hideTitleOnPhone actions={<Button variant="quiet" asChild><a href="/staff/breach">{t("back")}</a></Button>} />
+        {header}
+        <MarginRow columnClassName="pt-3"><p role="status" className="text-lead"><StatusText tone="warn">{ctext(lang, "errNotFound")}</StatusText></p></MarginRow>
+      </StaffFrame>
+    );
+  }
+  const b = d.breach;
+  const items = b.notice_items;
+  const told = d.affected.notified > 0 || d.notifications.some((n) => n.to === "principals");
+  const closed = b.status === "closed";
+  const classList = b.data_classes.map((c) => className(c, lang)).join(", ");
+
+  return (
+    <StaffFrame session={session} roles={roles} current="/staff/breach" title={b.reference}>
+      <PageHeader
+        title={<>{b.reference}{b.is_drill ? <span className="ml-3 font-sans text-small font-normal text-mut">{t("drillWord")}</span> : null}</>}
+        sub={cfill(t("noticedAt"), { when: `${fmtDM(b.noticed_at, lang)}, ${fmtTime(b.noticed_at, lang)}` })}
+        hideTitleOnPhone
+        actions={<Button variant="quiet" asChild><a href="/staff/breach">{t("back")}</a></Button>}
+      />
+      {header}
+
+      <MarginHeading>{t("clocksTitle")}</MarginHeading>
+      <ul>{b.clocks.map((c) => <ClockRow key={c.to} c={c} id={b.id} lang={lang} now={now} frozen={closed} />)}</ul>
+
+      <MarginHeading>{t("whatTitle")}</MarginHeading>
+      <MarginRow margin={<MarginNote strong={statusName(b.status, lang)} />} columnClassName="border-t border-line py-3">
+        <p className="text-body">{b.nature}</p>
+        <p className="text-small text-mut">{cfill(t("whatClasses"), { list: classList })}</p>
+        <p className="text-small text-mut">{cfill(t("whatCounts"), { n: b.affected_count, m: b.minors_affected })}</p>
+        {b.containment ? <p className="text-small text-mut">{cfill(t("whatContain"), { text: b.containment })}</p> : null}
+        {closed ? null : (
+          <form method="post" action="/staff/breach/action" className="mt-3 grid max-w-md gap-2">
+            <input type="hidden" name="intent" value="update" />
+            <input type="hidden" name="breach" value={b.id} />
+            <p className="text-small font-semibold">{t("updTitle")}</p>
+            <Pick name="status" label={t("fStatus")} defaultValue={b.status}>
+              {(["open", "contained", "closed"] as const).map((s) => <option key={s} value={s}>{statusName(s, lang)}</option>)}
+            </Pick>
+            <TextBox name="affected" type="number" inputMode="numeric" min={0} max={9999999} label={t("fAffected")} defaultValue={b.affected_count} />
+            <TextBox name="minors" type="number" inputMode="numeric" min={0} max={9999999} label={t("fMinors")} defaultValue={b.minors_affected} />
+            <TextArea name="containment" maxLength={2000} rows={3} label={t("fContain")} hint={t("fNatureHint")} defaultValue={b.containment ?? ""} />
+            <div><Button variant="secondary" type="submit">{t("save")}</Button></div>
+          </form>
+        )}
+      </MarginRow>
+
+      <MarginHeading count={d.notifications.length}>{t("logTitle")}</MarginHeading>
+      {d.notifications.length === 0 ? (
+        <MarginRow columnClassName="pb-2"><p className="text-body text-mut">{t("logNone")}</p></MarginRow>
+      ) : (
+        <ul>
+          {d.notifications.map((n) => (
+            <li key={n.id}>
+              <MarginRow margin={<MarginNote strong={fmtDM(n.sent_at, lang)} short={fmtDM(n.sent_at, lang)}>{fmtTime(n.sent_at, lang)}</MarginNote>} columnClassName="border-t border-line py-2">
+                <p className="text-body">{clockName(n.to, lang)}, {viaName(n.via, lang)}{n.count !== null ? `, ${cfill(t("logCount"), { n: n.count })}` : ""}</p>
+                {n.note ? <p className="text-small text-mut">{n.note}</p> : null}
+              </MarginRow>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <MarginHeading>{t("noticeTitle")}</MarginHeading>
+      <MarginRow columnClassName="border-t border-line py-3">
+        <p className="max-w-xl text-body text-mut">{t("noticeLede")}</p>
+        <p className="mt-1 max-w-xl text-small text-mut">{t("noticeFrame")}</p>
+        {told ? <p className="mt-1 max-w-xl text-small"><StatusText tone="warn">{t("noticeFrozen")}</StatusText></p> : null}
+        <form method="post" action="/staff/breach/action" className="mt-3 grid max-w-xl gap-3">
+          <input type="hidden" name="intent" value="notice" />
+          <input type="hidden" name="breach" value={b.id} />
+          {(["en", "hi"] as const).map((l) => (
+            <fieldset key={l} className="grid gap-2" disabled={told}>
+              <legend className="mb-1 text-small font-semibold">{l === "en" ? t("langEn") : t("langHi")}</legend>
+              {NOTICE_KEYS.map((k) => (
+                <TextBox key={k} name={`${l}_${k}`} maxLength={200} lang={l} label={itemName(k, lang)} defaultValue={items?.[l]?.[k] ?? ""} required={l === "en"} />
+              ))}
+            </fieldset>
+          ))}
+          {told ? null : <div><Button variant="secondary" type="submit">{t("noticeSave")}</Button></div>}
+        </form>
+      </MarginRow>
+
+      <MarginHeading>{t("affTitle")}</MarginHeading>
+      <MarginRow margin={<MarginNote strong={String(d.affected.selected)}>{t("affSelected")}</MarginNote>} columnClassName="border-t border-line py-3">
+        <p className="text-body">{t("affNotified")} {d.affected.notified}, {t("affWaiting")} {d.affected.waiting}, {t("affMinors")} {d.affected.minors}</p>
+        <p className="text-small text-mut">{t("affNote")}</p>
+        {closed ? null : (
+          <form method="post" action="/staff/breach/action" className="mt-3 grid max-w-md gap-2">
+            <input type="hidden" name="intent" value="add" />
+            <input type="hidden" name="breach" value={b.id} />
+            <TextArea name="refs" rows={3} label={t("affRefs")} />
+            <label className="flex min-h-11 items-center gap-2 text-body">
+              <input type="checkbox" name="all" value="1" className="size-5 accent-[var(--na-pri)]" />
+              {t("affAll")}
+            </label>
+            <div><Button variant="secondary" type="submit">{t("affAdd")}</Button></div>
+          </form>
+        )}
+      </MarginRow>
+
+      <MarginHeading>{t("sendTitle")}</MarginHeading>
+      <MarginRow columnClassName="border-t border-line py-3">
+        <p className="max-w-xl text-body text-mut">{t("sendLede")}</p>
+        <p className="mt-1 text-small text-mut">
+          {t("sendTemplates").replace("{list}", "")}
+          {d.templates.map((x) => cfill(x.registered ? t("tplReady") : t("tplNotReady"), { channel: x.channel === "sms" ? t("tplSms") : t("tplEmail"), language: x.language === "hi" ? t("langHi") : t("langEn") })).join("; ")}
+        </p>
+        <Sends d={d} lang={lang} q={q} />
+        {closed || !items ? null : (
+          <form method="post" action="/staff/breach/action" className="mt-3">
+            <input type="hidden" name="intent" value="send" />
+            <input type="hidden" name="breach" value={b.id} />
+            <Button variant="primary" type="submit" wrap>{t("sendBtn")}</Button>
+          </form>
+        )}
+      </MarginRow>
+
+      <MarginHeading>{t("packTitle")}</MarginHeading>
+      <MarginRow columnClassName="border-t border-line py-3">
+        <p className="max-w-xl text-body text-mut">{t("packLede")}</p>
+        <form method="post" action="/staff/breach/pack" className="mt-3">
+          <input type="hidden" name="breach" value={b.id} />
+          <Button variant="secondary" type="submit">{t("packBtn")}</Button>
+        </form>
+      </MarginRow>
+    </StaffFrame>
+  );
+}

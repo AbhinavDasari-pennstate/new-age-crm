@@ -315,7 +315,8 @@ describe("an Aadhaar number typed into a form", () => {
     const f = fakeFetch({ create_lead: { json: { created: true } } });
     vi.stubGlobal("fetch", f.fetch);
     const adult = { intent: "create", dob: "2001-02-03", first_name: "Asha", last_name: "Rao", phone: "98765 43210", email: "", programme: PROG, source: "walk-in", assign: "1" };
-    for (const over of [{ first_name: AADHAAR }, { last_name: `Rao ${AADHAAR}` }, { city: AADHAAR }, { source: AADHAAR }]) {
+    const overs: Record<string, string>[] = [{ first_name: AADHAAR }, { last_name: `Rao ${AADHAAR}` }, { city: AADHAAR }, { source: AADHAAR }];
+    for (const over of overs) {
       expect(location(await POST(post({ ...adult, ...over })))).toBe("https://app.test/staff/leads/new?error=has_aadhaar");
     }
     expect(f.calls).toEqual([]);

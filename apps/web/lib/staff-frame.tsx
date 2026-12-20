@@ -15,6 +15,7 @@ import { copy, text, type CopyKey } from "./leads-copy";
 import { mtext, type MyDayKey } from "./myday-copy";
 import { LogOut } from "./portal";
 import { ptext, type PrivacyKey } from "./privacy-copy";
+import { ctext, type ComplianceKey } from "./compliance-copy";
 
 // Which of the pages built so far this person's roles open (the generated nav lists every page by role).
 export const canManageUsers = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.items.some((i) => i.id === "users_roles"));
@@ -99,6 +100,12 @@ const PRIVACY_PAGES: Record<string, { href: string; icon: NavItem["icon"]; label
   erasure_approvals: { href: "/staff/privacy/approvals", icon: "doc", label: "navApprovals", short: "navApprovalsShort" },
 };
 
+// The Breach Register and the Audit Log (R1-M13) carry their own words too, in compliance-copy.ts.
+const COMPLIANCE_PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: ComplianceKey; short?: ComplianceKey }> = {
+  breach_register: { href: "/staff/breach", icon: "flag", label: "navBreach", short: "navBreachShort" },
+  audit_log: { href: "/staff/audit", icon: "lock", label: "navAudit", short: "navAuditShort" },
+};
+
 const hasItem = (roles: string[], id: string): boolean => roles.some((r) => navByRole[r]?.items.some((i) => i.id === id));
 
 /** Roles whose rbac.yaml grants include lead.create: the ones that see the Add lead button. */
@@ -140,6 +147,10 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
     const p = PRIVACY_PAGES[id];
     return p && hasItem(roles, id) ? [{ label: ptext(lang, p.label), href: p.href, icon: p.icon }] : [];
   };
+  const compliance = (id: string): NavItem[] => {
+    const p = COMPLIANCE_PAGES[id];
+    return p && hasItem(roles, id) ? [{ label: ctext(lang, p.label), href: p.href, icon: p.icon }] : [];
+  };
   const item = (id: string): NavItem[] => {
     const p = PAGES[id];
     return p && hasItem(roles, id) ? [{ label: p.label(lang), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue ? { count: overdue, urgent: true } : {}), ...(id === "inbox" && unread ? { count: unread > 99 ? "99+" : unread } : {}) }] : [];
@@ -153,6 +164,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
     { label: t.home, items: [...item("my_day"), { label: t.staffHome, href: "/staff", icon: "home" as const }] },
     { label: c("groupLeads"), items: ["leads", "inbox", "follow_ups", "duplicates", "imports"].flatMap(item) },
     { label: ptext(lang, "groupPrivacy"), items: ["consent_requests", "erasure_approvals", "retention_periods"].flatMap(privacy) },
+    { label: ctext(lang, "groupAudit"), items: ["breach_register", "audit_log"].flatMap(compliance) },
     { label: t.people, items: people },
     { label: t.setup, items: [...programmes, ...["stages_rules", "nba_rules", "templates"].flatMap(item), ...parentPath, ...["users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
@@ -163,17 +175,19 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
   const setupHref = canSetup(roles) ? "/staff/setup" : canOpenStages(roles) ? "/staff/setup/stages" : null;
   const inboxFirst = !roles.includes("ADM");
-  const phonePlaces = ["home", "my_day", "leads", ...(inboxFirst ? ["inbox"] : []), "follow_ups", "identity_checks", ...(inboxFirst ? [] : ["inbox"]), "consent_requests", "erasure_approvals", "setup", "users_roles"]
+  const phonePlaces = ["home", "my_day", "leads", ...(inboxFirst ? ["inbox"] : []), "follow_ups", "identity_checks", ...(inboxFirst ? [] : ["inbox"]), "consent_requests", "erasure_approvals", "breach_register", "audit_log", "setup", "users_roles"]
     .flatMap((id) => {
       if (id === "home") return [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
       if (id === "identity_checks") return canCheckIdentity(roles) ? [{ label: t.claimsShort, href: "/staff/claims", icon: "user" as const }] : [];
       if (id === "setup") return setupHref ? [{ label: t.setup, href: setupHref, icon: "doc" as const }] : [];
+      const comp = COMPLIANCE_PAGES[id];
+      if (comp) return hasItem(roles, id) ? [{ label: ctext(lang, comp.short ?? comp.label), href: comp.href, icon: comp.icon }] : [];
       const own = PRIVACY_PAGES[id];
       if (own) return hasItem(roles, id) ? [{ label: ptext(lang, own.short ?? own.label), href: own.href, icon: own.icon }] : [];
       const p = PAGES[id];
       return p && hasItem(roles, id) ? [{ label: (p.short ?? p.label)(lang), href: p.href, icon: p.icon }] : [];
     })
-    .map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) || (i.href === "/staff/leads" && current === "/staff/duplicates") || (i.href === "/staff/privacy" && current.startsWith("/staff/privacy") && !current.startsWith("/staff/privacy/approvals")) }));
+    .map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) || (i.href === "/staff/leads" && current === "/staff/duplicates") || (i.href === "/staff/privacy" && current.startsWith("/staff/privacy") && !current.startsWith("/staff/privacy/approvals")) || (i.href === "/staff/breach" && current.startsWith("/staff/breach")) }));
   const phoneNav = (phonePlaces.length > 5 ? phonePlaces.filter((i) => i.href !== "/staff/users") : phonePlaces).slice(0, 5);
   return (
     <StaffShell

@@ -12,6 +12,7 @@ import { SETUP_COOKIE } from "../../../lib/setup-actions";
 import { openValue } from "../../../lib/signed";
 import { copy } from "../../../lib/leads-copy";
 import { mtext } from "../../../lib/myday-copy";
+import { ctext } from "../../../lib/compliance-copy";
 import { canOpenNba, canOpenStages, StaffFrame, staffLang } from "../../../lib/staff-frame";
 import { TextareaField } from "../../../lib/textarea-field";
 
@@ -248,6 +249,7 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
             <a href="/staff/setup/next-best-action" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{mtext(lang, "navNba")}</a>
           ) : null}
           <a href="/staff/setup/parent-path" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{c.parentLink}</a>
+          <a href="/staff/setup/onboarding" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{ctext(lang, "navOnboarding")}</a>
         </nav>
       </MarginRow>
       {error || done || !full ? (

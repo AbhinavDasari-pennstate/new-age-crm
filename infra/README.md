@@ -22,7 +22,7 @@ A college stack has exactly this set of CloudFormation resources, in every envir
 | CloudFormation type | Count |
 |---|---|
 | AWS::CloudFront::Distribution | 1 |
-| AWS::CloudWatch::Alarm | 1 |
+| AWS::CloudWatch::Alarm | 2 |
 | AWS::EC2::SecurityGroup | 3 |
 | AWS::EC2::SecurityGroupEgress | 1 |
 | AWS::EC2::SecurityGroupIngress | 1 |
@@ -40,7 +40,7 @@ A college stack has exactly this set of CloudFormation resources, in every envir
 | AWS::KinesisFirehose::DeliveryStream | 1 |
 | AWS::Logs::LogGroup | 3 |
 | AWS::Logs::LogStream | 1 |
-| AWS::Logs::MetricFilter | 2 |
+| AWS::Logs::MetricFilter | 4 |
 | AWS::Logs::SubscriptionFilter | 2 |
 | AWS::S3::Bucket | 3 |
 | AWS::S3::BucketPolicy | 3 |
@@ -48,7 +48,7 @@ A college stack has exactly this set of CloudFormation resources, in every envir
 | AWS::SES::EmailIdentity | 1 |
 <!-- resource-set:end -->
 
-In words: web and worker on ECS Fargate from one image; an internet-facing ALB that answers 403 to anything without CloudFront's secret header; CloudFront in front; a documents bucket (SSE-KMS with the college's own key, `quarantine/` and `documents/` prefixes, erasable) and a separate Object Lock bucket for audit logs; SES in ap-south-1 with DKIM; web and worker log groups kept 365 days, every line also archived to a log archive bucket (S3, the college key, expires after 365 days) through a Firehose stream, and an alarm on error lines that notifies the account's `newage-alerts` topic; the roles are execution, web, worker and the two that move logs (the Firehose delivery role and the role CloudWatch Logs uses to put on the stream). A college that sets `errorsDomain` also gets its own error tracker (GlitchTip) with its own database: `infra/src/glitchtip.ts`, not part of this table because the fake colleges leave it off. Not verified: no part of this has been through CloudFormation. Only the worker may call Bedrock, only on `in.anthropic.claude-sonnet-5`, and every role has an explicit deny for Bedrock outside ap-south-1 and ap-south-2.
+In words: web and worker on ECS Fargate from one image; an internet-facing ALB that answers 403 to anything without CloudFront's secret header; CloudFront in front; a documents bucket (SSE-KMS with the college's own key, `quarantine/` and `documents/` prefixes, erasable) and a separate Object Lock bucket for audit logs; SES in ap-south-1 with DKIM; web and worker log groups kept 365 days, every line also archived to a log archive bucket (S3, the college key, expires after 365 days) through a Firehose stream, an alarm on error lines that notifies the account's `newage-alerts` topic, and a one-minute alarm on audit alerts (an `audit.alert` line from the worker's alert watcher) to the same topic; the roles are execution, web, worker and the two that move logs (the Firehose delivery role and the role CloudWatch Logs uses to put on the stream). A college that sets `errorsDomain` also gets its own error tracker (GlitchTip) with its own database: `infra/src/glitchtip.ts`, not part of this table because the fake colleges leave it off. Not verified: no part of this has been through CloudFormation. Only the worker may call Bedrock, only on `in.anthropic.claude-sonnet-5`, and every role has an explicit deny for Bedrock outside ap-south-1 and ap-south-2.
 
 ## Adding a college
 
