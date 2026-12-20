@@ -4,8 +4,9 @@ import { StatusText } from "../../components/ui/status-text";
 import type { Lang } from "../../lib/messages";
 import { aalOf, api, requireSession } from "../../lib/session-server";
 import { mtext } from "../../lib/myday-copy";
+import { otext } from "../../lib/overview-copy";
 import { importsOn } from "../../lib/import-store";
-import { canCheckIdentity, canImport, canManageUsers, canOpenMyDay, canSetup, frameText, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
+import { canCheckIdentity, canImport, canManageUsers, canOpenMyDay, canOpenOverview, canSetup, overviewIsHome, frameText, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
 
 export const dynamic = "force-dynamic";
 
@@ -62,9 +63,16 @@ export default async function StaffHome() {
             </Button>
           </p>
         ) : null}
+        {canOpenOverview(roles) ? (
+          <p className="mt-3">
+            <Button variant={overviewIsHome(roles) || !canOpenMyDay(roles) ? "primary" : "secondary"} asChild>
+              <a href="/staff/overview">{otext(lang, "navOverview")}</a>
+            </Button>
+          </p>
+        ) : null}
         {canOpenMyDay(roles) ? (
           <p className="mt-3">
-            <Button variant="primary" asChild>
+            <Button variant={overviewIsHome(roles) ? "secondary" : "primary"} asChild>
               <a href="/staff/my-day">{mtext(lang, "navMyDay")}</a>
             </Button>
           </p>
@@ -78,7 +86,7 @@ export default async function StaffHome() {
         ) : null}
         {canManageUsers(roles) ? (
           <p className="mt-3">
-            <Button variant={canOpenMyDay(roles) ? "secondary" : "primary"} asChild>
+            <Button variant={canOpenMyDay(roles) || canOpenOverview(roles) ? "secondary" : "primary"} asChild>
               <a href="/staff/users">{c.users}</a>
             </Button>
           </p>
