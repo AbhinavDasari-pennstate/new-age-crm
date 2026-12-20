@@ -1,3 +1,4 @@
+import { verhoeffCheckDigit } from "@newage/core/aadhaar";
 import { Envelope, LocalKeyProvider } from "@newage/core/crypto";
 import { openNote } from "@newage/core/leads";
 import { NextRequest } from "next/server";
@@ -28,6 +29,12 @@ afterEach(() => {
 
 // The note the page would open later: the same key, the lead's id bound in.
 const opener = new Envelope(new LocalKeyProvider(TEST_KEY_ROOT), "stjohns");
+
+// An Aadhaar number is never kept or sent (blueprint C-4): a form that carries one is sent back before the database is asked or anything is encrypted.
+const AADHAAR = (() => {
+  const n = "23456789012" + verhoeffCheckDigit("23456789012");
+  return `${n.slice(0, 4)} ${n.slice(4, 8)} ${n.slice(8)}`;
+})();
 
 describe("create a lead", () => {
   const adult = { intent: "create", dob: "2001-02-03", first_name: "Asha", last_name: "Rao", phone: "98765 43210", email: "Asha@Example.com", programme: PROG, source: "walk-in", assign: "1" };
@@ -299,5 +306,30 @@ describe("send a message", () => {
     const res = await POST(post(sendFields, { origin: "https://app.test", cookie: staffCookie("email") }));
     expect(location(res)).toContain("/staff/sign-in");
     expect(f.calls).toEqual([]);
+  });
+});
+
+describe("an Aadhaar number typed into a form", () => {
+  const TPL = "77777777-7777-4777-8777-777777777777";
+  it("is refused in a new lead's name, city or source, before the contact is protected or anything is sent", async () => {
+    const f = fakeFetch({ create_lead: { json: { created: true } } });
+    vi.stubGlobal("fetch", f.fetch);
+    const adult = { intent: "create", dob: "2001-02-03", first_name: "Asha", last_name: "Rao", phone: "98765 43210", email: "", programme: PROG, source: "walk-in", assign: "1" };
+    for (const over of [{ first_name: AADHAAR }, { last_name: `Rao ${AADHAAR}` }, { city: AADHAAR }, { source: AADHAAR }]) {
+      expect(location(await POST(post({ ...adult, ...over })))).toBe("https://app.test/staff/leads/new?error=has_aadhaar");
+    }
+    expect(f.calls).toEqual([]);
+  });
+
+  it("is refused in a logged note, a follow-up note and a template value, with nothing sent to the database", async () => {
+    vi.stubEnv("MESSAGING_PROVIDER", "local");
+    vi.stubEnv("APP_ENV", "test");
+    const f = fakeFetch({ log_interaction: { json: { logged: true } }, schedule_follow_up: { json: { scheduled: true } }, list_templates: { json: [{ id: TPL, variable_count: 1 }] }, queue_message: { json: { queued: true } } });
+    vi.stubGlobal("fetch", f.fetch);
+    const here = `https://app.test/staff/leads/${LEAD}`;
+    expect(location(await POST(post({ intent: "log", lead: LEAD, kind: "note", note: `aadhaar ${AADHAAR}` })))).toBe(`${here}?error=has_aadhaar`);
+    expect(location(await POST(post({ intent: "schedule", lead: LEAD, when: "2027-01-12T10:00", note: `aadhaar ${AADHAAR}` })))).toBe(`${here}?error=has_aadhaar`);
+    expect(location(await POST(post({ intent: "send", lead: LEAD, template: TPL, v1: AADHAAR })))).toBe(`${here}?error=has_aadhaar`);
+    expect(f.calls.filter((c) => /log_interaction|schedule_follow_up|queue_message/.test(c.url))).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
+import { verhoeffCheckDigit } from "../aadhaar";
 import { describe, expect, it } from "vitest";
-import { previewBody, renderBody } from "./render";
+import { checkValues, previewBody, renderBody } from "./render";
 
 describe("renderBody", () => {
   it("fills {#var#} in order for an SMS", () => {
@@ -62,5 +63,14 @@ describe("previewBody", () => {
   });
   it("leaves the reference slot as it is when the person has no reference to show", () => {
     expect(previewBody({ channel: "whatsapp", body: "Hi {{1}}. Ref {{ref}}" }, null)).toBe("Hi [1]. Ref {{ref}}");
+  });
+});
+
+describe("an Aadhaar number in a value", () => {
+  it("is refused whatever the template, so it is never sent to anyone and never kept in the timeline", () => {
+    const n = "23456789012" + verhoeffCheckDigit("23456789012");
+    expect(() => checkValues(1, [`${n.slice(0, 4)} ${n.slice(4, 8)} ${n.slice(8)}`])).toThrow(/has_aadhaar/);
+    expect(() => checkValues(1, [n])).toThrow(/has_aadhaar/);
+    expect(() => checkValues(1, ["Asha"])).not.toThrow();
   });
 });

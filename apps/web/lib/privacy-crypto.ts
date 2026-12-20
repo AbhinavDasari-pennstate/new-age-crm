@@ -1,3 +1,4 @@
+import { redactAadhaar } from "@newage/core/aadhaar";
 import { fromPgBytea } from "@newage/core/crypto";
 import { contactCrypto } from "./leads-crypto";
 
@@ -7,7 +8,8 @@ const FIELD = "request";
 
 /** The text as the bytea the api functions take (a backslash, an x and hex), or null for no text. */
 export async function sealRequestText(leadId: string, text: string): Promise<string | null> {
-  const t = text.trim();
+  // An Aadhaar number is never kept, even encrypted (blueprint C-4): a person or the DPO may have pasted one into a request.
+  const t = redactAadhaar(text.trim()).text;
   if (t === "") return null;
   const { env } = await contactCrypto();
   return `\\x${(await env.encrypt(t, { field: FIELD, subjectId: leadId })).toString("hex")}`;

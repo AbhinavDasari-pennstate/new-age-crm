@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { redactAadhaar } from "../aadhaar";
 import { normalisePhone, protectContact, type BlindIndexer } from "../crypto/contact";
 import type { Envelope } from "../crypto/envelope";
 import type { MessagingApi } from "./api";
@@ -34,7 +35,8 @@ export async function processInbound(d: { api: MessagingApi; env: Envelope; bidx
         out.failed += 1;
         continue;
       }
-      const text = ev.text.slice(0, MAX_TEXT);
+      // A number that looks like an Aadhaar is never kept, even encrypted (blueprint C-4): the person wrote it, and what we hold is the words around it.
+      const text = redactAadhaar(ev.text.slice(0, MAX_TEXT)).text;
       // The conversation id is bound into both ciphertexts. A thread that exists already is under an id this code cannot know
       // in advance, so the database answers with it and the text is encrypted again for that id.
       let conversationId: string = randomUUID();

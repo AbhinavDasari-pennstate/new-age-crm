@@ -1,3 +1,4 @@
+import { verhoeffCheckDigit } from "../aadhaar";
 import { describe, expect, it } from "vitest";
 import { BlindIndexer, protectContact, normalisePhone } from "../crypto/contact";
 import { Envelope } from "../crypto/envelope";
@@ -69,6 +70,12 @@ describe("the arguments the database is given for contact data", () => {
 });
 
 describe("notes", () => {
+  it("never keep an Aadhaar number: the one a person typed is replaced before it is encrypted", async () => {
+    const { env } = await setup();
+    const n = "23456789012" + verhoeffCheckDigit("23456789012");
+    const sealed = await sealNote(env, LEAD, `Aadhaar ${n.slice(0, 4)} ${n.slice(4, 8)} ${n.slice(8)} sent, wants a hostel room`);
+    expect(await openNote(env, LEAD, sealed)).toBe("Aadhaar [Aadhaar removed] sent, wants a hostel room");
+  });
   it("open only under the lead they were written for", async () => {
     const { env } = await setup();
     const sealed = await sealNote(env, LEAD, "Wants a hostel room");

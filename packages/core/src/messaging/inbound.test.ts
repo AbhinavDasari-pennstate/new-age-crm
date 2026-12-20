@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { verhoeffCheckDigit } from "../aadhaar";
 import { processInbound } from "./inbound";
 import { StubApi, testCrypto } from "./test-support";
 import type { ParsedEvent, RawEvent } from "./types";
@@ -23,6 +24,16 @@ describe("applying stored events", () => {
     expect(a).toMatchObject({ channel: "whatsapp", messageId: "wamid.1", phoneBidx: c.bidx.phone("+919876543210"), phoneMasked: "98xxxxxx10", occurredAt: "2027-01-10T10:00:00.000Z" });
     expect(await c.env.decrypt(a.bodyEnc, { field: "message_body", subjectId: a.conversationId })).toBe("Hello");
     expect(await c.env.decrypt(a.phoneEnc, { field: "phone", subjectId: a.conversationId })).toBe("+919876543210");
+  });
+
+  it("keeps no Aadhaar number a person writes: the text the database gets has it replaced", async () => {
+    const c = await testCrypto();
+    const api = new StubApi();
+    const n = "23456789012" + verhoeffCheckDigit("23456789012");
+    api.inbound = [await event(c.env, msg({ text: `my aadhaar ${n.slice(0, 4)} ${n.slice(4, 8)} ${n.slice(8)} for the form` }))];
+    expect(await processInbound({ api, ...c, now: NOW })).toMatchObject({ applied: 1 });
+    const a = api.applied[0]!;
+    expect(await c.env.decrypt(a.bodyEnc, { field: "message_body", subjectId: a.conversationId })).toBe("my aadhaar [Aadhaar removed] for the form");
   });
 
   it("encrypts again for the id the database names when the thread already exists", async () => {
