@@ -6,6 +6,7 @@ type Pair = readonly [string, string];
 
 const C = {
   // navigation and page names
+  dpoShort: ["DPO", "डीपीओ"],
   navRequests: ["Consent and Requests", "सहमति और अनुरोध"],
   navRequestsShort: ["Privacy", "गोपनीयता"],
   navApprovalsShort: ["Erasures", "मिटाव"],

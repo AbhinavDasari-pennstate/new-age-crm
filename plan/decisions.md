@@ -17,5 +17,6 @@ Agents read plan/decisions-active.md (40 lines, rebuilt by decisions_check.py af
 for full text when a decision touches their surface. Rebuild by hand: decisions_check.py active plan/decisions.md
 No em or en dashes in our text; Abhinav's quoted words stay exactly as Abhinav said them.
 -->
-Surfaces: Observability, Analytics, Logs, Errors
+Surfaces: Observability, Analytics, Logs, Errors, PWA, Languages
 [LOCKED] Analytics for the pilot: ANALYTICS_PROVIDER=none, no analytics service is deployed. Umami self-hosted in ap-south-1 is the chosen tool for when the college wants visitor numbers. PostHog is set aside because self-hosting it at our scale is unverified (Analytics, Observability) | the R1-M2 spec decision note: no pilot need for visitor numbers yet; the Umami adapter and its tests stay so turning it on later is one setting | "None for the pilot" | Sat Dec 19 2026 12:16 AST
+[LOCKED] R1-M16 on 2026-12-20 keeps the existing worker with an explicit allowlist and the English and Hindi copy pairs (PWA, Languages) | Reusing both reduces code and risk and keeps every roadmap acceptance test. Revisit next-intl if more languages and outside translators arrive. | "we do NOT add Serwist and do NOT add next-intl" | Sun Dec 20 2026

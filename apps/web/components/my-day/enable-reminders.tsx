@@ -21,7 +21,7 @@ export function EnableReminders({ publicKey, lang, labels }: { publicKey: string
     void (async () => {
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return live && setState("unsupported");
       if (Notification.permission === "denied") return live && setState("blocked");
-      const reg = await navigator.serviceWorker.getRegistration("/staff/");
+      const reg = await navigator.serviceWorker.getRegistration("/");
       const sub = reg ? await reg.pushManager.getSubscription() : null;
       if (live) setState(sub ? "on" : "off");
     })().catch(() => live && setState("off"));
@@ -40,8 +40,7 @@ export function EnableReminders({ publicKey, lang, labels }: { publicKey: string
   async function turnOn(): Promise<void> {
     setBusy(true);
     try {
-      const reg = await navigator.serviceWorker.register("/staff-sw.js", { scope: "/staff/" });
-      await navigator.serviceWorker.ready;
+      const reg = await navigator.serviceWorker.ready;
       if ((await Notification.requestPermission()) !== "granted") return setState("blocked");
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64(publicKey) as BufferSource });
       const ok = await post({ intent: "save", endpoint: sub.endpoint, p256dh: toB64(sub.getKey("p256dh")), auth: toB64(sub.getKey("auth")), lang });
@@ -57,7 +56,7 @@ export function EnableReminders({ publicKey, lang, labels }: { publicKey: string
   async function turnOff(): Promise<void> {
     setBusy(true);
     try {
-      const reg = await navigator.serviceWorker.getRegistration("/staff/");
+      const reg = await navigator.serviceWorker.getRegistration("/");
       const sub = reg ? await reg.pushManager.getSubscription() : null;
       if (sub) {
         await post({ intent: "delete", endpoint: sub.endpoint });

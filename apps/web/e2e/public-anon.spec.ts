@@ -27,7 +27,7 @@ for (const lang of ["en", "hi"]) {
     }
     expect(setCookies).toEqual([]);
     expect(await context.cookies()).toEqual([]);
-    expect(await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length }))).toEqual({ local: 0, session: 0 });
+    expect(await page.evaluate(() => ({ local: { ...localStorage }, session: sessionStorage.length }))).toEqual({ local: { "app-visits": "2" }, session: 0 });
   });
 }
 

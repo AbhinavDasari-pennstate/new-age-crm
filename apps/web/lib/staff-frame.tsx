@@ -1,6 +1,8 @@
 import { decodeClaims, type SessionData } from "@newage/core/auth";
 import { navByRole, roleNames } from "@newage/core/nav";
 import type { ReactNode } from "react";
+import { OfflineBanner } from "../components/offline-banner";
+import { appCopy } from "./app-copy";
 import { LanguageToggle } from "../components/ui/language-toggle";
 import { MarginRow } from "../components/ui/margin";
 import type { NavGroup, NavItem } from "../components/shell/staff-nav";
@@ -196,7 +198,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
     })
     .map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) || (i.href === "/staff/leads" && current === "/staff/duplicates") || (i.href === "/staff/privacy" && current.startsWith("/staff/privacy") && !current.startsWith("/staff/privacy/approvals")) || (i.href === "/staff/breach" && current.startsWith("/staff/breach")) }));
   const phoneNav = (phonePlaces.length > 5 ? phonePlaces.filter((i) => i.href !== "/staff/users") : phonePlaces).slice(0, 5);
-  return (
+  const shell = (
     <StaffShell
       lang={lang}
       labels={t.shell}
@@ -229,4 +231,5 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       </MarginRow>
     </StaffShell>
   );
+  return <OfflineBanner lang={lang} message={appCopy.offline[lang === "hi" ? 1 : 0]}>{shell}</OfflineBanner>;
 }

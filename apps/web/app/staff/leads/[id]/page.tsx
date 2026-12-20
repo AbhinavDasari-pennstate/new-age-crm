@@ -272,7 +272,7 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
         <details key={t.id} className="group border-t border-line">
           <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 py-1">
             <span className="font-semibold">{t.name}</span>
-            <span className="text-note text-mut">{c(CHANNEL_WORD[t.channel] as CopyKey)}, {t.language === "hi" ? "हिन्दी" : "English"}</span>
+            <span className="text-note text-mut">{c(CHANNEL_WORD[t.channel] as CopyKey)}, {c(t.language === "hi" ? "tplHindi" : "tplEnglish")}</span>
             <Icon name="chevron" className="ml-auto text-mut transition-transform group-open:rotate-90" />
           </summary>
           <form method="post" action="/staff/leads/action" className="grid gap-3 pb-2">

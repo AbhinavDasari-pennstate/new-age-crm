@@ -26,6 +26,7 @@ const paths = {
   margin: "M8 3v18M12 8h8M12 12h8M12 16h5",
 } as const;
 
+export const marginMark = paths.margin;
 export type IconName = keyof typeof paths;
 
 export function Icon({ name, className }: { name: IconName; className?: string }) {

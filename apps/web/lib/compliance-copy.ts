@@ -131,7 +131,7 @@ const C = {
   sendBtn: ["Send to everyone not yet told", "जिन्हें नहीं बताया उन सबको भेजें"],
   sendTemplates: ["Texts: {list}", "पाठ: {list}"],
   tplEmail: ["email", "ईमेल"],
-  tplSms: ["SMS", "SMS"],
+  tplSms: ["SMS", "एसएमएस"],
   tplNotReady: ["{channel} {language}: not registered yet, so it waits", "{channel} {language}: अभी पंजीकृत नहीं, इसलिए रुका है"],
   tplReady: ["{channel} {language}: ready", "{channel} {language}: तैयार"],
   sendStats: ["Queued {queued}, sent {sent}, waiting {waiting}, not sent {failed}", "कतार में {queued}, भेजे {sent}, इंतज़ार में {waiting}, नहीं भेजे {failed}"],

@@ -59,8 +59,8 @@ export default async function Templates({ searchParams }: { searchParams: Promis
           ))}
         </Pick>
         <Pick label={c("tplLanguage")} name="language" defaultValue={v.language}>
-          <option value="en" disabled={Boolean(t) && t?.language !== "en"}>English</option>
-          <option value="hi" disabled={Boolean(t) && t?.language !== "hi"}>हिन्दी</option>
+          <option value="en" disabled={Boolean(t) && t?.language !== "en"}>{c("tplEnglish")}</option>
+          <option value="hi" disabled={Boolean(t) && t?.language !== "hi"}>{c("tplHindi")}</option>
         </Pick>
         <Pick label={c("tplCategory")} hint={c("tplCategoryHint")} name="category" defaultValue={v.category} className="sm:col-span-2">
           {(Object.keys(CATEGORY) as Template["category"][]).map((k) => (
@@ -122,7 +122,7 @@ export default async function Templates({ searchParams }: { searchParams: Promis
           <details className="group" open={formOpen(t)}>
             <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1">
               <span className="font-serif text-name font-semibold">{t.name}</span>
-              <span className="text-note text-mut">{c(CHANNELS.find((x) => x.code === t.channel)?.label ?? "kSms")}, {t.language === "hi" ? "हिन्दी" : "English"}, {t.variable_count} {c(t.variable_count === 1 ? "tplValue1" : "tplValues")}</span>
+              <span className="text-note text-mut">{c(CHANNELS.find((x) => x.code === t.channel)?.label ?? "kSms")}, {c(t.language === "hi" ? "tplHindi" : "tplEnglish")}, {t.variable_count} {c(t.variable_count === 1 ? "tplValue1" : "tplValues")}</span>
               {!t.active ? <StatusText tone="muted">{c("tplOff")}</StatusText> : null}
               <StatusText tone={t.registered ? "ok" : "warn"}>{t.registered ? c("tplReady") : c("tplNotReady")}</StatusText>
               <Icon name="chevron" className="ml-auto text-mut transition-transform group-open:rotate-90" />

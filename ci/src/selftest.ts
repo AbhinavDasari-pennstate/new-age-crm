@@ -79,6 +79,13 @@ export const cases: Case[] = [
   },
   {
     job: "lint",
+    name: "Serwist defaultCache import",
+    fixture: "ci/fixtures/bad/serwist",
+    expect: /no-restricted-imports/,
+    run: () => sh("pnpm", ["exec", "eslint", "--no-ignore", "ci/fixtures/bad/serwist/bad.ts"]),
+  },
+  {
+    job: "lint",
     name: "lint error",
     fixture: "ci/fixtures/bad/lint-error",
     expect: /no-explicit-any|no-unused-vars/,

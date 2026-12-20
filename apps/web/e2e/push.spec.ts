@@ -39,9 +39,11 @@ test("a counsellor turns reminders on for this device and off again", async ({ p
   await page.getByRole("button", { name: "Turn on reminders on this device" }).click();
   await expect(page.getByText("Reminders are on for this device.")).toBeVisible();
 
-  // The staff worker is registered for the staff area only, and it serves no page: it has push and click handlers and nothing else.
+  // One root registration loads the push-only script for staff reminders.
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.getRegistration("/staff/"))?.scope);
-  expect(scope).toMatch(/\/staff\/$/);
+  expect(scope).toBe(new URL("/", page.url()).href);
+  const root = await (await page.request.get("/sw.js")).text();
+  expect(root).toContain('importScripts("/staff-sw.js")');
   const script = await (await page.request.get("/staff-sw.js")).text();
   expect(script).toContain('addEventListener("push"');
   expect(script).not.toContain('addEventListener("fetch"');

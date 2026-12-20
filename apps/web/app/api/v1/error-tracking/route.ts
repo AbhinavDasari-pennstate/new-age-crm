@@ -8,6 +8,6 @@ export const dynamic = "force-dynamic";
 
 export function GET(): Response {
   const config = browserConfigFor(process.env);
-  if (!config) return new Response(null, { status: 404, headers: { "cache-control": "no-store" } });
-  return Response.json(config, { headers: { "cache-control": "no-store" } });
+  if (!config) return new Response(null, { status: 404, headers: { "cache-control": "no-store, private" } });
+  return Response.json(config, { headers: { "cache-control": "no-store, private" } });
 }

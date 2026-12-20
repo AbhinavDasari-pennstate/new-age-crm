@@ -1,7 +1,7 @@
 // Each group starts with a clean backend. Form steps run in order so the next page has its real session.
 // /design and its variants are component previews outside R1.
 export const routes = {
-  public: ["/", "/accessibility", "/privacy", "/programmes", "/programmes/[slug]", "/enquire/taken"],
+  public: ["/", "/accessibility", "/offline", "/privacy", "/programmes", "/programmes/[slug]", "/enquire/taken"],
   login: ["/sign-in", "/sign-in/verify", "/staff/sign-in", "/staff/mfa"],
   applicant: ["/enquire", "/enquire/verify", "/account", "/account/privacy", "/privacy/withdraw"],
   family: ["/parent/start", "/parent/verify", "/parent/identify", "/parent/consent", "/parent/child", "/claim", "/claim/verify", "/claim/identify", "/staff/claims"],
