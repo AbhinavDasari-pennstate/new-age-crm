@@ -1,3 +1,4 @@
+import { containsAadhaar } from "@newage/core/aadhaar";
 import { ApiError } from "@newage/core/auth";
 import { IMPORT_LIMITS, uploadSource } from "@newage/core/imports";
 import { randomUUID } from "node:crypto";
@@ -20,6 +21,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const basis = c.get("basis");
       if (!(file instanceof File) || file.size === 0) return c.go(HOME, { error: "no_file" });
       if (!source) return c.go(HOME, { error: "no_source" });
+      if (containsAadhaar(source)) return c.go(HOME, { error: "has_aadhaar" });
       if (!BASES.includes(basis)) return c.go(HOME, { error: "bad_input" });
       let store;
       try {

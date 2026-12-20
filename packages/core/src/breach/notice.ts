@@ -21,7 +21,7 @@ const BAD = /[\p{Cc}\p{Cf}]/u;
 export function checkNoticeItems(raw: Partial<Record<NoticeKey, string>>): NoticeCheck {
   const items = {} as NoticeItems;
   for (const key of NOTICE_KEYS) {
-    const v = (raw[key] ?? "").trim();
+    const v = (raw[key] ?? "").replace(/\s+/g, " ").trim();
     if (v === "") return { ok: false, code: "empty", key };
     if ([...v].length > NOTICE_MAX) return { ok: false, code: "too_long", key };
     if (BAD.test(v)) return { ok: false, code: "bad_text", key };

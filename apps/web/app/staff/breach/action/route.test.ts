@@ -68,18 +68,18 @@ describe("the five items", () => {
   it("saves English, and Hindi only when it is filled", async () => {
     const f = fakeFetch({ set_breach_notice: { json: { saved: true } } });
     vi.stubGlobal("fetch", f.fetch);
-    expect(location(await POST(post({ intent: "notice", breach: B, ...ITEMS })))).toBe(`${HERE}?done=notice`);
+    expect(location(await POST(post({ intent: "notice", breach: B, ...ITEMS, en_what_we_did: "We\nclosed it." })))).toBe(`${HERE}?done=notice`);
     expect(body(f.calls, 0)).toEqual({ p_id: B, p_items: { en: { what_happened: "A mailbox was exposed.", consequences: "Your name may be seen.", what_we_did: "We closed it.", what_to_do: "Ignore unknown callers.", contact: "dpo@college.example" } } });
     const hi = { hi_what_happened: "क", hi_consequences: "ख", hi_what_we_did: "ग", hi_what_to_do: "घ", hi_contact: "ङ" };
     await POST(post({ intent: "notice", breach: B, ...ITEMS, ...hi }));
     expect((body(f.calls, 1).p_items as Record<string, unknown>).hi).toEqual({ what_happened: "क", consequences: "ख", what_we_did: "ग", what_to_do: "घ", contact: "ङ" });
   });
-  it("refuses an empty item, one too long, one with a line break and one with an Aadhaar number, asking the database nothing", async () => {
+  it("refuses an empty item, one too long, one with a control character and one with an Aadhaar number, asking the database nothing", async () => {
     const f = fakeFetch({});
     vi.stubGlobal("fetch", f.fetch);
     expect(location(await POST(post({ intent: "notice", breach: B, ...ITEMS, en_contact: "" })))).toBe(`${HERE}?error=empty`);
     expect(location(await POST(post({ intent: "notice", breach: B, ...ITEMS, en_contact: "x".repeat(201) })))).toBe(`${HERE}?error=too_long`);
-    expect(location(await POST(post({ intent: "notice", breach: B, ...ITEMS, en_what_we_did: "a\nb" })))).toBe(`${HERE}?error=bad_text`);
+    expect(location(await POST(post({ intent: "notice", breach: B, ...ITEMS, en_what_we_did: "a\u0001b" })))).toBe(`${HERE}?error=bad_text`);
     expect(location(await POST(post({ intent: "notice", breach: B, ...ITEMS, en_what_to_do: `Quote ${AADHAAR}` })))).toBe(`${HERE}?error=has_aadhaar`);
     expect(location(await POST(post({ intent: "notice", breach: B, ...ITEMS, hi_contact: "ङ" })))).toBe(`${HERE}?error=empty`);
     expect(f.calls).toEqual([]);

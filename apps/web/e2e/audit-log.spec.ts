@@ -34,6 +34,7 @@ test("the DPO reads the figures of the day and filters the log by who, what and 
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText("Tara Menon");
   await expect(page.getByTestId("audit-one")).toContainText("Only Tara Menon.");
+  await expect(page.getByLabel("Who acted")).toHaveCount(0);
   await shot(page, info, "audit-person");
   await lookWhenShooting(page, info, "audit-person");
   await page.getByTestId("audit-one").getByRole("link", { name: "Show everyone" }).click();
@@ -88,12 +89,15 @@ test("the form sets the filters, and clear puts them back", async ({ page }) => 
   await page.getByRole("link", { name: "Clear" }).click();
   await expect(page).toHaveURL(/\/staff\/audit$/);
   await expect(rows(page)).toHaveCount(11);
-  // The table is a list of names a person reads, not the database's names.
-  await page.getByLabel("About").selectOption("lead_contact");
+  await page.getByLabel("About").fill("lead_contact");
   await page.getByRole("button", { name: "Show" }).click();
   await expect(rows(page)).toHaveCount(6);
   await expect(rows(page).first()).toContainText("Contact details");
   await expect(rows(page).first()).not.toContainText("lead_contact");
+  await page.goto("/staff/audit?table=memberships");
+  await page.getByRole("button", { name: "Show" }).click();
+  await expect(page).toHaveURL(/[?&]table=memberships(&|$)/);
+  await expect(page.getByLabel("About")).toHaveValue("memberships");
   await page.getByRole("link", { name: "Clear" }).click();
   await page.getByLabel("From").fill("2020-01-01");
   await page.getByLabel("To").fill("2020-01-02");

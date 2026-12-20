@@ -139,11 +139,12 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
               </p>
             ) : null}
             <form method="get" action="/staff/audit" className="grid max-w-xl gap-3">
-              {oneId ? <input type="hidden" name="actor" value={oneId} /> : null}
-              <Pick name="who" label={t("fWho")} defaultValue={q.who ?? ""}>
-                <option value="">{whoName("any", lang)}</option>
-                {WHO.map((w) => <option key={w} value={w}>{whoName(w, lang)}</option>)}
-              </Pick>
+              {oneId ? <input type="hidden" name="actor" value={oneId} /> : (
+                <Pick name="who" label={t("fWho")} defaultValue={q.who ?? ""}>
+                  <option value="">{whoName("any", lang)}</option>
+                  {WHO.map((w) => <option key={w} value={w}>{whoName(w, lang)}</option>)}
+                </Pick>
+              )}
               <Pick name="action" label={t("fAction")} defaultValue={q.action ?? ""}>
                 <option value="">{actionName("any", lang)}</option>
                 {ACTIONS.map((a) => <option key={a} value={a}>{actionName(a, lang)}</option>)}
@@ -152,10 +153,10 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
                 <option value="">{kindName("any", lang)}</option>
                 {KINDS.map((k) => <option key={k} value={k}>{kindName(k, lang)}</option>)}
               </Pick>
-              <Pick name="table" label={t("fTable")} defaultValue={q.table ?? ""}>
-                <option value="">{ctext(lang, "tn_any")}</option>
-                {AUDIT_TABLES.map((x) => <option key={x} value={x}>{tableName(x, lang)}</option>)}
-              </Pick>
+              <TextBox name="table" label={t("fTable")} list="audit-tables" placeholder={t("tn_any")} maxLength={80} defaultValue={q.table ?? ""} />
+              <datalist id="audit-tables">
+                {AUDIT_TABLES.map((x) => <option key={x} value={x} label={tableName(x, lang)} />)}
+              </datalist>
               <TextBox name="subject" label={t("fSubject")} maxLength={80} defaultValue={q.subject ?? ""} />
               <TextBox name="from" type="date" label={t("fFrom")} defaultValue={q.from ?? ""} />
               <TextBox name="to" type="date" label={t("fTo")} defaultValue={q.to ?? ""} />

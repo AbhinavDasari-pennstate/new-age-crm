@@ -17,10 +17,14 @@ describe("reading the clocks", () => {
   it("writes a span in Hindi in the same two units: दिन, घंटे, मिनट", () => {
     expect(formatElapsed(0, "hi")).toBe("0 मिनट");
     expect(formatElapsed(45, "hi")).toBe("45 मिनट");
-    expect(formatElapsed(60, "hi")).toBe("1 घंटे");
-    expect(formatElapsed(65, "hi")).toBe("1 घंटे 5 मिनट");
+    expect(formatElapsed(60, "hi")).toBe("1 घंटा");
+    expect(formatElapsed(65, "hi")).toBe("1 घंटा 5 मिनट");
     expect(formatElapsed(1440, "hi")).toBe("1 दिन");
     expect(formatElapsed(1440 + 125, "hi")).toBe("1 दिन 2 घंटे");
+  });
+
+  it("keeps the singular Hindi hour up to 119 minutes", () => {
+    expect(formatElapsed(119, "hi")).toBe("1 घंटा 59 मिनट");
   });
 
   it("counts the minutes left to a deadline, negative once it has passed", () => {
@@ -33,9 +37,11 @@ describe("reading the clocks", () => {
     expect(minutesLeft(clock({ sent_at: "2030-03-13T04:00:00Z", state: "sent_on_time" }), new Date())).toBeNull();
   });
 
-  it("names the clocks that are overdue and no others", () => {
-    const cs = [clock({ to: "college", state: "overdue" }), clock({ to: "cert_in", state: "open" }), clock({ to: "board_initial", state: "open_no_deadline" }), clock({ to: "board_report", state: "sent_late" })];
-    expect(overdueClocks(cs).map((c) => c.to)).toEqual(["college"]);
+  it("lists only overdue clocks, oldest due first, with minutes past due", () => {
+    const college = clock({ to: "college", state: "overdue", due_at: "2030-03-13T02:00:00Z" });
+    const cert = clock({ state: "overdue" });
+    const cs = [cert, college, clock({ state: "open" }), clock({ state: "open_no_deadline" }), clock({ state: "sent_late" })];
+    expect(overdueClocks(cs, new Date("2030-03-13T08:01:00Z"))).toEqual([{ clock: college, minutes: 361 }, { clock: cert, minutes: 121 }]);
   });
 });
 

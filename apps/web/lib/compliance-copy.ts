@@ -78,7 +78,8 @@ const C = {
   lateSpan: ["{span} late", "{span} देर"],
   sinceSpan: ["{span} since it was noticed", "पता चलने से {span} हुए"],
   nextLine: ["Next: {clock}, due {when}, {span} left.", "अगला: {clock}, {when} तक, {span} बाकी।"],
-  lateLine: ["Late: {clock}, {span} past its time.", "देर: {clock}, समय से {span} ज़्यादा।"],
+  lateLine: ["Late: {list}.", "देर: {list}।"],
+  lateItem: ["{clock}, {span} over", "{clock}, समय से {span} ज़्यादा"],
   owedLine: ["Also owed without delay: {list}.", "बिना देरी के यह भी बाकी: {list}।"],
   mWithoutDelay: ["Without delay", "बिना देरी"],
   sentAfter: ["{when}, {span} after it was noticed", "{when}, पता चलने के {span} बाद"],
@@ -102,7 +103,7 @@ const C = {
   fStatus: ["Status", "स्थिति"],
 
   noticeTitle: ["The notice to the people affected", "प्रभावित लोगों को सूचना"],
-  noticeLede: ["The five things every notice says. English is required, Hindi is optional. Each is at most 200 characters, on one line. They go by email, by SMS and on the person's banner.", "हर सूचना में पाँच बातें। अंग्रेज़ी ज़रूरी है, हिन्दी वैकल्पिक। हर एक अधिकतम 200 अक्षर, एक पंक्ति में। ये ईमेल, SMS और व्यक्ति के बैनर पर जाती हैं।"],
+  noticeLede: ["The five things every notice says. English is required, Hindi is optional. Each is at most 200 characters. They go by email, by SMS and on the person's banner.", "हर सूचना में पाँच बातें। अंग्रेज़ी ज़रूरी है, हिन्दी वैकल्पिक। हर एक अधिकतम 200 अक्षर। ये ईमेल, SMS और व्यक्ति के बैनर पर जाती हैं।"],
   noticeFrame: ["The words around these five are a placeholder of ours, not yet confirmed by the college's lawyer. The administrator can change them in Setup, Templates.", "इन पाँच के आसपास के शब्द हमारे अस्थायी शब्द हैं, जिनकी कॉलेज के वकील ने अभी पुष्टि नहीं की है। प्रशासक इन्हें सेटअप, टेम्पलेट में बदल सकता है।"],
   noticeFrozen: ["Someone has already been told, so these can no longer be changed.", "किसी को बताया जा चुका है, इसलिए इन्हें अब बदला नहीं जा सकता।"],
   noticeNone: ["Not written yet.", "अभी लिखा नहीं गया।"],

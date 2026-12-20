@@ -83,14 +83,15 @@ test("a breach noticed eight hours ago shows the college and CERT-In overdue, in
   await openBreach(page, { hoursAgo: 8 });
   await expect(clock(page, "New Age tells the college")).toContainText("Overdue");
   await expect(clock(page, "CERT-In")).toContainText("Overdue");
-  await expect(page.getByTestId("breach-next")).toContainText(/^Late: New Age tells the college, 6 h( \d+ min)? past its time\./);
+  const late = /^Late: New Age tells the college, 6 h( \d+ min)? over; CERT-In, 2 h( \d+ min)? over\. Also owed without delay: /;
+  await expect(page.getByTestId("breach-next")).toContainText(late);
   await expect(clock(page, "Data Protection Board, detailed report")).toContainText("Open");
   await expect(clock(page, "CERT-In")).toContainText("late");
   await shot(page, info, "breach-overdue");
   // The list says the nearest thing that needs doing.
   await page.goto("/staff/breach");
   await expect(page.getByRole("link", { name: /BR-\d{2}-0001/ })).toBeVisible();
-  await expect(page.getByTestId("breach-next")).toContainText(/Late: New Age tells the college, 6 h( \d+ min)? past its time\. Also owed without delay: /);
+  await expect(page.getByTestId("breach-next")).toContainText(late);
   await expect(page.getByText("120 people affected, 14 under 18")).toBeVisible();
   await expectFits(page);
   await shot(page, info, "breach-list");
@@ -103,7 +104,9 @@ test("the five items, the people affected, the bulk notice and the incident pack
 
   // The five items are written once, in English, and Hindi when there is one.
   for (const [k, v] of Object.entries(ITEMS)) await page.locator(`textarea[name="en_${k}"]`).fill(v);
+  await page.locator('textarea[name="en_what_happened"]').fill("A mailbox\nwith enquiry details was exposed.");
   await page.getByRole("button", { name: "Save the notice" }).click();
+  await expect(page).toHaveURL(/\?done=notice$/);
   await expect(page.getByText("The notice is saved.")).toBeVisible();
   await expect(page.locator('textarea[name="en_what_happened"]')).toHaveValue(ITEMS.what_happened);
   // Each of the ten fields is a box that holds a full 200 characters, not a one-line input that clips it.

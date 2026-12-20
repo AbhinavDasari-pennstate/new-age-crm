@@ -353,7 +353,7 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
             panels={panels}
             labels={{
               reveal: c("actReveal"), whatsapp: c("actWhatsapp"), email: c("actEmail"), call: c("actCall"), reason: c("revealReason"), confirm: c("revealGo"), cancel: c("revealCancel"), hide: c("hide"), note: c("revealNote"),
-              errors: Object.fromEntries(["failed", "reason_short", "no_access", "not_permitted", "mfa_required", "no_value", "contact_withdrawn", "crypto", "bad_input", "rate_limited", "daily_limit"].map((k) => [k, errorNotice(k, lang) ?? c("errFailed")])),
+              errors: Object.fromEntries(["failed", "reason_short", "has_aadhaar", "no_access", "not_permitted", "mfa_required", "no_value", "contact_withdrawn", "crypto", "bad_input", "rate_limited", "daily_limit"].map((k) => [k, errorNotice(k, lang) ?? c("errFailed")])),
             }}
           />
         </MarginRow>

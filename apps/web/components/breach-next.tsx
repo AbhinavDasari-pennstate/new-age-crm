@@ -1,10 +1,10 @@
-import { formatElapsed, nextClock, owedWithoutDelay, type Clock } from "@newage/core/breach";
+import { formatElapsed, nextClock, overdueClocks, owedWithoutDelay, type Clock } from "@newage/core/breach";
 import { ccopy, cfill, clockName } from "../lib/compliance-copy";
 import { fmtDM, fmtTime } from "../lib/dates";
 import type { Lang } from "../lib/messages";
 import { StatusText } from "./ui/status-text";
 
-// What an incident needs next, in one line a person can read at a glance: the nearest deadline (or the one already past), then the duties the Rules give no
+// What an incident needs next, in one line a person can read at a glance: the nearest deadline (or all those already past), then the duties the Rules give no
 // number for. The state word ("Next", "Late") is semibold; a late clock is amber words, never a red page.
 export function BreachNext({ clocks, now, lang, className }: { clocks: Clock[]; now: Date; lang: Lang; className?: string }) {
   const t = ccopy(lang);
@@ -13,7 +13,9 @@ export function BreachNext({ clocks, now, lang, className }: { clocks: Clock[]; 
   if (!next && owed.length === 0) return null;
   const sentence = next
     ? next.overdue
-      ? cfill(t("lateLine"), { clock: clockName(next.clock.to, lang), span: formatElapsed(next.minutes, lang) })
+      ? cfill(t("lateLine"), {
+          list: overdueClocks(clocks, now).map(({ clock, minutes }) => cfill(t("lateItem"), { clock: clockName(clock.to, lang), span: formatElapsed(minutes, lang) })).join("; "),
+        })
       : cfill(t("nextLine"), { clock: clockName(next.clock.to, lang), when: `${fmtDM(next.clock.due_at as string, lang)}, ${fmtTime(next.clock.due_at as string, lang)}`, span: formatElapsed(next.minutes, lang) })
     : "";
   const at = sentence.indexOf(":");

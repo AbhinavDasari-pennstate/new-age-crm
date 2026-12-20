@@ -1,3 +1,4 @@
+import { verhoeffCheckDigit } from "@newage/core/aadhaar";
 import { Envelope, LocalKeyProvider, BlindIndexer, protectContact } from "@newage/core/crypto";
 import { toPgBytea } from "@newage/core/leads";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -49,6 +50,14 @@ describe("reveal a contact value", () => {
     expect(f.calls).toEqual([]);
     expect(await revealAction(null, form({ lead: LEAD, field: "phone", reason: "parent asked on the phone" }))).toEqual({ field: "phone", value: "+919876543210" });
     expect(JSON.parse(f.calls[0]?.body ?? "{}")).toEqual({ p_field: "phone", p_subject_id: LEAD, p_reason: "parent asked on the phone" });
+  });
+
+  it("refuses an Aadhaar number in a reason before calling reveal", async () => {
+    const f = fakeFetch({});
+    vi.stubGlobal("fetch", f.fetch);
+    const reason = "Check 23456789012" + verhoeffCheckDigit("23456789012");
+    expect(await revealAction(null, form({ lead: LEAD, field: "phone", reason }))).toEqual({ field: "phone", code: "has_aadhaar" });
+    expect(f.calls).toEqual([]);
   });
 
   it("shows the database's refusal as its code and gives no value", async () => {

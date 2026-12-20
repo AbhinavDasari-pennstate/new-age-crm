@@ -27,8 +27,12 @@ describe("the five items of a breach notice", () => {
     expect(checkNoticeItems({ ...full, what_to_do: "अ".repeat(200) }).ok).toBe(true);
   });
 
-  it("refuses a line break or other control character: a message variable is one line", () => {
-    expect(checkNoticeItems({ ...full, what_we_did: "We closed it.\nThen more." })).toEqual({ ok: false, code: "bad_text", key: "what_we_did" });
+  it("saves a line break as a space", () => {
+    expect(checkNoticeItems({ ...full, what_we_did: "a\nb" })).toEqual({ ok: true, items: { ...full, what_we_did: "a b" } });
+  });
+
+  it("refuses other control characters", () => {
+    expect(checkNoticeItems({ ...full, what_we_did: "a\u0001b" })).toEqual({ ok: false, code: "bad_text", key: "what_we_did" });
   });
 
   it("refuses an item that holds an Aadhaar number, however it is spaced", () => {

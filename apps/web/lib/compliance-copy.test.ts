@@ -42,8 +42,16 @@ describe("the compliance copy", () => {
 
   it("words the next-deadline line", () => {
     expect(cfill(ctext("en", "nextLine"), { clock: "CERT-In", when: "13 Mar, 06:00", span: "2 h" })).toBe("Next: CERT-In, due 13 Mar, 06:00, 2 h left.");
-    expect(cfill(ctext("en", "lateLine"), { clock: "CERT-In", span: "1 h" })).toBe("Late: CERT-In, 1 h past its time.");
     expect(cfill(ctext("hi", "owedLine"), { list: "क, ख" })).toBe("बिना देरी के यह भी बाकी: क, ख।");
+  });
+
+  it("names both late clocks and their spans in both languages", () => {
+    const line = (lang: "en" | "hi", college: string, cert: string) => {
+      const item = (to: string, span: string) => cfill(ctext(lang, "lateItem"), { clock: clockName(to, lang), span });
+      return cfill(ctext(lang, "lateLine"), { list: [item("college", college), item("cert_in", cert)].join("; ") });
+    };
+    expect(line("en", "6 h 1 min", "2 h 1 min")).toBe("Late: New Age tells the college, 6 h 1 min over; CERT-In, 2 h 1 min over.");
+    expect(line("hi", "6 घंटे 1 मिनट", "2 घंटे 1 मिनट")).toBe("देर: New Age कॉलेज को बताता है, समय से 6 घंटे 1 मिनट ज़्यादा; CERT-In, समय से 2 घंटे 1 मिनट ज़्यादा।");
   });
 
   it("sentAfter reads as a sentence in both languages", () => {
