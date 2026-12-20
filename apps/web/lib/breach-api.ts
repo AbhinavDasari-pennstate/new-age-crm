@@ -35,7 +35,7 @@ export type AuditKpis = {
   reveals_today_total: number; reveals_today_top: { actor_id: string | null; name: string | null; label: string | null; count: number }[];
   exports_week: number; refused_today: number; refused_week: number; privileged_reads_week: number; break_glass_week: number;
 };
-export type AuditFilters = Partial<Record<"actor_kind" | "action" | "table_name" | "subject" | "detail_kind" | "from" | "to", string>>;
+export type AuditFilters = Partial<Record<"actor_kind" | "actor_id" | "action" | "table_name" | "subject" | "detail_kind" | "from" | "to", string>>;
 export async function auditSearch(s: SessionData, filters: AuditFilters, before: number | null): Promise<{ rows: AuditRow[]; next: number | null } | null> {
   const r = await api<{ granted: boolean; rows?: AuditRow[]; next_before_id?: number | null; code?: string }>(s, "audit_search", { p_filters: filters, p_limit: 50, p_before_id: before });
   return r.granted ? { rows: r.rows ?? [], next: r.next_before_id ?? null } : null;

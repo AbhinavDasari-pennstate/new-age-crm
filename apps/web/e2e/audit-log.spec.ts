@@ -13,15 +13,32 @@ test("the DPO reads the figures of the day and filters the log by who, what and 
   await page.goto("/staff/audit");
   await expect(page.getByRole("heading", { level: 1, name: "Audit Log" })).toBeVisible();
 
-  // The figures: three reveals today, two of them by Ravi; one export; one refusal; one break-glass session.
+  // The figures: six reveals today by five people, two of them by Ravi; one export; one refusal; one break-glass session.
   const figure = (label: string) => page.locator("dl > div", { hasText: label });
-  await expect(figure("Reveals today").locator("dd")).toHaveText("3");
-  await expect(figure("Reveals today")).toContainText("Ravi Counsellor: 2");
+  await expect(figure("Reveals today").locator("dd")).toHaveText("6");
   await expect(figure("Exports this week").locator("dd")).toHaveText("1");
   await expect(figure("Refused today").locator("dd")).toHaveText("1");
   await expect(figure("Break-glass sessions this week").locator("dd")).toHaveText("1");
+  // All five people of the day are listed, the busiest first, each a link that narrows the log to that one person.
+  const top = page.getByTestId("reveal-top").getByRole("listitem");
+  await expect(top).toHaveCount(5);
+  await expect(top.first()).toContainText("Ravi Counsellor");
+  await expect(top.first()).toContainText("2");
+  for (const name of ["Asha Admin", "Tara Menon", "Vikram Iyer", "Neha Kulkarni"]) await expect(top.filter({ hasText: name })).toHaveCount(1);
   await expectFits(page);
   await shot(page, info, "audit-all");
+
+  // The person filter: one link, and only that person's reveals are left, with a way back to everyone.
+  await top.filter({ hasText: "Tara Menon" }).getByRole("link", { name: "Tara Menon" }).click();
+  await expect(page).toHaveURL(/actor=00000000-0000-4000-8000-0000000000b1/);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText("Tara Menon");
+  await expect(page.getByTestId("audit-one")).toContainText("Only Tara Menon.");
+  await shot(page, info, "audit-person");
+  await page.getByTestId("audit-one").getByRole("link", { name: "Show everyone" }).click();
+  await expect(page).toHaveURL(/\/staff\/audit\?action=reveal$/);
+  await expect(rows(page)).toHaveCount(6);
+  await expect(page.getByTestId("audit-one")).toHaveCount(0);
 
   // An agent, on behalf of a person.
   await page.goto("/staff/audit?who=agent");
@@ -31,7 +48,7 @@ test("the DPO reads the figures of the day and filters the log by who, what and 
 
   // Reveals, by person.
   await page.goto("/staff/audit?action=reveal");
-  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(6);
   await expect(rows(page).filter({ hasText: "Ravi Counsellor" })).toHaveCount(2);
   await shot(page, info, "audit-reveals");
 
@@ -56,8 +73,8 @@ test("the DPO reads the figures of the day and filters the log by who, what and 
   // A filter that matches nothing says so; a link that carries a value the page does not know filters nothing.
   await page.goto("/staff/audit?table=no_such_table");
   await expect(page.getByText("Nothing matches.")).toBeVisible();
-  await page.goto("/staff/audit?who=robot&action=drop_table");
-  await expect(rows(page)).toHaveCount(8);
+  await page.goto("/staff/audit?who=robot&action=drop_table&actor=not-a-uuid");
+  await expect(rows(page)).toHaveCount(11);
 });
 
 test("the form sets the filters, and clear puts them back", async ({ page }) => {
@@ -66,10 +83,17 @@ test("the form sets the filters, and clear puts them back", async ({ page }) => 
   await page.getByLabel("What happened").selectOption("reveal");
   await page.getByRole("button", { name: "Show" }).click();
   await expect(page).toHaveURL(/action=reveal/);
-  await expect(rows(page)).toHaveCount(3);
+  await expect(rows(page)).toHaveCount(6);
   await page.getByRole("link", { name: "Clear" }).click();
   await expect(page).toHaveURL(/\/staff\/audit$/);
-  await expect(rows(page)).toHaveCount(8);
+  await expect(rows(page)).toHaveCount(11);
+  // The table is a list of names a person reads, not the database's names.
+  await page.getByLabel("About").selectOption("lead_contact");
+  await page.getByRole("button", { name: "Show" }).click();
+  await expect(rows(page)).toHaveCount(6);
+  await expect(rows(page).first()).toContainText("Contact details");
+  await expect(rows(page).first()).not.toContainText("lead_contact");
+  await page.getByRole("link", { name: "Clear" }).click();
   await page.getByLabel("From").fill("2020-01-01");
   await page.getByLabel("To").fill("2020-01-02");
   await page.getByRole("button", { name: "Show" }).click();

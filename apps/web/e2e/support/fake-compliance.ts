@@ -36,6 +36,9 @@ export function freshCompliance(): ComplianceState {
   const RAVI = "00000000-0000-4000-8000-0000000000a3";
   const ASHA = "00000000-0000-4000-8000-0000000000a1";
   const ANITA = "00000000-0000-4000-8000-0000000000a8";
+  const TARA = "00000000-0000-4000-8000-0000000000b1";
+  const VIKRAM = "00000000-0000-4000-8000-0000000000b2";
+  const NEHA = "00000000-0000-4000-8000-0000000000b3";
   return {
     ref: 0,
     breaches: [],
@@ -44,6 +47,9 @@ export function freshCompliance(): ComplianceState {
       row(1, { action: "reveal", actor_id: RAVI, actor_name: "Ravi Counsellor", table_name: "lead_contact", row_id: "00000000-0000-4000-8000-000000000001", fields: ["phone"] }),
       row(2, { action: "reveal", actor_id: RAVI, actor_name: "Ravi Counsellor", table_name: "lead_contact", row_id: "00000000-0000-4000-8000-000000000002", fields: ["phone"] }),
       row(3, { action: "reveal", actor_kind: "agent", actor_id: ASHA, actor_name: "Asha Admin", actor_label: "Intake assistant", table_name: "lead_contact", row_id: "00000000-0000-4000-8000-000000000003", fields: ["phone"] }),
+      row(9, { action: "reveal", actor_id: TARA, actor_name: "Tara Menon", table_name: "lead_contact", row_id: "00000000-0000-4000-8000-000000000001", fields: ["phone"] }),
+      row(10, { action: "reveal", actor_id: VIKRAM, actor_name: "Vikram Iyer", table_name: "lead_contact", row_id: "00000000-0000-4000-8000-000000000002", fields: ["email"] }),
+      row(11, { action: "reveal", actor_id: NEHA, actor_name: "Neha Kulkarni", table_name: "lead_contact", row_id: "00000000-0000-4000-8000-000000000003", fields: ["phone"] }),
       row(4, { action: "privileged_read", actor_id: ANITA, actor_name: "Dr Anita Verma", table_name: "leads", row_id: "00000000-0000-4000-8000-000000000004", detail: { kind: "access_export" }, fields: ["export"] }),
       row(5, { action: "privileged_read", actor_id: ANITA, actor_name: "Dr Anita Verma", detail: { kind: "break_glass" }, reason: "Production database unreachable, restoring from backup." }),
       row(6, { action: "access_denied", actor_id: RAVI, actor_name: "Ravi Counsellor", table_name: "privacy_requests", row_id: "00000000-0000-4000-8000-000000000005", detail: { kind: "privacy_respond", code: "not_permitted" } }),
@@ -162,6 +168,7 @@ export function complianceRpc(e: CEnv, name: string, a: Record<string, unknown>,
       if (no) return no;
       const b = find(a.p_id);
       if (!b) return ok({ added: false, code: "not_found" });
+      if (a.p_all === true && b.is_drill) return ok({ added: false, code: "drill_list_only" });
       const ids = a.p_all === true ? e.leads.leads.filter((l) => !l.restricted && !l.duplicate_of).map((l) => l.id) : (a.p_refs as string[]).flatMap((r) => e.leads.leads.filter((l) => l.enquiry_ref === r && !l.restricted && !l.duplicate_of).map((l) => l.id));
       const fresh = ids.filter((id) => !b.affected.some((x) => x.lead_id === id));
       b.affected.push(...fresh.map((lead_id) => ({ lead_id, notified_at: null })));
@@ -211,7 +218,7 @@ export function complianceRpc(e: CEnv, name: string, a: Record<string, unknown>,
       const f = (a.p_filters ?? {}) as Record<string, string>;
       const limit = Math.min(Math.max(Number(a.p_limit) || 50, 1), 200);
       const hit = e.c.audit
-        .filter((r) => (a.p_before_id == null || r.id < Number(a.p_before_id)) && (!f.actor_kind || r.actor_kind === f.actor_kind) && (!f.action || r.action === f.action) && (!f.table_name || r.table_name === f.table_name)
+        .filter((r) => (a.p_before_id == null || r.id < Number(a.p_before_id)) && (!f.actor_kind || r.actor_kind === f.actor_kind) && (!f.actor_id || r.actor_id === f.actor_id) && (!f.action || r.action === f.action) && (!f.table_name || r.table_name === f.table_name)
           && (!f.subject || r.row_id === f.subject) && (!f.detail_kind || (f.detail_kind === "any_export" ? ["export", "access_export", "breach_pack"].includes(String(r.detail.kind)) : r.detail.kind === f.detail_kind))
           && (!f.from || r.at >= f.from) && (!f.to || r.at < f.to))
         .sort((x, y) => y.id - x.id);

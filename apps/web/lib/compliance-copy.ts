@@ -17,8 +17,10 @@ const C = {
 
   // the notice a person sees on their own page
   bnTitle: ["A notice about your information", "आपकी जानकारी के बारे में एक सूचना"],
-  bnFrom: ["From the college, {when}", "कॉलेज की ओर से, {when}"],
-  bnProfile: ["About the enquiry for {name}", "{name} की पूछताछ के बारे में"],
+  bnFrom: ["From the college.", "कॉलेज की ओर से।"],
+  bnProfile: ["About the enquiry for {name}.", "{name} की पूछताछ के बारे में।"],
+  bnMeans: ["What this may mean for you", "आपके लिए इसका क्या मतलब हो सकता है"],
+  bnDo: ["What you can do", "आप क्या कर सकते हैं"],
 
   // the register
   bTitle: ["Breach Register", "उल्लंघन रजिस्टर"],
@@ -37,6 +39,8 @@ const C = {
   fDrillHint: ["A rehearsal is marked as one, and its alert does not page anyone.", "अभ्यास पर यह निशान रहता है, और उसकी चेतावनी किसी को नहीं बुलाती।"],
   openBtn: ["Open the breach", "उल्लंघन दर्ज करें"],
   drillWord: ["Drill", "अभ्यास"],
+  drillWarn: ["Drill: the notice goes for real to every enquiry listed here. List test enquiries only.", "अभ्यास: यहाँ सूचीबद्ध हर पूछताछ को सूचना सच में जाती है। सिर्फ़ परीक्षण पूछताछ सूचीबद्ध करें।"],
+  errDrillListOnly: ["A drill takes a list of test enquiries, not every live profile.", "अभ्यास में परीक्षण पूछताछ की सूची दें, हर सक्रिय प्रोफ़ाइल नहीं।"],
   sOpen: ["Open", "खुला"],
   sContained: ["Contained", "रोका गया"],
   sClosed: ["Closed", "बंद"],
@@ -54,12 +58,12 @@ const C = {
   pageTitle: ["Incident", "घटना"],
   noticedAt: ["Noticed {when}", "पता चला {when}"],
   clocksTitle: ["Clocks", "घड़ियाँ"],
-  clk_college: ["The college", "कॉलेज"],
+  clk_college: ["New Age tells the college", "New Age कॉलेज को बताता है"],
   clk_cert_in: ["CERT-In", "CERT-In"],
   clk_board_initial: ["Data Protection Board, first intimation", "डेटा संरक्षण बोर्ड, पहली सूचना"],
   clk_board_report: ["Data Protection Board, detailed report", "डेटा संरक्षण बोर्ड, विस्तृत रिपोर्ट"],
   clk_principals: ["The people affected", "प्रभावित लोग"],
-  rule_contract: ["Within the hours in the agreement", "समझौते में लिखे घंटों के भीतर"],
+  rule_contract: ["Within {h} hours, from the signed agreement", "हस्ताक्षरित समझौते के अनुसार {h} घंटे के भीतर"],
   rule_cert_in_6h: ["Within 6 hours", "6 घंटे के भीतर"],
   rule_board_72h: ["Within 72 hours", "72 घंटे के भीतर"],
   rule_without_delay: ["Without delay. The Rules give no number.", "बिना देरी के। नियमों में कोई संख्या नहीं दी गई।"],
@@ -73,7 +77,11 @@ const C = {
   leftSpan: ["{span} left", "{span} बाकी"],
   lateSpan: ["{span} late", "{span} देर"],
   sinceSpan: ["{span} since it was noticed", "पता चलने से {span} हुए"],
-  sentAfter: ["Sent {when}, {span} after it was noticed", "{when} को भेजा, पता चलने के {span} बाद"],
+  nextLine: ["Next: {clock}, due {when}, {span} left.", "अगला: {clock}, {when} तक, {span} बाकी।"],
+  lateLine: ["Late: {clock}, {span} past its time.", "देर: {clock}, समय से {span} ज़्यादा।"],
+  owedLine: ["Also owed without delay: {list}.", "बिना देरी के यह भी बाकी: {list}।"],
+  mWithoutDelay: ["Without delay", "बिना देरी"],
+  sentAfter: ["{when}, {span} after it was noticed", "{when}, पता चलने के {span} बाद"],
   recTitle: ["Record that it was sent", "दर्ज करें कि भेजा गया"],
   recAt: ["When (India time; blank for now)", "कब (भारतीय समय; खाली हो तो अभी)"],
   recVia: ["How", "कैसे"],
@@ -88,14 +96,14 @@ const C = {
   logCount: ["{n} people", "{n} लोग"],
   whatTitle: ["The incident", "घटना"],
   whatClasses: ["Data involved: {list}", "शामिल डेटा: {list}"],
-  whatCounts: ["{n} people affected, {m} under 18", "{n} लोग प्रभावित, {m} 18 से कम उम्र के"],
+  whatCounts: ["{n} people affected, {m} under 18", "{n} लोग प्रभावित, इनमें {m} की उम्र 18 से कम"],
   whatContain: ["Containment: {text}", "रोकथाम: {text}"],
   updTitle: ["Change the incident", "घटना बदलें"],
   fStatus: ["Status", "स्थिति"],
 
   noticeTitle: ["The notice to the people affected", "प्रभावित लोगों को सूचना"],
   noticeLede: ["The five things every notice says. English is required, Hindi is optional. Each is at most 200 characters, on one line. They go by email, by SMS and on the person's banner.", "हर सूचना में पाँच बातें। अंग्रेज़ी ज़रूरी है, हिन्दी वैकल्पिक। हर एक अधिकतम 200 अक्षर, एक पंक्ति में। ये ईमेल, SMS और व्यक्ति के बैनर पर जाती हैं।"],
-  noticeFrame: ["The words around these five are a frame for the college's lawyer to confirm or replace. They are not legal advice.", "इन पाँच के आसपास के शब्द कॉलेज के वकील के पुष्टि करने या बदलने के लिए एक ढाँचा हैं। ये क़ानूनी सलाह नहीं हैं।"],
+  noticeFrame: ["The words around these five are a placeholder of ours, not yet confirmed by the college's lawyer. The administrator can change them in Setup, Templates.", "इन पाँच के आसपास के शब्द हमारे अस्थायी शब्द हैं, जिनकी कॉलेज के वकील ने अभी पुष्टि नहीं की है। प्रशासक इन्हें सेटअप, टेम्पलेट में बदल सकता है।"],
   noticeFrozen: ["Someone has already been told, so these can no longer be changed.", "किसी को बताया जा चुका है, इसलिए इन्हें अब बदला नहीं जा सकता।"],
   noticeNone: ["Not written yet.", "अभी लिखा नहीं गया।"],
   it_what_happened: ["What happened", "क्या हुआ"],
@@ -120,14 +128,15 @@ const C = {
   sendTitle: ["Send the notice", "सूचना भेजें"],
   sendLede: ["Goes to everyone selected who has not been told, in batches of 500, by email and SMS where the profile has the contact and the text is ready, and on their banner. A notice the person is owed is not stopped by a withdrawn consent to be contacted.", "चुने गए हर उस व्यक्ति को जिसे बताया नहीं गया, 500 के समूहों में, जहाँ प्रोफ़ाइल में संपर्क हो और पाठ तैयार हो वहाँ ईमेल और SMS से, और उनके बैनर पर। व्यक्ति का जो नोटिस बनता है उसे संपर्क की सहमति वापस लेने से रोका नहीं जाता।"],
   sendBtn: ["Send to everyone not yet told", "जिन्हें नहीं बताया उन सबको भेजें"],
-  sendTemplates: ["Texts ready: {list}", "तैयार पाठ: {list}"],
+  sendTemplates: ["Texts: {list}", "पाठ: {list}"],
   tplEmail: ["email", "ईमेल"],
   tplSms: ["SMS", "SMS"],
   tplNotReady: ["{channel} {language}: not registered yet, so it waits", "{channel} {language}: अभी पंजीकृत नहीं, इसलिए रुका है"],
   tplReady: ["{channel} {language}: ready", "{channel} {language}: तैयार"],
   sendStats: ["Queued {queued}, sent {sent}, waiting {waiting}, not sent {failed}", "कतार में {queued}, भेजे {sent}, इंतज़ार में {waiting}, नहीं भेजे {failed}"],
   sendSkipped: ["Not sent, and why: {list}", "नहीं भेजे, और क्यों: {list}"],
-  sendTold: ["{told} told this time: {email} by email, {sms} by SMS, {portal} on the banner only. {skipped} skipped.", "इस बार {told} को बताया: {email} ईमेल से, {sms} SMS से, {portal} सिर्फ़ बैनर पर। {skipped} छोड़े गए।"],
+  sendTold: ["{told} told this time: {email} by email, {sms} by SMS, {portal} on their page only. {skipped} could not be told.", "इस बार {told} को बताया: {email} ईमेल से, {sms} SMS से, {portal} सिर्फ़ उनके पेज पर। {skipped} को बताया नहीं जा सका।"],
+  sendWait: ["{n} text messages wait for the SMS registration.", "{n} SMS पंजीकरण के इंतज़ार में हैं।"],
 
   packTitle: ["Incident pack", "घटना पैक"],
   packLede: ["A text file with the count, the data categories, the timeline of the five clocks and the log of notices. It names no one. Each download is recorded in the audit log.", "गिनती, डेटा श्रेणियाँ, पाँच घड़ियों की समय-रेखा और सूचनाओं का लॉग एक टेक्स्ट फ़ाइल में। इसमें किसी का नाम नहीं। हर डाउनलोड ऑडिट लॉग में दर्ज होता है।"],
@@ -137,8 +146,8 @@ const C = {
   aTitle: ["Audit Log", "ऑडिट लॉग"],
   aSub: ["Who read or changed what, who was refused, and every export. Nothing here can be edited or deleted.", "किसने क्या पढ़ा या बदला, किसे मना किया गया, और हर निर्यात। यहाँ कुछ भी बदला या हटाया नहीं जा सकता।"],
   kTitle: ["In brief", "संक्षेप में"],
-  kReveals: ["Reveals today", "आज के खुलासे"],
-  kRevealsBy: ["Most reveals today", "आज सबसे ज़्यादा खुलासे"],
+  kReveals: ["Reveals today", "आज खोले गए संपर्क"],
+  kRevealsBy: ["Most reveals today", "आज सबसे ज़्यादा संपर्क खोलने वाले"],
   kExports: ["Exports this week", "इस सप्ताह निर्यात"],
   kRefusedDay: ["Refused today", "आज मना किए गए"],
   kRefusedWeek: ["This week", "इस सप्ताह"],
@@ -169,7 +178,8 @@ const C = {
   k_contact_read: ["Contact read", "संपर्क पठन"],
   k_send_destination: ["Where a message went", "संदेश कहाँ गया"],
   k_breach_pack: ["Incident pack", "घटना पैक"],
-  fTable: ["Table", "तालिका"],
+  k_breach_opened: ["A breach was opened", "एक उल्लंघन दर्ज हुआ"],
+  fTable: ["About", "किस बारे में"],
   fSubject: ["Row id", "पंक्ति आईडी"],
   fFrom: ["From", "से"],
   fTo: ["To", "तक"],
@@ -177,6 +187,15 @@ const C = {
   fClear: ["Clear", "साफ़ करें"],
   aNone: ["Nothing matches.", "कुछ भी मेल नहीं खाता।"],
   aOlder: ["Older", "पुराने"],
+  aEntries: ["Entries", "प्रविष्टियाँ"],
+  fOnePerson: ["Only {name}.", "सिर्फ़ {name}।"],
+  fAllPeople: ["Show everyone", "सबको दिखाएँ"],
+  tn_any: ["Anything", "कुछ भी"],
+  tn_leads: ["Enquiries", "पूछताछ"],
+  tn_lead_contact: ["Contact details", "संपर्क विवरण"],
+  tn_privacy_requests: ["Privacy requests", "गोपनीयता अनुरोध"],
+  tn_message_sends: ["Messages sent", "भेजे गए संदेश"],
+  tn_breach_register: ["Breach Register", "उल्लंघन रजिस्टर"],
   aBehalf: ["{agent}, on behalf of {name}", "{agent}, {name} की ओर से"],
   aSystem: ["System", "सिस्टम"],
   aReason: ["Reason: {text}", "कारण: {text}"],
@@ -285,7 +304,7 @@ const ERRORS: Record<string, ComplianceKey> = {
   bad_text: "errItemText", has_aadhaar: "errAadhaar", nothing_selected: "errNothing", too_many: "errTooMany", closed: "errClosed", no_notice: "errNoNotice",
   already_sent: "errAlreadySent", not_found: "errNotFound", bad_recipient: "errRecipient", bad_via: "errVia", bad_note: "errNote", crypto: "errCrypto",
   sending_off: "errSendingOff", bad_filters: "errBadFilters", register_empty: "errRegisterEmpty", bad_staff: "errBadStaff", bad_value: "errBadValue",
-  incomplete: "errIncomplete", version_exists: "errVersionExists", bad_version: "errBadVersion", bad_date: "errBadDate", bad_signatory: "errBadSignatory", bad_hours: "errBadHours", bad_file: "errBadFile",
+  incomplete: "errIncomplete", drill_list_only: "errDrillListOnly", version_exists: "errVersionExists", bad_version: "errBadVersion", bad_date: "errBadDate", bad_signatory: "errBadSignatory", bad_hours: "errBadHours", bad_file: "errBadFile",
 };
 export const complianceDone = (code: string | undefined, lang: Lang): string | null => (code && Object.hasOwn(DONE, code) ? ctext(lang, DONE[code] as ComplianceKey) : null);
 export const complianceError = (code: string | undefined, lang: Lang): string | null => (code ? ctext(lang, Object.hasOwn(ERRORS, code) ? (ERRORS[code] as ComplianceKey) : "errFailed") : null);
@@ -294,13 +313,16 @@ export const DATA_CLASSES = ["names_and_ids", "contact", "academic", "sensitive"
 export const className = (c: string, lang: Lang): string => ((DATA_CLASSES as readonly string[]).includes(c) ? ctext(lang, `c_${c}` as ComplianceKey) : c);
 const pick = (prefix: string, v: string, lang: Lang, list: readonly string[]): string => (list.includes(v) ? ctext(lang, `${prefix}${v}` as ComplianceKey) : v);
 export const clockName = (to: string, lang: Lang): string => pick("clk_", to, lang, ["college", "cert_in", "board_initial", "board_report", "principals"]);
-export const ruleName = (r: string, lang: Lang): string => pick("rule_", r, lang, ["contract", "cert_in_6h", "board_72h", "without_delay"]);
+export const ruleName = (r: string, lang: Lang, hours = 2): string => cfill(pick("rule_", r, lang, ["contract", "cert_in_6h", "board_72h", "without_delay"]), { h: hours });
 export const stateName = (s: string, lang: Lang): string => pick("st_", s, lang, ["sent_on_time", "sent_late", "sent", "open", "overdue", "open_no_deadline"]);
 export const viaName = (v: string, lang: Lang): string => pick("via_", v, lang, ["email", "phone", "filing", "bulk"]);
 export const itemName = (k: string, lang: Lang): string => pick("it_", k, lang, ["what_happened", "consequences", "what_we_did", "what_to_do", "contact"]);
 export const statusName = (s: string, lang: Lang): string => (s === "open" ? ctext(lang, "sOpen") : s === "contained" ? ctext(lang, "sContained") : s === "closed" ? ctext(lang, "sClosed") : s);
 export const whoName = (w: string, lang: Lang): string => pick("w_", w, lang, ["any", "user", "agent", "system"]);
 export const actionName = (a: string, lang: Lang): string => pick("ac_", a, lang, ["any", "insert", "update", "delete", "reveal", "access_denied", "privileged_read", "alert"]);
-export const kindName = (k: string, lang: Lang): string => pick("k_", k, lang, ["any", "any_export", "access_export", "export", "break_glass", "contact_read", "send_destination", "breach_pack"]);
+export const kindName = (k: string, lang: Lang): string => pick("k_", k, lang, ["any", "any_export", "access_export", "export", "break_glass", "contact_read", "send_destination", "breach_pack", "breach_opened"]);
+export const AUDIT_TABLES = ["leads", "lead_contact", "privacy_requests", "message_sends", "breach_register"] as const;
+/** The name a person reads for a table of the log; a table without a name here is shown as it is. */
+export const tableName = (t: string, lang: Lang): string => ((AUDIT_TABLES as readonly string[]).includes(t) ? ctext(lang, `tn_${t}` as ComplianceKey) : t);
 export const skipName = (c: string, lang: Lang): string => pick("sk_", c, lang, ["lead_unavailable", "template_unregistered", "template_unavailable", "contact_changed", "no_contact"]).replace(/_/g, " ");
 export const missingName = (m: string, lang: Lang): string => pick("oM_", m, lang, ["agreement", "dlt", "waba_inr", "cert_in_contact", "sub_processors"]);
