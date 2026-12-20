@@ -34,6 +34,7 @@ export async function processInbound(d: { api: MessagingApi; env: Envelope; bidx
         out.failed += 1;
         continue;
       }
+      // The webhook has already replaced any Aadhaar number in the text, before the raw event was stored (blueprint C-4).
       const text = ev.text.slice(0, MAX_TEXT);
       // The conversation id is bound into both ciphertexts. A thread that exists already is under an id this code cannot know
       // in advance, so the database answers with it and the text is encrypted again for that id.

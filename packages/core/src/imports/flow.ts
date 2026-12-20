@@ -108,6 +108,7 @@ export const REASON_LABELS: Record<ImportReason, string> = {
   duplicate_in_file: "Same person twice in the file",
   already_a_lead: "Already a lead",
   create_failed: "Could not be saved",
+  has_aadhaar: "Aadhaar number in the row",
 };
 
 /** The file staff download: the row number as the spreadsheet shows it, and why. No name, no number, no date. */

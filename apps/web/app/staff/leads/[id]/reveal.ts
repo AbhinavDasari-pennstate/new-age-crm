@@ -1,5 +1,6 @@
 "use server";
 
+import { containsAadhaar } from "@newage/core/aadhaar";
 import { rpc } from "@newage/core/auth";
 import { revealContact, type RevealRpc } from "@newage/core/crypto";
 import { baseConfig, ConfigError } from "../../../../lib/config";
@@ -22,6 +23,7 @@ export async function revealAction(_prev: RevealState, form: FormData): Promise<
   const reason = String(form.get("reason") ?? "").trim();
   if (!UUID.test(lead) || !field) return { field: "", code: "bad_input" };
   if (form.has("reason") && reason.length < 8) return { field, code: "reason_short" };
+  if (containsAadhaar(reason)) return { field, code: "has_aadhaar" };
   try {
     const cfg = baseConfig();
     const call = async (fn: string, args: Record<string, unknown>): Promise<Row> => {

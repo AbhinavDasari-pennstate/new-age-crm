@@ -133,7 +133,7 @@ describe("loadModel on rbac.yaml", () => {
       }
     }
     // The 28 tables of the base, plus the parent starts and the three tables of the turning-18 handover (R1-M7), the four of My Day, imports and push (R1-M9), the four of messaging (R1-M10) and the three of privacy (R1-M12).
-    expect(model.tables).toHaveLength(43);
+    expect(model.tables).toHaveLength(47);
   });
 
   it("lists only nav items whose permission the role holds", () => {

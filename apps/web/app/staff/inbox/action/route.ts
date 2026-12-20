@@ -1,6 +1,7 @@
 import { ApiError } from "@newage/core/auth";
 import { sealNote, toPgBytea } from "@newage/core/leads";
-import { checkValues, fieldNames, messagingOn } from "@newage/core/messaging";
+import { containsAadhaar } from "@newage/core/aadhaar";
+import { checkValues, fieldNames, messagingOn, RenderError } from "@newage/core/messaging";
 import type { NextRequest, NextResponse } from "next/server";
 import { ConfigError } from "../../../../lib/config";
 import { fromInputValue } from "../../../../lib/dates";
@@ -45,6 +46,7 @@ async function reply(c: StaffPost, conversation: string): Promise<Reply> {
   const text = c.get("text");
   if (text === "") return { code: "empty" };
   if (text.length > MAX_TEXT) return { code: "bad_input" };
+  if (containsAadhaar(text)) return { code: "has_aadhaar" };
   const sealed = await seal(fieldNames.text, text, conversation);
   if (!sealed) return { code: "crypto" };
   const r = await c.call<{ queued: boolean; code?: string }>("queue_reply", { p_conversation_id: conversation, p_text_enc: sealed });
@@ -60,8 +62,8 @@ async function template(c: StaffPost, conversation: string): Promise<Reply> {
   const values = Array.from({ length: found.variable_count }, (_, i) => c.get(`v${i + 1}`));
   try {
     checkValues(found.variable_count, values);
-  } catch {
-    return { code: "bad_variables" };
+  } catch (e) {
+    return { code: e instanceof RenderError && e.code === "has_aadhaar" ? "has_aadhaar" : "bad_variables" };
   }
   let vars: string | null = null;
   if (found.variable_count > 0) {
@@ -81,6 +83,7 @@ async function follow(c: StaffPost, conversation: string): Promise<Reply> {
   const lead = thread.conversation.effective_lead_id;
   if (!lead) return { code: "pick_profile" };
   const note = c.get("note");
+  if (containsAadhaar(note)) return { code: "has_aadhaar" };
   let body: string | null = null;
   if (note) {
     try {

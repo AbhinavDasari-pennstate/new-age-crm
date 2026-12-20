@@ -38,6 +38,11 @@ The break-glass SSO user and the Supabase break-glass owner each have a hardware
    aws logs put-log-events --log-group-name /newage/break-glass --log-stream-name BG-20261220-drill --log-events timestamp=<epoch ms>,message='{"ticket":"BG-20261220-drill","opened":"<ISO time>","closed":"<ISO time>","reason":"<the written reason>","people":["<name one>","<name two>"]}'
    ```
 7. Rotate the sealed password. Send the DPO the ticket, the reason, the times and what was touched.
+8. Record the session in the product's audit log too, so the Audit Log page shows it and the on-call alarm fires (R1-M13). With the service key, from a trusted machine:
+   ```
+   select api.record_privileged_read('break_glass', 'bg-20261220-drill', '<table touched, or null>', <rows read>, '<the written reason, at least 8 characters>');
+   ```
+   The job name is the ticket in lowercase with `-` or `_` only. The row appears under kind "break_glass" on the Audit Log page and is counted in "break-glass sessions this week".
 
 ## The drill (R1-M1 acceptance)
 

@@ -1,7 +1,8 @@
 import { ApiError } from "@newage/core/auth";
 import { normaliseEmail, normalisePhone, protectContact } from "@newage/core/crypto";
 import { createLeadArgs, isAdultOn, parseFilters, sealNote, toPgBytea, updateLeadContactArgs } from "@newage/core/leads";
-import { checkValues, fieldNames, messagingOn } from "@newage/core/messaging";
+import { containsAadhaar } from "@newage/core/aadhaar";
+import { checkValues, fieldNames, messagingOn, RenderError } from "@newage/core/messaging";
 import { randomUUID } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 import { ConfigError } from "../../../../lib/config";
@@ -55,6 +56,8 @@ async function createLead(c: StaffPost): Promise<NextResponse> {
   };
   const fail = (code: string) => keepDraft(c.go("/staff/leads/new", { error: code }), c.cfg, draft);
   if (!c.get("first_name")) return fail("name_required");
+  // An Aadhaar number is never kept, in any field (blueprint C-4).
+  if ([draft.first_name, draft.last_name, draft.state, draft.city, draft.source].some(containsAadhaar)) return fail("has_aadhaar");
   const contact = contactFields(c);
   if ("code" in contact) return fail(contact.code);
   if (!contact.phone && !contact.email) return fail("contact_required");
@@ -78,6 +81,7 @@ async function logInteraction(c: StaffPost, lead: string): Promise<Reply> {
   if (outcome && !OUTCOMES.includes(outcome)) return { code: "bad_input" };
   if (minutes !== null && (!Number.isInteger(minutes) || minutes < 0 || minutes > 600)) return { code: "bad_input" };
   const note = c.get("note");
+  if (containsAadhaar(note)) return { code: "has_aadhaar" };
   const body = note ? await sealWith(note, lead) : null;
   if (note && !body) return { code: "crypto" };
   const direction = c.get("direction");
@@ -109,8 +113,8 @@ async function sendMessage(c: StaffPost, lead: string): Promise<Reply> {
   const values = Array.from({ length: found.variable_count }, (_, i) => c.get(`v${i + 1}`));
   try {
     checkValues(found.variable_count, values);
-  } catch {
-    return { code: "bad_variables" };
+  } catch (e) {
+    return { code: e instanceof RenderError && e.code === "has_aadhaar" ? "has_aadhaar" : "bad_variables" };
   }
   let vars: string | null = null;
   if (found.variable_count > 0) {
@@ -129,6 +133,7 @@ async function schedule(c: StaffPost, lead: string): Promise<Reply> {
   const due = fromInputValue(c.get("when"));
   if (!due) return { code: "bad_input" };
   const note = c.get("note");
+  if (containsAadhaar(note)) return { code: "has_aadhaar" };
   const body = note ? await sealWith(note, lead) : null;
   if (note && !body) return { code: "crypto" };
   const r = await c.call<{ scheduled: boolean; code?: string }>("schedule_follow_up", { p_lead_id: lead, p_due_at: due, p_note_enc: body, p_assignee_id: c.uuid("assignee") });
@@ -151,6 +156,8 @@ async function assign(c: StaffPost, ids: string[]): Promise<Reply> {
 async function details(c: StaffPost, lead: string): Promise<Reply> {
   const fields: Record<string, unknown> = { first_name: c.get("first_name"), last_name: c.get("last_name"), state: c.get("state"), city: c.get("city"), source: c.get("source") };
   if (!c.get("first_name")) return { code: "name_required" };
+  // An Aadhaar number is never kept, in any field (blueprint C-4), here as in a new lead.
+  if (["first_name", "last_name", "state", "city", "source"].some((k) => containsAadhaar(c.get(k)))) return { code: "has_aadhaar" };
   // The programmes ticked replace the list, so they are sent only when the person changed them: a form that was opened with
   // two programmes on it and saved without a touch must not turn them into one.
   const ticked = c.uuids("programme");

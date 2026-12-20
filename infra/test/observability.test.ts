@@ -95,7 +95,7 @@ describe("what is archived", () => {
 
 describe("on-call", () => {
   it("counts error lines in the web and worker logs and alarms into the account's alert topic", () => {
-    const filters = resources(prod, "AWS::Logs::MetricFilter");
+    const filters = resources(prod, "AWS::Logs::MetricFilter").filter((f) => f.Properties.MetricTransformations[0].MetricName === "newage-fake-one-production-ErrorLines");
     expect(filters).toHaveLength(2);
     for (const f of filters) {
       expect(f.Properties.FilterPattern).toBe('{ $.level = "error" }');
@@ -109,6 +109,30 @@ describe("on-call", () => {
       TreatMissingData: "notBreaching",
       AlarmActions: [`arn:aws:sns:ap-south-1:${FAKE_ACCOUNT}:newage-alerts`],
     });
+  });
+
+  it("counts every audit alert line in the web and worker logs and alarms within a minute into the same topic (R1-M13)", () => {
+    const filters = resources(prod, "AWS::Logs::MetricFilter").filter((f) => f.Properties.MetricTransformations[0].MetricName === "newage-fake-one-production-AuditAlerts");
+    expect(filters).toHaveLength(2);
+    for (const f of filters) {
+      expect(f.Properties.FilterPattern).toBe('{ $.event = "audit.alert" }');
+      expect(f.Properties.MetricTransformations[0]).toMatchObject({ MetricNamespace: "NewAge/Logs", MetricValue: "1" });
+    }
+    prod.hasResourceProperties("AWS::CloudWatch::Alarm", {
+      MetricName: "newage-fake-one-production-AuditAlerts",
+      Namespace: "NewAge/Logs",
+      Statistic: "Sum",
+      Period: 60,
+      Threshold: 1,
+      EvaluationPeriods: 1,
+      ComparisonOperator: "GreaterThanOrEqualToThreshold",
+      TreatMissingData: "notBreaching",
+      AlarmActions: [`arn:aws:sns:ap-south-1:${FAKE_ACCOUNT}:newage-alerts`],
+    });
+  });
+
+  it("does not count a rehearsal: the drill line is another event", () => {
+    for (const f of resources(prod, "AWS::Logs::MetricFilter")) expect(f.Properties.FilterPattern).not.toContain("audit.drill");
   });
 
   it("finds that topic by its fixed name, which the account baseline gives it", () => {

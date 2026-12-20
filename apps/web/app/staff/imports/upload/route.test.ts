@@ -1,3 +1,4 @@
+import { verhoeffCheckDigit } from "@newage/core/aadhaar";
 import { IMPORT_LIMITS } from "@newage/core/imports";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -42,6 +43,22 @@ describe("POST /staff/imports/upload", () => {
     // The database is told the source name and the basis, never a row of the sheet.
     expect(f.calls[0]?.body).not.toContain("Asha");
     expect(f.calls[0]?.body).not.toContain("9876543210");
+  });
+
+  it("refuses an Aadhaar number in the source before starting a run", async () => {
+    const f = fakeFetch({ import_start: { json: { started: true } } });
+    vi.stubGlobal("fetch", f.fetch);
+    const source = "Fair 23456789012" + verhoeffCheckDigit("23456789012");
+    const res = await POST(upload(new Blob([CSV]), { source, basis: "none" }));
+    expect(location(res)).toBe("https://app.test/staff/imports?error=has_aadhaar");
+    expect(f.calls).toEqual([]);
+    // A number that the 80-character cut would split is still found: the check reads what was typed.
+    const long = "x".repeat(68) + " 23456789012" + verhoeffCheckDigit("23456789012");
+    expect(location(await POST(upload(new Blob([CSV]), { source: long, basis: "none" })))).toBe("https://app.test/staff/imports?error=has_aadhaar");
+    // And a 13-digit run that the cut turns into a valid number is found in what is kept.
+    const made = "x".repeat(67) + " 23456789012" + verhoeffCheckDigit("23456789012") + "0";
+    expect(location(await POST(upload(new Blob([CSV]), { source: made, basis: "none" })))).toBe("https://app.test/staff/imports?error=has_aadhaar");
+    expect(f.calls).toEqual([]);
   });
 
   it("refuses a file over the limit with 413 and stores nothing", async () => {

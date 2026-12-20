@@ -1,4 +1,5 @@
 import { formatDate, formatDateShort } from "@newage/core/enquiry-client";
+import { BreachBanner } from "../../components/breach-banner";
 import { Button } from "../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow } from "../../components/ui/margin";
 import { StatusText } from "../../components/ui/status-text";
@@ -105,6 +106,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
     return (
       <SignInFrame lang={lang} path="/account" query={{ child: q.child, added: q.added }} explicitLang>
         <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} appUrl={baseConfig().appUrl} admissions={admissionsContact()} />
+        <BreachBanner session={session} lang={lang} />
       </SignInFrame>
     );
   }
@@ -143,6 +145,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
           </p>
         ) : null}
       </MarginRow>
+      <BreachBanner session={session} lang={lang} />
       {me?.claim && me.profiles.length === 0 ? (
         <>
           <MarginHeading>{c.claimTitle}</MarginHeading>

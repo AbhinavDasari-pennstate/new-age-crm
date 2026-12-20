@@ -156,8 +156,8 @@ select is(
 );
 select is(
   (select string_agg(p.proname, ',' order by p.proname) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.prosrc ~ 'privileged_read' and p.proname not like 'audit%'),
-  'read_contact,send_destination,svc_privacy_contact_impl',
-  'and only the everyday read, the send destination and the identification read write privileged_read rows among the app functions (the others do it from api, where the guards pin them)'
+  'breach_pack_impl,read_contact,send_destination,svc_privacy_contact_impl,svc_recent_alerts_impl',
+  'and only the everyday read, the send destination, the identification read and the incident pack (R1-M13, a count and a timeline, no contact) write privileged_read rows among the app functions; the alert feed (R1-M13) only reads the break-glass ones (the others do it from api, where the guards pin them)'
 );
 select is(
   (select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('read_contact', 'store_contact', 'set_lead_stage', 'assign_unassigned') and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('service_role', p.oid, 'execute'))),

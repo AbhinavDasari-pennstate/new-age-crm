@@ -1,3 +1,4 @@
+import { verhoeffCheckDigit } from "@newage/core/aadhaar";
 import { Envelope, LocalKeyProvider } from "@newage/core/crypto";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -25,6 +26,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const opener = new Envelope(new LocalKeyProvider(TEST_KEY_ROOT), "stjohns");
+
+// An Aadhaar number is never kept or sent (blueprint C-4): a form that carries one is sent back before the database is asked or anything is encrypted.
+const AADHAAR = (() => {
+  const n = "23456789012" + verhoeffCheckDigit("23456789012");
+  return `${n.slice(0, 4)} ${n.slice(4, 8)} ${n.slice(8)}`;
+})();
 
 describe("pick the profile", () => {
   it("sends the pick, for new messages only or for the earlier ones too, and says which", async () => {
@@ -161,5 +168,16 @@ describe("every intent", () => {
     expect((await POST(post({ intent: "pick", conversation: CONV, lead: LEAD }, { origin: "https://evil.test", cookie: staffCookie() }))).status).toBe(403);
     expect(location(await POST(post({ intent: "pick", conversation: CONV, lead: LEAD }, { origin: "https://app.test", cookie: staffCookie("email") })))).toBe("https://app.test/staff/sign-in?error=sso_required");
     expect(f.calls).toEqual([]);
+  });
+});
+
+describe("an Aadhaar number typed into a form", () => {
+  it("is refused in a reply, a template value and a follow-up note, with nothing sent to the database and nothing encrypted", async () => {
+    const f = fakeFetch({ queue_reply: { json: { queued: true } }, list_templates: { json: [{ id: TPL, variable_count: 1 }] }, queue_reply_template: { json: { queued: true } }, conversation_thread: { json: { conversation: { effective_lead_id: LEAD } } }, schedule_follow_up: { json: { scheduled: true } } });
+    vi.stubGlobal("fetch", f.fetch);
+    expect(location(await POST(post({ intent: "reply", conversation: CONV, text: `my aadhaar is ${AADHAAR}` })))).toBe(`${HERE}?error=has_aadhaar`);
+    expect(location(await POST(post({ intent: "template", conversation: CONV, template: TPL, v1: AADHAAR })))).toBe(`${HERE}?error=has_aadhaar`);
+    expect(location(await POST(post({ intent: "follow", conversation: CONV, when: "2027-01-12T10:00", note: `aadhaar ${AADHAAR}` })))).toBe(`${HERE}?error=has_aadhaar`);
+    expect(f.calls.filter((c) => /queue_reply|schedule_follow_up/.test(c.url))).toEqual([]);
   });
 });

@@ -41,6 +41,16 @@ describe("POST /staff/setup/templates/action", () => {
     expect(sent(f.calls, 1).p_fields).toMatchObject({ channel: "email", subject: "Your application", wa_template_name: "", wa_approval_status: "", dlt_template_id: "" });
   });
 
+  it("saves the breach notice text (email, then SMS) with its system use, so the administrator can register and edit it (R1-M13)", async () => {
+    const f = fakeFetch({ save_template: { json: { saved: true } } });
+    vi.stubGlobal("fetch", f.fetch);
+    const items = "{{1}} {{2}} {{3}} {{4}} {{5}}";
+    expect(location(await POST(post({ ...sms, id: ID, channel: "email", category: "utility", subject: "A notice about your information", body: items, system_use: "breach_notice" })))).toBe("https://app.test/staff/setup/templates?done=saved");
+    expect(sent(f.calls, 0).p_fields).toMatchObject({ channel: "email", system_use: "breach_notice", subject: "A notice about your information", body: items });
+    expect(location(await POST(post({ ...sms, id: ID, category: "utility", body: items, system_use: "breach_notice" })))).toBe("https://app.test/staff/setup/templates?done=saved");
+    expect(sent(f.calls, 1).p_fields).toMatchObject({ channel: "sms", system_use: "breach_notice", dlt_template_id: "1107170000000000001" });
+  });
+
   it("refuses a shape the database would refuse, without asking it", async () => {
     const f = fakeFetch({});
     vi.stubGlobal("fetch", f.fetch);

@@ -1,3 +1,4 @@
+import { containsAadhaar } from "../aadhaar";
 import type { TemplateView } from "./types";
 
 // A template body has placeholders: {#var#} in a DLT SMS text, {{1}}, {{2}} in a WhatsApp or email text. The values come from
@@ -20,7 +21,7 @@ export const hasWithdrawSlot = (body: string): boolean => body.includes(WITHDRAW
 const ADDRESS = /^https?:\/\/[^\s]+$/;
 
 export class RenderError extends Error {
-  constructor(readonly code: "bad_variables" | "bad_template" | "no_reference" | "no_withdraw_link") {
+  constructor(readonly code: "bad_variables" | "bad_template" | "no_reference" | "no_withdraw_link" | "has_aadhaar") {
     super(code);
   }
 }
@@ -29,6 +30,8 @@ export function checkValues(count: number, values: string[]): void {
   if (values.length !== count) throw new RenderError("bad_variables");
   for (const v of values) {
     if (v.trim() === "" || v.length > MAX_VARIABLE_LENGTH || /[\p{Cc}\p{Cf}]/u.test(v)) throw new RenderError("bad_variables");
+    // A message never carries an Aadhaar number, and the timeline keeps what was sent (blueprint C-4).
+    if (containsAadhaar(v)) throw new RenderError("has_aadhaar");
   }
 }
 

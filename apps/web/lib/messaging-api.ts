@@ -6,7 +6,7 @@ export type Template = {
   id: string; code: string; name: string; channel: "sms" | "whatsapp" | "email"; language: "en" | "hi"; category: "marketing" | "utility" | "authentication";
   subject: string | null; body: string; variable_count: number; consent_purpose: string; dlt_template_id: string | null; dlt_header: string | null;
   dlt_category: "promotional" | "service_implicit" | "service_explicit" | "transactional" | null; wa_template_name: string | null;
-  wa_approval_status: "draft" | "submitted" | "approved" | "rejected" | "paused" | null; system_use: "unknown_sender_reply" | "otp_fallback" | null; active: boolean; registered: boolean;
+  wa_approval_status: "draft" | "submitted" | "approved" | "rejected" | "paused" | null; system_use: "unknown_sender_reply" | "otp_fallback" | "breach_notice" | null; active: boolean; registered: boolean;
 };
 export type LeadSend = {
   id: string; channel: string; template_id: string | null; template_name: string | null; status: "queued" | "sending" | "sent" | "failed" | "cancelled"; cancel_code: string | null;

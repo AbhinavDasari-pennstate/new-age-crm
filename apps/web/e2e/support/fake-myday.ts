@@ -9,7 +9,7 @@ const OUTBOUND = new Set(["call", "whatsapp", "sms", "email"]);
 const RULES = ["follow_up_overdue", "follow_up_today", "call_new", "quiet"];
 const REASONS = ["already_done", "wrong_time", "not_relevant", "asked_not_to_contact", "other"];
 const DEFAULT = { version: 0, rules: RULES.map((code) => ({ code, enabled: true })), params: { call_after_hours: 2, quiet_days: 3, dismiss_days: 3 } };
-const IMPORT_REASONS = ["no_adult_dob", "name_missing", "contact_missing", "phone_invalid", "email_invalid", "duplicate_in_file", "already_a_lead", "create_failed"];
+const IMPORT_REASONS = ["no_adult_dob", "name_missing", "contact_missing", "phone_invalid", "email_invalid", "duplicate_in_file", "already_a_lead", "create_failed", "has_aadhaar"];
 
 const active = (st: LeadsState) => {
   const v = st.myday.nba.at(-1);

@@ -10,6 +10,8 @@ import { DEFAULT_RULESET, DISMISS_REASONS, NBA_RULES } from "./index";
 const read = (name: string): string => readFileSync(new URL(`../../../../supabase/migrations/${name}`, import.meta.url), "utf8");
 const tables = read("20261219500100_my_day_tables.sql");
 const api = read("20261219500200_my_day_api.sql");
+// The reasons a row of an import may be left out for were widened by R1-M13 (an Aadhaar number in the row): the later definition of the guard is the one in force.
+const importGuard = read("20261220100500_import_aadhaar_reason.sql");
 
 /** The words of the first `array[...]` or `in (...)` list that follows `anchor`. */
 const wordsAfter = (text: string, anchor: string): string[] => {
@@ -32,7 +34,7 @@ describe("the lists the database and the code share", () => {
   });
 
   it("the reasons a row is left out of an import", () => {
-    expect(wordsAfter(tables, "(e ->> 'reason') <> all (array")).toEqual([...IMPORT_REASONS]);
+    expect(wordsAfter(importGuard, "(e ->> 'reason') <> all (array")).toEqual([...IMPORT_REASONS]);
   });
 
   it("the rules in force before a college publishes its own", () => {

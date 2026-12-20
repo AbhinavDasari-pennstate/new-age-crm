@@ -133,6 +133,7 @@ const C = {
   errText: ["Free text goes only on WhatsApp. Send a template.", "फ़्री टेक्स्ट सिर्फ़ व्हाट्सऐप पर जाता है। टेम्पलेट भेजें।"],
   errEmpty: ["Write a message first.", "पहले संदेश लिखें।"],
   errVars: ["The values do not fit this template.", "ये मान इस टेम्पलेट में नहीं बैठते।"],
+  errAadhaar: ["That text has a number that looks like an Aadhaar number. We never keep or send one. Take it out and try again.", "इस पाठ में आधार नंबर जैसी एक संख्या है। हम आधार नंबर कभी न रखते हैं, न भेजते हैं। उसे हटाकर फिर कोशिश करें।"],
   errMarketing: ["A marketing template is never a reply.", "मार्केटिंग टेम्पलेट कभी जवाब नहीं होता।"],
   errUnregistered: ["That template is not approved by the provider yet.", "वह टेम्पलेट अभी प्रदाता से मंज़ूर नहीं है।"],
   errChannel: ["That template is for another channel.", "वह टेम्पलेट दूसरे माध्यम का है।"],
@@ -158,7 +159,7 @@ const DONE: Record<string, InboxKey> = {
 };
 const ERRORS: Record<string, InboxKey> = {
   failed: "errFailed", forbidden: "errNoAccess", no_access: "errNoAccess", mfa_required: "errMfa", pick_profile: "errPick", bad_profile: "errBadProfile", window_closed: "errWindow",
-  text_not_allowed: "errText", empty: "errEmpty", bad_variables: "errVars", marketing_to_conversation: "errMarketing", template_unregistered: "errUnregistered", channel_mismatch: "errChannel",
+  text_not_allowed: "errText", empty: "errEmpty", bad_variables: "errVars", has_aadhaar: "errAadhaar", marketing_to_conversation: "errMarketing", template_unregistered: "errUnregistered", channel_mismatch: "errChannel",
   bad_assignee: "errAssignee", no_profile: "errNoProfile", profile_not_yours: "errNotYours", sending_off: "errSendingOff", crypto: "errCrypto", template_unavailable: "errTemplateGone",
   bad_input: "errBadInput", bad_due: "errBadDue", no_opt_in: "errNoConsent", no_opt_in_for_number: "errNoConsent", withdrawn: "errNoConsent", lead_unavailable: "errNoAccess",
 };

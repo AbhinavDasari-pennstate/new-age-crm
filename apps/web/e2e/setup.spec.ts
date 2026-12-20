@@ -112,7 +112,7 @@ test("the phone bar has one Setup tab, and the setup page links Stages and Rules
   await fullStaff(page);
   if (info.project.name === "mobile-390") {
     const bar = page.getByRole("navigation", { name: "Sections" });
-    await expect(bar.getByRole("link")).toHaveText(["Staff home", "Leads", "Setup", "Users"]) // the administrator has no Follow-ups page; Duplicates is reached from Leads;
+    await expect(bar.getByRole("link")).toHaveText(["Staff home", "Leads", "Audit", "Setup", "Users"]) // the administrator has no Follow-ups page; Duplicates is reached from Leads; the Audit Log (R1-M13) is on every phone bar that may open it;
     // Every word fits its tab: nothing is cut off, whatever the platform's font.
     for (const link of await bar.getByRole("link").all()) expect(await link.evaluate((el) => el.scrollWidth - el.clientWidth), "a tab's text is cut off").toBeLessThanOrEqual(0);
     await bar.getByRole("link", { name: "Setup" }).click();

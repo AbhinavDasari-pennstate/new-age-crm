@@ -18,6 +18,7 @@ export default defineConfig({
       "apps/worker/test/purge.int.test.ts",
       "apps/worker/test/privacy-identify.int.test.ts",
       "apps/worker/test/access-export.int.test.ts",
+      "apps/worker/test/breach-clocks.int.test.ts",
       "apps/worker/test/webhook-idempotency.int.test.ts",
       "apps/worker/test/unknown-sender.int.test.ts",
       "apps/worker/test/withdrawal-stops.int.test.ts",

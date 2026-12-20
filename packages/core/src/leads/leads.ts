@@ -1,3 +1,4 @@
+import { redactAadhaar } from "../aadhaar";
 import type { ProtectedContact } from "../crypto/contact";
 import { fromPgBytea } from "../crypto/contact";
 import type { Envelope } from "../crypto/envelope";
@@ -61,7 +62,8 @@ export function updateLeadContactArgs(leadId: string, c: ProtectedContact): Reco
 
 /** A note or a follow-up reminder is encrypted with the lead's id bound in; the database holds ciphertext only. */
 export async function sealNote(env: Envelope, leadId: string, text: string): Promise<string> {
-  return toPgBytea(await env.encrypt(text, { field: "note", subjectId: leadId })) as string;
+  // An Aadhaar number is never kept, not even in an encrypted note (blueprint C-4): the screens refuse it before it gets here, and this is the net under them.
+  return toPgBytea(await env.encrypt(redactAadhaar(text).text, { field: "note", subjectId: leadId })) as string;
 }
 
 /** `subjectId` is the lead the line was written under (a merged lead's note keeps that lead's id). */
