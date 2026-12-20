@@ -4,7 +4,7 @@
 // that "qualified" is the college's own stage, that a stage with no target has no stuck count, that the baseline is the administrator's and needs a
 // real two-week window. It proves nothing about the real database; the pgTAP files do. The adoption and access figures of the pilot report are fixed
 // numbers here: the page only has to show them.
-import { aal2, has, nameOf, ok, TEAM, type Lead, type LeadsState, type Who } from "./fake-leads";
+import { aal2, freshLeads, has, nameOf, ok, TEAM, type Lead, type LeadsState, type Who } from "./fake-leads";
 
 const D = 86_400_000;
 const REFUSED = (code: string) => ok({ granted: false, code });
@@ -133,10 +133,14 @@ function pilot(st: LeadsState, who: Who, now: number) {
   if (!has(who, ...WIDE)) return REFUSED("not_permitted");
   const live = st.leads.filter((l) => !l.duplicate_of && !l.restricted);
   const unassigned = live.filter((l) => l.owner_id === null).length;
-  const window: Range = { from: istDay(today(now), -14), to: now };
-  const answers = live.filter((l) => Date.parse(l.created_at) >= window.from).map((l) => ({ l, at: firstResponse(st, l) })).filter((x): x is { l: Lead; at: number } => x.at !== null);
-  const median = medianOf(answers.map((x) => (x.at - Date.parse(x.l.created_at)) / 60_000));
-  const notAnswered = live.filter((l) => Date.parse(l.created_at) >= window.from && firstResponse(st, l) === null).length;
+  // The fortnight ends at the start of today (India), so an enquiry made today is in no figure of it.
+  const window: Range = { from: istDay(today(now), -14), to: istDay(today(now)) };
+  // Every enquiry made in it counts: an answered one at the minutes it took, one not yet answered at its wait so far (app.pilot_metrics_impl).
+  const inWindow = live.filter((l) => Date.parse(l.created_at) >= window.from && Date.parse(l.created_at) < window.to);
+  const waits = inWindow.map((l) => ({ answered: firstResponse(st, l) !== null, minutes: ((firstResponse(st, l) ?? now) - Date.parse(l.created_at)) / 60_000 }));
+  const median = medianOf(waits.map((w) => w.minutes));
+  const answered = waits.filter((w) => w.answered).length;
+  const notAnswered = waits.length - answered;
   const b = st.overview.baseline;
   const target = b ? Math.round(b.minutes * 5) / 10 : null;
   const status = !b ? "no_baseline" : median === null ? "no_data" : median <= (target as number) ? "met" : "not_met";
@@ -155,7 +159,7 @@ function pilot(st: LeadsState, who: Who, now: number) {
       min_total: 100, target_pct: 1, status: "too_few",
     },
     first_response: {
-      answered: answers.length, not_answered: notAnswered, median_minutes: median === null ? null : Math.round(median * 10) / 10,
+      answered, not_answered: notAnswered, median_minutes: median === null ? null : Math.round(median * 10) / 10,
       baseline: b ? { minutes: b.minutes, from: b.from, to: b.to, note: b.note, set_at: b.set_at } : null, target_minutes: target, target_cut_pct: 50,
       cut_pct: b && median !== null ? Math.round(100 * (1 - median / b.minutes)) : null, status,
     },
@@ -221,4 +225,14 @@ export function seedOverview(st: LeadsState): void {
     line(two, "call", Date.parse(two.created_at) + 20 * 60_000);
     line(two, "stage_change", t - 3 * D, { detail: { from: "new", to: "contacted" } });
   }
+}
+
+// The same college with no enquiry at all (and its default stages, with the targets the seed sets): a period in which nobody has enquired.
+export function emptyOverview(st: LeadsState): void {
+  const fresh = freshLeads();
+  st.leads = [];
+  st.lines = [];
+  st.stages = fresh.stages;
+  st.overview.baseline = null;
+  seedOverview(st);
 }

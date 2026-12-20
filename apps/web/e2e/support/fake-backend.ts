@@ -14,7 +14,7 @@ import { arrive, deliverPending, inboxRpc, type FakeConversation } from "./fake-
 import { freshLeads, leadRpc, withdrawnAtOf, type Lead, type LeadsState, type Tpl } from "./fake-leads";
 import { freshPrivacy, privacyRpc, privacyService, type PrivacyState } from "./fake-privacy";
 import { mydayRpc, seedMyDay } from "./fake-myday";
-import { overviewRpc, seedOverview } from "./fake-overview";
+import { emptyOverview, overviewRpc, seedOverview } from "./fake-overview";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
 const ACCOUNTS: Record<string, Account> = {
@@ -356,6 +356,7 @@ const server = createServer(async (req, res) => {
     }
     if (path === "/__test/myday-seed") { seedMyDay(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/overview-seed") { seedOverview(st.leads); return json(res, 200, { ok: true }); }
+    if (path === "/__test/overview-empty") { emptyOverview(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/message-line") {
       // What the worker would have written after a send or a reply: one message line on a lead's timeline, its text already encrypted by the spec.
       const q = Object.fromEntries(url.searchParams);

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { clearStages, expectAccessible, resetBackend, seedOverview, signInAndEnrol } from "./support/helpers";
+import { clearStages, expectAccessible, resetBackend, seedOverview, seedOverviewEmpty, signInAndEnrol } from "./support/helpers";
 
 test.beforeEach(resetBackend);
 
@@ -60,6 +60,8 @@ test("with no stages the Overview says so, and a target set in Stages and Rules 
   await page.goto("/staff/setup/stages");
   await page.getByRole("button", { name: "Add the four default stages" }).click();
   await page.locator("details").filter({ hasText: "New" }).first().locator("summary").click();
+  // The Kind box says what Qualified means for the Overview.
+  await expect(page.getByText("A stage of kind Qualified is what the Overview counts as Qualified.").first()).toBeVisible();
   await page.getByLabel("Target days in this stage (optional)").first().fill("1");
   await page.getByRole("button", { name: "Save stage" }).first().click();
   await expect(page.getByRole("status")).toHaveText("Saved.");
@@ -78,15 +80,25 @@ test("with no stages the Overview says so, and a target set in Stages and Rules 
   await expect(page.getByRole("status")).toHaveText("Target days must be a whole number from 1 to 365.");
 });
 
-// The pilot report: with no baseline it says so and counts nothing as met; the administrator records one, and it can be removed again.
-test("the pilot report says 'no baseline yet' until the administrator records one", async ({ page }) => {
+// The pilot report: with no baseline it says so and counts nothing as met; the administrator records one, and it can be removed again. The seven profiles of
+// the fake list: two called after 10 and 20 minutes, five still waiting, counted at their wait so far (60 to 180 hours), so the middle one of the seven is the
+// enquiry made 90 hours ago: a median of about 5,400 minutes. An enquiry nobody has called is not left out of it.
+test("the pilot report says 'no baseline yet' until the administrator records one, and a waiting enquiry counts at its wait so far", async ({ page }) => {
   await seedOverview();
   await signInAndEnrol(page);
   await page.goto("/staff/overview/pilot");
   await expect(page.getByRole("heading", { level: 1, name: "Pilot targets" })).toBeVisible();
   await expect(page.locator('[data-status="first-response"]')).toHaveText("No baseline yet");
-  await expect(page.locator('[data-figure="no-baseline"]')).toContainText("No baseline yet.");
-  await expect(page.locator('[data-figure="median-minutes"]')).toHaveText("15 min");
+  await expect(page.locator('[data-figure="no-baseline"]')).toHaveText(
+    "No baseline yet. The college times its current process for two weeks, outside this product, and the figure is recorded here. Until then the target, half the baseline, has no number, and nothing is counted as met.",
+  );
+  await expect(page.locator('[data-figure="median-minutes"]')).toHaveText(/^540\d(\.\d)? min$/);
+  await expect(page.getByText(/^Half of the enquiries waited 540\d(\.\d)? minutes or less for a first call or message\. 2 answered, 5 still waiting, counted at their wait so far\.$/)).toBeVisible();
+  // With no baseline there is no target, so no "-50%" in the margin either.
+  await expect(page.getByText("-50%")).toHaveCount(0);
+  // A disclosure keeps its marker: it is a list item, not a flex box.
+  await expect(page.locator("summary", { hasText: "Record the baseline" })).toHaveCSS("display", "list-item");
+  await expect(page.locator("summary", { hasText: "Show each working day" })).toHaveCSS("display", "list-item");
   await expectAccessible(page);
 
   // A window of under two weeks is refused, and nothing is recorded.
@@ -97,19 +109,31 @@ test("the pilot report says 'no baseline yet' until the administrator records on
   await expect(page.getByRole("status")).toHaveText("The period must be at least two weeks.");
   await expect(page.locator('[data-status="first-response"]')).toHaveText("No baseline yet");
 
-  // Two weeks: recorded, the target is half of it, and the median of 15 minutes meets 30.
+  // Two weeks: recorded, the target is half of it, 30 minutes. The five enquiries still waiting make the median days long, so the target is NOT met: it is
+  // never met by leaving the unanswered out.
   await page.getByLabel("Median minutes to first response").fill("60");
   await page.getByLabel("Measured from").fill(isoDay(-20));
   await page.getByLabel("Measured to").fill(isoDay(-4));
   await page.getByLabel("Note: where the figure came from").fill("front desk register");
   await page.getByRole("button", { name: "Save the baseline" }).click();
   await expect(page.getByRole("status")).toHaveText("Baseline recorded.");
-  await expect(page.locator('[data-status="first-response"]')).toHaveText("Met");
+  await expect(page.locator('[data-status="first-response"]')).toHaveText("Not met");
   await expect(page.locator('[data-figure="baseline"]')).toContainText("Baseline: 60 minutes");
-  await expect(page.getByText("Target: 30 minutes or less. Now a cut of 75%.")).toBeVisible();
+  await expect(page.getByText(/^Target: 30 minutes or less\./)).toBeVisible();
   await expect(page.getByText("Note: front desk register")).toBeVisible();
+  await expect(page.getByText("-50%")).toHaveCount(1);
 
-  await page.getByText("Record the baseline").click();
+  // With a baseline the form's disclosure says what it is for, and a baseline of 20,000 minutes makes the target 10,000, which about 5,400 meets.
+  await expect(page.locator("summary", { hasText: "Change or remove the baseline" })).toHaveCSS("display", "list-item");
+  await expect(page.locator("summary", { hasText: "Record the baseline" })).toHaveCount(0);
+  await page.getByText("Change or remove the baseline").click();
+  await page.getByLabel("Median minutes to first response").fill("20000");
+  await page.getByRole("button", { name: "Save the baseline" }).click();
+  await expect(page.getByRole("status")).toHaveText("Baseline recorded.");
+  await expect(page.locator('[data-status="first-response"]')).toHaveText("Met");
+  await expect(page.getByText("Target: 10000 minutes or less. Now a cut of 73%.")).toBeVisible();
+
+  await page.getByText("Change or remove the baseline").click();
   await page.getByRole("button", { name: "Remove the baseline" }).click();
   await expect(page.getByRole("status")).toHaveText("Baseline removed.");
   await expect(page.locator('[data-status="first-response"]')).toHaveText("No baseline yet");
@@ -124,7 +148,36 @@ test("a director reads the pilot report but cannot record the baseline, and sees
   await expect(page.getByRole("button", { name: "Save the baseline" })).toHaveCount(0);
   await expect(page.locator('[data-figure="denied-total"]')).toHaveText("Refused requests: 7");
   await expect(page.locator('[data-figure="privileged-total"]')).toHaveText("Privileged reads: 2, of which break-glass: 1");
-  await expect(page.getByText("Tc 4")).toBeVisible();
+  // Names and counts in words, no audit codes on the screen.
+  await expect(page.getByText("Refused three times or more: Tc (4 times)")).toBeVisible();
+  await expect(page.getByText("By kind")).toHaveCount(0);
+  await expect(page.getByText("By reason")).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("not_permitted");
+  await expect(page.locator("main")).not.toContainText("mfa_required");
+});
+
+// A period with no enquiry in it: the Overview says so in one line, and the pilot report says nothing was made.
+test("a period with no enquiries says so, on the Overview and on the pilot report", async ({ page }) => {
+  await seedOverviewEmpty();
+  await signInAndEnrol(page, "director@college.test");
+  await page.goto("/staff/overview");
+  await expect(page.locator('[data-figure="leads"]')).toHaveText("0");
+  await expect(page.getByText("No enquiries in this period.")).toBeVisible();
+  await expect(page.getByText(/% of enquiries/)).toHaveCount(0);
+  await expectAccessible(page);
+  await page.goto("/staff/overview/pilot");
+  await expect(page.locator('[data-status="first-response"]')).toHaveText("No baseline yet");
+  await expect(page.locator('[data-figure="median-minutes"]')).toHaveCount(0);
+  await expect(page.getByText("No enquiries were made in this period.")).toBeVisible();
+  await expectAccessible(page);
+});
+
+// rbac.yaml gives the director the Overview on a phone. (The leadership viewer, whose whole page it is, already had it.)
+test("on a phone the director's bottom bar holds the Overview", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile-390", "the bottom bar is a phone control");
+  await signInAndEnrol(page, "director@college.test");
+  await page.goto("/staff/leads");
+  await expect(page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Overview" })).toBeVisible();
 });
 
 // Each screen and state, light and dark, English and Hindi, at the project's width (390 and 1440): no axe violation, nothing wider than the screen, nothing
@@ -138,23 +191,64 @@ for (const scheme of ["light", "dark"] as const) {
       await signInAndEnrol(page);
       await page.goto(`/staff/overview?lang=${lang}`);
       await expectAccessible(page);
+      await expect(page.getByRole("heading", { level: 2, name: lang === "hi" ? "ध्यान दें" : "Needs a look" })).toBeVisible();
+      await expect(page.getByText(lang === "hi" ? "बराबर" : "same", { exact: true }).first()).toBeVisible();
       await shot(page, info.project.name, `overview-${variant}`);
       await page.locator('[data-figure="stuck-new"]').click();
+      await expect(page.getByRole("heading", { level: 1, name: lang === "hi" ? "'नई' में लक्ष्य से ज़्यादा समय से" : "Past the target in New" })).toBeVisible();
       await expectAccessible(page);
       await shot(page, info.project.name, `stuck-list-${variant}`);
+      await page.goto(`/staff/overview/list?kind=waiting&stage=new&days=30&lang=${lang}`);
+      await expect(page.getByRole("heading", { level: 1, name: lang === "hi" ? "'नई' में इंतज़ार में" : "Waiting in New" })).toBeVisible();
       await page.goto(`/staff/overview/pilot?lang=${lang}`);
       await expectAccessible(page);
       await shot(page, info.project.name, `pilot-no-baseline-${variant}`);
+      await page.locator("summary").first().click();
+      await shot(page, info.project.name, `pilot-days-open-${variant}`);
       await page.locator('input[name="minutes"]').fill("60");
       await page.locator('input[name="from"]').fill(isoDay(-20));
       await page.locator('input[name="to"]').fill(isoDay(-4));
       await page.locator('form[action="/staff/overview/pilot/action"] button[type="submit"]').first().click();
       await expectAccessible(page);
       await shot(page, info.project.name, `pilot-with-baseline-${variant}`);
+      await page.locator("summary").last().click();
+      await shot(page, info.project.name, `pilot-baseline-open-${variant}`);
+      await page.goto(`/staff/setup/stages?lang=${lang}`);
+      await page.locator("summary", { hasText: lang === "hi" ? "चरण जोड़ें" : "Add a stage" }).click();
+      await expect(page.getByText(lang === "hi" ? "'योग्य' प्रकार का चरण ही ओवरव्यू में योग्य गिना जाता है।" : "A stage of kind Qualified is what the Overview counts as Qualified.").last()).toBeVisible();
+      await shot(page, info.project.name, `stages-kind-hint-${variant}`);
       await clearStages();
       await page.goto(`/staff/overview?lang=${lang}`);
       await expectAccessible(page);
       await shot(page, info.project.name, `overview-no-stages-${variant}`);
+    });
+  }
+}
+
+// The director's states: no stage marked Qualified (the administrator is named, there is no link to a page the director cannot open), and a period in which
+// nobody enquired. Same grid as above.
+for (const scheme of ["light", "dark"] as const) {
+  for (const lang of ["en", "hi"] as const) {
+    test(`the director's Overview states hold up: ${scheme}, ${lang === "en" ? "English" : "Hindi"}`, async ({ page }, info) => {
+      const variant = `${scheme}-${lang}`;
+      await page.emulateMedia({ colorScheme: scheme });
+      await seedOverview();
+      await clearStages();
+      await signInAndEnrol(page, "director@college.test");
+      await page.goto(`/staff/overview?lang=${lang}`);
+      await expect(page.getByText(lang === "hi" ? "प्रशासक इसे चरण और नियम में चिह्नित करता है।" : "The administrator marks it in Stages and Rules.")).toBeVisible();
+      await expect(page.locator('a[href="/staff/setup/stages"]')).toHaveCount(0);
+      await expectAccessible(page);
+      await shot(page, info.project.name, `overview-director-no-qualified-${variant}`);
+      await seedOverviewEmpty();
+      await page.goto(`/staff/overview?lang=${lang}`);
+      await expect(page.getByText(lang === "hi" ? "इस अवधि में कोई पूछताछ नहीं।" : "No enquiries in this period.")).toBeVisible();
+      await expectAccessible(page);
+      await shot(page, info.project.name, `overview-empty-period-${variant}`);
+      await page.goto(`/staff/overview/pilot?lang=${lang}`);
+      await expect(page.getByText(lang === "hi" ? "इस अवधि में कोई पूछताछ नहीं आई।" : "No enquiries were made in this period.")).toBeVisible();
+      await expectAccessible(page);
+      await shot(page, info.project.name, `pilot-empty-period-${variant}`);
     });
   }
 }

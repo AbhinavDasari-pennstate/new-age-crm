@@ -10,6 +10,7 @@ test("the director sees the stages ranked by stuck count, and each number opens 
   await signInAndEnrol(page, "director@college.test");
   await page.goto("/staff/overview");
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByText("Each stage: most people past its target first, then most people waiting. Open a number to see the people.")).toBeVisible();
 
   // Ranked by the stuck count: New (6 past its target) first, Contacted (none), then Qualified, which has no target and so no stuck count at all.
   expect(await page.locator("[data-stage]").evaluateAll((els) => els.map((e) => e.getAttribute("data-stage")))).toEqual(["new", "contacted", "qualified"]);
