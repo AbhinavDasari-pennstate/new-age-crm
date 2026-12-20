@@ -5,6 +5,7 @@ import { Button } from "../../../components/ui/button";
 import { Figures } from "../../../components/ui/figures";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
 import { MarginItem, MarginList } from "../../../components/ui/margin-list";
+import { fmtCount } from "../../../lib/count";
 import { vapidPublicKey } from "../../../lib/config";
 import { fmtDate, fmtDM, fmtTime, lateText } from "../../../lib/dates";
 import { fullName } from "../../../lib/leads-api";
@@ -194,7 +195,7 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
           </MarginList>
           {waiting > 0 ? (
             <MarginRow columnClassName="py-3">
-              <p className="text-note text-mut">{mfill(c("mdMore"), { n: waiting })}</p>
+              <p className="text-note text-mut">{mfill(c("mdMore"), { n: fmtCount(waiting) })}</p>
             </MarginRow>
           ) : null}
         </div>
@@ -217,7 +218,7 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
                     <li key={m.staff_id} className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-rule py-3">
                       <span className="font-semibold">{m.name}</span>
                       <span className="text-small text-mut">
-                        {mfill(c("teamOverdue"), { n: m.overdue })}
+                        {mfill(c("teamOverdue"), { n: fmtCount(m.overdue) })}
                         {m.first_response_minutes === null ? "" : `, ${mfill(c("teamFirst"), { n: m.first_response_minutes })}`}
                       </span>
                     </li>

@@ -3,6 +3,7 @@ import { TextBox } from "../../../../components/leads/field";
 import { Button } from "../../../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../../components/ui/margin";
 import { StatusText, type StatusTone } from "../../../../components/ui/status-text";
+import { fmtCount } from "../../../../lib/count";
 import { fmtDM, fmtDay, fmtTime } from "../../../../lib/dates";
 import type { Lang } from "../../../../lib/messages";
 import { istToday, pilotMetrics, type PilotMetrics, type Status } from "../../../../lib/overview-api";
@@ -82,7 +83,7 @@ export default async function PilotTargets({ searchParams }: { searchParams: Pro
             <ul className="pb-2">
               {a.days.map((day) => (
                 <li key={day.day} className="py-0.5">
-                  {fmtDay(day.day, lang)}: {ofill(c("aDay"), { a: day.active, n: day.on_duty })}
+                  {fmtDay(day.day, lang)}: {ofill(c("aDay"), { a: fmtCount(day.active), n: fmtCount(day.on_duty) })}
                 </li>
               ))}
             </ul>
@@ -97,14 +98,14 @@ export default async function PilotTargets({ searchParams }: { searchParams: Pro
         {u.now_share !== null && u.status !== "too_few" ? (
           <>
             <p className="text-name font-semibold" data-figure="unassigned-now">{u.now_share}%</p>
-            <p>{ofill(c("uNow"), { p: u.now_share, a: u.now_unassigned, n: u.now_total })}</p>
+            <p>{ofill(c("uNow"), { p: u.now_share, a: fmtCount(u.now_unassigned), n: fmtCount(u.now_total) })}</p>
           </>
         ) : null}
-        {u.status === "too_few" ? <p data-figure="unassigned-count">{ofill(c("uNowCount"), { a: u.now_unassigned, n: u.now_total })}</p> : null}
+        {u.status === "too_few" ? <p data-figure="unassigned-count">{ofill(c("uNowCount"), { a: fmtCount(u.now_unassigned), n: fmtCount(u.now_total) })}</p> : null}
         {u.peak_share !== null && u.peak_at && u.peak_unassigned !== null && u.peak_total !== null ? (
-          <p data-figure="unassigned-peak">{ofill(c("uPeak"), { p: u.peak_share, a: u.peak_unassigned, n: u.peak_total, d: fmtDM(u.peak_at, lang) })}</p>
+          <p data-figure="unassigned-peak">{ofill(c("uPeak"), { p: u.peak_share, a: fmtCount(u.peak_unassigned), n: fmtCount(u.peak_total), d: fmtDM(u.peak_at, lang) })}</p>
         ) : null}
-        {u.status === "too_few" ? <p>{ofill(c("uTooFew"), { min: u.min_total, n: u.now_total })}</p> : null}
+        {u.status === "too_few" ? <p>{ofill(c("uTooFew"), { min: fmtCount(u.min_total), n: fmtCount(u.now_total) })}</p> : null}
         <p className="mt-1 text-note text-mut">{c("uDefine")}</p>
       </MarginRow>
 
@@ -114,10 +115,10 @@ export default async function PilotTargets({ searchParams }: { searchParams: Pro
         {r.median_minutes !== null ? (
           <>
             <p className="text-name font-semibold" data-figure="median-minutes">{r.median_minutes} {c("minShort")}</p>
-            <p>{ofill(c("rMedian"), { m: r.median_minutes, a: r.answered, w: r.not_answered })}</p>
+            <p>{ofill(c("rMedian"), { m: r.median_minutes, a: fmtCount(r.answered), w: fmtCount(r.not_answered) })}</p>
           </>
         ) : (
-          <p>{ofill(c("rNoAnswers"), { w: r.not_answered })}</p>
+          <p>{ofill(c("rNoAnswers"), { w: fmtCount(r.not_answered) })}</p>
         )}
         {r.baseline ? (
           <>
@@ -163,9 +164,9 @@ export default async function PilotTargets({ searchParams }: { searchParams: Pro
         {x ? (
           <>
             {x.denied_total === 0 && x.privileged_total === 0 ? <p data-figure="access-none">{c("xNone")}</p> : null}
-            <p data-figure="denied-total">{ofill(c("xDenied"), { n: x.denied_total })}</p>
-            {x.repeat_actors.length > 0 ? <p>{ofill(c("xRepeat"), { list: x.repeat_actors.map((p) => ofill(c("xTimes"), { name: p.name, n: p.count })).join(", ") })}</p> : null}
-            <p data-figure="privileged-total">{ofill(c("xPriv"), { n: x.privileged_total, b: x.break_glass })}</p>
+            <p data-figure="denied-total">{ofill(c("xDenied"), { n: fmtCount(x.denied_total) })}</p>
+            {x.repeat_actors.length > 0 ? <p>{ofill(c("xRepeat"), { list: x.repeat_actors.map((p) => ofill(c("xTimes"), { name: p.name, n: fmtCount(p.count) })).join(", ") })}</p> : null}
+            <p data-figure="privileged-total">{ofill(c("xPriv"), { n: fmtCount(x.privileged_total), b: fmtCount(x.break_glass) })}</p>
             <p className="mt-1 text-note text-mut">{c("xDefine")}</p>
             <p className="mt-1 text-note text-mut">{c("xReview")}</p>
           </>

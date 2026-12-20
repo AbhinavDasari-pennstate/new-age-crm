@@ -3,6 +3,7 @@ import { formatDate, formatDateShort } from "@newage/core/enquiry-client";
 import { Button } from "../../../components/ui/button";
 import { MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
 import { StatusText } from "../../../components/ui/status-text";
+import { fmtCount } from "../../../lib/count";
 import { DOCUMENT_TYPES, METHODS } from "../../../lib/identity-checks";
 import { type Lang } from "../../../lib/messages";
 import { SelectField } from "../../../lib/select-field";
@@ -31,7 +32,7 @@ const NAMES: Record<Lang, { method: Record<string, string>; doc: Record<string, 
 const COPY = {
   en: {
     title: "Identity checks",
-    sub: (n: number) => (n === 0 ? "No one is waiting." : `${n} waiting.`),
+    sub: (n: number) => (n === 0 ? "No one is waiting." : `${fmtCount(n)} waiting.`),
     ledeRecord: "A student who has turned 18 asked for help to take over their profile. They come to the office or call for a video call. Match them to the profile below by the reference number and the date of birth, look at an identity document with them, and record which kind it was. Never write down or photograph its number.",
     unfinished: "Your authenticator step is not finished. Identity checks need it.",
     finish: "Finish the authenticator step",
@@ -64,7 +65,7 @@ const COPY = {
   },
   hi: {
     title: "पहचान की जाँच",
-    sub: (n: number) => (n === 0 ? "कोई प्रतीक्षा में नहीं।" : `${n} प्रतीक्षा में।`),
+    sub: (n: number) => (n === 0 ? "कोई प्रतीक्षा में नहीं।" : `${fmtCount(n)} प्रतीक्षा में।`),
     ledeRecord: "18 साल के हो चुके एक छात्र ने अपनी प्रोफ़ाइल अपने नाम करने में मदद माँगी है। वे कार्यालय आते हैं या वीडियो कॉल के लिए फ़ोन करते हैं। नीचे दी गई प्रोफ़ाइल से उनका मिलान संदर्भ संख्या और जन्मतिथि से करें, उनके साथ पहचान का कोई दस्तावेज़ देखें, और दर्ज करें कि वह किस तरह का था। उसका नंबर कभी न लिखें और न फ़ोटो लें।",
     unfinished: "आपका ऑथेंटिकेटर सेट नहीं हुआ है। पहचान की जाँच के लिए यह ज़रूरी है।",
     finish: "ऑथेंटिकेटर सेट करें",

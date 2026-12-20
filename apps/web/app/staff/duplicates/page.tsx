@@ -1,6 +1,7 @@
 import { Notice } from "../../../components/leads/notice";
 import { Button } from "../../../components/ui/button";
 import { MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
+import { fmtCount } from "../../../lib/count";
 import { fmtDate } from "../../../lib/dates";
 import { duplicateSummary, listDuplicatePairs, listStages, type DuplicatePair } from "../../../lib/leads-api";
 import { copy, doneNotice, errorNotice, fill, stageName } from "../../../lib/leads-copy";
@@ -27,7 +28,7 @@ export default async function Duplicates({ searchParams }: { searchParams: Promi
       <Notice done={doneNotice(q.done, lang)} error={errorNotice(q.error, lang)} />
       {summary ? (
         <MarginRow columnClassName="pb-2">
-          <p className="text-body">{fill(c("dupCounts"), { open: summary.open_pairs, merged: summary.merged_this_week })}</p>
+          <p className="text-body">{fill(c("dupCounts"), { open: fmtCount(summary.open_pairs), merged: fmtCount(summary.merged_this_week) })}</p>
         </MarginRow>
       ) : null}
       {pairs.length === 0 ? (

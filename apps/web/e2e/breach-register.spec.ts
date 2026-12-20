@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { verhoeffCheckDigit } from "@newage/core/aadhaar";
 import { expect, test, type Page } from "@playwright/test";
+import { openBreach } from "./support/breach";
 import { confirmWithCode, passAgeGate, sendDetails } from "./support/enquiry";
 import { resetBackend, signInAndEnrol } from "./support/helpers";
 import { expectFits, lookEverywhere, lookWhenShooting, shot } from "./support/look";
@@ -10,22 +11,6 @@ test.beforeEach(resetBackend);
 // R1-M13: the Breach Register. The DPO opens an incident, watches the five clocks (the college 2 hours, CERT-In 6, the Board's first intimation and the people affected
 // "without delay", the Board's report 72), writes the five things a notice says, picks the people affected, sends the bulk notice and downloads the incident pack.
 // The database behind the pages is the fake of e2e/support (it mirrors what the pgTAP files prove); the rules themselves are proven there.
-const istInput = (hoursAgo: number): string => new Date(Date.now() + 330 * 60_000 - hoursAgo * 3_600_000).toISOString().slice(0, 16);
-
-async function openBreach(page: Page, o: { hoursAgo?: number; nature?: string; drill?: boolean } = {}): Promise<void> {
-  await page.goto("/staff/breach");
-  await page.getByLabel("When it was noticed (India time)").fill(istInput(o.hoursAgo ?? 0));
-  await page.locator('textarea[name="nature"]').fill(o.nature ?? "A laptop holding an export of enquiries was lost.");
-  await page.getByLabel("Contact details").check();
-  await page.getByLabel("Names and identifiers").check();
-  await page.getByLabel("People affected (best estimate)").fill("120");
-  await page.getByLabel("Of them, under 18").fill("14");
-  await page.getByLabel("What has been done to contain it").fill("Access for the laptop was revoked.");
-  if (o.drill) await page.getByLabel("This is a drill").check();
-  await page.getByRole("button", { name: "Open the breach" }).click();
-  await expect(page).toHaveURL(/\/staff\/breach\/[0-9a-f-]{36}\?done=opened$/);
-}
-
 const clock = (page: Page, name: string) => page.getByTestId("clock").filter({ hasText: name });
 const ITEMS = { what_happened: "A mailbox with enquiry details was exposed.", consequences: "Your name and phone may have been seen.", what_we_did: "We closed the mailbox and reset access.", what_to_do: "Be careful with calls from unknown numbers.", contact: "dpo@newage.test" };
 
@@ -37,6 +22,7 @@ test("the DPO opens a breach and the five clocks run from the moment it was noti
   await shot(page, info, "breach-empty");
 
   await openBreach(page, { drill: true });
+  await expect(page.getByText("12,34,567 people affected, 14 under 18")).toBeVisible();
   await expect(page.getByText(/^Noticed /)).toBeVisible();
   await expect(page.getByText("Drill", { exact: true })).toBeVisible();
   await expect(page.getByText("The incident is open and the clocks are running.")).toBeVisible();

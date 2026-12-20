@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
+import { fmtCount } from "../../lib/count";
 
 export type Figure = {
   value: ReactNode;
@@ -16,24 +17,21 @@ export type Figure = {
 export function Figures({ items }: { items: Figure[] }) {
   return (
     <dl>
-      {items.map((f, i) => (
-        // dt comes first in the DOM for valid dl markup; order-first puts the value on top visually.
-        <div key={i} className="grid grid-cols-[70px_minmax(0,1fr)] items-baseline gap-2.5 border-t border-rule py-4">
-          <dt>
-            {f.label}
-            {f.compare ? <span className="block text-note text-mut">{f.compare}</span> : null}
-          </dt>
-          <dd className={cn("order-first min-h-11 font-serif text-figure font-semibold", f.urgent && "text-hot")}>
-            {f.href ? (
-              <a href={f.href} className="block min-h-11 hover:underline">
-                {f.value}
-              </a>
-            ) : (
-              f.value
-            )}
-          </dd>
-        </div>
-      ))}
+      {items.map((f, i) => {
+        const value = typeof f.value === "number" ? fmtCount(f.value) : f.value;
+        return (
+          // dt comes first in the DOM for valid dl markup; order-first puts the value on top visually.
+          <div key={i} className="grid grid-cols-[minmax(70px,max-content)_minmax(0,1fr)] items-baseline gap-2.5 border-t border-rule py-4">
+            <dt>
+              {f.label}
+              {f.compare ? <span className="block text-note text-mut">{f.compare}</span> : null}
+            </dt>
+            <dd className={cn("order-first min-h-11 font-sans text-figure font-semibold", f.urgent && "text-hot")}>
+              {f.href ? <a href={f.href} className="block min-h-11 hover:underline">{value}</a> : value}
+            </dd>
+          </div>
+        );
+      })}
     </dl>
   );
 }

@@ -2,6 +2,7 @@ import { fromPgBytea } from "@newage/core/crypto";
 import { fieldNames, windowLeft } from "@newage/core/messaging";
 import { Notice } from "../../../components/leads/notice";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
+import { fmtCount } from "../../../lib/count";
 import { fmtDM, fmtTime } from "../../../lib/dates";
 import { INBOX_FILTERS, inboxSummary, listConversations, parseFilter, type InboxFilter, type InboxRow } from "../../../lib/inbox-api";
 import { ifill, inboxCopy, inboxDone, inboxError, type InboxKey } from "../../../lib/inbox-copy";
@@ -51,7 +52,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
   const title = (r: InboxRow): string => {
     if (r.unknown) return c("unknownNumber");
     if (r.selected_name) return r.selected_name;
-    if (r.candidates > 1) return ifill(c("pickNeeded"), { n: r.candidates });
+    if (r.candidates > 1) return ifill(c("pickNeeded"), { n: fmtCount(r.candidates) });
     return r.phone_masked;
   };
 
@@ -66,11 +67,11 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
             <dl className="flex flex-wrap gap-x-8 gap-y-2">
               <div>
                 <dt className="text-note text-mut">{c("kpiUnread")}</dt>
-                <dd className="text-name font-semibold" data-figure="unread">{summary.unread}</dd>
+                <dd className="text-name font-semibold" data-figure="unread">{fmtCount(summary.unread)}</dd>
               </div>
               <div>
                 <dt className="text-note text-mut">{c("kpiClosing")}</dt>
-                <dd className="text-name font-semibold" data-figure="closing">{summary.closing}</dd>
+                <dd className="text-name font-semibold" data-figure="closing">{fmtCount(summary.closing)}</dd>
               </div>
               <div>
                 <dt className="text-note text-mut">{c("kpiFirst")}</dt>
@@ -101,12 +102,12 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
                 margin={
                   <MarginNote strong={fmtTime(r.last_at, lang)}>
                     <span className="block">{fmtDM(r.last_at, lang)}</span>
-                    {r.unread_count > 0 ? <span className="block font-semibold text-mar-ink">{ifill(c("unreadN"), { n: r.unread_count })}</span> : null}
+                    {r.unread_count > 0 ? <span className="block wrap-anywhere font-semibold text-mar-ink">{ifill(c("unreadN"), { n: fmtCount(r.unread_count) })}</span> : null}
                   </MarginNote>
                 }
                 columnClassName="border-t border-line py-3"
               >
-                <a href={`/staff/inbox/${r.id}`} className="inline-flex min-h-11 items-center font-serif text-name font-semibold hover:text-pri hover:underline">
+                <a href={`/staff/inbox/${r.id}`} className={`inline-flex min-h-11 items-center text-name font-semibold hover:text-pri hover:underline ${r.selected_name ? "font-serif" : "font-sans"}`}>
                   {title(r)}
                 </a>
                 <p className="text-note text-mut">

@@ -1,0 +1,13 @@
+// Each group starts with a clean backend. Form steps run in order so the next page has its real session.
+// /design and its variants are component previews outside R1.
+export const routes = {
+  public: ["/", "/accessibility", "/privacy", "/programmes", "/programmes/[slug]", "/enquire/taken"],
+  login: ["/sign-in", "/sign-in/verify", "/staff/sign-in", "/staff/mfa"],
+  applicant: ["/enquire", "/enquire/verify", "/account", "/account/privacy", "/privacy/withdraw"],
+  family: ["/parent/start", "/parent/verify", "/parent/identify", "/parent/consent", "/parent/child", "/claim", "/claim/verify", "/claim/identify", "/staff/claims"],
+  ravi: ["/staff/leads", "/staff/leads/[id]", "/staff/leads/new", "/staff/follow-ups", "/staff/my-day", "/staff/inbox", "/staff/inbox/[id]"],
+  admin: ["/staff", "/staff/users", "/staff/duplicates", "/staff/imports", "/staff/setup", "/staff/setup/next-best-action",
+    "/staff/setup/onboarding", "/staff/setup/parent-path", "/staff/setup/stages", "/staff/setup/templates"],
+  director: ["/staff/overview", "/staff/overview/list", "/staff/overview/pilot", "/staff/privacy/approvals"],
+  dpo: ["/staff/audit", "/staff/breach", "/staff/breach/[id]", "/staff/privacy", "/staff/privacy/new", "/staff/privacy/retention", "/staff/privacy/[id]"],
+} as const;

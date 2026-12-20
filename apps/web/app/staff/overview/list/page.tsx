@@ -1,5 +1,6 @@
 import { MarginNote, MarginRow, PageHeader } from "../../../../components/ui/margin";
 import { StatusText } from "../../../../components/ui/status-text";
+import { fmtCount } from "../../../../lib/count";
 import { fmtDM } from "../../../../lib/dates";
 import type { Lang } from "../../../../lib/messages";
 import { listStages } from "../../../../lib/leads-api";
@@ -51,7 +52,7 @@ export default async function OverviewList({ searchParams }: { searchParams: Pro
       ) : (
         <>
           <MarginRow columnClassName="pb-2">
-            <p data-total={data.total} className="text-lead">{ofill(c("listCount"), { n: data.total })}</p>
+            <p data-total={data.total} className="text-lead">{ofill(c("listCount"), { n: fmtCount(data.total) })}</p>
             <p className="text-note text-mut">{c("listNote")}</p>
           </MarginRow>
           {data.rows.length === 0 ? (
