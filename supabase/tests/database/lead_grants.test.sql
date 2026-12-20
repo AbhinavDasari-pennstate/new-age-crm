@@ -43,7 +43,10 @@ begin
     cross join lateral (select app.lead_grants_for(p.code, v.al) as g) g
     cross join app.leads l
   ) x;
-  select count(*) filter (where coalesce(app.lead_grants_allow(g.g, l.id), false) is distinct from coalesce(app.can('lead.edit', app.history_scope(l.id)), false)) into v_bad_tasks
+  -- Compare the policy sets with the original checks for every principal, including merged subjects.
+  select count(*) filter (where coalesce(app.lead_grants_allow(g.g, l.id), false) is distinct from coalesce(app.can('lead.edit', app.history_scope(l.id)), false)
+    or (l.id in (select h.subject_id from app.editable_history(false) h)) is distinct from coalesce(app.lead_grants_allow(g.g, l.id), false)
+    or (l.id in (select h.subject_id from app.editable_history(true) h)) is distinct from coalesce(app.can('lead.edit', app.history_scope(l.id)), false)) into v_bad_tasks
   from (select app.lead_grants_for('lead.edit') as g) g cross join app.leads l;
   select count(*) filter (where app.grants_allow(g.g, l.id, l.owner_id, l.team_id, l.stage, l.interested_programme_ids)) into v_read
   from (select app.lead_grants_for('lead.read') as g) g cross join app.leads l;
