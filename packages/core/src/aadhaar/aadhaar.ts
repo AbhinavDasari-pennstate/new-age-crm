@@ -68,15 +68,17 @@ export type AadhaarHit = { start: number; end: number; /** "valid": the checksum
 export function detectAadhaar(text: string): AadhaarHit[] {
   const norm = normalise(text);
   const hits: AadhaarHit[] = [];
-  for (const m of norm.matchAll(CANDIDATE)) {
-    const start = m.index ?? 0;
-    const end = start + m[0].length;
+  let m: RegExpExecArray | null;
+  while ((m = CANDIDATE.exec(norm)) !== null) {
+    const start = m.index;
+    const end = CANDIDATE.lastIndex;
     const number = (m[1] ?? `${m[2] ?? ""}${m[3] ?? ""}${m[4] ?? ""}${m[5] ?? ""}${m[6] ?? ""}`) as string;
     const contiguous = m[1] !== undefined;
     // A plus in front of 91 and ten digits is a phone number with its country code.
-    if (contiguous && norm[start - 1] === "+" && number.startsWith("91")) continue;
-    if (verhoeffValid(number)) hits.push({ start, end, kind: "valid" });
+    const phone = contiguous && norm[start - 1] === "+" && number.startsWith("91");
+    if (!phone && verhoeffValid(number)) hits.push({ start, end, kind: "valid" });
     else if (m[2] !== undefined) hits.push({ start, end, kind: "shaped" });
+    else CANDIDATE.lastIndex = start + 1;
   }
   return hits;
 }

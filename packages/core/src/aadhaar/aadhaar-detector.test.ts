@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { containsAadhaar, redactAadhaar, redactDeep, verhoeffCheckDigit, verhoeffValid } from "./index";
+import { containsAadhaar, detectAadhaar, redactAadhaar, redactDeep, verhoeffCheckDigit, verhoeffValid } from "./index";
 
 // R1-M13 acceptance: 200 fixtures with spaced, dashed and embedded 12-digit numbers, zero misses on valid Aadhaar-format positives,
 // false positives reported. The fixtures are built here from a seeded generator, so the same 200 run every time.
@@ -95,6 +95,14 @@ describe("the Verhoeff check digit", () => {
 });
 
 describe("the Aadhaar detector", () => {
+  it("retries the second group of a rejected candidate", () => {
+    expect(detectAadhaar("Fair 560001 234567 890124")).toEqual([{ start: 12, end: 25, kind: "valid" }]);
+  });
+
+  it("counts an accepted four-four-four candidate only once", () => {
+    expect(redactAadhaar("2024 2345 6789 0124").count).toBe(1);
+  });
+
   it("has 200 fixtures: 160 positives with a valid check digit and 38 shaped wrong, plus the negatives", () => {
     expect(positives.length + shapedWrong.length + 1).toBeGreaterThanOrEqual(200);
   });
