@@ -55,6 +55,9 @@ describe("POST /staff/imports/upload", () => {
     // A number that the 80-character cut would split is still found: the check reads what was typed.
     const long = "x".repeat(68) + " 23456789012" + verhoeffCheckDigit("23456789012");
     expect(location(await POST(upload(new Blob([CSV]), { source: long, basis: "none" })))).toBe("https://app.test/staff/imports?error=has_aadhaar");
+    // And a 13-digit run that the cut turns into a valid number is found in what is kept.
+    const made = "x".repeat(67) + " 23456789012" + verhoeffCheckDigit("23456789012") + "0";
+    expect(location(await POST(upload(new Blob([CSV]), { source: made, basis: "none" })))).toBe("https://app.test/staff/imports?error=has_aadhaar");
     expect(f.calls).toEqual([]);
   });
 
