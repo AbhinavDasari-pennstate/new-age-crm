@@ -42,6 +42,14 @@ export default async function StaffHome() {
   const who = await api<Who>(session, "whoami");
   const roles = who.kind === "staff" ? (who.roles ?? []) : [];
   const unfinished = who.kind === "staff" && aalOf(session) !== "aal2";
+  // For the roles whose home is the Overview it is the first button; for an administrator or team lead it is one more, after the page they work from.
+  const overviewButton = (
+    <p className="mt-3">
+      <Button variant={overviewIsHome(roles) ? "primary" : "secondary"} asChild>
+        <a href="/staff/overview">{otext(lang, "navOverview")}</a>
+      </Button>
+    </p>
+  );
   return (
     <StaffFrame session={session} roles={roles} current="/staff" title={c.title}>
       <PageHeader title={c.title} sub={who.kind === "staff" ? c.roles(roles.length ? roles.map((r) => roleName(r, lang)).join(", ") : c.none) : undefined} hideTitleOnPhone />
@@ -63,13 +71,7 @@ export default async function StaffHome() {
             </Button>
           </p>
         ) : null}
-        {canOpenOverview(roles) ? (
-          <p className="mt-3">
-            <Button variant={overviewIsHome(roles) || !canOpenMyDay(roles) ? "primary" : "secondary"} asChild>
-              <a href="/staff/overview">{otext(lang, "navOverview")}</a>
-            </Button>
-          </p>
-        ) : null}
+        {overviewIsHome(roles) && canOpenOverview(roles) ? overviewButton : null}
         {canOpenMyDay(roles) ? (
           <p className="mt-3">
             <Button variant={overviewIsHome(roles) ? "secondary" : "primary"} asChild>
@@ -86,7 +88,7 @@ export default async function StaffHome() {
         ) : null}
         {canManageUsers(roles) ? (
           <p className="mt-3">
-            <Button variant={canOpenMyDay(roles) || canOpenOverview(roles) ? "secondary" : "primary"} asChild>
+            <Button variant={canOpenMyDay(roles) || overviewIsHome(roles) ? "secondary" : "primary"} asChild>
               <a href="/staff/users">{c.users}</a>
             </Button>
           </p>
@@ -105,6 +107,7 @@ export default async function StaffHome() {
             </Button>
           </p>
         ) : null}
+        {!overviewIsHome(roles) && canOpenOverview(roles) ? overviewButton : null}
       </MarginRow>
     </StaffFrame>
   );
