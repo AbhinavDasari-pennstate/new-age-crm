@@ -614,6 +614,10 @@ begin
   if b.status = 'closed' then
     return jsonb_build_object('added', false, 'code', 'closed');
   end if;
+  -- A drill's notice goes for real to everyone on its list, so a drill takes a list of test enquiries and never every live profile.
+  if b.is_drill and coalesce(p_all, false) then
+    return jsonb_build_object('added', false, 'code', 'drill_list_only');
+  end if;
   select coalesce(array_agg(distinct upper(btrim(x))) filter (where btrim(x) <> ''), '{}') into v_refs from unnest(coalesce(p_refs, '{}')) x;
   if cardinality(v_refs) > 5000 or exists (select 1 from unnest(v_refs) r where char_length(r) > 40) then
     return jsonb_build_object('added', false, 'code', 'too_many');

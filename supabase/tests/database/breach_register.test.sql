@@ -8,7 +8,7 @@
 --   F. the incident pack: what it holds, and that every export is a privileged_read row.
 --   G. the table rules: the shapes the tables refuse whoever writes them.
 begin;
-select plan(104);
+select plan(106);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -214,6 +214,8 @@ select is(pg_temp.dpo(format($$select (api.add_breach_affected(%L, array['NA-27-
 select is(pg_temp.dpo(format($$select (api.add_breach_affected(%L, array['NA-27-BR0004', 'NA-27-BR0007', 'NA-27-NOPE']))->>'not_found'$$, pg_temp.id('b1'))), '3', 'one held for erasure, one frozen and one that does not exist read the same: not found');
 select is((select count(*) from app.breach_affected where breach_id = pg_temp.id('b1')::uuid), 3::bigint, 'only the three live profiles are on the list');
 select is(pg_temp.dpo(format($$select (api.add_breach_affected(%L, '{}', true))->>'new'$$, pg_temp.id('b1'))), '1', '"every live profile" adds the one that was not there (profile 8): never a held, merged, deleted or frozen one');
+select is(pg_temp.dpo(format($$select (api.add_breach_affected(%L, '{}', true))->>'code'$$, pg_temp.id('b2'))), 'drill_list_only', 'a drill takes a list of test enquiries, never every live profile: its notice goes for real (R1-M13 review)');
+select is((select count(*) from app.breach_affected where breach_id = pg_temp.id('b2')::uuid), 0::bigint, 'and the refusal added nobody to the drill');
 select is(pg_temp.dpo(format($$select (api.get_breach(%L))->'affected'->>'selected'$$, pg_temp.id('b1'))), '4', 'four are selected');
 select is(pg_temp.dpo(format($$select (api.get_breach(%L))->'affected'->>'minors'$$, pg_temp.id('b1'))), '1', 'one of them is a minor');
 -- Profile 8 is held for erasure after it was selected: it drops out of every figure and every list.
