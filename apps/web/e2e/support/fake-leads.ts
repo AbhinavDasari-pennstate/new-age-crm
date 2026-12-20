@@ -17,9 +17,9 @@ export type Lead = {
   // Channels (and marketing_<channel>) this person agreed to be contacted on; the real check reads the consent ledger per number.
   optIn: string[];
 };
-type Line = { id: string; lead_id: string; kind: string; direction: string | null; outcome: string | null; duration_seconds: number | null; body_enc: string | null; detail: Record<string, unknown> | null; actor_id: string | null; actor_kind: string; occurred_at: string; delivery_status?: string | null; failure_code?: string | null; template_name?: string | null };
+export type Line = { id: string; lead_id: string; kind: string; direction: string | null; outcome: string | null; duration_seconds: number | null; body_enc: string | null; detail: Record<string, unknown> | null; actor_id: string | null; actor_kind: string; occurred_at: string; delivery_status?: string | null; failure_code?: string | null; template_name?: string | null };
 export type Task = { id: string; lead_id: string; due_at: string; status: "open" | "done" | "cancelled"; assignee_id: string | null; note_enc: string | null; completed_at: string | null };
-type Stage = { id: string; code: string; name_en: string; name_hi: string; position: number; kind: "open" | "qualified" | "closed"; sub_reasons: { code: string; name_en: string; name_hi: string }[]; active: boolean };
+export type Stage = { id: string; code: string; name_en: string; name_hi: string; position: number; kind: "open" | "qualified" | "closed"; sub_reasons: { code: string; name_en: string; name_hi: string }[]; active: boolean; target_days?: number | null };
 type Rule = { id: string; name: string; team_id: string; programme_ids: string[]; priority: number; active: boolean };
 type View = { id: string; name: string; filters: Record<string, string>; team_id: string | null; owner_id: string };
 export type Tpl = {
@@ -51,7 +51,7 @@ export type MyDayState = {
   pushes: { endpoint: string; staff_id: string; p256dh: string; auth: string; lang: string }[];
   imports: { id: string; source: string; consent_basis: string; status: string; rows: number; to_create: number; created: number; dropped_dob: number; duplicates: number; errors: number; without_consent: number; created_at: string; finished_at: string | null; by: string; error_rows: { row: number; reason: string }[] }[];
 };
-export type LeadsState = { leads: Lead[]; lines: Line[]; tasks: Task[]; stages: Stage[]; rules: Rule[]; views: View[]; audit: Audit[]; ref: number; templates: Tpl[]; sends: Send[]; inbound: Record<string, unknown>[]; myday: MyDayState; inbox: { conversations: FakeConversation[] } };
+export type LeadsState = { overview: { baseline: { minutes: number; from: string; to: string; note: string | null; set_at: string } | null }; leads: Lead[]; lines: Line[]; tasks: Task[]; stages: Stage[]; rules: Rule[]; views: View[]; audit: Audit[]; ref: number; templates: Tpl[]; sends: Send[]; inbound: Record<string, unknown>[]; myday: MyDayState; inbox: { conversations: FakeConversation[] } };
 
 const ago = (ms: number): string => new Date(Date.now() - ms).toISOString();
 const H = 3600_000;
@@ -79,7 +79,7 @@ export function freshLeads(): LeadsState {
     tpl("fee_reminder", { name: "Fee reminder", channel: "sms", body: "Dear {#var#}, your fee is due on {#var#}. Ref {{ref}}", variable_count: 2, dlt_template_id: "1107170000000000002", dlt_header: "NEWAGE", dlt_category: "service_implicit" }),
     tpl("open_day", { name: "Open day invitation", channel: "sms", category: "marketing", body: "Open day on {#var#}. Ref {{ref}} Stop: {{withdraw}}", variable_count: 1, consent_purpose: "marketing_sms" }),
   ];
-  return { leads, lines: [], tasks: [], stages: DEFAULT_STAGES.map((s) => ({ ...s, id: randomUUID() })), rules: [], views: [], audit: [], ref: 100, templates, sends: [], inbound: [], myday: { nba: [], dismissals: [], pushes: [], imports: [] }, inbox: { conversations: [] } };
+  return { overview: { baseline: null }, leads, lines: [], tasks: [], stages: DEFAULT_STAGES.map((s) => ({ ...s, id: randomUUID() })), rules: [], views: [], audit: [], ref: 100, templates, sends: [], inbound: [], myday: { nba: [], dismissals: [], pushes: [], imports: [] }, inbox: { conversations: [] } };
 }
 
 // The consent ledger's rule as app.consent_withdrawn_at reads it (supabase/tests/database/counselling_withdrawal.test.sql proves the real one): when the
@@ -206,7 +206,7 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       const done = t.filter((x) => x.status === "done");
       return ok({ overdue: open.filter((x) => Date.parse(x.due_at) < Date.now()).length, today: open.filter((x) => Date.parse(x.due_at) >= day && Date.parse(x.due_at) < day + 86_400_000).length, upcoming: open.filter((x) => Date.parse(x.due_at) >= day + 86_400_000 && Date.parse(x.due_at) < day + 8 * 86_400_000).length, done_today: done.filter((x) => Date.parse(x.completed_at ?? "") >= day).length, due_30d: done.length + open.filter((x) => Date.parse(x.due_at) < Date.now()).length, on_time_30d: done.filter((x) => (x.completed_at ?? "") <= x.due_at).length });
     }
-    case "list_stages": return ok(st.stages.sort((x, y) => x.position - y.position));
+    case "list_stages": return ok(st.stages.sort((x, y) => x.position - y.position).map((x) => ({ ...x, target_days: x.target_days ?? null })));
     case "list_assignees": return ok([{ id: COUNSELLOR, name: "Ravi Counsellor", team_id: TEAM, team_name: "Counselling A" }, { id: COUNSELLOR2, name: "Meera Counsellor", team_id: TEAM, team_name: "Counselling A" }]);
     case "list_teams": return ok([{ id: TEAM, name: "Counselling A" }]);
     case "list_saved_views": return ok(st.views.map((v) => ({ ...v, mine: v.owner_id === who.id })));
