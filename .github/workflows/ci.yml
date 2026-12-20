@@ -157,6 +157,10 @@ jobs:
       # The webhook acknowledgement at 50 requests a second; it logs its timings. Last, because it stores a few hundred raw events.
       - if: ${{ !cancelled() }}
         run: pnpm test:int:ack
+      # The pilot report (R1-M15): six new enquiries, who owns them, two answered calls, the baseline and who may set it, compared with the report's own
+      # counts before and after. It reads whole-college counts, so it runs alone and after everything that writes leads.
+      - if: ${{ !cancelled() }}
+        run: pnpm test:int:pilot
 
   # Roadmap R1-M7: the parent start, turning 18 and the frozen profile, end to end through PostgREST with the product's own services
   # and a fake clock. These tests change data (they make people, move ownership, freeze and erase profiles), so they get a stack of

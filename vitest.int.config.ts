@@ -21,6 +21,7 @@ export default defineConfig({
       "apps/worker/test/webhook-idempotency.int.test.ts",
       "apps/worker/test/unknown-sender.int.test.ts",
       "apps/worker/test/withdrawal-stops.int.test.ts",
+      "apps/worker/test/pilot-metrics.int.test.ts",
     ],
     testTimeout: 30_000,
   },
