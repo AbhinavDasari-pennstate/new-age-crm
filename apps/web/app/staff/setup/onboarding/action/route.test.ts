@@ -33,6 +33,13 @@ describe("the signed agreement", () => {
     expect(location(await POST(post(FIELDS)))).toBe(`${HERE}?done=agreement`);
     expect(body(f.calls)).toEqual({ p_version: "2027-01", p_signed_on: "2027-01-05", p_college_signatory: "The Registrar", p_processor_signatory: "A Director", p_breach_notice_hours: 2, p_file_key: "agreements/stjohns-2027-01.pdf" });
   });
+  it("takes a storage key whose digits happen to pass the Aadhaar check: a key is not typed text about a person", async () => {
+    const f = fakeFetch({ record_processing_agreement: { json: { recorded: true, id: "x" } } });
+    vi.stubGlobal("fetch", f.fetch);
+    const key = `agreements/f47ac10b-58cc-4372-a567-${AADHAAR}.pdf`;
+    expect(location(await POST(post({ ...FIELDS, file_key: key })))).toBe(`${HERE}?done=agreement`);
+    expect(body(f.calls)).toMatchObject({ p_file_key: key });
+  });
   it("turns the database's refusals into codes, and refuses a day that is not a day and hours that are not numbers without asking", async () => {
     vi.stubGlobal("fetch", fakeFetch({ record_processing_agreement: { json: { recorded: false, code: "version_exists" } } }).fetch);
     expect(location(await POST(post(FIELDS)))).toBe(`${HERE}?error=version_exists`);

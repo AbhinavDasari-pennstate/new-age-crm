@@ -40,6 +40,13 @@ describe("the incident pack", () => {
     expect(text).toContain("- The people affected, 13 Mar 2030, 08:30, by bulk, 3 people");
   });
 
+  it("prints a count for the people affected only: a notice to an office has the database's zero and says no number of people", () => {
+    const t = renderPack({ ...pack, notifications: [{ to: "cert_in", sent_at: "2030-03-13T04:00:00Z", via: "filing", count: 0, note: null }, { to: "board_report", sent_at: "2030-03-13T05:00:00Z", via: "filing", count: 0, note: "Filed" }] });
+    expect(t).toContain("- CERT-In, 13 Mar 2030, 09:30, by filing\n");
+    expect(t).toContain("- Data Protection Board, detailed report, 13 Mar 2030, 10:30, by filing: Filed");
+    expect(t).not.toMatch(/0 people/);
+  });
+
   it("says so first when it is a rehearsal, and names no person", () => {
     expect(renderPack({ ...pack, is_drill: true }).split("\n")[0]).toBe("THIS IS A REHEARSAL. No real incident.");
     expect(text).not.toMatch(/Asha|NA-\d\d-/);

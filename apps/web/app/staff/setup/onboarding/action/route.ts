@@ -20,7 +20,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         if (!DAY.test(signed)) return fail("bad_date");
         const hours = /^\d$/.test(c.get("hours")) ? Number(c.get("hours")) : null;
         if (hours === null) return fail("bad_hours");
-        const typed = [c.get("version"), c.get("college_signatory"), c.get("processor_signatory"), c.get("file_key")];
+        const typed = [c.get("version"), c.get("college_signatory"), c.get("processor_signatory")];
         if (typed.some(containsAadhaar)) return fail("has_aadhaar");
         const r = await c.call<Reply & { recorded?: boolean }>("record_processing_agreement", {
           p_version: c.get("version"), p_signed_on: signed, p_college_signatory: c.get("college_signatory"), p_processor_signatory: c.get("processor_signatory"), p_breach_notice_hours: hours, p_file_key: c.get("file_key"),

@@ -56,7 +56,7 @@ export function renderPack(p: PackInput, timeZone = "Asia/Kolkata"): string {
   lines.push("", "Notices sent");
   if (p.notifications.length === 0) lines.push("- none yet");
   for (const n of p.notifications) {
-    lines.push(`- ${TO_LABEL[n.to] ?? n.to}, ${when(n.sent_at)}, by ${n.via}${n.count != null ? `, ${n.count} people` : ""}${n.note ? `: ${n.note}` : ""}`);
+    lines.push(`- ${TO_LABEL[n.to] ?? n.to}, ${when(n.sent_at)}, by ${n.via}${n.to === "principals" && n.count != null ? `, ${n.count} people` : ""}${n.note ? `: ${n.note}` : ""}`);
   }
   lines.push("", `Generated ${when(p.generated_at)}`);
   return `${lines.join("\n")}\n`;
