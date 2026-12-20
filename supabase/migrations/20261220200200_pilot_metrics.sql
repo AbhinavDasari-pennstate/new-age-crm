@@ -1,7 +1,7 @@
 -- R1-M15: the four pilot metrics of the R1 exit bar (blueprint section 8, R1 "Pilot targets"), measured from the product's own data.
 --   counsellor daily adoption   counsellors who logged an action on a working day / counsellors on duty that day; target above 90 percent
 --   unassigned enquiries        the share of all enquiries with no owner, at any time; target below 1 percent
---   median first response       minutes from an enquiry to the first call or message; target a cut of 50 percent against the baseline
+--   median first response       minutes from an enquiry to the first call or message, an enquiry still waiting counted at its wait so far; target a cut of 50 percent against the baseline
 --   unauthorised access         what the access_denied and privileged read rows say, for a person to review; target none
 -- The first two and the third's median come from the product's data. The third's baseline is the college's own measurement of its current process
 -- (two weeks, outside this product): until someone records it (api.set_pilot_baseline) the report says "no baseline yet", never zero and never a
@@ -15,9 +15,10 @@
 --     (India time) on which somebody logged at least one such action; a weekday with none at all is counted as closed (no holiday list exists yet)
 --     and reported as closed, so it is visible. Today is left out: it is not over.
 --   * The unassigned share is over all enquiries ever received that are still live, sampled at each moment an enquiry arrived or was given an owner,
---     over the window, and only from 100 enquiries up (one waiting enquiry among a handful is not a share). The peak is the worst sample.
---   * The median first response is over the enquiries made in the window that have been answered; the ones not yet answered are counted beside it,
---     so the median is never flattered by leaving them out.
+--     over the window (up to the end of yesterday), and only from 100 enquiries up (one waiting enquiry among a handful is not a share). The peak is the worst sample.
+--   * The median first response is over every enquiry made in the window (up to the end of yesterday, India time): one that was answered at the time it
+--     took, one not yet answered at its wait so far (now minus when it was made). An unanswered enquiry is never left out, so the median is never
+--     flattered by the ones nobody has called; the answered and the still waiting are counted beside it. Met or not is judged on this median.
 -- A profile that is restricted, frozen, deleted or merged does not count in any of them (the same rows as the Overview).
 
 -- ---- the baseline ----------------------------------------------------------------------------------------------------------------------
@@ -183,7 +184,7 @@ begin
     select c.t, sum(c.dt) over (order by c.t) as tot, sum(c.du) over (order by c.t) as un from g c
   ),
   samples as (
-    select c.t, c.tot, c.un from cum c where c.t >= v_from and c.t < v_now
+    select c.t, c.tot, c.un from cum c where c.t >= v_from and c.t < v_today_start
     union all
     select v_from, p.tot, p.un from (select c.tot, c.un from cum c where c.t < v_from order by c.t desc limit 1) p
   ),
@@ -205,18 +206,20 @@ begin
     'status', case when not v_enough then 'too_few' when v_peak < 1 then 'met' else 'not_met' end
   );
 
-  -- 3. median first response, against the baseline
+  -- 3. median first response, against the baseline. Over every enquiry made in the window: an answered one at the minutes it took, one not yet answered
+  -- at its wait so far, so the status cannot be flattered by the ones nobody has called.
   with scoped as materialized (
     select (f).created_at as created_at, (f).first_response_at as fr from app.overview_rows() f
   ),
   win as (
-    select s.created_at, s.fr from scoped s where s.created_at >= v_from and s.created_at < v_now
+    select s.created_at, s.fr from scoped s where s.created_at >= v_from and s.created_at < v_today_start
   ),
-  mins as (
-    select extract(epoch from w.fr - w.created_at) / 60.0 as m from win w where w.fr is not null and w.fr >= w.created_at
+  waits as (
+    select extract(epoch from (coalesce(w.fr, v_now) - w.created_at)) / 60.0 as m, w.fr is not null as answered
+    from win w where w.fr is null or w.fr >= w.created_at
   )
-  select (select count(*) from mins), (select count(*) from win w where w.fr is null),
-         (select round((percentile_cont(0.5) within group (order by m))::numeric, 1) from mins)
+  select (select count(*) from waits where answered), (select count(*) from waits where not answered),
+         (select round((percentile_cont(0.5) within group (order by m))::numeric, 1) from waits)
   into v_answered, v_waiting, v_median;
   v_target := case when v_set.pilot_baseline_minutes is null then null else round(v_set.pilot_baseline_minutes * 0.5, 1) end;
   v_status := case when v_set.pilot_baseline_minutes is null then 'no_baseline' when v_median is null then 'no_data' when v_median <= v_target then 'met' else 'not_met' end;

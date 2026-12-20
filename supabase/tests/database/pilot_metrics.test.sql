@@ -2,11 +2,11 @@
 --   A. who may read the report
 --   B. counsellor daily adoption: working days, who is on duty, what counts as an action
 --   C. unassigned enquiries: the share now and at the worst moment, over live profiles only
---   D. median first response, and the enquiries not answered yet
+--   D. median first response: answered ones at their time, the ones still waiting at their wait so far
 --   E. unauthorised access: what is listed for review, and for whom
 --   F. the baseline: none yet says so (never zero), who may record it, what it must be, what it changes
 begin;
-select plan(56);
+select plan(60);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -83,11 +83,11 @@ from (values
   ('44444444-4444-4444-8444-000000000009', 'TL', '22222222-2222-4222-8222-000000000001', now() - interval '90 days')
 ) as v(sid, role, team, vf);
 
--- The leads. B: one hundred live, owned, made ten days ago. U1 and U2 arrive with no owner six days ago and are given one two and three hours after;
--- U3 five days ago and stays unowned. R1 to R5 are answered after 10, 20, 30, 40 and 150 minutes, R6 and R7 not yet, all made on db at ten in the
--- morning. R8 is restricted but was answered. X1 to X4, all without an owner, are restricted, frozen, deleted and merged: none of them counts.
+-- The leads. B: one hundred live, owned, made twenty days ago (before the fortnight, so they count in the unassigned share and not in the first response). U1 and U2 arrive with no owner six days ago and are given one two and three hours after;
+-- U3 five days ago and stays unowned. R1 to R5 are answered after 10, 20, 30, 40 and 150 minutes, all made on db at ten in the morning. R6 and R7 are
+-- not answered and were made exactly two days ago. R8 is restricted but was answered. X1 to X4, all without an owner, are restricted, frozen, deleted and merged: none of them counts.
 insert into app.leads (tenant_id, enquiry_ref, first_name, phone_masked, phone_bidx, owner_id, team_id, stage, dob_declared, created_at)
-select '11111111-1111-4111-8111-000000000001', 'NA-27-B' || lpad(g::text, 5, '0'), 'Bulk', '98xxxxxx00', 'ph-b' || g, '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', '2000-01-01', now() - interval '10 days'
+select '11111111-1111-4111-8111-000000000001', 'NA-27-B' || lpad(g::text, 5, '0'), 'Bulk', '98xxxxxx00', 'ph-b' || g, '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', '2000-01-01', now() - interval '20 days'
 from generate_series(1, 100) g;
 insert into app.leads (id, tenant_id, enquiry_ref, first_name, phone_masked, phone_bidx, owner_id, team_id, stage, dob_declared, created_at, restricted_at, erasure_state, frozen_at, deleted_at, duplicate_of) values
   ('77777777-7777-4777-8777-000000000101', '11111111-1111-4111-8111-000000000001', 'NA-27-U00001', 'U', '98xxxxxx01', 'ph-u1', '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', '2000-01-01', now() - interval '6 days', null, 'none', null, null, null),
@@ -99,7 +99,7 @@ insert into app.leads (id, tenant_id, enquiry_ref, first_name, phone_masked, pho
   ('77777777-7777-4777-8777-000000000114', '11111111-1111-4111-8111-000000000001', 'NA-27-X00004', 'X', '98xxxxxx03', 'ph-u3', null, '22222222-2222-4222-8222-000000000001', 'new', '2000-01-01', now() - interval '5 days', null, 'none', null, null, '77777777-7777-4777-8777-000000000103');
 insert into app.leads (id, tenant_id, enquiry_ref, first_name, phone_masked, phone_bidx, owner_id, team_id, stage, dob_declared, created_at, restricted_at, erasure_state)
 select ('77777777-7777-4777-8777-0000000002' || lpad(g::text, 2, '0'))::uuid, '11111111-1111-4111-8111-000000000001', 'NA-27-R' || lpad(g::text, 5, '0'), 'R', '98xxxxxx2' || g, 'ph-r' || g,
-       '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', '2000-01-01', (select pg_temp.at(db, '10:00') from fx),
+       '44444444-4444-4444-8444-000000000005', '22222222-2222-4222-8222-000000000001', 'new', '2000-01-01', case when g in (6, 7) then now() - interval '2 days' else (select pg_temp.at(db, '10:00') from fx) end,
        case when g = 8 then now() end, case when g = 8 then 'restricted' else 'none' end
 from generate_series(1, 8) g;
 
@@ -171,9 +171,12 @@ select is(pg_temp.pm('{unassigned,status}'), 'not_met', 'the target is below 1 p
 
 -- ---- D. median first response ---------------------------------------------------------------------------------------------------------------------
 
+-- The fortnight up to the end of yesterday holds 10 enquiries: R1 to R5 answered after 10, 20, 30, 40 and 150 minutes, and five still waiting, counted at
+-- their wait so far: R6 and R7 at 2 days (2,880 minutes), U3 at 5 days (7,200), U2 at 6 days less an hour (8,580) and U1 at 6 days (8,640). The hundred
+-- bulk enquiries were made before the fortnight and the restricted R8 does not count.
 select is(pg_temp.pm('{first_response,answered}'), '5', 'five enquiries were answered: the restricted one that was answered after a minute is not among them');
-select is(pg_temp.pm('{first_response,not_answered}'), '105', 'and 105 have not been, shown beside the median so that leaving them out never flatters it');
-select is(pg_temp.pm('{first_response,median_minutes}'), '30.0', 'the median of 10, 20, 30, 40 and 150 minutes is 30, where the mean would be 50: one very late answer does not move it');
+select is(pg_temp.pm('{first_response,not_answered}'), '5', 'and five have not been, shown beside the median');
+select is(pg_temp.pm('{first_response,median_minutes}'), '1515.0', 'the median of all ten is 1,515 minutes (between the 150 of the slowest answer and the 2,880 of the first still waiting): an enquiry nobody has answered counts at its wait so far, so leaving them out never flatters it');
 select is(pg_temp.pm('{first_response,status}'), 'no_baseline', 'with no baseline recorded the report says so');
 select is(pg_temp.pm('{first_response,baseline}'), null, 'it has no baseline figure to show, not a zero');
 select is(pg_temp.pm('{first_response,target_minutes}'), null, 'and no target either');
@@ -209,14 +212,32 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select a
 select is(pg_temp.pm('{first_response,baseline,minutes}'), '120.0', 'it is shown');
 select is(pg_temp.pm('{first_response,baseline,note}'), 'two weeks of the front-desk register', 'with its note, trimmed');
 select is(pg_temp.pm('{first_response,target_minutes}'), '60.0', 'the target is half of it');
-select is(pg_temp.pm('{first_response,status}'), 'met', 'the median of 30 minutes meets 60');
-select is(pg_temp.pm('{first_response,cut_pct}'), '75', 'a cut of 75 percent');
-select pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select api.set_pilot_baseline(50, (now() at time zone 'Asia/Kolkata')::date - 14, (now() at time zone 'Asia/Kolkata')::date - 1) ->> 'saved'$$);
-select is(pg_temp.pm('{first_response,status}') || ':' || pg_temp.pm('{first_response,cut_pct}'), 'not_met:40', 'against a baseline of 50 the same 30 minutes is a cut of only 40 percent, so not met');
-select is((select count(*) from app.audit_log a where a.table_name = 'settings' and a.action = 'update' and a.fields @> array['pilot_baseline_minutes'] and (a.fields::text || a.detail::text || coalesce(a.reason, '')) ~ '(^|[^0-9])(120|50)([^0-9]|$)'), 0::bigint, 'the audit row of a change names the column and never the figure');
+select is(pg_temp.pm('{first_response,status}'), 'not_met', 'a median of 1,515 minutes does not meet 60');
+select pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select api.set_pilot_baseline(4000, (now() at time zone 'Asia/Kolkata')::date - 14, (now() at time zone 'Asia/Kolkata')::date - 1) ->> 'saved'$$);
+select is(pg_temp.pm('{first_response,status}') || ':' || pg_temp.pm('{first_response,cut_pct}'), 'met:62', 'against a baseline of 4,000 the target is 2,000 and 1,515 meets it, a cut of 62 percent');
+select pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select api.set_pilot_baseline(2000, (now() at time zone 'Asia/Kolkata')::date - 14, (now() at time zone 'Asia/Kolkata')::date - 1) ->> 'saved'$$);
+select is(pg_temp.pm('{first_response,status}') || ':' || pg_temp.pm('{first_response,cut_pct}'), 'not_met:24', 'against 2,000 the target is 1,000 and the same 1,515 is a cut of only 24 percent, so not met');
+-- The answered ones alone have a median of exactly 30 minutes, which meets a target of 30. Five more enquiries are still waiting for a first call, so it is not met.
+select pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select api.set_pilot_baseline(60, (now() at time zone 'Asia/Kolkata')::date - 14, (now() at time zone 'Asia/Kolkata')::date - 1) ->> 'saved'$$);
+select is(pg_temp.pm('{first_response,target_minutes}') || ':' || pg_temp.pm('{first_response,status}'), '30.0:not_met', 'a target of 30 is not met although the median of the five that were answered is exactly 30: the five still waiting count at their wait so far');
+select is((select count(*) from app.audit_log a where a.table_name = 'settings' and a.action = 'update' and a.fields @> array['pilot_baseline_minutes'] and (a.fields::text || a.detail::text || coalesce(a.reason, '')) ~ '(^|[^0-9])(120|4000|2000)([^0-9]|$)'), 0::bigint, 'the audit row of a change names the column and never the figure');
 select pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select api.set_pilot_baseline(null, null, null) ->> 'cleared'$$);
 select is(pg_temp.pm('{first_response,status}') || ':' || coalesce(pg_temp.pm('{first_response,baseline}'), 'null'), 'no_baseline:null', 'cleared, the report says "no baseline" again');
-select is((select count(*) from app.audit_log a where a.table_name = 'settings' and a.action = 'update' and a.fields @> array['pilot_baseline_minutes']), 3::bigint, 'and each of the three changes is in the audit log');
+select is((select count(*) from app.audit_log a where a.table_name = 'settings' and a.action = 'update' and a.fields @> array['pilot_baseline_minutes']), 5::bigint, 'and each of the five changes is in the audit log');
+
+-- ---- G. the fortnight ends where yesterday ends --------------------------------------------------------------------------------------------------------
+-- An enquiry made today is in no figure of "the last 14 days up to yesterday": not in the first response, and not among the moments the unassigned share
+-- is sampled at. Both have no owner, so counted at the start of today they would make a worse moment (3 of 112) than the real worst (2 of 102).
+insert into app.leads (id, tenant_id, enquiry_ref, first_name, phone_masked, phone_bidx, owner_id, team_id, stage, dob_declared, created_at)
+select ('77777777-7777-4777-8777-0000000003' || lpad(g::text, 2, '0'))::uuid, '11111111-1111-4111-8111-000000000001', 'NA-27-T' || lpad(g::text, 5, '0'), 'T', '98xxxxxx4' || g, 'ph-t' || g,
+       null, '22222222-2222-4222-8222-000000000001', 'new', '2000-01-01', (now() at time zone 'Asia/Kolkata')::date::timestamp at time zone 'Asia/Kolkata'
+from generate_series(1, 2) g;
+set local role service_role;
+select api.svc_refresh_overview();
+reset role;
+select is(pg_temp.pm('{first_response,answered}') || ':' || pg_temp.pm('{first_response,not_answered}'), '5:5', 'two enquiries made today change neither count of the first response');
+select is(pg_temp.pm('{unassigned,peak_unassigned}') || ':' || pg_temp.pm('{unassigned,peak_total}'), '2:102', 'and are not a moment the unassigned share was sampled at: the worst moment is still the same one');
+select is(pg_temp.pm('{unassigned,now_total}') || ':' || pg_temp.pm('{unassigned,now_unassigned}'), '112:3', 'but they are among the enquiries now: three have no owner');
 
 select * from finish();
 rollback;
