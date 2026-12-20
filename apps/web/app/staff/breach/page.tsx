@@ -1,11 +1,11 @@
-import { formatElapsed, minutesLeft, overdueClocks, type Clock } from "@newage/core/breach";
+import { BreachNext } from "../../../components/breach-next";
 import { Notice } from "../../../components/leads/notice";
 import { TextArea, TextBox } from "../../../components/leads/field";
 import { Button } from "../../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
 import { StatusText } from "../../../components/ui/status-text";
 import { listBreaches, type BreachRow } from "../../../lib/breach-api";
-import { ccopy, cfill, className, clockName, complianceDone, complianceError, ctext, DATA_CLASSES, statusName } from "../../../lib/compliance-copy";
+import { ccopy, cfill, className, complianceDone, complianceError, ctext, DATA_CLASSES, statusName } from "../../../lib/compliance-copy";
 import { fmtDM, fmtTime, toInputValue } from "../../../lib/dates";
 import { api, requireStaff } from "../../../lib/session-server";
 import { StaffFrame, staffLang } from "../../../lib/staff-frame";
@@ -14,18 +14,8 @@ export const dynamic = "force-dynamic";
 
 type Who = { kind: string; roles?: string[] };
 
-// The nearest thing that needs doing on an incident, as a plain sentence for the list: the first clock past its time, else the next one due. The wording never
-// turns the page red: an overdue clock is said in words, in the amber tone, and the numbers stay in the margin.
-function nextClock(clocks: Clock[], now: Date): { clock: Clock; overdue: boolean; minutes: number | null } | null {
-  const late = overdueClocks(clocks)[0];
-  if (late) return { clock: late, overdue: true, minutes: -(minutesLeft(late, now) ?? 0) };
-  const open = clocks.filter((c) => c.state === "open" && c.due_at).sort((a, b) => Date.parse(a.due_at as string) - Date.parse(b.due_at as string))[0];
-  return open ? { clock: open, overdue: false, minutes: minutesLeft(open, now) } : null;
-}
-
 function Incident({ b, lang, now }: { b: BreachRow; lang: "en" | "hi"; now: Date }) {
   const t = ccopy(lang);
-  const next = b.status === "closed" ? null : nextClock(b.clocks, now);
   return (
     <li>
       <MarginRow margin={<MarginNote strong={fmtDM(b.noticed_at, lang)} short={fmtDM(b.noticed_at, lang)}>{fmtTime(b.noticed_at, lang)}</MarginNote>} columnClassName="border-t border-line py-3">
@@ -36,13 +26,7 @@ function Incident({ b, lang, now }: { b: BreachRow; lang: "en" | "hi"; now: Date
         </a>
         <p className="text-body">{b.nature}</p>
         <p className="text-small text-mut">{cfill(t("whatCounts"), { n: b.affected_count, m: b.minors_affected })}</p>
-        {next ? (
-          <p className="text-small">
-            <StatusText tone={next.overdue ? "warn" : "plain"}>
-              {clockName(next.clock.to, lang)}: {next.overdue ? cfill(t("lateSpan"), { span: formatElapsed(next.minutes ?? 0) }) : cfill(t("leftSpan"), { span: formatElapsed(next.minutes ?? 0) })}
-            </StatusText>
-          </p>
-        ) : null}
+        {b.status === "closed" ? null : <BreachNext clocks={b.clocks} now={now} lang={lang} className="text-small" />}
       </MarginRow>
     </li>
   );

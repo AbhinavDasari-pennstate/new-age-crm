@@ -37,26 +37,37 @@ test("the DPO opens a breach and the five clocks run from the moment it was noti
   await shot(page, info, "breach-empty");
 
   await openBreach(page, { drill: true });
-  await expect(page.getByText(/^Noticed .*\. Drill$/)).toBeVisible();
+  await expect(page.getByText(/^Noticed /)).toBeVisible();
+  await expect(page.getByText("Drill", { exact: true })).toBeVisible();
   await expect(page.getByText("The incident is open and the clocks are running.")).toBeVisible();
   await expect(page.getByTestId("clock")).toHaveCount(5);
-  await expect(clock(page, "The college")).toContainText("Within the hours in the agreement");
+  await expect(clock(page, "New Age tells the college")).toContainText("Within 2 hours, from the signed agreement");
+  // What is next, at a glance, under the title: the nearest deadline with its time and span, then the duties that have no number.
+  await expect(page.getByTestId("breach-next")).toHaveText(/^Next: New Age tells the college, due .*, (1 h \d+ min|2 h) left\. Also owed without delay: Data Protection Board, first intimation, The people affected\.$/);
+  // A drill's notice goes for real, so it takes a list of test enquiries and never every live profile.
+  await expect(page.getByText("Drill: the notice goes for real to every enquiry listed here. List test enquiries only.")).toBeVisible();
+  await expect(page.getByLabel("Every live profile instead of a list")).toHaveCount(0);
   await expect(clock(page, "CERT-In")).toContainText("Within 6 hours");
   await expect(clock(page, "Data Protection Board, detailed report")).toContainText("Within 72 hours");
   for (const name of ["Data Protection Board, first intimation", "The people affected"]) {
     await expect(clock(page, name)).toContainText("Without delay. The Rules give no number.");
     await expect(clock(page, name)).toContainText("Not yet sent");
+    await expect(clock(page, name).getByText("Without delay", { exact: true })).toBeVisible();
   }
-  await expect(clock(page, "The college")).toContainText(/Open\. 1 h \d+ min left|Open\. 2 h left/);
+  await expect(clock(page, "New Age tells the college")).toContainText(/Open\. 1 h \d+ min left|Open\. 2 h left/);
 
   // The college is told by phone, and its clock stops in time.
-  const college = clock(page, "The college");
+  const college = clock(page, "New Age tells the college");
   await college.getByText("Record that it was sent").click();
   await college.getByLabel("How").selectOption("phone");
-  await college.getByRole("button", { name: "Record: The college" }).click();
+  await college.getByRole("button", { name: "Record: New Age tells the college" }).click();
   await expect(page.getByText("Recorded.")).toBeVisible();
-  await expect(clock(page, "The college")).toContainText("Sent in time");
-  await expect(page.getByTestId("notice-log")).toContainText("The college, Phone");
+  await expect(clock(page, "New Age tells the college")).toContainText("Sent in time");
+  await expect(clock(page, "New Age tells the college")).toContainText(/Sent .*, \d+ min after it was noticed/);
+  await expect(page.getByTestId("notice-log")).toContainText("New Age tells the college, Phone");
+  await expect(page.getByTestId("notice-log")).not.toContainText("people");
+  // The college is done: the line moves on to CERT-In.
+  await expect(page.getByTestId("breach-next")).toContainText("Next: CERT-In, due");
   await expectFits(page);
   await shot(page, info, "breach-clocks");
 });
@@ -64,15 +75,17 @@ test("the DPO opens a breach and the five clocks run from the moment it was noti
 test("a breach noticed eight hours ago shows the college and CERT-In overdue, in words, with the page not turned red", async ({ page }, info) => {
   await signInAndEnrol(page, "dpo@college.test");
   await openBreach(page, { hoursAgo: 8 });
-  await expect(clock(page, "The college")).toContainText("Overdue");
+  await expect(clock(page, "New Age tells the college")).toContainText("Overdue");
   await expect(clock(page, "CERT-In")).toContainText("Overdue");
+  await expect(page.getByTestId("breach-next")).toContainText(/^Late: New Age tells the college, 6 h( \d+ min)? past its time\./);
   await expect(clock(page, "Data Protection Board, detailed report")).toContainText("Open");
   await expect(clock(page, "CERT-In")).toContainText("late");
   await shot(page, info, "breach-overdue");
   // The list says the nearest thing that needs doing.
   await page.goto("/staff/breach");
   await expect(page.getByRole("link", { name: /BR-\d{2}-0001/ })).toBeVisible();
-  await expect(page.getByText(/The college: .* late/)).toBeVisible();
+  await expect(page.getByTestId("breach-next")).toContainText(/Late: New Age tells the college, 6 h( \d+ min)? past its time\. Also owed without delay: /);
+  await expect(page.getByText("120 people affected, 14 under 18")).toBeVisible();
   await expectFits(page);
   await shot(page, info, "breach-list");
 });
@@ -83,15 +96,21 @@ test("the five items, the people affected, the bulk notice and the incident pack
   const pageUrl = page.url().replace(/\?.*$/, "");
 
   // The five items are written once, in English, and Hindi when there is one.
-  for (const [k, v] of Object.entries(ITEMS)) await page.locator(`input[name="en_${k}"]`).fill(v);
+  for (const [k, v] of Object.entries(ITEMS)) await page.locator(`textarea[name="en_${k}"]`).fill(v);
   await page.getByRole("button", { name: "Save the notice" }).click();
   await expect(page.getByText("The notice is saved.")).toBeVisible();
-  await expect(page.locator('input[name="en_what_happened"]')).toHaveValue(ITEMS.what_happened);
+  await expect(page.locator('textarea[name="en_what_happened"]')).toHaveValue(ITEMS.what_happened);
+  // Each of the ten fields is a box that holds a full 200 characters, not a one-line input that clips it.
+  await expect(page.locator('textarea[name$="_what_happened"], textarea[name$="_consequences"], textarea[name$="_what_we_did"], textarea[name$="_what_to_do"], textarea[name$="_contact"]')).toHaveCount(10);
+  await page.locator('textarea[name="en_consequences"]').fill("x".repeat(200));
+  await expect(page.locator('textarea[name="en_consequences"]')).toHaveAttribute("maxlength", "200");
+  await expect(page.getByText("The words around these five are a placeholder of ours, not yet confirmed by the college's lawyer. The administrator can change them in Setup, Templates.")).toBeVisible();
+  await page.locator('textarea[name="en_consequences"]').fill(ITEMS.consequences);
   await shot(page, info, "breach-notice-items");
 
   // A text that holds an Aadhaar number is sent back; the product never keeps one.
   const number = "23456789012" + verhoeffCheckDigit("23456789012");
-  await page.locator('input[name="en_contact"]').fill(`Call ${number.slice(0, 4)} ${number.slice(4, 8)} ${number.slice(8)}`);
+  await page.locator('textarea[name="en_contact"]').fill(`Call ${number.slice(0, 4)} ${number.slice(4, 8)} ${number.slice(8)}`);
   await page.getByRole("button", { name: "Save the notice" }).click();
   await expect(page).toHaveURL(/error=has_aadhaar/);
   await expect(page.getByText("That text holds an Aadhaar number. Take it out: the product never keeps one.")).toBeVisible();
@@ -106,9 +125,14 @@ test("the five items, the people affected, the bulk notice and the incident pack
   // The bulk notice: two people are told; neither has an email on the profile, so the banner carries it and the SMS text waits for its DLT registration.
   await page.getByRole("button", { name: "Send to everyone not yet told" }).click();
   await expect(page.getByText("The notice is queued.")).toBeVisible();
-  await expect(page.getByText("2 told this time: 0 by email, 0 by SMS, 2 on the banner only. 2 skipped.")).toBeVisible();
+  await expect(page.getByText("2 told this time: 0 by email, 0 by SMS, 2 on their page only. 0 could not be told.")).toBeVisible();
+  // The two texts that wait for the SMS registration are a line of their own, not a count of people who could not be told.
+  await expect(page.getByText("2 text messages wait for the SMS registration.")).toBeVisible();
   await expect(page.getByText("Someone has already been told, so these can no longer be changed.")).toBeVisible();
-  await expect(page.locator('input[name="en_what_happened"]')).toBeDisabled();
+  // Frozen, the five are read-only text, in full, not greyed-out boxes.
+  await expect(page.locator('textarea[name="en_what_happened"]')).toHaveCount(0);
+  await expect(page.getByTestId("notice-readonly").first()).toContainText(ITEMS.what_happened);
+  await expect(page.getByTestId("notice-readonly").first()).toContainText(ITEMS.contact);
   await expect(page.getByTestId("notice-log")).toContainText("The people affected, Bulk notice, 2 people");
   await expect(clock(page, "The people affected")).toContainText("Sent");
   await expectFits(page);
@@ -153,7 +177,7 @@ test("a person told about a breach sees the notice on their own page", async ({ 
   const dpo = await staff.newPage();
   await signInAndEnrol(dpo, "dpo@college.test");
   await openBreach(dpo);
-  for (const [k, v] of Object.entries(ITEMS)) await dpo.locator(`input[name="en_${k}"]`).fill(v);
+  for (const [k, v] of Object.entries(ITEMS)) await dpo.locator(`textarea[name="en_${k}"]`).fill(v);
   await dpo.getByRole("button", { name: "Save the notice" }).click();
   await dpo.getByLabel("Enquiry references, one a line").fill(ref);
   await dpo.getByRole("button", { name: "Add to the incident" }).click();
@@ -166,6 +190,11 @@ test("a person told about a breach sees the notice on their own page", async ({ 
   await expect(banner).toContainText("A notice about your information");
   await expect(banner).toContainText(ITEMS.what_happened);
   await expect(banner).toContainText(ITEMS.contact);
+  // Written for the person, not for staff, and dated in the margin.
+  for (const label of ["What happened", "What this may mean for you", "What we have done", "What you can do", "Who to contact"]) await expect(banner.getByText(label, { exact: true })).toBeVisible();
+  await expect(banner).toContainText(/\d{1,2} [A-Z][a-z]{2}/);
+  await expect(banner).toContainText("From the college.");
+  await expect(banner).toContainText("About the enquiry for ");
   await expectFits(page);
   await shot(page, info, "portal-breach-banner");
   await context.clearCookies();

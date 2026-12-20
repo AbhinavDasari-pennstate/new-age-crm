@@ -118,6 +118,11 @@ describe("the people affected", () => {
     await POST(post({ intent: "add", breach: B, refs: "", all: "1" }));
     expect(body(f.calls, 1)).toEqual({ p_id: B, p_refs: [], p_all: true });
   });
+
+  it("carries the database's refusal of every live profile on a drill back to the page as its own code", async () => {
+    vi.stubGlobal("fetch", fakeFetch({ add_breach_affected: { json: { added: false, code: "drill_list_only" } } }).fetch);
+    expect(location(await POST(post({ intent: "add", breach: B, refs: "", all: "1" })))).toBe(`${HERE}?error=drill_list_only`);
+  });
 });
 
 describe("change the incident", () => {
@@ -145,7 +150,7 @@ describe("the bulk notice", () => {
     vi.stubGlobal("fetch", f.fetch);
     const r = await POST(post({ intent: "send", breach: B }));
     expect(location(r)?.startsWith(`${HERE}?`)).toBe(true);
-    expect(query(r)).toEqual({ done: "sent", told: "2", email: "1", sms: "0", portal: "1", skipped: "1" });
+    expect(query(r)).toEqual({ done: "sent", told: "2", email: "1", sms: "0", portal: "1", wait: "1", skipped: "0" });
     const queued = body(f.calls.filter((c) => c.url.includes("queue_breach_notices")), 0) as { p_id: string; p_items: { lead_id: string; language: string; vars_enc: string }[] };
     expect(queued.p_id).toBe(B);
     expect(queued.p_items.map((i) => [i.lead_id, i.language])).toEqual([[L1, "en"], [L2, "hi"]]);
@@ -178,7 +183,7 @@ describe("the bulk notice", () => {
       queue_breach_notices: { json: { queued: true, told: 0, email: 0, sms: 0, portal_only: 0, no_template: 0, unavailable: 1, not_listed: 0, already: 0 } },
     });
     vi.stubGlobal("fetch", stuck.fetch);
-    expect(query(await POST(post({ intent: "send", breach: B })))).toEqual({ done: "sent", told: "0", email: "0", sms: "0", portal: "0", skipped: "1" });
+    expect(query(await POST(post({ intent: "send", breach: B })))).toEqual({ done: "sent", told: "0", email: "0", sms: "0", portal: "0", wait: "0", skipped: "1" });
     expect(stuck.calls.filter((c) => c.url.includes("breach_recipients"))).toHaveLength(1);
   });
   it("returns the database's refusal, and sends nothing when it is not the DPO", async () => {

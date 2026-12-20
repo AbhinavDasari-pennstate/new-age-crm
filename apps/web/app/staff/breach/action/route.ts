@@ -34,7 +34,7 @@ async function send(c: StaffPost, id: string): Promise<NextResponse> {
     if (e instanceof ConfigError) return c.go(page, { error: "crypto" });
     throw e;
   }
-  const total = { told: 0, email: 0, sms: 0, portal: 0, skipped: 0 };
+  const total = { told: 0, email: 0, sms: 0, portal: 0, wait: 0, skipped: 0 };
   // A batch at a time, until nobody is left to tell. A batch that tells nobody ends it, so a profile that cannot be told never loops.
   for (let n = 0; n < BATCHES; n += 1) {
     const rec = await c.call<{ granted: boolean; code?: string; recipients?: { lead_id: string; language: string }[] }>("breach_recipients", { p_id: id, p_limit: BATCH_SIZE });
@@ -54,7 +54,9 @@ async function send(c: StaffPost, id: string): Promise<NextResponse> {
     total.email += q.email ?? 0;
     total.sms += q.sms ?? 0;
     total.portal += q.portal_only ?? 0;
-    total.skipped += (q.no_template ?? 0) + (q.unavailable ?? 0) + (q.not_listed ?? 0);
+    // A text that waits for its registration is not a person who could not be told: they are on their banner. Skipped is the people the database could not tell at all.
+    total.wait += q.no_template ?? 0;
+    total.skipped += (q.unavailable ?? 0) + (q.not_listed ?? 0);
     if ((q.told ?? 0) === 0) break;
   }
   return c.go(page, { done: "sent", keep: Object.fromEntries(Object.entries(total).map(([k, v]) => [k, String(v)])) });
