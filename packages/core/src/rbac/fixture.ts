@@ -53,6 +53,11 @@ export const ID = {
   request: { r1: uuid("b", 141), r2: uuid("b", 142), rX: uuid("b", 143) },
   retention: { rp1: uuid("b", 144), rp2: uuid("b", 145), rpX: uuid("b", 146) },
   privNotice: { pn1: uuid("b", 147), pnX: uuid("b", 148) },
+  // R1-M13: the signed agreement, an incident, the notice sent for it and the profile it touched, with the other college's.
+  agreement: { a1: uuid("b", 151), aX: uuid("b", 152) },
+  breach: { b1: uuid("b", 153), bX: uuid("b", 154) },
+  breachNote: { n1: uuid("b", 155), nX: uuid("b", 156) },
+  breachAffected: { a1: uuid("b", 157), aX: uuid("b", 158) },
 };
 
 // A valid Next best action rule set and its settings (the database refuses one without every rule once), as SQL literals.
@@ -383,10 +388,29 @@ export function fixtureRows(): Record<string, Row[]> {
     notice("pn1", ID.privNotice.pn1, "T1", "L1", "NA-27-RQ0001"),
     notice("pnX", ID.privNotice.pnX, "T2", "LX", "NA-27-RQ0003"),
   ];
+  // R1-M13: one signed agreement and one incident per college, the incident with one notice to the college and one affected profile.
+  const agreement = (label: string, id: string, tenant: TenantKey): Row => ({
+    label, id, tenant,
+    cols: { id, tenant_id: t(tenant), version: "v1", signed_on: raw("current_date"), college_signatory: "College Signatory", processor_signatory: "Processor Signatory", breach_notice_hours: 2, file_key: "filed/agreement-v1" },
+  });
+  rows.processing_agreements = [agreement("a1", ID.agreement.a1, "T1"), agreement("aX", ID.agreement.aX, "T2")];
+  const breach = (label: string, id: string, tenant: TenantKey, ref: string): Row => ({
+    label, id, tenant,
+    cols: { id, tenant_id: t(tenant), reference: ref, noticed_at: raw("now()"), nature: "Fixture incident", data_classes: raw("array['contact']::text[]"), affected_count: 1, minors_affected: 0 },
+  });
+  rows.breach_register = [breach("b1", ID.breach.b1, "T1", "BR-27-0001"), breach("bX", ID.breach.bX, "T2", "BR-27-0002")];
+  const note = (label: string, id: string, tenant: TenantKey, breachId: string): Row => ({
+    label, id, tenant, cols: { id, tenant_id: t(tenant), breach_id: breachId, recipient: "college", sent_at: raw("now()"), via: "email" },
+  });
+  rows.breach_notifications = [note("n1", ID.breachNote.n1, "T1", ID.breach.b1), note("nX", ID.breachNote.nX, "T2", ID.breach.bX)];
+  const affected = (label: string, id: string, tenant: TenantKey, breachId: string, lead: LeadKey): Row => ({
+    label, id, tenant, cols: { id, tenant_id: t(tenant), breach_id: breachId, lead_id: ID.lead[lead] },
+  });
+  rows.breach_affected = [affected("a1", ID.breachAffected.a1, "T1", ID.breach.b1, "L1"), affected("aX", ID.breachAffected.aX, "T2", ID.breach.bX, "LX")];
   return rows;
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions"];
+export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";

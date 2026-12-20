@@ -206,13 +206,25 @@ insert into app.retention_policies (tenant_id, rule_key) values
 insert into app.privacy_notices (tenant_id, lead_id, enquiry_ref, erase_on, queued_at) values
   ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'NA-27-GUARD1', current_date + 2, now()),
   ('11111111-1111-4111-8111-000000000002', '77777777-7777-4777-8777-000000000002', 'NA-27-GUARD2', current_date + 2, now());
+insert into app.processing_agreements (tenant_id, version, signed_on, college_signatory, processor_signatory, file_key) values
+  ('11111111-1111-4111-8111-000000000001', 'v1', current_date, 'A', 'B', 'filed/guard1'),
+  ('11111111-1111-4111-8111-000000000002', 'v1', current_date, 'A', 'B', 'filed/guard2');
+insert into app.breach_register (id, tenant_id, reference, noticed_at, nature, data_classes) values
+  ('c1111111-1111-4111-8111-000000000001', '11111111-1111-4111-8111-000000000001', 'BR-27-0001', now(), 'Fixture incident', array['contact']),
+  ('c1111111-1111-4111-8111-000000000002', '11111111-1111-4111-8111-000000000002', 'BR-27-0001', now(), 'Fixture incident', array['contact']);
+insert into app.breach_notifications (tenant_id, breach_id, recipient, sent_at, via) values
+  ('11111111-1111-4111-8111-000000000001', 'c1111111-1111-4111-8111-000000000001', 'college', now(), 'email'),
+  ('11111111-1111-4111-8111-000000000002', 'c1111111-1111-4111-8111-000000000002', 'college', now(), 'email');
+insert into app.breach_affected (tenant_id, breach_id, lead_id) values
+  ('11111111-1111-4111-8111-000000000001', 'c1111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001'),
+  ('11111111-1111-4111-8111-000000000002', 'c1111111-1111-4111-8111-000000000002', '77777777-7777-4777-8777-000000000002');
 
 -- The check is not vacuous: there are tenant tables, and a new one added later fails here until the fixture covers it.
 select ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r') >= 12, 'at least 12 app tables carry a tenant_id');
 select is(
   (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r'
-   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'parent_starts', 'handover_cases', 'handover_notices', 'consent_supersessions', 'templates', 'conversations', 'message_sends', 'inbound_events', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views', 'import_runs', 'nba_rule_sets', 'nba_dismissals', 'push_subscriptions', 'privacy_requests', 'retention_policies', 'privacy_notices')),
+   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'parent_starts', 'handover_cases', 'handover_notices', 'consent_supersessions', 'templates', 'conversations', 'message_sends', 'inbound_events', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views', 'import_runs', 'nba_rule_sets', 'nba_dismissals', 'push_subscriptions', 'privacy_requests', 'retention_policies', 'privacy_notices', 'processing_agreements', 'breach_register', 'breach_notifications', 'breach_affected')),
   null, 'every tenant table is covered by the fixture above'
 );
 

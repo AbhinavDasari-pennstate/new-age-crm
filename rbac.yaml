@@ -627,6 +627,34 @@ tables:
     insert: none
     update: none
     delete: none
+  # The signed processor agreement (R1-M13, blueprint 2.1, 2.3, C-1): one row per version, recorded by the administrator, read by the administrator and
+  # the DPO. Onboarding cannot finish without one. Rows arrive only through api.record_processing_agreement; nothing changes or deletes one.
+  processing_agreements:
+    class: P1
+    select: perm_wide:setup.manage or perm_wide:breach.register + mfa
+    insert: none
+    update: none
+    delete: none
+  # The Breach Register (R1-M13, blueprint 7.31, C-5): the DPO's. Rows arrive and change only through definer functions (api.open_breach and the rest),
+  # never through a policy. The three tables are one incident, the notices sent for it, and the profiles it touched.
+  breach_register:
+    class: P1
+    select: perm_wide:breach.register + mfa
+    insert: none
+    update: none
+    delete: none
+  breach_notifications:
+    class: P1
+    select: perm_wide:breach.register + mfa
+    insert: none
+    update: none
+    delete: none
+  breach_affected:
+    class: P2
+    select: perm_wide:breach.register + mfa
+    insert: none
+    update: none
+    delete: none
   # R1-M10, messaging. The college's message templates: every staff member reads them (the send form lists them),
   # template.manage (the administrator) writes them. A template is switched off, never deleted: sends and the
   # timeline point at it.

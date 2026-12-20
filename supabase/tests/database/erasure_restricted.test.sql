@@ -293,6 +293,14 @@ insert into classified (fn, how) values
   ('apply_correction', 'privacy'), ('privacy_export', 'privacy'), ('svc_privacy_contact', 'privacy'), ('svc_privacy_identify', 'privacy'),
   ('svc_create_privacy_request', 'privacy'), ('svc_purge_run', 'privacy'), ('svc_pending_privacy_notices', 'privacy'),
   ('svc_privacy_notice_done', 'privacy'), ('privacy_kpis', 'privacy'), ('svc_withdraw_by_link', 'privacy'),
+  -- R1-M13: the breach functions that read or write the profiles an incident touched. breach_register.test.sql runs each of them with a profile that is held for erasure,
+  -- one merged away and one frozen among the people affected, and shows none of them is counted, listed, queued for or shown on the banner.
+  ('add_breach_affected', 'elsewhere'), ('breach_recipients', 'elsewhere'), ('queue_breach_notices', 'elsewhere'), ('get_breach', 'elsewhere'),
+  ('breach_pack', 'elsewhere'), ('my_breach_notices', 'elsewhere'),
+  -- R1-M13's others: the incident itself, the notices to the offices, the agreement, the onboarding list, the audit page and the alert feed. None names a profile.
+  ('open_breach', 'no profile'), ('update_breach', 'no profile'), ('set_breach_notice', 'no profile'), ('record_breach_notification', 'no profile'),
+  ('list_breaches', 'no profile'), ('svc_seed_breach_templates', 'no profile'), ('record_processing_agreement', 'no profile'), ('onboarding_status', 'no profile'),
+  ('set_onboarding_item', 'no profile'), ('finish_onboarding', 'no profile'), ('audit_search', 'no profile'), ('audit_kpis', 'no profile'), ('svc_recent_alerts', 'no profile'),
   -- Functions about staff, setup, sign-in, the audit log, public pages and the service jobs: they read no profile.
   ('audit_ship_batch', 'no profile'), ('audit_ship_commit', 'no profile'), ('claim_staff_access', 'no profile'), ('decide_membership_grant', 'no profile'),
   ('delete_assignment_rule', 'no profile'), ('delete_saved_view', 'no profile'), ('grant_membership', 'no profile'), ('invite_staff', 'no profile'),

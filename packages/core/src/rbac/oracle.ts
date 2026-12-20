@@ -407,6 +407,31 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.privacy_notices set updated_at = now()",
     deleteSql: `delete from app.privacy_notices where id = '${ID.privNotice.pn1}'`, deleteRowId: ID.privNotice.pn1,
   },
+  // R1-M13. The signed agreement is read by the administrator and the DPO; the incident, its notices and its list are the DPO's. No policy writes any of them.
+  processing_agreements: {
+    selectMode: "ids", selectSql: "select id from app.processing_agreements",
+    insertSql: `insert into app.processing_agreements (tenant_id, version, signed_on, college_signatory, processor_signatory, file_key) values ('${tid("T1")}', 'v-oracle', current_date, 'A', 'B', 'filed/x')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.processing_agreements set updated_at = now()",
+    deleteSql: `delete from app.processing_agreements where id = '${ID.agreement.a1}'`, deleteRowId: ID.agreement.a1,
+  },
+  breach_register: {
+    selectMode: "ids", selectSql: "select id from app.breach_register",
+    insertSql: `insert into app.breach_register (tenant_id, reference, noticed_at, nature, data_classes) values ('${tid("T1")}', 'BR-27-0099', now(), 'Oracle incident', array['contact'])`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.breach_register set updated_at = now()",
+    deleteSql: `delete from app.breach_register where id = '${ID.breach.b1}'`, deleteRowId: ID.breach.b1,
+  },
+  breach_notifications: {
+    selectMode: "ids", selectSql: "select id from app.breach_notifications",
+    insertSql: `insert into app.breach_notifications (tenant_id, breach_id, recipient, sent_at, via) values ('${tid("T1")}', '${ID.breach.b1}', 'cert_in', now(), 'email')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.breach_notifications set updated_at = now()",
+    deleteSql: `delete from app.breach_notifications where id = '${ID.breachNote.n1}'`, deleteRowId: ID.breachNote.n1,
+  },
+  breach_affected: {
+    selectMode: "ids", selectSql: "select id from app.breach_affected",
+    insertSql: `insert into app.breach_affected (tenant_id, breach_id, lead_id) values ('${tid("T1")}', '${ID.breach.b1}', '${ID.lead.L2}')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.breach_affected set updated_at = now()",
+    deleteSql: `delete from app.breach_affected where id = '${ID.breachAffected.a1}'`, deleteRowId: ID.breachAffected.a1,
+  },
   // R1-M10. Only the administrator writes templates; the other three tables have no policy at all (definer functions only).
   templates: {
     selectMode: "ids", selectSql: "select id from app.templates",
