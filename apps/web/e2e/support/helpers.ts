@@ -58,6 +58,14 @@ export const digilockerPerson = async (name: string, dob: string): Promise<void>
 export const seedMyDay = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/myday-seed`);
 };
+// Targets on the stages (the real defaults have none) and a first call on two profiles, for the Overview.
+export const seedOverview = async (): Promise<void> => {
+  await fetch(`${FAKE}/__test/overview-seed`);
+};
+// The same college with no enquiry in it at all: the Overview of a period where nobody has enquired.
+export const seedOverviewEmpty = async (): Promise<void> => {
+  await fetch(`${FAKE}/__test/overview-empty`);
+};
 export const clearStages = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/clear-stages`);
 };

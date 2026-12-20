@@ -2,6 +2,7 @@ import { messagingRuntime } from "@newage/core/messaging";
 import { initServerObservability } from "@newage/core/observability-node";
 import { runJob } from "./jobs";
 import { startMessagingLoop } from "./messaging-loop";
+import { OVERVIEW_REFRESH_EVERY_MS, overviewTick, runOverviewRefresh } from "./overview-refresh";
 import { runPrivacyPurge } from "./privacy-purge";
 
 // Logs, traces and error tracking start here (blueprint 1.1); every line goes through the logger: counts only, never a name or a contact.
@@ -63,6 +64,16 @@ if (name) {
     };
     tick();
     setInterval(tick, 3_600_000);
+
+    // The Overview's snapshot (R1-M15), every 15 minutes. A refresh still running when the next is due is left to finish.
+    jobs += 1;
+    const refresh = overviewTick(
+      () => runOverviewRefresh({ baseUrl, serviceKey }),
+      (r) => obs.log.info("overview-refresh.done", { rows: r.rows, ms: r.ms }),
+      (e: unknown) => obs.log.error("overview-refresh.failed", { error: e instanceof Error ? e.name : "error" }),
+    );
+    refresh();
+    setInterval(refresh, OVERVIEW_REFRESH_EVERY_MS);
   }
   obs.log.info("worker.started", { count: jobs });
 }
