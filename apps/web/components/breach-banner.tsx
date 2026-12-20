@@ -11,13 +11,8 @@ type Notice = { breach_id: string; reference: string; notified_at: string; langu
 // A notice the college has sent about an incident that involved this person's information (R1-M13). It is the five things the DPO wrote, as they were when it was sent,
 // on the person's own page whether or not an email or a text reached them. The words around them are only labels; the college's lawyer owns any further wording.
 export async function BreachBanner({ session, lang }: { session: SessionData; lang: Lang }) {
-  let notices: Notice[] = [];
-  try {
-    const got = await api<Notice[]>(session, "my_breach_notices");
-    notices = Array.isArray(got) ? got : [];
-  } catch {
-    notices = [];
-  }
+  // A page that cannot read its notices still opens: the banner is an addition to it, never a reason it fails.
+  const notices = await api<Notice[]>(session, "my_breach_notices").then((got) => (Array.isArray(got) ? got : []), () => [] as Notice[]);
   if (notices.length === 0) return null;
   const t = ccopy(lang);
   return (

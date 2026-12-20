@@ -6,7 +6,7 @@ import { Button } from "../../../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../../components/ui/margin";
 import { StatusText } from "../../../../components/ui/status-text";
 import { getBreach, type BreachDetail } from "../../../../lib/breach-api";
-import { ccopy, cfill, className, clockName, complianceDone, complianceError, ctext, DATA_CLASSES, itemName, ruleName, skipName, stateName, statusName, viaName } from "../../../../lib/compliance-copy";
+import { ccopy, cfill, className, clockName, complianceDone, complianceError, ctext, itemName, ruleName, skipName, stateName, statusName, viaName } from "../../../../lib/compliance-copy";
 import { fmtDM, fmtTime } from "../../../../lib/dates";
 import type { Lang } from "../../../../lib/messages";
 import { api, requireStaff } from "../../../../lib/session-server";
