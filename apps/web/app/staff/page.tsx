@@ -4,8 +4,9 @@ import { StatusText } from "../../components/ui/status-text";
 import type { Lang } from "../../lib/messages";
 import { aalOf, api, requireSession } from "../../lib/session-server";
 import { mtext } from "../../lib/myday-copy";
+import { otext } from "../../lib/overview-copy";
 import { importsOn } from "../../lib/import-store";
-import { canCheckIdentity, canImport, canManageUsers, canOpenMyDay, canSetup, frameText, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
+import { canCheckIdentity, canImport, canManageUsers, canOpenMyDay, canOpenOverview, canSetup, overviewIsHome, frameText, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,14 @@ export default async function StaffHome() {
   const who = await api<Who>(session, "whoami");
   const roles = who.kind === "staff" ? (who.roles ?? []) : [];
   const unfinished = who.kind === "staff" && aalOf(session) !== "aal2";
+  // For the roles whose home is the Overview it is the first button; for an administrator or team lead it is one more, after the page they work from.
+  const overviewButton = (
+    <p className="mt-3">
+      <Button variant={overviewIsHome(roles) ? "primary" : "secondary"} asChild>
+        <a href="/staff/overview">{otext(lang, "navOverview")}</a>
+      </Button>
+    </p>
+  );
   return (
     <StaffFrame session={session} roles={roles} current="/staff" title={c.title}>
       <PageHeader title={c.title} sub={who.kind === "staff" ? c.roles(roles.length ? roles.map((r) => roleName(r, lang)).join(", ") : c.none) : undefined} hideTitleOnPhone />
@@ -62,9 +71,10 @@ export default async function StaffHome() {
             </Button>
           </p>
         ) : null}
+        {overviewIsHome(roles) && canOpenOverview(roles) ? overviewButton : null}
         {canOpenMyDay(roles) ? (
           <p className="mt-3">
-            <Button variant="primary" asChild>
+            <Button variant={overviewIsHome(roles) ? "secondary" : "primary"} asChild>
               <a href="/staff/my-day">{mtext(lang, "navMyDay")}</a>
             </Button>
           </p>
@@ -78,7 +88,7 @@ export default async function StaffHome() {
         ) : null}
         {canManageUsers(roles) ? (
           <p className="mt-3">
-            <Button variant={canOpenMyDay(roles) ? "secondary" : "primary"} asChild>
+            <Button variant={canOpenMyDay(roles) || overviewIsHome(roles) ? "secondary" : "primary"} asChild>
               <a href="/staff/users">{c.users}</a>
             </Button>
           </p>
@@ -97,6 +107,7 @@ export default async function StaffHome() {
             </Button>
           </p>
         ) : null}
+        {!overviewIsHome(roles) && canOpenOverview(roles) ? overviewButton : null}
       </MarginRow>
     </StaffFrame>
   );

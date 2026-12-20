@@ -34,6 +34,40 @@ describe("POST /staff/setup/stages/action", () => {
     });
   });
 
+  const STAGE = "99999999-9999-4999-8999-999999999993";
+  const stage = { intent: "stage", code: "new", name_en: "New", name_hi: "नई", position: "10", kind: "open", active: "1", reasons: "" };
+
+  it("writes the target days of a new stage after saving it, with the id the database gave", async () => {
+    const f = fakeFetch({ save_stage: { json: { saved: true, id: STAGE } }, set_stage_target: { json: { saved: true } } });
+    vi.stubGlobal("fetch", f.fetch);
+    expect(location(await POST(post({ ...stage, target_days: "2" })))).toBe("https://app.test/staff/setup/stages?done=saved");
+    expect(f.calls.map((x) => x.url.split("/").at(-1))).toEqual(["save_stage", "set_stage_target"]);
+    expect(sent(f.calls, 1)).toEqual({ p_stage_id: STAGE, p_days: 2 });
+  });
+
+  it("clears the target of an existing stage when the box is left blank, and leaves a new stage's alone", async () => {
+    const f = fakeFetch({ save_stage: { json: { saved: true, id: STAGE } }, set_stage_target: { json: { saved: true } } });
+    vi.stubGlobal("fetch", f.fetch);
+    await POST(post({ ...stage, id: STAGE, target_days: "" }));
+    expect(sent(f.calls, 1)).toEqual({ p_stage_id: STAGE, p_days: null });
+    const g = fakeFetch({ save_stage: { json: { saved: true, id: STAGE } } });
+    vi.stubGlobal("fetch", g.fetch);
+    expect(location(await POST(post({ ...stage, target_days: "" })))).toBe("https://app.test/staff/setup/stages?done=saved");
+    expect(g.calls).toHaveLength(1);
+  });
+
+  it("refuses a target that is not a whole number of days from 1 to 365 before anything is written", async () => {
+    const f = fakeFetch({});
+    vi.stubGlobal("fetch", f.fetch);
+    for (const bad of ["0", "366", "2.5", "-1", "soon"]) expect(location(await POST(post({ ...stage, target_days: bad })))).toBe("https://app.test/staff/setup/stages?error=bad_target");
+    expect(f.calls).toEqual([]);
+  });
+
+  it("shows the database's refusal of a target as its code", async () => {
+    vi.stubGlobal("fetch", fakeFetch({ save_stage: { json: { saved: true, id: STAGE } }, set_stage_target: { json: { saved: false, code: "not_permitted" } } }).fetch);
+    expect(location(await POST(post({ ...stage, target_days: "3" })))).toBe("https://app.test/staff/setup/stages?error=not_permitted");
+  });
+
   it("refuses a reason line that is not in three parts, and a kind it does not know", async () => {
     const f = fakeFetch({});
     vi.stubGlobal("fetch", f.fetch);

@@ -31,7 +31,7 @@ export default async function StagesAndRules({ searchParams }: { searchParams: P
       <TextBox label={c("stPosition")} name="position" type="number" defaultValue={s?.position ?? (stages.at(-1)?.position ?? 0) + 10} required />
       <TextBox label={c("stNameEn")} name="name_en" defaultValue={s?.name_en ?? ""} required maxLength={60} />
       <TextBox label={c("stNameHi")} name="name_hi" defaultValue={s?.name_hi ?? ""} required maxLength={60} lang="hi" />
-      <Pick label={c("stKind")} name="kind" defaultValue={s?.kind ?? "open"}>
+      <Pick label={c("stKind")} hint={c("stKindHint")} name="kind" defaultValue={s?.kind ?? "open"}>
         <option value="open">{c("kOpen")}</option>
         <option value="qualified">{c("kQualified")}</option>
         <option value="closed">{c("kClosed")}</option>
@@ -40,6 +40,7 @@ export default async function StagesAndRules({ searchParams }: { searchParams: P
         <input type="checkbox" name="active" value="1" defaultChecked={s?.active ?? true} className="size-5" />
         {c("stActive")}
       </label>
+      <TextBox label={c("stTarget")} hint={c("stTargetHint")} name="target_days" type="number" min={1} max={365} defaultValue={s?.target_days ?? ""} className="sm:col-span-2" />
       <TextArea label={c("stReasons")} hint={c("stReasonsHint")} name="reasons" defaultValue={s ? reasonsText(s.sub_reasons) : ""} className="sm:col-span-2" lang="hi" />
       <div className="sm:col-span-2">
         <Button type="submit">{s ? c("stSave") : c("stAdd")}</Button>

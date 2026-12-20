@@ -15,6 +15,7 @@ import { freshLeads, leadRpc, withdrawnAtOf, type Lead, type LeadsState, type Tp
 import { complianceRpc, freshCompliance, type ComplianceState } from "./fake-compliance";
 import { freshPrivacy, privacyRpc, privacyService, type PrivacyState } from "./fake-privacy";
 import { mydayRpc, seedMyDay } from "./fake-myday";
+import { emptyOverview, overviewRpc, seedOverview } from "./fake-overview";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
 const ACCOUNTS: Record<string, Account> = {
@@ -268,7 +269,7 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   const who = { id: c.sub ?? "", name: account?.email ?? "", roles: account?.roles ?? [], aal: c.aal ?? "aal1" };
   // What the staff screens ask the consent ledger (the person's page and a test both write to it).
   const withdrawnAt = (leadId: string): string | null => withdrawnAtOf(st.consents, leadId);
-  const led = leadRpc(st.leads, name, args, who, withdrawnAt) ?? mydayRpc(st.leads, name, args, who, withdrawnAt) ?? inboxRpc(st.leads, name, args, who, Date.now() + skewMs);
+  const led = leadRpc(st.leads, name, args, who, withdrawnAt) ?? mydayRpc(st.leads, name, args, who, withdrawnAt) ?? inboxRpc(st.leads, name, args, who, Date.now() + skewMs) ?? overviewRpc(st.leads, name, args, who, Date.now() + skewMs);
   if (led) return json(res, led.status, led.data);
   if (!aal2) return fail(res, 403, "42501", "second factor required");
   const theirs = staffParentRpc(st, name, args, holder);
@@ -359,6 +360,8 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { ok: true });
     }
     if (path === "/__test/myday-seed") { seedMyDay(st.leads); return json(res, 200, { ok: true }); }
+    if (path === "/__test/overview-seed") { seedOverview(st.leads); return json(res, 200, { ok: true }); }
+    if (path === "/__test/overview-empty") { emptyOverview(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/message-line") {
       // What the worker would have written after a send or a reply: one message line on a lead's timeline, its text already encrypted by the spec.
       const q = Object.fromEntries(url.searchParams);

@@ -272,6 +272,10 @@ insert into classified (fn, how) values
   ('list_conversations', 'elsewhere'), ('conversation_thread', 'elsewhere'), ('inbox_summary', 'elsewhere'), ('inbox_unread_count', 'elsewhere'),
   ('conversation_assignees', 'elsewhere'), ('pick_conversation_profile', 'elsewhere'), ('assign_conversation', 'elsewhere'),
   ('mark_conversation_read', 'elsewhere'), ('queue_reply_template', 'elsewhere'),
+  -- The Admissions Overview and the pilot metrics (R1-M15): every figure and list is built from live profiles only (not restricted, frozen, deleted or merged), read
+  -- from app.leads at the moment of the call, so a profile restricted after the last refresh drops out at once. kpi_scope.test.sql restricts, freezes and deletes
+  -- profiles after a refresh and checks every figure and list; pilot_metrics.test.sql does the same for the four pilot figures.
+  ('overview', 'elsewhere'), ('overview_drill', 'elsewhere'), ('pilot_metrics', 'elsewhere'), ('svc_refresh_overview', 'elsewhere'),
   -- Read leads only through app.leads under its policies (the same base as my_day above), which hide a restricted profile; they return counts or other people's rows.
   ('my_day_summary', 'policy'), ('team_strip', 'policy'), ('nba_dismissal_counts', 'policy'),
   -- Match contact indexes, which an approval clears (as the enquiry path does).
@@ -309,7 +313,7 @@ insert into classified (fn, how) values
   ('list_stages', 'no profile'), ('list_teams', 'no profile'), ('log_access_denied', 'no profile'), ('offboard_staff', 'no profile'),
   ('public_intakes', 'no profile'), ('public_notice', 'no profile'), ('public_programmes', 'no profile'), ('record_privileged_read', 'no profile'),
   ('revoke_membership', 'no profile'), ('save_assignment_rule', 'no profile'), ('save_intake', 'no profile'), ('save_programme', 'no profile'),
-  ('save_stage', 'no profile'), ('save_view', 'no profile'), ('seed_default_stages', 'no profile'), ('staff_mfa_summary', 'no profile'),
+  ('set_stage_target', 'no profile'), ('set_pilot_baseline', 'no profile'), ('save_stage', 'no profile'), ('save_view', 'no profile'), ('seed_default_stages', 'no profile'), ('staff_mfa_summary', 'no profile'),
   ('svc_otp_consume', 'no profile'), ('svc_otp_gate', 'no profile'), ('svc_otp_purge', 'no profile'), ('svc_otp_record_verify', 'no profile'),
   ('svc_otp_verify_status', 'no profile'), ('svc_publish_consent_notice', 'no profile'), ('svc_seed_sub_processors', 'no profile'), ('whoami', 'no profile'),
   -- R1-M7 to R1-M10: setup, imports, templates, the raw message events, push and the parent path's settings. None of them names a profile.
