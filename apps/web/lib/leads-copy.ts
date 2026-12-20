@@ -192,8 +192,8 @@ const C = {
   revealNote: ["Every time you reveal a number, it is written to the audit log.", "हर बार नंबर दिखाने पर यह ऑडिट लॉग में दर्ज होता है।"],
   revealReason: ["Reason for revealing", "दिखाने का कारण"],
   // The person took back "Contact me about my enquiry" (R1 gate): this line stands where Call and Reveal were. The Hindi is a draft for a native reader.
-  callsOff: ["They withdrew 'Contact me about my enquiry' on {date}. Calls are off.", "उन्होंने {date} को 'मेरी पूछताछ के बारे में मुझसे संपर्क करें' वापस ले लिया। कॉल बंद हैं।"],
-  errContactWithdrawn: ["They withdrew 'Contact me about my enquiry'. Calls are off.", "उन्होंने 'मेरी पूछताछ के बारे में मुझसे संपर्क करें' वापस ले लिया। कॉल बंद हैं।"],
+  callsOff: ["They withdrew 'Contact me about my enquiry' on {date}. Do not call or message them about it. If they get in touch, you can reply and log it.", "उन्होंने {date} को 'मेरी पूछताछ के बारे में मुझसे संपर्क करें' वापस ले लिया। इस बारे में उन्हें कॉल या संदेश न करें। अगर वे खुद संपर्क करें, तो आप जवाब देकर उसे दर्ज कर सकते हैं।"],
+  errContactWithdrawn: ["They withdrew 'Contact me about my enquiry'. Do not call or message them about it.", "उन्होंने 'मेरी पूछताछ के बारे में मुझसे संपर्क करें' वापस ले लिया। इस बारे में उन्हें कॉल या संदेश न करें।"],
   revealWithReason: ["Reveal with a reason", "कारण बताकर दिखाएँ"],
   callNow: ["Call", "कॉल करें"],
   contactChange: ["Change phone or email", "फ़ोन या ईमेल बदलें"],

@@ -157,9 +157,9 @@ const C = {
   myRef: ["Ref. no.", "संदर्भ सं."],
   myContact: ["Contact", "संपर्क"],
   myConsents: ["What you agreed to", "आपने किस पर सहमति दी"],
-  myConsentsLede: ["Take back any of these in one tap. We stop, and keep a record that you did.", "इनमें से कोई भी एक टैप में वापस लें। हम रुक जाते हैं, और इसका रिकॉर्ड रखते हैं।"],
+  myConsentsLede: ["Take back any of these in one tap. We stop what it covers and keep a record that you did.", "इनमें से कोई भी एक टैप में वापस लें। उससे जुड़ा काम हम बंद कर देते हैं और इसका रिकॉर्ड रखते हैं।"],
   // What taking back the counselling contact stops (R1 gate: the staff screens now read the withdrawal and refuse). The Hindi is a draft for a native reader.
-  myStopsCounselling: ["Our counsellors stop calling you about your enquiry.", "हमारे काउंसलर आपकी पूछताछ के बारे में आपको कॉल करना बंद कर देते हैं।"],
+  myStopsCounselling: ["Taking this back stops our counsellors calling you about your enquiry.", "इसे वापस लेने पर हमारे काउंसलर आपकी पूछताछ के बारे में आपको कॉल करना बंद कर देंगे।"],
   myStopsOnly: ["Taking this back stops only these messages. Everything else you agreed to stays as it is.", "इसे वापस लेने से केवल ये संदेश बंद होते हैं। आपकी बाकी सहमतियाँ जैसी हैं वैसी रहती हैं।"],
   given: ["Agreed", "सहमत"],
   withdrawn: ["Withdrawn", "वापस ली गई"],

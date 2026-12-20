@@ -5,15 +5,19 @@ import { errorNotice, fill, text } from "./leads-copy";
 // plain words, and puts the date in a line where the Call and Reveal buttons were.
 describe("the words for a person who withdrew the counselling contact", () => {
   it("the database's refusal has a sentence of its own, in both languages, and is not shown as a plain failure", () => {
-    expect(errorNotice("contact_withdrawn", "en")).toBe("They withdrew 'Contact me about my enquiry'. Calls are off.");
+    expect(errorNotice("contact_withdrawn", "en")).toBe("They withdrew 'Contact me about my enquiry'. Do not call or message them about it.");
     expect(errorNotice("contact_withdrawn", "en")).not.toBe(errorNotice("no_such_code", "en"));
-    expect(errorNotice("contact_withdrawn", "hi")).toContain("कॉल बंद हैं");
+    expect(errorNotice("contact_withdrawn", "hi")).toBe("उन्होंने 'मेरी पूछताछ के बारे में मुझसे संपर्क करें' वापस ले लिया। इस बारे में उन्हें कॉल या संदेश न करें।");
     expect(errorNotice("contact_withdrawn", "hi")).not.toBe(errorNotice("no_such_code", "hi"));
   });
 
   it("the line carries the date of the withdrawal, and nothing is left unfilled", () => {
-    expect(fill(text("en", "callsOff"), { date: "18 Dec 2026" })).toBe("They withdrew 'Contact me about my enquiry' on 18 Dec 2026. Calls are off.");
-    expect(fill(text("hi", "callsOff"), { date: "18 दिस॰ 2026" })).toContain("18 दिस॰ 2026");
+    expect(fill(text("en", "callsOff"), { date: "18 Dec 2026" })).toBe(
+      "They withdrew 'Contact me about my enquiry' on 18 Dec 2026. Do not call or message them about it. If they get in touch, you can reply and log it.",
+    );
+    expect(fill(text("hi", "callsOff"), { date: "18 दिस॰ 2026" })).toBe(
+      "उन्होंने 18 दिस॰ 2026 को 'मेरी पूछताछ के बारे में मुझसे संपर्क करें' वापस ले लिया। इस बारे में उन्हें कॉल या संदेश न करें। अगर वे खुद संपर्क करें, तो आप जवाब देकर उसे दर्ज कर सकते हैं।",
+    );
     expect(fill(text("hi", "callsOff"), { date: "x" })).not.toMatch(/[{}]/);
   });
 });
