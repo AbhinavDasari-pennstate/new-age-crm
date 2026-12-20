@@ -91,13 +91,12 @@ export default async function Templates({ searchParams }: { searchParams: Promis
             </Pick>
           </>
         ) : null}
-        {only !== "email" ? (
-          <Pick label={c("tplSystem")} name="system_use" defaultValue={v.system_use}>
-            <option value="">{c("sysNone")}</option>
-            <option value="unknown_sender_reply">{c("sysUnknown")}</option>
-            <option value="otp_fallback">{c("sysOtp")}</option>
-          </Pick>
-        ) : null}
+        <Pick label={c("tplSystem")} name="system_use" defaultValue={v.system_use}>
+          <option value="">{c("sysNone")}</option>
+          <option value="unknown_sender_reply">{c("sysUnknown")}</option>
+          <option value="otp_fallback">{c("sysOtp")}</option>
+          <option value="breach_notice">{c("sysBreach")}</option>
+        </Pick>
         <label className="flex min-h-11 items-end gap-2 pb-2 text-body">
           <input type="checkbox" name="active" value="1" defaultChecked={v.active === "1"} className="size-5" />
           {c("tplActive")}
