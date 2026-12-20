@@ -788,7 +788,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select coalesce(jsonb_agg(x.j order by x.at desc), '[]'::jsonb)
+  select coalesce(jsonb_agg(x.j order by x.at desc, x.j ->> 'reference' desc), '[]'::jsonb)
   from (
     select distinct on (a.breach_id) a.notified_at as at, jsonb_build_object(
       'breach_id', a.breach_id, 'reference', a.told ->> 'reference', 'noticed_at', a.told -> 'noticed_at', 'notified_at', a.notified_at,

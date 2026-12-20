@@ -1,0 +1,36 @@
+// What the Breach Register shows for the five clocks the database computes from noticed_at (api.get_breach). The numbers live in the database
+// (the college's 2 hours from the signed agreement, CERT-In's 6, the Board's 72); the Board's first intimation and the notice to the people affected have
+// no number in the Rules ("without delay"), so they are shown as time elapsed and never as a deadline invented for them.
+export const CLOCK_ORDER = ["college", "cert_in", "board_initial", "board_report", "principals"] as const;
+export type ClockTo = (typeof CLOCK_ORDER)[number];
+export type ClockState = "sent_on_time" | "sent_late" | "sent" | "open" | "overdue" | "open_no_deadline";
+export type ClockRule = "contract" | "cert_in_6h" | "board_72h" | "without_delay";
+export type Clock = {
+  to: ClockTo;
+  rule: ClockRule;
+  due_at: string | null;
+  sent_at: string | null;
+  state: ClockState;
+  minutes_to_send: number | null;
+  elapsed_minutes: number;
+};
+
+/** "1 h 5 min", "45 min", "3 d 2 h": the length of a span of minutes, in the two largest units that apply. */
+export function formatElapsed(minutes: number): string {
+  const m = Math.max(0, Math.floor(minutes));
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  const r = m % 60;
+  if (d > 0) return h > 0 ? `${d} d ${h} h` : `${d} d`;
+  if (h > 0) return r > 0 ? `${h} h ${r} min` : `${h} h`;
+  return `${r} min`;
+}
+
+/** Minutes left to a deadline, negative once it has passed; null for a clock with no deadline or one already met. */
+export function minutesLeft(c: Clock, now: Date): number | null {
+  if (!c.due_at || c.sent_at) return null;
+  return Math.floor((Date.parse(c.due_at) - now.getTime()) / 60000);
+}
+
+/** Clocks that need someone now: a deadline that has passed with nothing sent. */
+export const overdueClocks = (clocks: Clock[]): Clock[] => clocks.filter((c) => c.state === "overdue");

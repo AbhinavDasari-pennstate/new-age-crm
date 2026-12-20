@@ -9,6 +9,7 @@
     "./rbac": "./src/rbac/index.ts",
     "./audit": "./src/audit/index.ts",
     "./aadhaar": "./src/aadhaar/index.ts",
+    "./breach": "./src/breach/index.ts",
     "./auth": "./src/auth/index.ts",
     "./auth-fakes": "./src/auth/fakes.ts",
     "./crypto": "./src/crypto/index.ts",
