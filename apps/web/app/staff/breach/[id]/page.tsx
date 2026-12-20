@@ -197,7 +197,7 @@ export default async function BreachPage({ params, searchParams }: { params: Pro
               <fieldset key={l} className="grid gap-2">
                 <legend className="mb-1 text-small font-semibold">{l === "en" ? t("langEn") : t("langHi")}</legend>
                 {NOTICE_KEYS.map((k) => (
-                  <TextArea key={k} name={`${l}_${k}`} rows={3} maxLength={200} lang={l} label={itemName(k, lang)} defaultValue={items?.[l]?.[k] ?? ""} required={l === "en"} />
+                  <TextArea key={k} name={`${l}_${k}`} rows={3} maxLength={200} grow lang={l} label={itemName(k, lang)} defaultValue={items?.[l]?.[k] ?? ""} required={l === "en"} />
                 ))}
               </fieldset>
             ))}

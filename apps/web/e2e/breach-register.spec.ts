@@ -117,6 +117,9 @@ test("the five items, the people affected, the bulk notice and the incident pack
   const long = "Your name, your phone number and the programme you asked about may have been seen by someone who should not have seen them, so watch for calls or messages that use them.";
   expect(long.length).toBeLessThanOrEqual(200);
   await page.locator('textarea[name="en_consequences"]').fill(long);
+  // The whole text shows: the box is as tall as what is written in it, with nothing left behind a scroll.
+  const box = page.locator('textarea[name="en_consequences"]');
+  expect(await box.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   await page.getByRole("button", { name: "Save the notice" }).click();
   await expect(page.getByText("The notice is saved.")).toBeVisible();
   await expect(page.locator('textarea[name="en_consequences"]')).toHaveValue(long);

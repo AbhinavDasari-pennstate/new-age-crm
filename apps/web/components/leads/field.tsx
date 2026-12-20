@@ -35,12 +35,13 @@ export function TextBox({ label, hint, className, ...rest }: { label: string; hi
   );
 }
 
-export function TextArea({ label, hint, className, ...rest }: { label: string; hint?: string; className?: string } & Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "className">) {
+// grow: the box takes the height of what is written in it (where the browser can), so a long text is read in full and not behind a scroll.
+export function TextArea({ label, hint, className, grow, ...rest }: { label: string; hint?: string; className?: string; grow?: boolean } & Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "className">) {
   return (
     <label className={cn("block", className)}>
       <span className="mb-1 block text-small font-semibold">{label}</span>
       <textarea
-        className="min-h-[88px] w-full rounded-na border border-edge bg-paper px-2.5 py-2 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--na-focus)] disabled:cursor-not-allowed disabled:opacity-55"
+        className={cn("min-h-[88px] w-full rounded-na border border-edge bg-paper px-2.5 py-2 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--na-focus)] disabled:cursor-not-allowed disabled:opacity-55", grow && "[field-sizing:content]")}
         {...rest}
       />
       {hint ? <span className="mt-1 block text-note text-mut">{hint}</span> : null}
