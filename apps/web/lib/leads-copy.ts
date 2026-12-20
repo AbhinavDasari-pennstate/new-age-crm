@@ -319,7 +319,7 @@ const C = {
   sysNone: ["Nothing", "किसी काम के लिए नहीं"],
   sysUnknown: ["Reply to unknown numbers", "अनजान नंबर का जवाब"],
   sysOtp: ["Sign-in code when SMS fails", "SMS न पहुँचे तो साइन-इन कोड"],
-  sysBreach: ["Notice of a breach, to the people affected", "प्रभावित लोगों को उल्लंघन की सूचना"],
+  sysBreach: ["Breach notice to people affected", "प्रभावितों को उल्लंघन की सूचना"],
   tplActive: ["In use", "उपयोग में"],
   tplSave: ["Save template", "टेम्पलेट सहेजें"],
   tplAdd: ["Add a template", "टेम्पलेट जोड़ें"],
