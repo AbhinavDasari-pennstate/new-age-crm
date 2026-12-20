@@ -72,15 +72,15 @@ test("a person withdraws WhatsApp marketing in one tap on their Privacy and Cons
   await expect(page).toHaveURL(/\/account\/privacy$/);
   await expect(page.getByRole("heading", { level: 1, name: "Privacy and consent" })).toBeVisible();
   await expect(page.getByText(WHATSAPP)).toBeVisible();
-  // Each marketing row says what taking it back stops; the row for contact about the enquiry says nothing of the kind.
+  // Each marketing row says what taking it back stops, and so does the row for contact about the enquiry (the staff screens read it: counselling-withdrawal.spec).
   await expect(page.getByText("Taking this back stops only these messages. Everything else you agreed to stays as it is.")).toHaveCount(2);
+  await expect(page.getByText("Taking this back stops our counsellors calling you about your enquiry.")).toHaveCount(1);
   // The Data Protection Officer's contact is once on the page, in its footer; the page itself says who to write to for what.
   await expect(page.getByTestId("dpo-contact")).toHaveCount(1);
   await expect(page.getByTestId("dpo-contact")).toContainText("Dr Meera Rao");
   await expect(page.getByTestId("dpo-contact").getByRole("link", { name: "dpo@newage.test" })).toHaveAttribute("href", "mailto:dpo@newage.test");
-  // The sentence above the rows promises only the record, not a stop: nothing on the staff side reads the contact withdrawal yet.
-  await expect(page.getByText("Take back any of these in one tap. We keep a record that you did.")).toBeVisible();
-  await expect(page.getByText(/We stop/)).toHaveCount(0);
+  // The sentence above the rows promises the stop and the record: Call and Reveal on the staff side refuse a person who took back the contact.
+  await expect(page.getByText("Take back any of these in one tap. We stop what it covers and keep a record that you did.")).toBeVisible();
   // The page says who to write to: the Data Protection Officer, named in the footer.
   await expect(page.getByText("Write to the Data Protection Officer, named at the foot of this page, for anything about your data, or if you are not happy with an answer.")).toBeVisible();
   await expectFits(page);

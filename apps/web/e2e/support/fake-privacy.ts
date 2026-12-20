@@ -16,7 +16,7 @@ export type PrivacyState = { requests: Req[]; retention: { rule_key: string; per
 export const freshPrivacy = (): PrivacyState => ({ requests: [], retention: ["non_converted_lead", "rejected_application", "admitted_record"].map((rule_key) => ({ rule_key, period_days: null })), holds: [] });
 
 type Enquiry = { userId: string; leadId: string; ref: string; firstName: string };
-type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string; retiredAt?: string };
+type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string; retiredAt?: string; at?: string };
 type Notice = { version: number; language: string; body: { purposes: { purpose: string; label: string }[] } };
 export type Env = { p: PrivacyState; leads: LeadsState; enquiries: Enquiry[]; consents: Consent[]; notices: Notice[] };
 export type Caller = { id: string; roles: string[]; aal: string; staff: boolean; name: string };
@@ -100,7 +100,7 @@ export function privacyService(e: Env, name: string, a: Record<string, unknown>,
     if (!enq) return ok({ status: "unknown" });
     const last = latest(e, family(e, enq.leadId), purpose);
     if (!last || last.kind === "withdrawn") return ok({ status: "not_given" });
-    e.consents.push({ leadId: last.leadId, purpose, kind: "withdrawn", noticeId: last.noticeId, channel: "link" });
+    e.consents.push({ leadId: last.leadId, purpose, kind: "withdrawn", noticeId: last.noticeId, channel: "link", at: new Date().toISOString() });
     audit(e, "insert", "consents", last.leadId, { purpose, kind: "withdrawn", channel: "link" });
     return ok({ status: "withdrawn", purpose });
   }

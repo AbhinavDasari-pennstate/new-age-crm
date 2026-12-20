@@ -27,8 +27,9 @@ type Shown = Partial<Record<Field, string>>;
 // The row of actions under a lead's name: reveal the phone to call or message, reveal the email, and the forms (log a call, schedule a
 // follow-up, change the stage), each of which opens under the row, one at a time, with no box around it. Revealing asks the server for
 // the value, which writes the audit row; a person who must give a reason (the administrator, the DPO) is asked for it only after they
-// press a reveal button. The value stays on this page.
-export function LeadActions({ leadId, canReveal, hasEmail, withReason, labels, panels }: { leadId: string; canReveal: boolean; hasEmail: boolean; withReason: boolean; labels: ActionLabels; panels: Panel[] }) {
+// press a reveal button. The value stays on this page. A person who took back "Contact me about my enquiry" has no reveal or call button at
+// all: `withdrawnLine` (the sentence, with its date) stands in their place, and the forms for the record stay.
+export function LeadActions({ leadId, canReveal, withdrawnLine, hasEmail, withReason, labels, panels }: { leadId: string; canReveal: boolean; withdrawnLine: string | null; hasEmail: boolean; withReason: boolean; labels: ActionLabels; panels: Panel[] }) {
   const [shown, setShown] = useState<Shown>({});
   const [asking, setAsking] = useState<Field | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +84,9 @@ export function LeadActions({ leadId, canReveal, hasEmail, withReason, labels, p
   return (
     <div id="contact" className="scroll-mt-20">
       <div className="flex flex-wrap gap-2">
+        {withdrawnLine ? (
+          <p data-testid="calls-off" className="flex min-h-11 w-full items-center text-body text-ink">{withdrawnLine}</p>
+        ) : null}
         {canReveal ? (
           <>
             {shown.phone !== undefined ? (

@@ -18,6 +18,8 @@ export type LeadDetail = {
   owner_id: string | null; owner_name: string | null; team_id: string | null; team_name: string | null; programmes: { id: string; name: string }[];
   verified: boolean; adult: boolean; created_at: string; last_activity_at: string | null; duplicate_of: string | null; merged_at: string | null;
   can_edit: boolean; can_assign: boolean; can_merge: boolean; can_see_contact: boolean; can_reveal: boolean;
+  // When the person took back "Contact me about my enquiry" (the latest row of the ledger), else null: Call and Reveal give way to a line.
+  contact_withdrawn_at: string | null;
 };
 export type TimelineLine = {
   id: string; subject_id: string; kind: string; direction: string | null; outcome: string | null; duration_seconds: number | null; body_enc: string | null;

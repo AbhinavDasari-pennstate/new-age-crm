@@ -209,7 +209,7 @@ export function accountParentRpc(st: State, name: string, args: Record<string, u
       if (!c) return null;
       const last = [...st.consents].reverse().find((x) => x.leadId === c.leadId && x.purpose === args.p_purpose);
       if (!last || last.kind === "withdrawn") return ok({ status: "not_given" });
-      st.consents.push({ leadId: c.leadId, purpose: last.purpose, kind: "withdrawn", noticeId: last.noticeId, channel: "portal" });
+      st.consents.push({ leadId: c.leadId, purpose: last.purpose, kind: "withdrawn", noticeId: last.noticeId, channel: "portal", at: new Date().toISOString() });
       audit("consent_withdrawn_by_parent", who.sub, c.leadId);
       return ok({ status: "withdrawn", purpose: last.purpose });
     }

@@ -13,8 +13,14 @@ const post = (fields: Record<string, string>, headers: Record<string, string> = 
   return new NextRequest("https://app.test/staff/mfa/verify", { method: "POST", body: form, headers });
 };
 
-beforeEach(() => { for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v); });
-afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+// The session is sealed with now() and its issue time is read back against now(): on a clock that moves, a second boundary between the two fails the
+// run. The date is held still for each test (only Date: timers and the awaits of the fake fetch run as they are) and given back after.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-20T09:00:00Z"));
+  for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v);
+});
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("POST /staff/mfa/verify", () => {
   it("challenges, verifies, and swaps in the aal2 session without moving the absolute clock", async () => {

@@ -9,6 +9,8 @@ import { api } from "./session-server";
 export type MyDayRow = {
   lead_id: string; enquiry_ref: string; first_name: string | null; last_name: string | null; phone_masked: string | null; stage: string; programmes: string | null;
   g: 1 | 2 | 3; next_due_at: string | null; task_id: string | null; last_contact_at: string | null; verified_at: string | null; created_at: string; dismissed: DismissedRule[];
+  // When the person took back "Contact me about my enquiry", else null: Call now gives way to a line.
+  contact_withdrawn_at: string | null;
 };
 export type MyDay = { rules: RuleSet; counts: { overdue: number; today: number; quiet: number }; rows: MyDayRow[] };
 export type MySummary = { overdue: number; due_today: number; new_waiting: number; first_response_minutes: number | null };
