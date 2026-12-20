@@ -122,7 +122,9 @@ export default async function PilotTargets({ searchParams }: { searchParams: Pro
         {r.baseline ? (
           <>
             <p data-figure="baseline">{ofill(c("rBaseline"), { b: r.baseline.minutes, from: fmtDM(r.baseline.from, lang), to: fmtDM(r.baseline.to, lang) })}</p>
-            <p>{r.cut_pct === null ? ofill(c("rTargetOnly"), { t: r.target_minutes ?? "" }) : ofill(c("rTargetLine"), { t: r.target_minutes ?? "", c: r.cut_pct })}</p>
+            <p>{ofill(c(r.cut_pct === null ? "rTargetOnly" : r.cut_pct < 0 ? "rTargetSlower" : "rTargetLine"), {
+              t: r.target_minutes ?? "", c: r.cut_pct ?? "",
+            })}</p>
             {r.baseline.note ? <p className="text-note text-mut">{ofill(c("rNote"), { note: r.baseline.note })}</p> : null}
           </>
         ) : (
@@ -164,6 +166,7 @@ export default async function PilotTargets({ searchParams }: { searchParams: Pro
             <p data-figure="denied-total">{ofill(c("xDenied"), { n: x.denied_total })}</p>
             {x.repeat_actors.length > 0 ? <p>{ofill(c("xRepeat"), { list: x.repeat_actors.map((p) => ofill(c("xTimes"), { name: p.name, n: p.count })).join(", ") })}</p> : null}
             <p data-figure="privileged-total">{ofill(c("xPriv"), { n: x.privileged_total, b: x.break_glass })}</p>
+            <p className="mt-1 text-note text-mut">{c("xDefine")}</p>
             <p className="mt-1 text-note text-mut">{c("xReview")}</p>
           </>
         ) : (

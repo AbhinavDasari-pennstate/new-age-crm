@@ -111,6 +111,7 @@ const C = {
   rNoAnswers: ["No enquiries were made in this period.", "इस अवधि में कोई पूछताछ नहीं आई।"],
   rBaseline: ["Baseline: {b} minutes, measured {from} to {to}.", "आधार: {b} मिनट, {from} से {to} तक नापा गया।"],
   rTargetLine: ["Target: {t} minutes or less. Now a cut of {c}%.", "लक्ष्य: {t} मिनट या कम। अभी {c}% की कमी।"],
+  rTargetSlower: ["Target: {t} minutes or less. Now slower than the baseline, so there is no cut yet.", "लक्ष्य: {t} मिनट या कम। अभी आधार से धीमा है, इसलिए अभी कोई कमी नहीं हुई।"],
   rTargetOnly: ["Target: {t} minutes or less.", "लक्ष्य: {t} मिनट या कम।"],
   rNoBaseline: ["No baseline yet. The college times its current process for two weeks, outside this product, and the figure is recorded here. Until then the target, half the baseline, has no number, and nothing is counted as met.", "अभी कोई आधार नहीं है। कॉलेज अपनी मौजूदा प्रक्रिया को दो हफ़्ते इस प्रोडक्ट के बाहर नापता है, और वह आँकड़ा यहाँ दर्ज होता है। तब तक लक्ष्य (आधार का आधा) की कोई संख्या नहीं बनती, और कुछ भी पूरा नहीं गिना जाता।"],
   rAskAdmin: ["The administrator records it in this page.", "प्रशासक इसे इसी पेज पर दर्ज करता है।"],
@@ -128,6 +129,7 @@ const C = {
   bfClear: ["Remove the baseline", "आधार हटाएँ"],
 
   xTitle: ["Unauthorised access", "अनधिकृत पहुँच"],
+  xDefine: ["Counted up to now, so a refusal made today shows at once.", "अभी तक गिना गया है, इसलिए आज का अस्वीकृत अनुरोध तुरंत दिखता है।"],
   xTarget: ["nothing found on review", "समीक्षा में कुछ न मिले"],
   xDenied: ["Refused requests: {n}", "अस्वीकृत अनुरोध: {n}"],
   xPriv: ["Privileged reads: {n}, of which break-glass: {b}", "विशेषाधिकार वाले पठन: {n}, जिनमें आपातकालीन पहुँच: {b}"],

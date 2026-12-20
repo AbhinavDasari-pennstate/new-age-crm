@@ -119,7 +119,9 @@ test("the pilot report says 'no baseline yet' until the administrator records on
   await expect(page.getByRole("status")).toHaveText("Baseline recorded.");
   await expect(page.locator('[data-status="first-response"]')).toHaveText("Not met");
   await expect(page.locator('[data-figure="baseline"]')).toContainText("Baseline: 60 minutes");
-  await expect(page.getByText(/^Target: 30 minutes or less\./)).toBeVisible();
+  await expect(page.getByText("Target: 30 minutes or less.")).toHaveText(
+    "Target: 30 minutes or less. Now slower than the baseline, so there is no cut yet.",
+  );
   await expect(page.getByText("Note: front desk register")).toBeVisible();
   await expect(page.getByText("-50%")).toHaveCount(1);
 
