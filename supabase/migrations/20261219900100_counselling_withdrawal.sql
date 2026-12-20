@@ -2,12 +2,15 @@
 --
 -- A person can withdraw counselling_contact on their Privacy and consent page (R1-M12) and the ledger records it, but the staff Call and
 -- Reveal actions (R1-M8, R1-M9) never read the ledger. The decision (Abhinav, R1 gate) is to refuse, not to warn and record: while the
--- LATEST counselling_contact row of the profile is a withdrawal, the two database functions behind Call and Reveal refuse with the code
+-- LATEST counselling_contact row of the person is a withdrawal, the two database functions behind Call and Reveal refuse with the code
 -- contact_withdrawn and write an access_denied row, never a read. A fresh consent given later is a newer row, so Call and Reveal come back
 -- by themselves. No other purpose is read: a withdrawn marketing purpose does not stop a call, and a profile with nothing on the ledger
--- (an import, a walk-in) is not refused, because no row is not a withdrawal.
+-- (an import, a walk-in) is not refused, because no row is not a withdrawal. "The person" is the whole family of the profile, as every question
+-- about what a person agreed to reads it (app.privacy_family, 20261219700300; plan/followups.md R1-M6 item 1): a duplicate merged into a
+-- survivor keeps its ledger rows under its own id, and the withdrawal the person writes on the page that lists the enquiry profile must stop
+-- the calls to the survivor, whether it came before or after the merge.
 --
---   app.consent_withdrawn_at   When the latest row of a purpose on a profile is a withdrawal, the time of it; else null. The same "latest row
+--   app.consent_withdrawn_at   When the latest row of a purpose over the profile's family is a withdrawal, the time of it; else null. The same "latest row
 --                              by seq decides" read as app.consent_in_force (20261219400300) and app.send_block_reason (20261219600200),
 --                              asking the other half of the question: in force is false for a withdrawal, but also for no row and for a
 --                              retired one, and neither of those is a withdrawal.
@@ -28,7 +31,7 @@ security definer
 set search_path = ''
 as $$
   select c.withdrawn_at
-  from app.consents c where c.lead_id = p_lead and c.purpose = p_purpose order by c.seq desc limit 1
+  from app.consents c where c.lead_id = any (app.privacy_family(p_lead)) and c.purpose = p_purpose order by c.seq desc limit 1
 $$;
 
 revoke all on function app.consent_withdrawn_at(uuid, text) from public;
