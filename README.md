@@ -246,7 +246,7 @@ Staff pages under `/staff`: Leads (`/staff/leads`), Add lead (`/new`, date of bi
 | Writes, assignment job, duplicates and merge, everyday contact read | `20261219200400_lead_work_writes.sql` |
 | Per-statement grants for the read policies on leads and follow-ups, the overdue badge | `20261219200500_lead_read_speed.sql` |
 | Contact data in and out (always through `protectContact`, `revealContact`) | `packages/core/src/leads`, `apps/web/lib/leads-crypto.ts`; Reveal is `apps/web/app/staff/leads/[id]/reveal.ts` |
-| Assignment | round robin by team and programme: `api.svc_run_assignment(limit, lead_ids)`, service key only, run on a timer by the worker (not wired yet) |
+| Assignment | round robin by team and programme: `api.svc_run_assignment(limit, lead_ids)`, service key only, run every minute by the worker, a hundred leads at a time |
 
 **Settings (contact encryption).** Add lead, the contact edit and Reveal need `APP_ENV` (`dev`, `test`, `staging` or `production`), `COLLEGE_SLUG`, `BLIND_INDEX_KEY_WRAPPED`. In dev and test the local key root is derived from `SESSION_SECRET` (the same root the public adult enquiry uses), so there is no separate key to set. A missing one is reported by name and the action answers 503. Staging and production need the KMS client (`@aws-sdk/client-kms`), which is not a dependency yet, so contact crypto is unavailable there until it is added.
 
