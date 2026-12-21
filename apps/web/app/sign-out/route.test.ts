@@ -12,6 +12,11 @@ beforeEach(() => { for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v); }
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("POST /sign-out", () => {
+  it("preserves the offline page and install preference when the worker has cleared storage", async () => {
+    const res = await POST(post({ "x-storage-cleared": "1" }));
+    expect(res.headers.get("clear-site-data")).toBe('"cache"');
+  });
+
   it("ends the Supabase session, clears the cookie and the browser's cache, and goes to the right sign-in", async () => {
     const f = fakeFetch({ "/auth/v1/logout": { json: {} } });
     vi.stubGlobal("fetch", f.fetch);

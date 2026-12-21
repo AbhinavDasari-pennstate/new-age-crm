@@ -43,6 +43,14 @@ pgTAP needs Docker: `pnpm exec supabase start`, then `pnpm exec supabase test db
 
 If the bundled Chromium is not installed, run Playwright with `PW_CHANNEL=chrome` to use installed Chrome. To skip a job in `pnpm selftest` on a machine without its tool, set `SELFTEST_SKIP=secrets` (names are CI job ids). CI never sets it.
 
+## Installable app
+
+The root service worker (`apps/web/public/sw.js`) imports the reminder handlers and precaches only the bilingual `/offline` page. It keeps successful, unredirected same-origin GETs for query-free `/_next/static/*`, WOFF and WOFF2 files in `/fonts/`, and the three manifest PNGs. It also keeps public navigations to `/programmes` and `/programmes/[slug]` with no query or just `?lang=en` or `?lang=hi`. It tries the network first.
+
+Everything else stays out of Cache Storage, including APIs, signed-in pages, forms, RSC requests and document downloads. Both roles post to `/sign-out`. The worker deletes every cache except `static-precache` and every IndexedDB database on that post and on sign-in requests. Without a successful worker cleanup, sign-out also asks the browser to clear all site storage. The install preference in local storage records only the first visit, a return visit or dismissal.
+
+After `pnpm build`, run `pnpm e2e cache-after-logout.spec.ts pwa.spec.ts` and `pnpm budget:bundle`. Run the Hindi check with `pnpm exec vitest run apps/web/lib/i18n-missing-keys.test.ts`. Record the two phone checks in [the device checklist](infra/runbooks/device-checklist.md).
+
 ## CI
 
 `.github/workflows/ci.yml` runs one job per check on every pull request and on `main`. Deploys are separate workflows (`deploy-production.yml`, `deploy-staging.yml`, `deploy-preview.yml`, `preview-reset.yml`) and the AWS checks are `live-checks.yml`; see `infra/README.md`. Checks that need an AWS account are skipped, not passed, until one exists, and `infra/README.md` lists them. Require `ci-pass` in branch protection: it fails when any job fails, is cancelled or is skipped.
@@ -257,7 +265,7 @@ Staff pages: My Day (`/staff/my-day`, for the director, team leader, counsellor 
 | Import run state machine, existing-contact lookup, expiry job (`svc_expire_imports`) | `20261219500300_imports_api.sql` |
 | The sheet reader (CSV, and Excel on `node:zlib`), the date of birth gate, the dry run, the file store, the error report | `packages/core/src/imports` |
 | The rules (`suggest`, `groupOf`, `compareQueue`, `parseRuleSet`) and the push payload | `packages/core/src/nba`, `packages/core/src/push` |
-| Staff service worker (push and tap only, no fetch handler) and the reminders control | `apps/web/public/staff-sw.js`, `apps/web/components/my-day/enable-reminders.tsx` |
+| Staff reminder handlers imported by the root worker and the reminders control | `apps/web/public/staff-sw.js`, `apps/web/components/my-day/enable-reminders.tsx` |
 
 **What an import does.** The sheet is read in memory. A row passes the date of birth gate first: a row with no adult date of birth is counted by its row number and dropped on the spot, so a minor's name, number and date never reach encryption, the kept file, the report or a log. The dry run (nothing saved) shows the counts; on the person's go, each kept row is made through `api.create_lead`, the way any lead is (duplicate pairs, the enquiry reference, the assignment rules). Every imported lead is `marketing_blocked` until consent is recorded. The uploaded file is deleted as soon as the check has kept the adult rows, and the kept file when the import ends; a run left open is closed by `api.svc_expire_imports(hours)` (default 24), which returns the run ids so the worker can delete their files; that job is not on a timer yet. The error file holds a row number and a reason, nothing else. The upload is read with a size cap (`IMPORT_LIMITS.maxBytes`, 5 MB, plus the form's own bytes) through `lib/read-capped.ts`, so an oversize body is refused with 413 before it is held whole.
 

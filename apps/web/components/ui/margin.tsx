@@ -1,5 +1,6 @@
 import type { ElementType, ReactNode } from "react";
 import { cn } from "../../lib/cn";
+import { fmtCount } from "../../lib/count";
 
 /*
   The Margin layout primitive.
@@ -73,9 +74,9 @@ export function MarginHeading({ count, aside, children }: { count?: ReactNode; a
     <div className={cn(marginGrid, "items-center")}>
       <div aria-hidden="true" className="mx-2 mt-1.5 border-t border-[#ffffff55] md:mx-3.5" />
       <div className={columnCell}>
-        <h2 className="flex items-baseline gap-2 pt-3.5 pb-[7px] font-serif text-section font-semibold text-pri">
+        <h2 className="flex flex-wrap items-baseline gap-2 pt-3.5 pb-[7px] font-serif text-section font-semibold text-pri">
           <span>{children}</span>
-          {count !== undefined ? <span className="font-sans text-small font-medium">{count}</span> : null}
+          {count !== undefined ? <span className="font-sans text-small font-medium">{typeof count === "number" ? fmtCount(count) : count}</span> : null}
           {aside ? <span className="ml-auto hidden font-sans text-small font-normal text-mut md:inline">{aside}</span> : null}
         </h2>
       </div>

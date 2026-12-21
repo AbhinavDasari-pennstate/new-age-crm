@@ -7,30 +7,35 @@ test.beforeEach(resetBackend);
 // the page loads, so no key-shaped value sits in the source); what is proved is what the app does with it.
 // The notification permission is made up too: what a browser answers depends on the browser (the headless Chromium on CI answers "denied"
 // whatever the context grants), so the test says what the browser answers. It starts at "default" and a click on Turn on grants it.
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
+// The page and worker share the fake subscription through a cookie, outside worker cache cleanup.
+function fakePush() {
+  if (typeof window !== "undefined") {
     let permission: NotificationPermission = "default";
     Object.defineProperty(Notification, "permission", { configurable: true, get: () => permission });
     Notification.requestPermission = async () => {
       if (permission === "default") permission = "granted";
       return permission;
     };
-    const bytes = (n: number): ArrayBuffer => crypto.getRandomValues(new Uint8Array(n)).buffer as ArrayBuffer;
-    const keys = { p256dh: bytes(65), auth: bytes(16) };
-    const sub = {
-      endpoint: "https://push.example.test/e2e-device",
-      getKey: (name: "p256dh" | "auth") => keys[name],
-      unsubscribe: async () => {
-        sessionStorage.removeItem("e2e-subscribed");
-        return true;
-      },
-    };
-    PushManager.prototype.subscribe = async () => {
-      sessionStorage.setItem("e2e-subscribed", "1");
-      return sub as unknown as PushSubscription;
-    };
-    PushManager.prototype.getSubscription = async () => (sessionStorage.getItem("e2e-subscribed") ? (sub as unknown as PushSubscription) : null);
-  });
+  }
+  const bytes = (n: number): ArrayBuffer => crypto.getRandomValues(new Uint8Array(n)).buffer as ArrayBuffer;
+  const keys = { p256dh: bytes(65), auth: bytes(16) };
+  const sub = {
+    endpoint: "https://push.example.test/e2e-device",
+    getKey: (name: "p256dh" | "auth") => keys[name],
+    unsubscribe: async () => {
+      await cookieStore.delete("e2e-subscribed");
+      return true;
+    },
+  } as unknown as PushSubscription;
+  PushManager.prototype.subscribe = async () => {
+    await cookieStore.set("e2e-subscribed", "1");
+    return sub;
+  };
+  PushManager.prototype.getSubscription = async () => (await cookieStore.get("e2e-subscribed")) ? sub : null;
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(fakePush);
 });
 
 test("a counsellor turns reminders on for this device and off again", async ({ page }) => {
@@ -39,9 +44,11 @@ test("a counsellor turns reminders on for this device and off again", async ({ p
   await page.getByRole("button", { name: "Turn on reminders on this device" }).click();
   await expect(page.getByText("Reminders are on for this device.")).toBeVisible();
 
-  // The staff worker is registered for the staff area only, and it serves no page: it has push and click handlers and nothing else.
+  // One root registration loads the push-only script for staff reminders.
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.getRegistration("/staff/"))?.scope);
-  expect(scope).toMatch(/\/staff\/$/);
+  expect(scope).toBe(new URL("/", page.url()).href);
+  const root = await (await page.request.get("/sw.js")).text();
+  expect(root).toContain('importScripts("/staff-sw.js")');
   const script = await (await page.request.get("/staff-sw.js")).text();
   expect(script).toContain('addEventListener("push"');
   expect(script).not.toContain('addEventListener("fetch"');
@@ -55,6 +62,36 @@ test("a counsellor turns reminders on for this device and off again", async ({ p
   await expect(page.getByRole("button", { name: "Turn on reminders on this device" })).toBeVisible();
   state = await backendState();
   expect(state.myday.pushes).toEqual([]);
+});
+
+test("sign-out removes this device's reminder subscription", async ({ page, context }) => {
+  await signInAndEnrol(page, "ravi@college.test");
+  await page.goto("/staff/my-day");
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  const worker = context.serviceWorkers().find((w) => new URL(w.url()).pathname === "/sw.js");
+  if (!worker) throw new Error("Missing root worker");
+  await worker.evaluate(fakePush);
+  const subscribed = () => page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration("/");
+    if (!registration) throw new Error("Missing root registration");
+    return Boolean(await registration.pushManager.getSubscription());
+  });
+  await page.getByRole("button", { name: "Turn on reminders on this device" }).click();
+  await expect(page.getByText("Reminders are on for this device.")).toBeVisible();
+  expect(await subscribed()).toBe(true);
+  await page.getByRole("button", { name: "Sign out on this device" }).click();
+  await expect(page).toHaveURL(/\/staff\/sign-in\?error=signed_out$/);
+  expect(await subscribed()).toBe(false);
+});
+
+test("reminders can be retried if the root worker is missing", async ({ page }) => {
+  await signInAndEnrol(page, "ravi@college.test");
+  await page.goto("/staff/my-day");
+  await page.evaluate(() => { navigator.serviceWorker.getRegistration = async () => undefined; });
+  const turnOn = page.getByRole("button", { name: "Turn on reminders on this device" });
+  await turnOn.click();
+  await expect(page.getByText("Reminders could not be turned on. Try again in a moment.")).toBeVisible();
+  await expect(turnOn).toBeEnabled();
 });
 
 test("a browser that blocks notifications is told so and is offered no button", async ({ page }) => {

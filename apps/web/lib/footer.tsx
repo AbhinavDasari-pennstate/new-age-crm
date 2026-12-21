@@ -2,6 +2,7 @@ import { MarginRow } from "../components/ui/margin";
 import { dpoContact } from "./config";
 import { withQuery } from "./http";
 import type { Lang } from "./messages";
+import { ptext } from "./privacy-copy";
 
 const link = (lang: Lang, path: string): string => withQuery(path, { lang });
 
@@ -16,7 +17,7 @@ export function PublicFooter({ lang }: { lang: Lang }) {
   const dpo = dpoContact();
   return (
     <div className="mt-6">
-      <MarginRow margin={<b className="block pt-[9px] font-semibold text-mar-ink">DPO</b>} columnClassName="border-t border-line pt-3">
+      <MarginRow margin={<b className="block pt-[9px] font-semibold text-mar-ink">{ptext(lang, "dpoShort")}</b>} columnClassName="border-t border-line pt-3">
         {dpo ? (
           <p className="text-body" data-testid="dpo-contact">
             <b className="font-semibold">{t.dpoOf(dpo.name)}</b>

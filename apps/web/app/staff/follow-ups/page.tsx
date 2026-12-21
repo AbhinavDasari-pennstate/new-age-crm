@@ -2,6 +2,7 @@ import { istWeek, istWeekday } from "@newage/core/leads";
 import { Notice } from "../../../components/leads/notice";
 import { Button } from "../../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
+import { fmtCount } from "../../../lib/count";
 import { fmtDay, fmtDM, fmtTime, fmtWeekday, lateText } from "../../../lib/dates";
 import { followUpSummary, listFollowUps, type FollowUpRow } from "../../../lib/leads-api";
 import { contactCrypto } from "../../../lib/leads-crypto";
@@ -104,7 +105,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
           {tabs.map((t) => (
             <a key={t.v} href={`/staff/follow-ups?view=${t.v}`} aria-current={t.v === view ? "true" : undefined} className={t.v === view ? "inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-pri underline underline-offset-4" : "inline-flex min-h-11 min-w-11 items-center justify-center hover:underline"}>
               {t.label}
-              {t.n !== undefined ? <span className="ml-1 text-mut">{t.n}</span> : null}
+              {t.n !== undefined ? <span className="ml-1 text-mut">{fmtCount(t.n)}</span> : null}
             </a>
           ))}
         </nav>

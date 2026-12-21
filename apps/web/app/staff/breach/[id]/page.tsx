@@ -6,6 +6,7 @@ import { Pick, TextArea, TextBox } from "../../../../components/leads/field";
 import { Button } from "../../../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../../components/ui/margin";
 import { StatusText } from "../../../../components/ui/status-text";
+import { fmtCount } from "../../../../lib/count";
 import { getBreach, type BreachDetail } from "../../../../lib/breach-api";
 import { ccopy, cfill, className, clockName, complianceDone, complianceError, ctext, itemName, ruleName, skipName, stateName, statusName, viaName } from "../../../../lib/compliance-copy";
 import { fmtDM, fmtTime } from "../../../../lib/dates";
@@ -70,12 +71,12 @@ function Sends({ d, lang, q }: { d: BreachDetail; lang: Lang; q: Search }) {
     totals.waiting += (ch.scheduled ?? 0) + (ch.sending ?? 0);
     totals.failed += (ch.failed ?? 0) + (ch.cancelled ?? 0);
   }
-  const notSent = Object.entries(d.sends.not_sent).map(([code, n]) => `${skipName(code, lang)} (${n})`).join(", ");
+  const notSent = Object.entries(d.sends.not_sent).map(([code, n]) => `${skipName(code, lang)} (${fmtCount(n)})`).join(", ");
   return (
     <>
-      {q.told !== undefined ? <p className="text-body">{cfill(t("sendTold"), { told: num(q.told), email: num(q.email), sms: num(q.sms), portal: num(q.portal), skipped: num(q.skipped) })}</p> : null}
-      {num(q.wait) > 0 ? <p className="text-body"><StatusText tone="warn">{cfill(t("sendWait"), { n: num(q.wait) })}</StatusText></p> : null}
-      {Object.keys(d.sends.by_channel).length > 0 ? <p className="text-small text-mut">{cfill(t("sendStats"), totals)}</p> : null}
+      {q.told !== undefined ? <p className="text-body">{cfill(t("sendTold"), { told: fmtCount(num(q.told)), email: fmtCount(num(q.email)), sms: fmtCount(num(q.sms)), portal: fmtCount(num(q.portal)), skipped: fmtCount(num(q.skipped)) })}</p> : null}
+      {num(q.wait) > 0 ? <p className="text-body"><StatusText tone="warn">{cfill(t("sendWait"), { n: fmtCount(num(q.wait)) })}</StatusText></p> : null}
+      {Object.keys(d.sends.by_channel).length > 0 ? <p className="text-small text-mut">{cfill(t("sendStats"), { queued: fmtCount(totals.queued), sent: fmtCount(totals.sent), waiting: fmtCount(totals.waiting), failed: fmtCount(totals.failed) })}</p> : null}
       {notSent ? <p className="text-small text-mut">{cfill(t("sendSkipped"), { list: notSent })}</p> : null}
     </>
   );
@@ -134,7 +135,7 @@ export default async function BreachPage({ params, searchParams }: { params: Pro
       <MarginRow margin={<MarginNote strong={statusName(b.status, lang)} />} columnClassName="border-t border-line py-3">
         <p className="text-body">{b.nature}</p>
         <p className="text-small text-mut">{cfill(t("whatClasses"), { list: classList })}</p>
-        <p className="text-small text-mut">{cfill(t("whatCounts"), { n: b.affected_count, m: b.minors_affected })}</p>
+        <p className="text-small text-mut">{cfill(t("whatCounts"), { n: fmtCount(b.affected_count), m: fmtCount(b.minors_affected) })}</p>
         {b.containment ? <p className="text-small text-mut">{cfill(t("whatContain"), { text: b.containment })}</p> : null}
         {closed ? null : (
           <form method="post" action="/staff/breach/action" className="mt-3 grid max-w-md gap-2">
@@ -160,7 +161,7 @@ export default async function BreachPage({ params, searchParams }: { params: Pro
           {d.notifications.map((n) => (
             <li key={n.id}>
               <MarginRow margin={<MarginNote strong={fmtDM(n.sent_at, lang)} short={fmtDM(n.sent_at, lang)}>{fmtTime(n.sent_at, lang)}</MarginNote>} columnClassName="border-t border-line py-2">
-                <p className="text-body">{clockName(n.to, lang)}, {viaName(n.via, lang)}{n.to === "principals" && n.count !== null ? `, ${cfill(t("logCount"), { n: n.count })}` : ""}</p>
+                <p className="text-body">{clockName(n.to, lang)}, {viaName(n.via, lang)}{n.to === "principals" && n.count !== null ? `, ${cfill(t("logCount"), { n: fmtCount(n.count) })}` : ""}</p>
                 {n.note ? <p className="text-small text-mut">{n.note}</p> : null}
               </MarginRow>
             </li>
@@ -207,8 +208,8 @@ export default async function BreachPage({ params, searchParams }: { params: Pro
       </MarginRow>
 
       <MarginHeading>{t("affTitle")}</MarginHeading>
-      <MarginRow margin={<MarginNote strong={String(d.affected.selected)}>{t("affSelected")}</MarginNote>} columnClassName="border-t border-line py-3">
-        <p className="text-body">{t("affNotified")} {d.affected.notified}, {t("affWaiting")} {d.affected.waiting}, {t("affMinors")} {d.affected.minors}</p>
+      <MarginRow marginClassName="wrap-anywhere" margin={<MarginNote strong={fmtCount(d.affected.selected)}>{t("affSelected")}</MarginNote>} columnClassName="border-t border-line py-3">
+        <p className="text-body">{t("affNotified")} {fmtCount(d.affected.notified)}, {t("affWaiting")} {fmtCount(d.affected.waiting)}, {t("affMinors")} {fmtCount(d.affected.minors)}</p>
         <p className="text-small text-mut">{t("affNote")}</p>
         {closed ? null : (
           <form method="post" action="/staff/breach/action" className="mt-3 grid max-w-md gap-2">

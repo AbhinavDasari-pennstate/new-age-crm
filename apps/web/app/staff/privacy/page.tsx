@@ -3,6 +3,7 @@ import { Button } from "../../../components/ui/button";
 import { Figures, type Figure } from "../../../components/ui/figures";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
 import { StatusText } from "../../../components/ui/status-text";
+import { fmtCount } from "../../../lib/count";
 import { fmtDM } from "../../../lib/dates";
 import { privacyKpis, privacyRequests, type RequestRow } from "../../../lib/privacy-api";
 import { kindName, outcomeName, pcopy, privacyDone, privacyError, purposePhrase, statusName } from "../../../lib/privacy-copy";
@@ -30,7 +31,7 @@ export default async function Privacy({ searchParams }: { searchParams: Promise<
         { value: kpis.open_requests, label: t("kpiOpen") },
         { value: kpis.due_in_14_days, label: t("kpiDue") },
         { value: kpis.overdue, label: t("kpiOverdue"), urgent: kpis.overdue > 0 },
-        { value: kpis.median_days_to_close ?? "-", label: t("kpiMedian") },
+        { value: String(kpis.median_days_to_close ?? "-"), label: t("kpiMedian") },
         { value: kpis.erasures_awaiting_second, label: t("kpiAwaiting") },
         { value: kpis.withdrawals_not_applied ?? "-", label: t("kpiNotApplied"), compare: kpis.withdrawals_not_applied === null ? t("kpiNotYet") : t("kpiNotAppliedHint"), urgent: (kpis.withdrawals_not_applied ?? 0) > 0 },
         { value: kpis.parent_starts_not_completed ?? "-", label: t("kpiParent"), compare: kpis.parent_starts_not_completed === null ? t("kpiNotYet") : undefined },
@@ -69,7 +70,7 @@ export default async function Privacy({ searchParams }: { searchParams: Promise<
               <ul className="text-body">
                 {byPurpose.map(([p, n]) => (
                   <li key={p}>
-                    {purposePhrase(p, lang)}: <b className="font-semibold tabular-nums">{n}</b>
+                    {purposePhrase(p, lang)}: <b className="font-semibold tabular-nums">{fmtCount(n)}</b>
                   </li>
                 ))}
               </ul>

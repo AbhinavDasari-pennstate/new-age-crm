@@ -1,5 +1,5 @@
-// The service worker of the staff app. It does two things and nothing else: it shows the short reminder the server pushes, and it opens
-// My Day when the reminder is tapped. There is no fetch handler: no page, file or answer is ever cached or served from here.
+// The root worker imports these two handlers to show the short reminder the server pushes and open
+// My Day when the reminder is tapped.
 self.addEventListener("push", (event) => {
   let data;
   try {

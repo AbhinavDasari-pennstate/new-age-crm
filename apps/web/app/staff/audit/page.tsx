@@ -4,6 +4,7 @@ import { Button } from "../../../components/ui/button";
 import { Figures, type Figure } from "../../../components/ui/figures";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
 import { StatusText } from "../../../components/ui/status-text";
+import { fmtCount } from "../../../lib/count";
 import { auditKpis, auditSearch, type AuditFilters, type AuditRow } from "../../../lib/breach-api";
 import { actionName, AUDIT_TABLES, ccopy, cfill, complianceError, ctext, kindName, tableName, whoName } from "../../../lib/compliance-copy";
 import { fmtDM, fmtTime } from "../../../lib/dates";
@@ -89,7 +90,7 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
     ? [
         { value: kpis.reveals_today_total, label: t("kReveals") },
         { value: kpis.exports_week, label: t("kExports") },
-        { value: kpis.refused_today, label: t("kRefusedDay"), compare: cfill(t("kRefusedWeek") + ": {n}", { n: kpis.refused_week }) },
+        { value: kpis.refused_today, label: t("kRefusedDay"), compare: cfill(t("kRefusedWeek") + ": {n}", { n: fmtCount(kpis.refused_week) }) },
         { value: kpis.privileged_reads_week, label: t("kPriv") },
         { value: kpis.break_glass_week, label: t("kBg") },
       ]
@@ -120,7 +121,7 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
             <ul data-testid="reveal-top">
               {top.map((x) => (
                 <li key={x.actor_id ?? x.label ?? "-"}>
-                  <MarginRow margin={<MarginNote strong={String(x.count)} />} columnClassName="border-t border-line py-2">
+                  <MarginRow marginClassName="wrap-anywhere" margin={<MarginNote strong={fmtCount(x.count)} />} columnClassName="border-t border-line py-2">
                     <p className="text-body">
                       {x.actor_id ? <a href={`/staff/audit?actor=${x.actor_id}&action=reveal`} className="inline-flex min-h-11 items-center text-pri underline underline-offset-4">{x.name ?? x.label ?? "-"}</a> : (x.name ?? x.label ?? "-")}
                     </p>

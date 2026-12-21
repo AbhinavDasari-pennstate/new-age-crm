@@ -18,9 +18,13 @@ export default defineConfig(
   js.configs.recommended,
   tseslint.configs.recommended,
   {
-    // The staff service worker is plain JavaScript in the browser's worker scope.
-    files: ["apps/web/public/staff-sw.js"],
-    languageOptions: { sourceType: "script", globals: { self: "readonly", URL: "readonly" } },
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [{ group: ["serwist", "serwist/*", "@serwist/*"], importNames: ["defaultCache"] }] }],
+    },
+  },
+  {
+    files: ["apps/web/public/staff-sw.js", "apps/web/public/sw.js"],
+    languageOptions: { sourceType: "script", globals: { self: "readonly", URL: "readonly", importScripts: "readonly", caches: "readonly", indexedDB: "readonly", fetch: "readonly", Headers: "readonly" } },
   },
   {
     files: ["**/*.mjs"],

@@ -3,6 +3,7 @@ import { Button } from "../../../components/ui/button";
 import { MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
 import { Notice } from "../../../components/leads/notice";
 import { Pick, TextBox } from "../../../components/leads/field";
+import { fmtCount } from "../../../lib/count";
 import { fmtDM, fmtTime } from "../../../lib/dates";
 import { fullName, leadCounts, listAssignees, listProgrammes, listSavedViews, listStages, listTeams, overdueFollowUps, searchLeads, type LeadRow } from "../../../lib/leads-api";
 import { copy, doneNotice, errorNotice, fill, reasonName, sourceOptions, stageName } from "../../../lib/leads-copy";
@@ -65,7 +66,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
     <StaffFrame session={session} roles={roles} current="/staff/leads" title={c("leadsTitle")} wide>
       <PageHeader
         title={c("leadsTitle")}
-        sub={<span className="font-sans">{`${total.toLocaleString(lang === "hi" ? "hi-IN" : "en-IN")} ${c("leadsCount")}`}</span>}
+        sub={<span className="font-sans">{`${fmtCount(total)} ${c("leadsCount")}`}</span>}
         hideTitleOnPhone
         actions={
           <>
@@ -94,7 +95,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
             return (
               <a key={x.key ?? "all"} href={here({ page: undefined }, x.key ? { ...withoutQuick, quick: x.key } : withoutQuick)} aria-current={on ? "true" : undefined} className={on ? "inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-pri underline underline-offset-4" : "inline-flex min-h-11 min-w-11 items-center justify-center text-ink hover:underline"}>
                 {x.label}
-                {x.n !== undefined ? <span className="ml-1 text-mut">{x.n}</span> : null}
+                {x.n !== undefined ? <span className="ml-1 text-mut">{fmtCount(x.n)}</span> : null}
               </a>
             );
           })}
@@ -258,7 +259,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
         <MarginRow columnClassName="flex flex-wrap items-center gap-4 pt-3">
           {page > 1 ? <a href={here({ page: String(page - 1) })} className="inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-pri hover:underline">{c("prev")}</a> : null}
           <span className="text-mut">
-            {c("showing")} {(page - 1) * PAGE_SIZE + 1}-{Math.min(page * PAGE_SIZE, total)} {c("of")} {total.toLocaleString(lang === "hi" ? "hi-IN" : "en-IN")}
+            {c("showing")} {fmtCount((page - 1) * PAGE_SIZE + 1)}-{fmtCount(Math.min(page * PAGE_SIZE, total))} {c("of")} {fmtCount(total)}
           </span>
           {page * PAGE_SIZE < total ? <a href={here({ page: String(page + 1) })} className="inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-pri hover:underline">{c("next")}</a> : null}
         </MarginRow>

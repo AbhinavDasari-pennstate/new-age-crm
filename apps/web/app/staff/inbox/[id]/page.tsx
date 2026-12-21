@@ -7,6 +7,7 @@ import { Notice } from "../../../../components/leads/notice";
 import { Button } from "../../../../components/ui/button";
 import { Icon } from "../../../../components/ui/icon";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../../components/ui/margin";
+import { fmtCount } from "../../../../lib/count";
 import { fmtDM, fmtTime, toInputValue } from "../../../../lib/dates";
 import { conversationAssignees, conversationThread, type ThreadMessage, type ThreadPending } from "../../../../lib/inbox-api";
 import { ifill, inboxCopy, inboxDone, inboxError, type InboxKey } from "../../../../lib/inbox-copy";
@@ -128,7 +129,7 @@ export default async function Thread({ params, searchParams }: { params: Promise
           <MarginRow columnClassName="pb-3">
             {ownPick ? (
               <>
-                <p className="mb-2 text-lead">{conv.needs_pick ? ifill(c("pickIntro"), { n: thread.candidates.length + conv.other_profiles }) : c("pickColleague")}</p>
+                <p className="mb-2 text-lead">{conv.needs_pick ? ifill(c("pickIntro"), { n: fmtCount(thread.candidates.length + conv.other_profiles) }) : c("pickColleague")}</p>
                 {pickForm}
               </>
             ) : effective ? (
@@ -153,7 +154,7 @@ export default async function Thread({ params, searchParams }: { params: Promise
             ) : (
               <p className="text-lead text-mut">{c("noProfileYet")}</p>
             )}
-            {conv.other_profiles > 0 ? <p className="mt-1 text-note text-mut">{ifill(c("moreNotYours"), { n: conv.other_profiles })}</p> : null}
+            {conv.other_profiles > 0 ? <p className="mt-1 text-note text-mut">{ifill(c("moreNotYours"), { n: fmtCount(conv.other_profiles) })}</p> : null}
           </MarginRow>
         </section>
       )}

@@ -297,6 +297,8 @@ const C = {
   tplName: ["Name", "नाम"],
   tplChannel: ["Channel", "चैनल"],
   tplLanguage: ["Language", "भाषा"],
+  tplEnglish: ["English", "अंग्रेज़ी"],
+  tplHindi: ["Hindi", "हिन्दी"],
   tplCategory: ["Kind of message", "संदेश का प्रकार"],
   tplCategoryHint: ["Service is about the person's own enquiry or application. Marketing needs its own agreement and never goes to a minor's profile. A sign-in code is the one-time code.", "सेवा व्यक्ति की अपनी पूछताछ या आवेदन के बारे में है। मार्केटिंग के लिए अलग सहमति चाहिए और वह नाबालिग की प्रोफ़ाइल पर नहीं जाती। साइन-इन कोड एक बार का कोड है।"],
   catUtility: ["Service", "सेवा"],

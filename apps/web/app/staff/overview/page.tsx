@@ -1,5 +1,6 @@
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
 import { StatusText } from "../../../components/ui/status-text";
+import { fmtCount } from "../../../lib/count";
 import { fmtTime } from "../../../lib/dates";
 import type { Lang } from "../../../lib/messages";
 import { overview, parseDays, rangeFor, RANGES, share, type Bottleneck, type OverviewData, type OverviewKind } from "../../../lib/overview-api";
@@ -22,11 +23,11 @@ const STEPS = [
 function Figure({ n, href, figure }: { n: number; href: string | null; figure: string }) {
   return href && n > 0 ? (
     <a href={href} data-figure={figure} className="inline-flex min-h-11 min-w-11 items-center text-name font-semibold underline underline-offset-4 hover:text-pri">
-      {n}
+      {fmtCount(n)}
     </a>
   ) : (
     <span data-figure={figure} className="inline-flex min-h-11 min-w-11 items-center text-name font-semibold">
-      {n}
+      {fmtCount(n)}
     </span>
   );
 }
@@ -99,10 +100,11 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         return (
           <MarginRow
             key={step.key}
+            marginClassName="wrap-anywhere"
             margin={
               undefinedStage || delta === null ? undefined : (
-                <MarginNote strong={delta === 0 ? c("same") : delta > 0 ? `+${delta}` : String(delta)}>
-                  <span className="block">{ofill(c("wasN"), { n: before ?? 0 })}</span>
+                <MarginNote strong={delta === 0 ? c("same") : delta > 0 ? `+${fmtCount(delta)}` : fmtCount(delta)}>
+                  <span className="block">{ofill(c("wasN"), { n: fmtCount(before ?? 0) })}</span>
                 </MarginNote>
               )
             }
@@ -178,17 +180,17 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                     <span className="inline-flex min-h-11 items-center text-mut" data-figure={`no-target-${b.code}`}>{c("noTarget")}</span>
                   ) : listHref("stuck", b.code) && b.stuck > 0 ? (
                     <a href={listHref("stuck", b.code) ?? "#"} data-figure={`stuck-${b.code}`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 hover:text-pri">
-                      {ofill(c("stuckN"), { n: b.stuck, t: b.target_days ?? 0 })}
+                      {ofill(c("stuckN"), { n: fmtCount(b.stuck), t: b.target_days ?? 0 })}
                     </a>
                   ) : (
-                    <span className="inline-flex min-h-11 items-center" data-figure={`stuck-${b.code}`}>{ofill(c("stuckN"), { n: b.stuck, t: b.target_days ?? 0 })}</span>
+                    <span className="inline-flex min-h-11 items-center" data-figure={`stuck-${b.code}`}>{ofill(c("stuckN"), { n: fmtCount(b.stuck), t: b.target_days ?? 0 })}</span>
                   )}
                   {listHref("waiting", b.code) && b.waiting > 0 ? (
                     <a href={listHref("waiting", b.code) ?? "#"} data-figure={`waiting-${b.code}`} className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-pri">
-                      {ofill(c("waitingN"), { n: b.waiting })}
+                      {ofill(c("waitingN"), { n: fmtCount(b.waiting) })}
                     </a>
                   ) : (
-                    <span className="inline-flex min-h-11 items-center text-mut" data-figure={`waiting-${b.code}`}>{b.waiting === 0 ? c("noOneWaiting") : ofill(c("waitingN"), { n: b.waiting })}</span>
+                    <span className="inline-flex min-h-11 items-center text-mut" data-figure={`waiting-${b.code}`}>{b.waiting === 0 ? c("noOneWaiting") : ofill(c("waitingN"), { n: fmtCount(b.waiting) })}</span>
                   )}
                 </p>
                 {b.stuck === null && canSetup ? (

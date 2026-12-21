@@ -53,6 +53,7 @@ export function PortalShell({
         {skipLabel}
       </a>
       <div className="margin-band flex min-h-dvh flex-col md:mx-auto md:max-w-[640px] md:border-x md:border-line">
+        <div data-install-line="" />
         <header className={cn(marginGrid, "h-16 flex-none items-center")}>
           <div aria-hidden="true" className="text-center font-serif text-[20px] font-semibold tracking-[-1px] text-mar-ink">
             {seal}

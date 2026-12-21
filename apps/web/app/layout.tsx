@@ -1,6 +1,7 @@
 import { appName } from "@newage/core";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { InstallApp } from "../components/install-app";
 import { fontVariables } from "./fonts";
 import "./globals.css";
 
@@ -11,7 +12,10 @@ export const metadata: Metadata = { title: appName };
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={fontVariables}>
-      <body>{children}</body>
+      <body>
+        <InstallApp />
+        {children}
+      </body>
     </html>
   );
 }

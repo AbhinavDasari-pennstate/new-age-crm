@@ -1,12 +1,14 @@
 import { decodeClaims, type SessionData } from "@newage/core/auth";
 import { navByRole, roleNames } from "@newage/core/nav";
 import type { ReactNode } from "react";
+import { OfflineBanner } from "../components/offline-banner";
 import { LanguageToggle } from "../components/ui/language-toggle";
 import { MarginRow } from "../components/ui/margin";
 import type { NavGroup, NavItem } from "../components/shell/staff-nav";
 import { StaffShell, staffShellLabels, type StaffShellLabels } from "../components/shell/staff-shell";
 import { Button, IconLink } from "../components/ui/button";
 import { trackStaffView } from "./analytics";
+import { fmtCount } from "./count";
 import type { Lang } from "./messages";
 import { inboxUnreadCount } from "./inbox-api";
 import { itext } from "./inbox-copy";
@@ -14,7 +16,7 @@ import { overdueFollowUps } from "./leads-api";
 import { copy, text, type CopyKey } from "./leads-copy";
 import { mtext, type MyDayKey } from "./myday-copy";
 import { otext } from "./overview-copy";
-import { LogOut } from "./portal";
+import { college, LogOut } from "./portal";
 import { ptext, type PrivacyKey } from "./privacy-copy";
 import { ctext, type ComplianceKey } from "./compliance-copy";
 
@@ -158,7 +160,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   };
   const item = (id: string): NavItem[] => {
     const p = PAGES[id];
-    return p && hasItem(roles, id) ? [{ label: p.label(lang), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue ? { count: overdue, urgent: true } : {}), ...(id === "inbox" && unread ? { count: unread > 99 ? "99+" : unread } : {}) }] : [];
+    return p && hasItem(roles, id) ? [{ label: p.label(lang), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue ? { count: fmtCount(overdue), urgent: true } : {}), ...(id === "inbox" && unread ? { count: unread > 99 ? "99+" : unread } : {}) }] : [];
   };
   // Programmes and Intakes is the Setup home; it sits first in the Setup group.
   const programmes: NavItem[] = canSetup(roles) ? [{ label: t.programmes, href: "/staff/setup", icon: "doc" as const }] : [];
@@ -195,7 +197,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
     })
     .map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) || (i.href === "/staff/leads" && current === "/staff/duplicates") || (i.href === "/staff/privacy" && current.startsWith("/staff/privacy") && !current.startsWith("/staff/privacy/approvals")) || (i.href === "/staff/breach" && current.startsWith("/staff/breach")) }));
   const phoneNav = (phonePlaces.length > 5 ? phonePlaces.filter((i) => i.href !== "/staff/users") : phonePlaces).slice(0, 5);
-  return (
+  const shell = (
     <StaffShell
       lang={lang}
       labels={t.shell}
@@ -228,4 +230,5 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       </MarginRow>
     </StaffShell>
   );
+  return <OfflineBanner lang={lang} seal={college().seal}>{shell}</OfflineBanner>;
 }

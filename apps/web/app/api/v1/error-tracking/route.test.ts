@@ -16,7 +16,7 @@ describe("GET /api/v1/error-tracking", () => {
     const res = await GET();
     expect(res.status).toBe(404);
     expect(await res.text()).toBe("");
-    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("cache-control")).toBe("no-store, private");
   });
 
   it("answers with the public address, environment, release and college, and nothing else", async () => {
@@ -27,7 +27,7 @@ describe("GET /api/v1/error-tracking", () => {
     process.env.COLLEGE_ID = "demo";
     const res = await GET();
     expect(res.status).toBe(200);
-    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("cache-control")).toBe("no-store, private");
     expect(res.headers.get("content-type")).toMatch(/application\/json/);
     expect(await res.json()).toEqual({ dsn: "https://k@errors.college.example/1", environment: "staging", release: "sha-abc1234", collegeId: "demo" });
   });

@@ -3,6 +3,7 @@ import { Notice } from "../../../../components/leads/notice";
 import { Pick, TextBox } from "../../../../components/leads/field";
 import { Button } from "../../../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../../components/ui/margin";
+import { fmtCount } from "../../../../lib/count";
 import { fmtDate, fmtTime } from "../../../../lib/dates";
 import { dismissalCounts, nbaRules } from "../../../../lib/myday-api";
 import { doneText, errorText, mcopy, mfill, type MyDayKey } from "../../../../lib/myday-copy";
@@ -79,7 +80,7 @@ export default async function NextBestAction({ searchParams }: { searchParams: P
               <li key={`${x.rule}|${x.reason}|${x.version}`} className="border-t border-line py-2">
                 <b className="font-semibold">{ruleName(x.rule)}</b>
                 <span className="ml-2 text-mut">
-                  {mfill(c("nbaCountLine"), { n: x.n, reason: REASONS.includes(x.reason as (typeof REASONS)[number]) ? c(`dr_${x.reason}` as MyDayKey) : x.reason })}, {x.version === 0 ? c("nbaBuiltIn") : mfill(c("nbaVersion"), { n: x.version })}
+                  {mfill(c("nbaCountLine"), { n: fmtCount(x.n), reason: REASONS.includes(x.reason as (typeof REASONS)[number]) ? c(`dr_${x.reason}` as MyDayKey) : x.reason })}, {x.version === 0 ? c("nbaBuiltIn") : mfill(c("nbaVersion"), { n: x.version })}
                 </span>
               </li>
             ))}

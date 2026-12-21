@@ -5,6 +5,7 @@ import { Notice } from "../../../components/leads/notice";
 import { Button } from "../../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
 import { StatusText, type StatusTone } from "../../../components/ui/status-text";
+import { fmtCount } from "../../../lib/count";
 import { ConfigError } from "../../../lib/config";
 import { fmtDate, fmtTime } from "../../../lib/dates";
 import { importsOn, importStore } from "../../../lib/import-store";
@@ -117,7 +118,7 @@ export default async function Imports({ searchParams }: { searchParams: Promise<
                 {report(run).map((f) => (
                   <div key={f.label} className="flex items-baseline justify-between gap-4 border-t border-rule py-2.5">
                     <dt>{f.label}</dt>
-                    <dd className="font-semibold tabular-nums">{f.value}</dd>
+                    <dd className="font-semibold tabular-nums">{fmtCount(f.value)}</dd>
                   </div>
                 ))}
               </dl>
@@ -130,7 +131,7 @@ export default async function Imports({ searchParams }: { searchParams: Promise<
               <form method="post" action="/staff/imports/action">
                 <input type="hidden" name="run" value={run.id} />
                 <input type="hidden" name="intent" value="import" />
-                <Button type="submit" variant="primary">{mfill(c("impGo"), { n: run.to_create })}</Button>
+                <Button type="submit" variant="primary">{mfill(c("impGo"), { n: fmtCount(run.to_create) })}</Button>
               </form>
             ) : null}
             {run.status === "checked" && run.to_create === 0 ? <p className="text-mut">{c("impNothing")}</p> : null}
@@ -219,9 +220,9 @@ export default async function Imports({ searchParams }: { searchParams: Promise<
                       <span>{status(r.status)}</span>
                     </div>
                     <p className="text-note text-mut">
-                      {mfill(c("impRows"), { n: r.rows })}
-                      {r.status === "done" ? `, ${r.created} ${c("kpiCreated").toLowerCase()}` : ""}
-                      {r.dropped_dob > 0 ? `, ${r.dropped_dob} ${c("kpiDropped").toLowerCase()}` : ""}
+                      {mfill(c("impRows"), { n: fmtCount(r.rows) })}
+                      {r.status === "done" ? `, ${fmtCount(r.created)} ${c("kpiCreated").toLowerCase()}` : ""}
+                      {r.dropped_dob > 0 ? `, ${fmtCount(r.dropped_dob)} ${c("kpiDropped").toLowerCase()}` : ""}
                     </p>
                   </MarginRow>
                 </li>

@@ -30,5 +30,5 @@ test("the theme follows the phone's setting with no script and no stored choice"
   expect(light).not.toBe(dark);
   const lum = (c: string) => (c.match(/\d+/g) ?? []).slice(0, 3).reduce((a, n) => a + Number(n), 0);
   expect(lum(dark)).toBeLessThan(lum(light));
-  expect(await page.evaluate(() => ({ attr: document.documentElement.getAttribute("data-theme"), stored: localStorage.length }))).toEqual({ attr: null, stored: 0 });
+  expect(await page.evaluate(() => ({ attr: document.documentElement.getAttribute("data-theme"), stored: { ...localStorage } }))).toEqual({ attr: null, stored: { "app-visits": "2" } });
 });

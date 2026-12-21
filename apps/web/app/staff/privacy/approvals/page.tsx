@@ -2,6 +2,7 @@ import { Notice } from "../../../../components/leads/notice";
 import { Button } from "../../../../components/ui/button";
 import { MarginNote, MarginRow, PageHeader } from "../../../../components/ui/margin";
 import { StatusText } from "../../../../components/ui/status-text";
+import { fmtCount } from "../../../../lib/count";
 import { fmtDM } from "../../../../lib/dates";
 import { erasureApprovals } from "../../../../lib/privacy-api";
 import { pcopy, pfill, privacyDone, privacyError } from "../../../../lib/privacy-copy";
@@ -42,7 +43,7 @@ export default async function Approvals({ searchParams }: { searchParams: Promis
               <MarginRow margin={<MarginNote strong={fmtDM(a.due_at, lang)}>{t("dueBy")}</MarginNote>} marginClassName="pt-3" columnClassName="border-t border-line py-3">
                 <p className="font-sans text-name font-semibold tabular-nums" data-testid="approval-ref">{a.enquiry_ref}</p>
                 <p className="text-mut">
-                  {t("appFirst")} {a.first_approver_name ?? "-"}, {a.profiles === 1 ? t("appProfilesOne") : pfill(t("appProfiles"), { n: a.profiles })}
+                  {t("appFirst")} {a.first_approver_name ?? "-"}, {a.profiles === 1 ? t("appProfilesOne") : pfill(t("appProfiles"), { n: fmtCount(a.profiles) })}
                 </p>
                 {a.legal_hold ? <p className="text-lead"><StatusText tone="hot">{t("appHold")}</StatusText></p> : null}
                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">

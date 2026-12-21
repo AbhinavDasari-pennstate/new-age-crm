@@ -33,5 +33,5 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   if (!run) return new NextResponse(null, { status: 404 });
   const csv = errorReportCsv(run.error_rows, reasonLabels(lang), [mtext(lang, "impErrHead"), mtext(lang, "impErrReason")]);
   // A byte order mark so a spreadsheet opens the Hindi reasons correctly.
-  return new NextResponse(`\uFEFF${csv}`, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="import-rows-left-out.csv"`, "cache-control": "no-store" } });
+  return new NextResponse(`\uFEFF${csv}`, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="import-rows-left-out.csv"`, "cache-control": "no-store, private" } });
 }

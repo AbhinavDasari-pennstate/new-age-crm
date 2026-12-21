@@ -19,6 +19,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (session) await gotrue(cfg).logout(session.accessToken);
   const res = to(cfg.appUrl, withQuery(session?.kind === "staff" ? "/staff/sign-in" : "/sign-in", { error: "signed_out", lang: session?.lang }));
   clearSession(res, cfg);
-  res.headers.set("Clear-Site-Data", '"cache", "storage"');
+  // Clearing "storage" also unregisters the worker and removes its offline page.
+  res.headers.set("Clear-Site-Data", req.headers.get("x-storage-cleared") === "1" ? '"cache"' : '"cache", "storage"');
   return res;
 }

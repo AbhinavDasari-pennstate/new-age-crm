@@ -4,6 +4,7 @@ import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { columnCell, MarginHeading, MarginNote, MarginRow, marginGrid, PageHeader } from "../../../components/ui/margin";
 import { StatusText } from "../../../components/ui/status-text";
+import { fmtCount } from "../../../lib/count";
 import { userActionError, userDone, type Lang } from "../../../lib/messages";
 import { SelectField } from "../../../lib/select-field";
 import { api, requireSession } from "../../../lib/session-server";
@@ -20,7 +21,7 @@ const STAFF_ROLES = Object.keys(navByRole).filter((c) => c !== "APL" && c !== "G
 const COPY = {
   en: {
     title: "Users and Roles",
-    sub: (active: number, without: number) => `${active} active staff, ${without} without an authenticator.`,
+    sub: (active: string, without: string) => `${active} active staff, ${without} without an authenticator.`,
     notYours: "Your roles do not include this page.",
     unfinished: "Your authenticator step is not finished. Email addresses are partly hidden and changes are off.",
     finish: "Finish the authenticator step",
@@ -56,7 +57,7 @@ const COPY = {
   },
   hi: {
     title: "उपयोगकर्ता और भूमिकाएँ",
-    sub: (active: number, without: number) => `${active} सक्रिय स्टाफ़, ${without} बिना ऑथेंटिकेटर के।`,
+    sub: (active: string, without: string) => `${active} सक्रिय स्टाफ़, ${without} बिना ऑथेंटिकेटर के।`,
     notYours: "आपकी भूमिकाओं में यह पेज शामिल नहीं है।",
     unfinished: "आपका ऑथेंटिकेटर सेट नहीं हुआ है। ईमेल पते आंशिक रूप से छिपे हैं और बदलाव बंद हैं।",
     finish: "ऑथेंटिकेटर सेट करें",
@@ -165,7 +166,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
   const error = userActionError(q.error, lang);
   return (
     <StaffFrame session={session} roles={roles} current="/staff/users" title={c.title} wide>
-      <PageHeader title={c.title} sub={c.sub(summary.active, summary.without_mfa)} hideTitleOnPhone />
+      <PageHeader title={c.title} sub={c.sub(fmtCount(summary.active), fmtCount(summary.without_mfa))} hideTitleOnPhone />
       {error || done || !full ? (
         <MarginRow columnClassName="pt-1">
           {error || done ? (

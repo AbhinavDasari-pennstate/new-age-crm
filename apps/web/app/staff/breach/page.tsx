@@ -4,6 +4,7 @@ import { TextArea, TextBox } from "../../../components/leads/field";
 import { Button } from "../../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
 import { StatusText } from "../../../components/ui/status-text";
+import { fmtCount } from "../../../lib/count";
 import { listBreaches, type BreachRow } from "../../../lib/breach-api";
 import { ccopy, cfill, className, complianceDone, complianceError, ctext, DATA_CLASSES, statusName } from "../../../lib/compliance-copy";
 import { fmtDM, fmtTime, toInputValue } from "../../../lib/dates";
@@ -25,7 +26,7 @@ function Incident({ b, lang, now }: { b: BreachRow; lang: "en" | "hi"; now: Date
           <span className="ml-2 text-small text-mut">{statusName(b.status, lang)}</span>
         </a>
         <p className="text-body">{b.nature}</p>
-        <p className="text-small text-mut">{cfill(t("whatCounts"), { n: b.affected_count, m: b.minors_affected })}</p>
+        <p className="text-small text-mut">{cfill(t("whatCounts"), { n: fmtCount(b.affected_count), m: fmtCount(b.minors_affected) })}</p>
         {b.status === "closed" ? null : <BreachNext clocks={b.clocks} now={now} lang={lang} className="text-small" />}
       </MarginRow>
     </li>
