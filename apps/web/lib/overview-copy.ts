@@ -121,6 +121,7 @@ const C = {
   bfTitle: ["Record the baseline", "आधार दर्ज करें"],
   bfChange: ["Change or remove the baseline", "आधार बदलें या हटाएँ"],
   bfMinutes: ["Median minutes to first response", "पहले जवाब तक के मिनट (मध्य)"],
+  bfMinutesHint: ["For each enquiry still waiting for a reply, count the minutes it has waited so far.", "हर ऐसी पूछताछ के लिए जिसका जवाब अभी तक नहीं मिला है, अब तक के इंतज़ार के मिनट गिनें।"],
   bfFrom: ["Measured from", "नापना शुरू"],
   bfTo: ["Measured to", "नापना ख़त्म"],
   bfNote: ["Note: where the figure came from", "टिप्पणी: आँकड़ा कहाँ से आया"],

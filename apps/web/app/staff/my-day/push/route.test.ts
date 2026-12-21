@@ -40,10 +40,10 @@ describe("POST /staff/my-day/push", () => {
   });
 
   it("answers a refusal from the database as a 400 with its code", async () => {
-    const f = fakeFetch({ save_push_subscription: { json: { saved: false, code: "too_many" } } });
+    const f = fakeFetch({ save_push_subscription: { json: { saved: false, code: "not_permitted" } } });
     vi.stubGlobal("fetch", f.fetch);
     const res = await POST(post(sub));
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ saved: false, code: "too_many" });
+    expect(await res.json()).toEqual({ saved: false, code: "not_permitted" });
   });
 });

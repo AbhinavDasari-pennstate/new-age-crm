@@ -14,7 +14,7 @@ export async function privacyIdentifier(cfg: OtpConfig): Promise<PrivacyIdentifi
   return new PrivacyIdentifier({
     store: new PostgrestPrivacyStore({ baseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey }),
     opener: new EnvelopeContactOpener(env),
-    codes: new OtpCodePort(otpService(cfg), (accessToken) => gotrue.logout(accessToken, "local")),
+    codes: new OtpCodePort(otpService(cfg), (accessToken) => gotrue.logout(accessToken)),
   });
 }
 

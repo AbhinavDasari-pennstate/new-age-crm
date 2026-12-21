@@ -225,7 +225,8 @@ update app.leads set erasure_state = 'none', restricted_at = null where id = pg_
 select is(pg_temp.val('55555555-5555-4555-8555-000000000001', 'aal1', $$select jsonb_array_length(api.my_breach_notices())::text$$), '3', 'the holder of profile 1 sees the three incidents it was told about');
 select is(pg_temp.val('55555555-5555-4555-8555-000000000001', 'aal1', $$select (api.my_breach_notices())->0->'items'->>'contact'$$), 'e', 'with the five items it was told, newest first');
 select is(pg_temp.val('55555555-5555-4555-8555-000000000001', 'aal1', $$select (select string_agg(n ->> 'language', ',' order by n ->> 'notified_at' desc) from jsonb_array_elements(api.my_breach_notices()) n)$$), 'en,en,en', 'each in the language it was told in');
-select is(pg_temp.val('55555555-5555-4555-8555-000000000001', 'aal1', $$select (api.my_breach_notices())::text ~ 'p-1|e-1|98xxxxxx'$$), 'false', 'it names no number or address');
+-- The sealed address is the fixture text e-1. A random id can hold the same three characters (...8e-1f...), so the address must not follow a hex digit.
+select is(pg_temp.val('55555555-5555-4555-8555-000000000001', 'aal1', $$select (api.my_breach_notices())::text ~ 'p-1|[^0-9a-f]e-1|98xxxxxx'$$), 'false', 'it names no number or address');
 -- Profile 4 is held for erasure: a row that says it was told is not shown.
 insert into app.breach_affected (tenant_id, breach_id, lead_id, notified_at, channels, told)
 values ('11111111-1111-4111-8111-000000000001', pg_temp.id('b1')::uuid, pg_temp.l(4)::uuid, now(), array['portal'], '{"reference":"BR-X","language":"en","items":{}}'::jsonb);

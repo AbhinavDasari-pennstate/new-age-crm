@@ -14,7 +14,7 @@ Not yet run: there is no AWS account. Steps 1 to 4 below are one-time setup.
 
 Secret shapes:
 
-- `APP_SECRETS_JSON`: `{"<college id>": {"SUPABASE_URL": "...", "SUPABASE_ANON_KEY": "...", "SUPABASE_SERVICE_ROLE_KEY": "...", "DATABASE_URL": "...", "LOG_DRAIN_TOKEN": "<32 or more random characters>"}}`; `LOG_DRAIN_TOKEN` is the bearer token the Supabase log drain sends (`infra/runbooks/observability.md`)
+- Set `APP_SECRETS_JSON` to `{"<college id>": {"SUPABASE_URL": "...", "SUPABASE_ANON_KEY": "...", "SUPABASE_SERVICE_ROLE_KEY": "...", "DATABASE_URL": "...", "LOG_DRAIN_TOKEN": "<32 or more random characters>", "SESSION_SECRET": "<32 or more random characters>"}}`. The Supabase log drain sends `LOG_DRAIN_TOKEN` (`infra/runbooks/observability.md`). Web and worker share the college's `SESSION_SECRET`. Keep it stable across deploys so existing withdrawal links still work.
 - `ORIGIN_VERIFY_SECRETS`: `{"<college id>": "<32 or more random characters>"}`
 
 ## Each production deploy

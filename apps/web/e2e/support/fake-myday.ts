@@ -130,8 +130,9 @@ export function mydayRpc(st: LeadsState, name: string, a: Record<string, unknown
       if (!staff(who) || !aal2(who)) return ok({ saved: false, code: "not_permitted" });
       const endpoint = String(a.p_endpoint ?? "");
       if (!/^https:\/\/\S+$/.test(endpoint)) return ok({ saved: false, code: "invalid" });
-      if (!my.pushes.some((p) => p.endpoint === endpoint) && my.pushes.filter((p) => p.staff_id === who.id).length >= 10) return ok({ saved: false, code: "too_many" });
       my.pushes = [...my.pushes.filter((p) => p.endpoint !== endpoint), { endpoint, staff_id: who.id, p256dh: String(a.p_p256dh), auth: String(a.p_auth), lang: String(a.p_lang ?? "en") }];
+      const devices = my.pushes.filter((p) => p.staff_id === who.id);
+      if (devices.length > 10) my.pushes = my.pushes.filter((p) => p !== devices[0]);
       audit(st, "insert", "push_subscriptions", null);
       return ok({ saved: true });
     }

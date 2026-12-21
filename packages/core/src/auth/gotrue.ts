@@ -106,11 +106,12 @@ export class GoTrue implements AuthBackend {
     return { ok: true, session: this.toSession(r.json) };
   }
 
-  // Best effort: ends the session at Supabase Auth so its refresh token stops working. A failure here never blocks a sign-out.
-  // Without a scope Supabase ends every session of the person; "local" ends only the one this token belongs to.
-  async logout(accessToken: string, scope?: "local"): Promise<void> {
+  // Best effort: ends this session at Supabase Auth so its refresh token stops working. A failure here never blocks a sign-out.
+  // Always "local": without a scope Supabase ends every session of the person, so signing out on one device, or one device
+  // going idle, would sign them out everywhere.
+  async logout(accessToken: string): Promise<void> {
     try {
-      await this.call(scope ? `/logout?scope=${scope}` : "/logout", { token: accessToken, body: {} });
+      await this.call("/logout?scope=local", { token: accessToken, body: {} });
     } catch {
       /* the cookie is cleared by the caller either way */
     }

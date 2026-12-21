@@ -21,7 +21,7 @@ export const ORIGIN_VERIFY_HEADER = "x-origin-verify";
 /** CloudFront caches only these. Everything else, HTML and /api included, goes to the origin every time. */
 export const CACHED_PATHS = ["/_next/static/*", "/icons/*", "/images/*", "/fonts/*"] as const;
 export const LOG_RETENTION = logs.RetentionDays.ONE_YEAR; // 365 days
-export const APP_SECRET_KEYS = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "DATABASE_URL", "LOG_DRAIN_TOKEN"] as const;
+export const APP_SECRET_KEYS = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "DATABASE_URL", "LOG_DRAIN_TOKEN", "SESSION_SECRET"] as const;
 export const appSecretName = (collegeId: string, env: Environment) => `newage/${collegeId}/${env}/app`;
 
 const SIZING: Record<Environment, { cpu: number; memory: number; webCount: number }> = {
@@ -80,6 +80,7 @@ export class CollegeService extends Construct {
       NEWAGE_ENV: environment,
       COLLEGE_ID: college.id,
       PUBLIC_DOMAIN: college.domain,
+      APP_URL: `https://${college.domain}`,
       DOCUMENTS_BUCKET: storage.documents.bucketName,
       AUDIT_BUCKET: storage.audit.bucketName,
       QUARANTINE_PREFIX,

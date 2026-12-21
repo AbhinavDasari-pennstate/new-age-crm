@@ -140,7 +140,7 @@ export default async function PilotTargets({ searchParams }: { searchParams: Pro
             <summary className="min-h-11 cursor-pointer py-2 font-semibold text-pri">{r.baseline ? c("bfChange") : c("bfTitle")}</summary>
             <form method="post" action="/staff/overview/pilot/action" className="grid max-w-xl gap-3 pb-2 sm:grid-cols-2">
               <input type="hidden" name="intent" value="baseline" />
-              <TextBox label={c("bfMinutes")} name="minutes" type="number" min={1} step="0.1" required defaultValue={r.baseline?.minutes ?? ""} className="sm:col-span-2" />
+              <TextBox label={c("bfMinutes")} hint={c("bfMinutesHint")} name="minutes" type="number" min={1} step="0.1" required defaultValue={r.baseline?.minutes ?? ""} className="sm:col-span-2" />
               <TextBox label={c("bfFrom")} name="from" type="date" max={today} required defaultValue={r.baseline?.from ?? ""} />
               <TextBox label={c("bfTo")} name="to" type="date" max={today} required defaultValue={r.baseline?.to ?? ""} />
               <TextBox label={c("bfNote")} hint={c("bfHint")} name="note" maxLength={200} defaultValue={r.baseline?.note ?? ""} className="sm:col-span-2" />
