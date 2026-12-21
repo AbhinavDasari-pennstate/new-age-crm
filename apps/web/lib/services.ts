@@ -26,7 +26,7 @@ export async function enquiryService(cfg: EnquiryConfig): Promise<EnquiryService
     otp: otpService(cfg),
     writer: new PostgrestEnquiryWriter({ baseUrl: cfg.supabaseUrl, serviceKey: cfg.serviceKey }),
     protector: await contactProtector(cfg),
-    endSession: (accessToken) => new GoTrue({ baseUrl: cfg.supabaseUrl, anonKey: cfg.anonKey }).logout(accessToken, "local"),
+    endSession: (accessToken) => new GoTrue({ baseUrl: cfg.supabaseUrl, anonKey: cfg.anonKey }).logout(accessToken),
   });
 }
 
@@ -38,7 +38,7 @@ export function digiLocker(cfg: { appUrl: string }, env: Record<string, string |
   return baseUrl && clientId ? new HttpDigiLocker({ baseUrl, clientId, redirectUri: `${cfg.appUrl}/api/v1/digilocker/callback` }) : new NotConfiguredDigiLocker();
 }
 
-const endSession = (cfg: { supabaseUrl: string; anonKey: string }) => (accessToken: string) => new GoTrue({ baseUrl: cfg.supabaseUrl, anonKey: cfg.anonKey }).logout(accessToken, "local");
+const endSession = (cfg: { supabaseUrl: string; anonKey: string }) => (accessToken: string) => new GoTrue({ baseUrl: cfg.supabaseUrl, anonKey: cfg.anonKey }).logout(accessToken);
 
 // The parent-led start: the same sign-in service and contact keys as the adult enquiry, and a writer that holds the service key.
 export async function parentService(cfg: EnquiryConfig): Promise<ParentService> {

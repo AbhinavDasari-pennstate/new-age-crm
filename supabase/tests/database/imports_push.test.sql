@@ -9,7 +9,7 @@
 --      open run is closed.
 --   Every write above leaves a row in audit_log, and no audit row carries an endpoint, a key or a value.
 begin;
-select plan(93);
+select plan(95);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -136,11 +136,19 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal1', $$select (api.save_push_subscription('https://push.example/x', (select k1 from keys), (select k2 from keys)) ->> 'code')$$), 'not_permitted', 'and a sign-in without the second factor saves nothing');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (select count(*) from app.push_subscriptions)::text$$), 'error:42501', 'nobody reads the subscriptions table directly');
 select is(
-  (select string_agg(r, ',') from (select pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', format($$select (api.save_push_subscription('https://push.example/n%s', (select k1 from keys), (select k2 from keys)) ->> 'saved')$$, i)) as r from generate_series(1, 11) i) x),
-  'true,true,true,true,true,true,true,true,true,true,false',
-  'a person may have ten devices; the eleventh is not saved'
+  (select string_agg(r, ',') from (select pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', format($$select (api.save_push_subscription('https://push.example/n%s', (select k1 from keys), (select k2 from keys)) ->> 'saved')$$, i)) as r from generate_series(1, 10) i) x),
+  'true,true,true,true,true,true,true,true,true,true',
+  'a person may have ten devices'
 );
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.save_push_subscription('https://push.example/n1', (select k1 from keys), (select k2 from keys)) ->> 'saved')$$), 'true', 'a device they already have can still be saved again');
+update app.push_subscriptions set updated_at = now() - interval '1 day',
+  created_at = now() - case when endpoint = 'https://push.example/n1' then interval '3 days' else interval '2 days' end
+where endpoint in ('https://push.example/n1', 'https://push.example/n2');
+update app.push_subscriptions set created_at = now() - interval '4 days' where endpoint = 'https://push.example/n3';
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.save_push_subscription('https://push.example/n11', (select k1 from keys), (select k2 from keys)) ->> 'saved')$$), 'true', 'the eleventh device is saved');
+select is((select array_agg(endpoint order by endpoint) from app.push_subscriptions where staff_id = '44444444-4444-4444-8444-000000000005'),
+  (select array_agg('https://push.example/n' || i order by i::text) from generate_series(2, 11) i),
+  'only the least recently updated device goes, with creation time breaking the tie');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.delete_push_subscription('https://push.example/dev-1') ->> 'deleted')$$), 'false', 'a person cannot delete a device that is another person''s');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000007', 'aal2', $$select (api.delete_push_subscription('https://push.example/dev-1') ->> 'deleted')$$), 'true', 'but can delete their own');
 select is((select count(*) from app.audit_log where table_name = 'push_subscriptions' and action in ('insert', 'update', 'delete')) >= 3, true, 'the saves, the move and the delete are in the audit log');

@@ -94,12 +94,12 @@ describe("GoTrue client", () => {
   it("signs out, and does not throw when signing out fails", async () => {
     const { calls, gotrue } = stub(() => ({ status: 500 }));
     await expect(gotrue.logout("AT")).resolves.toBeUndefined();
-    expect(calls[0]?.url).toBe("https://x.supabase.test/auth/v1/logout");
+    expect(calls[0]?.url).toBe("https://x.supabase.test/auth/v1/logout?scope=local");
   });
 
-  it("signs out this session only when asked for the local scope, so the person stays signed in on their other devices", async () => {
+  it("signs out this session only, so the person stays signed in on their other devices", async () => {
     const { calls, gotrue } = stub(() => ({ status: 204 }));
-    await gotrue.logout("AT", "local");
+    await gotrue.logout("AT");
     expect(calls[0]?.url).toBe("https://x.supabase.test/auth/v1/logout?scope=local");
   });
 });

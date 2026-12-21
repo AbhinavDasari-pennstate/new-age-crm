@@ -118,6 +118,18 @@ describe("access", () => {
 });
 
 describe("service and edge", () => {
+  it("gives web and worker the same public URL and session secret for withdrawal links", () => {
+    for (const Name of ["web", "worker"]) {
+      prod.hasResourceProperties("AWS::ECS::TaskDefinition", {
+        ContainerDefinitions: Match.arrayWith([Match.objectLike({
+          Name,
+          Environment: Match.arrayWith([{ Name: "APP_URL", Value: "https://apply.fake-one.example" }]),
+          Secrets: Match.arrayWith([Match.objectLike({ Name: "SESSION_SECRET" })]),
+        })]),
+      });
+    }
+  });
+
   it("keeps web, worker and log delivery logs for 365 days", () => {
     const groups = Object.values(prod.findResources("AWS::Logs::LogGroup")) as Json[];
     expect(groups).toHaveLength(3);

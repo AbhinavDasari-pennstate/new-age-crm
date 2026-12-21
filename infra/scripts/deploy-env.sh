@@ -49,7 +49,7 @@ umask 077
 SECRET_FILE="$(mktemp)"
 trap 'rm -f "$SECRET_FILE"' EXIT
 for id in $COLLEGES; do
-  jq -ce --arg id "$id" '.[$id] | select(has("SUPABASE_URL") and has("SUPABASE_ANON_KEY") and has("SUPABASE_SERVICE_ROLE_KEY") and has("DATABASE_URL") and has("LOG_DRAIN_TOKEN"))' <<<"$APP_SECRETS_JSON" >"$SECRET_FILE" \
+  jq -ce --arg id "$id" '.[$id] | select(has("SUPABASE_URL") and has("SUPABASE_ANON_KEY") and has("SUPABASE_SERVICE_ROLE_KEY") and has("DATABASE_URL") and has("LOG_DRAIN_TOKEN") and (.SESSION_SECRET | type == "string" and length >= 32))' <<<"$APP_SECRETS_JSON" >"$SECRET_FILE" \
     || { echo "APP_SECRETS_JSON has no complete entry for college $id" >&2; exit 1; }
   name="newage/${id}/${ENVIRONMENT}/app"
   if aws secretsmanager describe-secret --secret-id "$name" >/dev/null 2>&1; then
