@@ -3,6 +3,7 @@ import { postgrestDeniedSink, withAccessDeniedAudit } from "@newage/core/audit";
 import { NextResponse, type NextRequest } from "next/server";
 import { baseConfig } from "../../../../../../lib/config";
 import { sameOrigin, to, withQuery } from "../../../../../../lib/http";
+import { readCappedForm } from "../../../../../../lib/read-capped";
 import { parseLang } from "../../../../../../lib/messages";
 import { nowSeconds, SESSION_COOKIE } from "../../../../../../lib/session-server";
 
@@ -19,7 +20,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const handle = async (r: Request): Promise<Response> => {
     if (!sameOrigin(r.headers, cfg.appUrl)) return new NextResponse(null, { status: 403 });
-    const form = await r.formData();
+    const form = await readCappedForm(r);
+    if (form instanceof NextResponse) return form;
     const lang = parseLang(String(form.get("lang") ?? ""));
     const cookie = (r as NextRequest).cookies.get(SESSION_COOKIE)?.value;
     const opened = cookie ? openSession(cookie, cfg.sessionSecret, nowSeconds()) : null;

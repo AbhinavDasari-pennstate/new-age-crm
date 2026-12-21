@@ -2,6 +2,7 @@ import { openSession, rpc } from "@newage/core/auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { baseConfig } from "../../../../lib/config";
 import { sameOrigin, to } from "../../../../lib/http";
+import { readCappedForm } from "../../../../lib/read-capped";
 import { nowSeconds, SESSION_COOKIE } from "../../../../lib/session-server";
 import { parseUserAction, userActionErrorCode } from "../../../../lib/user-actions";
 
@@ -18,7 +19,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const opened = openSession(req.cookies.get(SESSION_COOKIE)?.value ?? "", cfg.sessionSecret, nowSeconds());
   if (!opened.ok || opened.session.kind !== "staff") return to(cfg.appUrl, "/staff/sign-in");
 
-  const form = await req.formData();
+  const form = await readCappedForm(req);
+  if (form instanceof NextResponse) return form;
   const action = parseUserAction(form);
   if ("error" in action) return to(cfg.appUrl, "/staff/users?error=bad_input");
   try {

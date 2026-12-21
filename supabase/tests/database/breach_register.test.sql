@@ -105,7 +105,6 @@ insert into app.consents (tenant_id, lead_id, purpose, given_at, notice_id, chan
 insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view, consent_giver) values
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', pg_temp.l(1)::uuid, 'self', true, true, true),
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000002', pg_temp.l(4)::uuid, 'self', true, true, true);
-select app.seed_breach_templates('11111111-1111-4111-8111-000000000001');
 
 -- ---- A. who ----------------------------------------------------------------------------------------------------------------------
 select is(pg_temp.dpo($$select (api.list_breaches())->>'granted'$$), 'true', 'the DPO with a second factor opens the register');

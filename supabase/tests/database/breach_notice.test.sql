@@ -103,8 +103,6 @@ insert into app.consents (tenant_id, lead_id, purpose, given_at, notice_id, chan
 insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view, consent_giver) values
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', pg_temp.l(1)::uuid, 'self', true, true, true),
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000002', pg_temp.l(4)::uuid, 'self', true, true, true);
-select app.seed_breach_templates('11111111-1111-4111-8111-000000000001');
-
 
 create function pg_temp.item(n int, lang text) returns jsonb language sql as $$
   select jsonb_build_object('lead_id', pg_temp.l(n), 'language', lang, 'vars_enc', '\x0a0b0c' || lpad(n::text, 2, '0'))
@@ -116,7 +114,7 @@ $$;
 create function pg_temp.field(p_json text, p_key text) returns text language sql as $$ select p_json::jsonb ->> p_key $$;
 
 -- ---- A. the templates ----------------------------------------------------------------------------------------------------------
-select is((select count(*) from app.templates where system_use = 'breach_notice'), 4::bigint, 'a college has four notice templates: email and SMS, English and Hindi');
+select is((select count(*) from app.templates where tenant_id = app.tenant_id() and system_use = 'breach_notice'), 4::bigint, 'college setup seeds four notice templates');
 select is(app.seed_breach_templates('11111111-1111-4111-8111-000000000001'), 0, 'seeding again adds nothing');
 select is(pg_temp.svc($$select api.svc_seed_breach_templates()::text$$), '0', 'the service role can run it again');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select api.svc_seed_breach_templates()::text$$), 'error:42501', 'a person cannot');

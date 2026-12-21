@@ -1,3 +1,15 @@
+import { NextResponse } from "next/server";
+
+export async function readCappedForm(req: Request, maxBytes = 256 * 1024): Promise<FormData | NextResponse> {
+  const bytes = await readCappedBody(req.body, maxBytes);
+  if (bytes === null) return new NextResponse(null, { status: 413 });
+  try {
+    return await new Response(bytes as BodyInit, { headers: { "content-type": req.headers.get("content-type") ?? "" } }).formData();
+  } catch {
+    return new NextResponse(null, { status: 400 });
+  }
+}
+
 /**
  * Reads a request body with a running count of bytes and gives up at the first byte over `max`: it returns null and cancels
  * the stream, so the rest of the upload is never taken into memory. A declared content-length is only a claim (a chunked

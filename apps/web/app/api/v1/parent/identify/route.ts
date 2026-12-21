@@ -2,6 +2,7 @@ import { parseDob } from "@newage/core/enquiry";
 import { NextResponse, type NextRequest } from "next/server";
 import { enquiryConfig } from "../../../../../lib/config";
 import { sameOrigin, to, withQuery } from "../../../../../lib/http";
+import { readCappedForm } from "../../../../../lib/read-capped";
 import { parseLang } from "../../../../../lib/messages";
 import { PURPOSE_TYPED, readParent, TYPED_COOKIE, TYPED_SECONDS } from "../../../../../lib/parent-flow";
 import { parentService } from "../../../../../lib/services";
@@ -18,7 +19,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return new NextResponse("This is not set up on this server.", { status: 503 });
   }
   if (!sameOrigin(req.headers, cfg.appUrl)) return new NextResponse(null, { status: 403 });
-  const form = await req.formData();
+  const form = await readCappedForm(req);
+  if (form instanceof NextResponse) return form;
   const lang = parseLang(String(form.get("lang") ?? ""));
   const parent = readParent((n) => req.cookies.get(n)?.value);
   if (!parent) return to(cfg.appUrl, withQuery("/parent/start", { lang }));

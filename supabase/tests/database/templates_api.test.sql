@@ -54,7 +54,7 @@ select is((select variable_count || '|' || consent_purpose || '|' || wa_approval
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"sms_open","name":"Open day","channel":"sms","language":"en","category":"marketing","body":"Ref {{ref}} Open day on {#var#}. Stop these: {{withdraw}}","dlt_template_id":"1107170000000000001","dlt_header":"NEWAGE","dlt_category":"promotional"}')::jsonb ->> 'saved', 'true', 'and a promotional SMS with its DLT registration');
 select is((select consent_purpose || '|' || variable_count from app.templates where code = 'sms_open'), 'marketing_sms|1', 'a marketing template relies on the marketing consent of its own channel');
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"mail_one","name":"Mail","channel":"email","language":"hi","category":"utility","subject":"Your application","body":"Ref {{ref}} Dear {{1}}"}')::jsonb ->> 'saved', 'true', 'and an email template');
-select is((select count(*) from app.audit_log where table_name = 'templates' and action = 'insert'), 3::bigint, 'each save is audited');
+select is((select count(*) from app.audit_log where table_name = 'templates' and action = 'insert'), 7::bigint, 'four seeded templates and three saves are audited');
 
 select is(pg_temp.save('44444444-4444-4444-8444-000000000003', 'aal2', null, '{"code":"x","name":"X","channel":"whatsapp","language":"en","category":"utility","body":"Ref {{ref}} Hi","wa_template_name":"x","wa_approval_status":"draft"}')::jsonb ->> 'code', 'no_access', 'a counsellor cannot save a template');
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal1', null, '{"code":"x","name":"X","channel":"whatsapp","language":"en","category":"utility","body":"Ref {{ref}} Hi","wa_template_name":"x","wa_approval_status":"draft"}')::jsonb ->> 'code', 'mfa_required', 'nor the administrator without the second factor');
@@ -66,7 +66,7 @@ select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"bad code","name":"Bad","channel":"whatsapp","language":"en","category":"utility","body":"Ref {{ref}} Hi","wa_template_name":"x","wa_approval_status":"draft"}')::jsonb ->> 'saved', 'false', 'a code with a space is refused');
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"nochan","name":"N","channel":"fax","language":"en","category":"utility","body":"Ref {{ref}} Hi"}')::jsonb ->> 'saved', 'false', 'an unknown channel is refused');
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '[1]')::jsonb ->> 'code', 'bad_request', 'a body that is not an object is refused');
-select is((select count(*) from app.templates), 3::bigint, 'none of the refused saves left a row');
+select is((select count(*) from app.templates), 7::bigint, 'none of the refused saves left a row');
 -- The withdraw link in the footer (R1-M12, C-1): a slot in the registered text like the reference, required in every marketing text and in no other.
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"mail_offer","name":"Offer","channel":"email","language":"en","category":"marketing","subject":"An offer","body":"Ref {{ref}} Offers for {{1}}"}')::jsonb ->> 'code', 'needs_withdraw_link', 'a marketing text with no place for the withdraw link is refused, and says so');
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"mail_plain","name":"Plain","channel":"email","language":"en","category":"utility","subject":"Your file","body":"Ref {{ref}} Dear {{1}} {{withdraw}}"}')::jsonb ->> 'code', 'withdraw_link_not_allowed', 'a text that is not marketing may not carry the link: it could not do what it says');
@@ -86,8 +86,8 @@ select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', '99999999
 
 -- ---- B. list ---------------------------------------------------------------------------------------------------------------------
 
-select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select count(*)::text from api.list_templates()$$), '3', 'a counsellor reads every template');
-select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select string_agg(code || ':' || registered::text, ',' order by code) from api.list_templates()$$), 'mail_one:true,sms_open:true,wa_update:true', 'with whether each is registered');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select count(*)::text from api.list_templates()$$), '7', 'a counsellor reads every template');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select string_agg(code || ':' || registered::text, ',' order by code) from api.list_templates()$$), 'breach_notice_email:true,breach_notice_email:true,breach_notice_sms:false,breach_notice_sms:false,mail_one:true,sms_open:true,wa_update:true', 'with whether each is registered');
 select is(pg_temp.val(null, null, $$select count(*)::text from api.list_templates()$$, 'anon'), 'error:42501', 'a visitor does not');
 
 -- ---- C. the timeline ---------------------------------------------------------------------------------------------------------------

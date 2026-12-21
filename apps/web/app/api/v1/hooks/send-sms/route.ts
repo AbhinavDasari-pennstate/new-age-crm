@@ -1,6 +1,7 @@
 import { handleSendSmsHook, HttpSmsGateway, OtpSmsSender } from "@newage/core/auth";
 import { messagingRuntime, WhatsAppOtpFallback } from "@newage/core/messaging";
 import { smsHookConfig } from "../../../../../lib/config";
+import { readCappedBody } from "../../../../../lib/read-capped";
 import { otpGate } from "../../../../../lib/services";
 import { nowSeconds } from "../../../../../lib/session-server";
 
@@ -18,7 +19,10 @@ export async function POST(req: Request): Promise<Response> {
   const fallback = await messagingRuntime(process.env as Record<string, string | undefined>)
     .then((rt) => (rt?.providers.whatsapp ? new WhatsAppOtpFallback({ api: rt.api, providers: rt.providers }) : undefined))
     .catch(() => undefined);
-  const rawBody = await req.text();
+  // The signature covers the body, so the body is read before anyone is known: count it as it arrives and stop at 64 KiB.
+  const bytes = await readCappedBody(req.body, 64 * 1024);
+  if (bytes === null) return Response.json({ error: { http_code: 413, message: "The request is too large" } }, { status: 413 });
+  const rawBody = new TextDecoder().decode(bytes);
   const result = await handleSendSmsHook({
     rawBody,
     headers: { "webhook-id": req.headers.get("webhook-id") ?? undefined, "webhook-timestamp": req.headers.get("webhook-timestamp") ?? undefined, "webhook-signature": req.headers.get("webhook-signature") ?? undefined },

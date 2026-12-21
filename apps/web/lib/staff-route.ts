@@ -2,7 +2,7 @@ import { ApiError, decodeClaims, isStaffSso, openSession, rpc, type SessionData 
 import { NextResponse, type NextRequest } from "next/server";
 import { baseConfig, type BaseConfig } from "./config";
 import { addQuery, safeBack, sameOrigin, to } from "./http";
-import { readCappedBody } from "./read-capped";
+import { readCappedForm } from "./read-capped";
 import { parseLang, type Lang } from "./messages";
 import { nowSeconds, SESSION_COOKIE } from "./session-server";
 
@@ -39,8 +39,6 @@ export function raisedCode(e: unknown): string {
   return "failed";
 }
 
-// `maxBytes` is for a route that takes a file: the body is counted as it arrives and refused (413) at the first byte over, so an upload
-// is never taken into memory whole. Without it the form is read as before.
 export async function staffPost(req: NextRequest, run: (c: StaffPost) => Promise<NextResponse>, opts: { maxBytes?: number } = {}): Promise<NextResponse> {
   let cfg: BaseConfig;
   try {
@@ -53,17 +51,8 @@ export async function staffPost(req: NextRequest, run: (c: StaffPost) => Promise
   if (!opened.ok || opened.session.kind !== "staff") return to(cfg.appUrl, "/staff/sign-in");
   if (!isStaffSso(decodeClaims(opened.session.accessToken))) return to(cfg.appUrl, "/staff/sign-in?error=sso_required");
   const session = opened.session;
-  let form: FormData;
-  if (opts.maxBytes === undefined) form = await req.formData();
-  else {
-    const bytes = await readCappedBody(req.body, opts.maxBytes);
-    if (bytes === null) return new NextResponse(null, { status: 413 });
-    try {
-      form = await new Response(bytes as BodyInit, { headers: { "content-type": req.headers.get("content-type") ?? "" } }).formData();
-    } catch {
-      return new NextResponse(null, { status: 400 });
-    }
-  }
+  const form = await readCappedForm(req, opts.maxBytes);
+  if (form instanceof NextResponse) return form;
   const get = (k: string): string => {
     const v = form.get(k);
     return typeof v === "string" ? v.trim() : "";

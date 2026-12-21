@@ -30,7 +30,6 @@ Links show what CI checks. Read the results for the deployed commit. Pilot outco
 Numbers refer to [follow-ups](followups.md). Later fixes take precedence. Conditional work says when it applies.
 
 - R1-M3 review 7. Check staff details exposed before the second factor. Track lead sub-reasons, DOB document source and later R5 scoring separately.
-- R1-M4 build 1. Return false for a missing MFA claim and test the function directly.
 - R1-M4 build 2. Test first read, reveal and export after sign-in without a membership.
 - R1-M4 build 3. Schedule daily audit shipping after SDK approval. Stop and alert on a broken chain.
 - R1-M4 build 5. Cover remaining data routes with denial logging and set the trusted proxy count.
@@ -46,7 +45,6 @@ Numbers refer to [follow-ups](followups.md). Later fixes take precedence. Condit
 - R1-M6 build 9. Archive programmes instead of deleting them if the college needs removal.
 - R1-M6 build 13. Add a forward migration for Hindi entrance criteria if an earlier catalogue schema was deployed.
 - R1-M6 build 14. Store large Setup drafts on the server if the cookie limit causes lost input.
-- R1-M8 build 7. Run assignment every minute.
 - R1-M8 build 10. Exercise the three-lead merge restriction against a real database end to end.
 - R1-M8 build 11. Automate the two-session race between manual and automatic assignment.
 - R1-M8 build 14. Show cancelled follow-ups separately if the college requests them.
@@ -54,9 +52,7 @@ Numbers refer to [follow-ups](followups.md). Later fixes take precedence. Condit
 - R1-M2 build 4. Split the collector into a separate log group if drain traffic hides app logs.
 - R1-M2 build 5. Restrict GlitchTip administration to trusted addresses or staff SSO.
 - R1-M2 build 8. Test a real minor profile for analytics calls and cookies.
-- R1-M2 build 12. Call the sub-processor seed function during college setup.
 - R1-M2 build 14. Configure GlitchTip mail so reset links stay out of logs.
-- R1-M2 build 16. Cap request bodies before older form routes parse them.
 - R1-M12 build 1b. Pass a sender for 48 hour notices into the purge job.
 - R1-M12 build 1d. Send a link to the privacy page when the DPO replies.
 - R1-M12 build 5. Include R1-M14 tools in tests that exclude restricted profiles when those tools land.
@@ -68,11 +64,10 @@ Numbers refer to [follow-ups](followups.md). Later fixes take precedence. Condit
 - R1-M7 fix round 4. Model siblings in the fake backend and test the merge refusal on screen.
 - R1-M7 merge of R1-M10 4. Schedule the daily turning-18 job separately from the worker service.
 - R1-M9 build 1. Record proven import consent with source and notice version. Keep marketing blocked without it.
-- R1-M9 build 2. Implement Web Push and schedule reminders, expired import cleanup and assignment.
+- R1-M9 build 2. Implement Web Push and schedule reminders and expired import cleanup.
 - R1-M9 build 3. Add WhatsApp to My Day suggestions. Application and fee rules wait for R2.
 - R1-M9 build 8. Add audited calls from My Day if counsellors request them.
 - R1-M11 build 3. Support correcting the profile on a single message.
-- R1-M13 build 10. Seed breach templates once for each new college.
 - R1-M15 build 3. Make working days configurable if the pilot week differs from Monday to Saturday.
 - R1-M16 build 7. Reject nested programme arrays in the adult enquiry function.
 

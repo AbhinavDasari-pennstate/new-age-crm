@@ -4,7 +4,7 @@
 --   C. Offboarding and revoking.
 --   D. Claiming access after SSO: only a verified college address with an approved invitation gets in.
 begin;
-select plan(92);
+select plan(94);
 
 -- Call an api function as an authenticated caller. Returns the first column as text, or
 -- 'error:<sqlstate>:<message>'. Effects stay in the transaction when the call succeeds.
@@ -79,6 +79,11 @@ insert into auth.mfa_factors (id, user_id, factor_type, status, created_at, upda
   (gen_random_uuid(), '44444444-4444-4444-8444-000000000003', 'totp', 'verified', now(), now()),
   (gen_random_uuid(), '44444444-4444-4444-8444-000000000004', 'totp', 'unverified', now(), now()),
   (gen_random_uuid(), '44444444-4444-4444-8444-000000000002', 'phone', 'verified', now(), now());
+
+set local request.jwt.claims = '{"role":"authenticated","sub":"44444444-4444-4444-8444-000000000001"}';
+select is(app.mfa_ok(), false, 'a staff token without aal fails MFA');
+select throws_ok($$select api.offboard_staff('44444444-4444-4444-8444-000000000004')$$,
+  '42501', 'second factor required', 'an administrator without aal cannot offboard staff');
 
 -- A. The page.
 select is(pg_temp.q('44444444-4444-4444-8444-000000000001', 'aal2', null, $$select count(*) from api.list_staff()$$), '4', 'an administrator at aal2 lists the staff');

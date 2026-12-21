@@ -1,3 +1,4 @@
+import { rpc } from "@newage/core/auth";
 import { messagingRuntime } from "@newage/core/messaging";
 import { initServerObservability } from "@newage/core/observability-node";
 import { createAlertWatcher } from "./audit-alerts";
@@ -65,6 +66,27 @@ if (name) {
     };
     tick();
     setInterval(tick, 3_600_000);
+
+    // Assignment, every minute, a hundred leads at a time. A run that short holds its locks for a few hundredths of a second, so when
+    // a run and a person want each other's locks the run has given up (20261221200102) long before the database would abort either.
+    jobs += 1;
+    const assignWaiting = async (): Promise<number> => {
+      let count = 0;
+      for (let batch = 0; batch < 50; batch += 1) {
+        const n = await rpc<number>({ baseUrl, apiKey: serviceKey, token: serviceKey }, "svc_run_assignment", { p_limit: 100 });
+        count += n;
+        if (n < 100) break;
+      }
+      return count;
+    };
+    const assign = (): void => {
+      assignWaiting().then(
+        (count) => obs.log.info("assignment.done", { count }),
+        () => obs.log.error("assignment.failed"),
+      );
+    };
+    assign();
+    setInterval(assign, 60_000);
 
     // The Overview's snapshot (R1-M15), every 15 minutes. A refresh still running when the next is due is left to finish.
     jobs += 1;

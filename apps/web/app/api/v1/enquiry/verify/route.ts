@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { enquiryConfig } from "../../../../../lib/config";
 import { ENQUIRY_COOKIE, isDraft } from "../../../../../lib/enquiry-draft";
 import { sameOrigin, to, withQuery } from "../../../../../lib/http";
+import { readCappedForm } from "../../../../../lib/read-capped";
 import { parseLang } from "../../../../../lib/messages";
 import { enquiryService } from "../../../../../lib/services";
 import { newSessionData, nowSeconds, setSession, setShortCookie } from "../../../../../lib/session-server";
@@ -19,7 +20,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
   if (!sameOrigin(req.headers, cfg.appUrl)) return new NextResponse(null, { status: 403 });
 
-  const form = await req.formData();
+  const form = await readCappedForm(req);
+  if (form instanceof NextResponse) return form;
   const lang = parseLang(String(form.get("lang") ?? ""));
   const now = nowSeconds();
   const draft = openValue<unknown>(req.cookies.get(ENQUIRY_COOKIE)?.value, cfg.sessionSecret, "enquiry", now);

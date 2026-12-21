@@ -1,11 +1,11 @@
 -- R1-M2: the sub-processor register (blueprint 1.4, 2.3). A college starts with the nine providers of 1.4, each with what it
 -- receives, where it processes and whether it is a residency exception.
---   A. seeding: the nine rows, in the order of 1.4, once per college, through the service role only.
+--   A. seeding: the nine rows at college setup, repeatable by the service role only.
 --   B. the rows: five exceptions each with a status, four in India, no row without a purpose or data classes.
 --   C. the table refuses a repeated vendor, an unknown residency, no data classes and a blank name.
 --   D. every write is audited, and the audit row names columns, never a value.
 begin;
-select plan(26);
+select plan(24);
 
 -- Call as a role with claims; returns the first column as text or 'error:<sqlstate>'.
 create function pg_temp.call(p_role text, p_sub uuid, p_stmt text) returns text language plpgsql as $fn$
@@ -35,10 +35,8 @@ insert into app.staff_users (id, tenant_id, name, work_email) values ('44444444-
 -- ---- A. seeding ---------------------------------------------------------------------------------------------------
 select is(pg_temp.call('anon', null, $$ select api.svc_seed_sub_processors()::text $$), 'error:42501', 'anon cannot seed the register');
 select is(pg_temp.call('authenticated', '44444444-4444-4444-8444-000000000002', $$ select api.svc_seed_sub_processors()::text $$), 'error:42501', 'a signed-in user cannot seed the register');
-select is((select count(*) from app.sub_processors), 0::bigint, 'nothing is seeded until the college asks');
-select is(pg_temp.call('service_role', null, $$ select api.svc_seed_sub_processors()::text $$), '9', 'the service role seeds the nine providers of blueprint 1.4 for the college of this project');
+select is((select count(*) from app.sub_processors where tenant_id = app.tenant_id()), 9::bigint, 'college setup seeds all nine providers');
 select is(pg_temp.call('service_role', null, $$ select api.svc_seed_sub_processors()::text $$), '0', 'seeding again adds nothing and changes nothing');
-select is((select count(*) from app.sub_processors), 9::bigint, 'nine rows');
 select is((select count(*) from app.sub_processors where tenant_id = '11111111-1111-4111-8111-000000000002'), 0::bigint, 'the other college was not seeded');
 select is(
   (select string_agg(vendor, ' | ' order by sort_order) from app.sub_processors),

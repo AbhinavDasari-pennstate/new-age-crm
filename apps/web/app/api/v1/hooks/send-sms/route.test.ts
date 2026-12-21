@@ -30,6 +30,14 @@ describe("POST /api/v1/hooks/send-sms", () => {
     expect(f.calls).toEqual([]);
   });
 
+  it("refuses an oversized request before reading it whole, and touches nothing", async () => {
+    const f = fakeFetch({});
+    vi.stubGlobal("fetch", f.fetch);
+    const res = await POST(new Request("https://app.test/api/v1/hooks/send-sms", { method: "POST", body: "x".repeat(64 * 1024 + 1) }));
+    expect(res.status).toBe(413);
+    expect(f.calls).toEqual([]);
+  });
+
   it("sends nothing for a request that never passed the gate", async () => {
     const f = fakeFetch({ svc_otp_consume: { json: false } });
     vi.stubGlobal("fetch", f.fetch);
