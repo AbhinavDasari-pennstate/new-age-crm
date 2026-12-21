@@ -8,6 +8,7 @@ select plan(4179);
 select diag('rls_matrix_r1: 4176 matrix assertions, 47 tables, 24 principals');
 
 -- The world the matrix runs in: two colleges, two teams, seven leads and the people around them.
+alter table app.settings disable trigger seed_college;
 insert into auth.users (id, email) values
   ('44444444-4444-4444-8444-000000000001', 'dir@matrix.invalid'),
   ('44444444-4444-4444-8444-000000000002', 'ldr@matrix.invalid'),
@@ -256,6 +257,7 @@ insert into app.push_subscriptions (id, tenant_id, staff_id, endpoint, p256dh, a
   ('bbbbbbbb-bbbb-4bbb-8bbb-000000000092', '11111111-1111-4111-8111-000000000001', '44444444-4444-4444-8444-000000000009', 'https://push.example/tc', 'AAAAAAAAAAAAAAAAAAAAAAAA', 'BBBBBBBBBBBBBBBBBBBBBBBB'),
   ('bbbbbbbb-bbbb-4bbb-8bbb-000000000093', '11111111-1111-4111-8111-000000000002', '44444444-4444-4444-8444-000000000010', 'https://push.example/x', 'AAAAAAAAAAAAAAAAAAAAAAAA', 'BBBBBBBBBBBBBBBBBBBBBBBB');
 
+alter table app.settings enable trigger seed_college;
 create temp table matrix_names (id uuid primary key, label text not null);
 insert into matrix_names (id, label) values
   ('11111111-1111-4111-8111-000000000001', 'T1'),

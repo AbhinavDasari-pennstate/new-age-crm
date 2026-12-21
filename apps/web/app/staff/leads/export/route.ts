@@ -3,6 +3,7 @@ import { filtersToQuery, leadsCsv, parseFilters, type ExportRow } from "@newage/
 import { NextResponse, type NextRequest } from "next/server";
 import { baseConfig } from "../../../../lib/config";
 import { sameOrigin, to } from "../../../../lib/http";
+import { readCappedForm } from "../../../../lib/read-capped";
 import { nowSeconds, SESSION_COOKIE } from "../../../../lib/session-server";
 
 // The masked file of the leads this person may export (api.export_leads_masked: the right, a second factor, their scope; one
@@ -20,7 +21,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const opened = openSession(req.cookies.get(SESSION_COOKIE)?.value ?? "", cfg.sessionSecret, nowSeconds());
   if (!opened.ok || opened.session.kind !== "staff") return to(cfg.appUrl, "/staff/sign-in");
   if (!isStaffSso(decodeClaims(opened.session.accessToken))) return to(cfg.appUrl, "/staff/sign-in?error=sso_required");
-  const form = await req.formData();
+  const form = await readCappedForm(req);
+  if (form instanceof NextResponse) return form;
   const filters = parseFilters((k) => form.get(k)?.toString());
   try {
     const r = await rpc<{ granted: boolean; code: string; rows?: ExportRow[] }>({ baseUrl: cfg.supabaseUrl, apiKey: cfg.anonKey, token: opened.session.accessToken }, "export_leads_masked", { p_limit: 5000, p_filters: filters });

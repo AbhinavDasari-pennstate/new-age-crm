@@ -4,6 +4,7 @@ import { ClaimService } from "@newage/core/parent";
 import { NextResponse, type NextRequest } from "next/server";
 import { otpConfig, requestIp } from "../../../../../lib/config";
 import { sameOrigin, to, withQuery } from "../../../../../lib/http";
+import { readCappedForm } from "../../../../../lib/read-capped";
 import { parseLang } from "../../../../../lib/messages";
 import { CLAIM_COOKIE, PARENT_SECONDS, PURPOSE_CLAIM, type ClaimKeep } from "../../../../../lib/parent-flow";
 import { claimService } from "../../../../../lib/services";
@@ -20,7 +21,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return new NextResponse("This is not set up on this server.", { status: 503 });
   }
   if (!sameOrigin(req.headers, cfg.appUrl)) return new NextResponse(null, { status: 403 });
-  const form = await req.formData();
+  const form = await readCappedForm(req);
+  if (form instanceof NextResponse) return form;
   const lang = parseLang(String(form.get("lang") ?? ""));
   const back = (error: string, wait?: number): NextResponse => to(cfg.appUrl, withQuery("/claim", { error, wait, lang }));
 

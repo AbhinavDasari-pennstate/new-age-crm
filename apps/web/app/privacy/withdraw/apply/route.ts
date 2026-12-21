@@ -4,6 +4,7 @@ import { isEnquiryRef, isWithdrawPurpose, verifyWithdrawToken } from "@newage/co
 import { NextResponse, type NextRequest } from "next/server";
 import { baseConfig, otpConfig } from "../../../../lib/config";
 import { sameOrigin, to, withQuery } from "../../../../lib/http";
+import { readCappedForm } from "../../../../lib/read-capped";
 import { parseLang } from "../../../../lib/messages";
 import { serviceCall } from "../../../../lib/privacy-server";
 
@@ -20,7 +21,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const handle = async (r: Request): Promise<Response> => {
     if (!sameOrigin(r.headers, cfg.appUrl)) return new NextResponse(null, { status: 403 });
-    const form = await r.formData();
+    const form = await readCappedForm(r);
+    if (form instanceof NextResponse) return form;
     const get = (k: string): string => String(form.get(k) ?? "");
     const ref = get("ref");
     const purpose = get("purpose");

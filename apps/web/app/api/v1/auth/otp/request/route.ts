@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { otpConfig } from "../../../../../../lib/config";
 import { parseLang } from "../../../../../../lib/messages";
 import { sameOrigin, to, withQuery } from "../../../../../../lib/http";
+import { readCappedForm } from "../../../../../../lib/read-capped";
 import { otpService } from "../../../../../../lib/services";
 import { requestIp } from "../../../../../../lib/config";
 import { nowSeconds, OTP_COOKIE, OTP_COOKIE_SECONDS, setShortCookie, TYPED_COOKIE } from "../../../../../../lib/session-server";
@@ -20,7 +21,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
   if (!sameOrigin(req.headers, cfg.appUrl)) return new NextResponse(null, { status: 403 });
 
-  const form = await req.formData();
+  const form = await readCappedForm(req);
+  if (form instanceof NextResponse) return form;
   const channel = form.get("channel") === "email" ? "email" : "sms";
   const raw = String(form.get("identifier") ?? "");
   const lang = parseLang(String(form.get("lang") ?? ""));

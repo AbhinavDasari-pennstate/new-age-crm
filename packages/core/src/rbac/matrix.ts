@@ -55,7 +55,10 @@ export function generateMatrix(model: Model): Matrix {
     `select diag('rls_matrix_r1: ${asserts.length} matrix assertions, ${tables.length} tables, ${principals().length} principals');`,
     "",
     "-- The world the matrix runs in: two colleges, two teams, seven leads and the people around them.",
+    // The matrix supplies its own register and templates with fixed IDs.
+    "alter table app.settings disable trigger seed_college;",
     fixtureSql(),
+    "alter table app.settings enable trigger seed_college;",
     "create temp table matrix_names (id uuid primary key, label text not null);",
     "insert into matrix_names (id, label) values",
     namedIds().map(([id, label]) => `  (${sqlString(id)}, ${sqlString(label)})`).join(",\n") + ";",

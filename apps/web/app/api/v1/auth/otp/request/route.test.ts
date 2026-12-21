@@ -15,6 +15,12 @@ beforeEach(() => { for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v); }
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("POST /api/v1/auth/otp/request", () => {
+  it("caps URL-encoded forms by actual size even with a short declared length", async () => {
+    const body = new URLSearchParams({ extra: "x".repeat(256 * 1024) });
+    const req = new NextRequest("https://app.test/api/v1/auth/otp/request", { method: "POST", body, headers: { origin: "https://app.test", "content-length": "1" } });
+    expect((await POST(req)).status).toBe(413);
+  });
+
   it("refuses a request with no Turnstile token before it asks anyone anything", async () => {
     const f = fakeFetch({});
     vi.stubGlobal("fetch", f.fetch);

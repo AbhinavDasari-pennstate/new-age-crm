@@ -1,3 +1,4 @@
+import { rpc } from "@newage/core/auth";
 import { messagingRuntime } from "@newage/core/messaging";
 import { initServerObservability } from "@newage/core/observability-node";
 import { createAlertWatcher } from "./audit-alerts";
@@ -65,6 +66,16 @@ if (name) {
     };
     tick();
     setInterval(tick, 3_600_000);
+
+    jobs += 1;
+    const assign = (): void => {
+      rpc<number>({ baseUrl, apiKey: serviceKey, token: serviceKey }, "svc_run_assignment").then(
+        (count) => obs.log.info("assignment.done", { count }),
+        () => obs.log.error("assignment.failed"),
+      );
+    };
+    assign();
+    setInterval(assign, 60_000);
 
     // The Overview's snapshot (R1-M15), every 15 minutes. A refresh still running when the next is due is left to finish.
     jobs += 1;

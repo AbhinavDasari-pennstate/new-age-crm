@@ -65,6 +65,7 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (
 select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (api.set_onboarding_item('cert_in_contact', '99999999-9999-4999-8999-999999999999'))->>'code'$$), 'bad_staff', 'the CERT-In contact must be one of the college''s staff');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (api.set_onboarding_item('cert_in_contact', '44444444-4444-4444-8444-000000000006'))->>'code'$$), 'bad_staff', 'and an active one: a suspended person cannot be the contact');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (api.set_onboarding_item('cert_in_contact', 'not a person'))->>'code'$$), 'bad_staff', 'and an id');
+delete from app.sub_processors where tenant_id = app.tenant_id();
 select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (api.set_onboarding_item('sub_processors', 'yes'))->>'code'$$), 'register_empty', 'the sub-processor register cannot be confirmed while it is empty');
 select is(app.seed_sub_processors('11111111-1111-4111-8111-000000000001'), 9, 'the register is seeded');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (api.set_onboarding_item('sub_processors', 'yes'))->>'saved'$$), 'true', 'and then it can');

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { enquiryConfig } from "../../../../../lib/config";
 import { sameOrigin, to, withQuery } from "../../../../../lib/http";
+import { readCappedForm } from "../../../../../lib/read-capped";
 import { parseLang } from "../../../../../lib/messages";
 import { isParentKeep, PARENT_CONTACT_COOKIE, PARENT_CONTACT_SECONDS, PARENT_COOKIE, PURPOSE_PARENT, PURPOSE_PARENT_CONTACT, type ParentContact } from "../../../../../lib/parent-flow";
 import { parentService } from "../../../../../lib/services";
@@ -18,7 +19,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
   if (!sameOrigin(req.headers, cfg.appUrl)) return new NextResponse(null, { status: 403 });
 
-  const form = await req.formData();
+  const form = await readCappedForm(req);
+  if (form instanceof NextResponse) return form;
   const lang = parseLang(String(form.get("lang") ?? ""));
   const now = nowSeconds();
   const keep = openValue<unknown>(req.cookies.get(PARENT_COOKIE)?.value, cfg.sessionSecret, PURPOSE_PARENT, now);

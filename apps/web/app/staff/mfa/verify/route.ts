@@ -2,6 +2,7 @@ import { openSession } from "@newage/core/auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { baseConfig } from "../../../../lib/config";
 import { sameOrigin, to } from "../../../../lib/http";
+import { readCappedForm } from "../../../../lib/read-capped";
 import { gotrue, newSessionData, nowSeconds, SESSION_COOKIE, setSession } from "../../../../lib/session-server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,7 +20,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const opened = openSession(req.cookies.get(SESSION_COOKIE)?.value ?? "", cfg.sessionSecret, now);
   if (!opened.ok || opened.session.kind !== "staff") return to(cfg.appUrl, "/staff/sign-in");
 
-  const form = await req.formData();
+  const form = await readCappedForm(req);
+  if (form instanceof NextResponse) return form;
   const factorId = String(form.get("factor_id") ?? "");
   const code = String(form.get("code") ?? "").replace(/\s+/g, "");
   if (!UUID.test(factorId) || !/^\d{6}$/.test(code)) return to(cfg.appUrl, "/staff/mfa?error=invalid");

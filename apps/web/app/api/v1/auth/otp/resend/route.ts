@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { otpConfig, requestIp } from "../../../../../../lib/config";
 import { parseLang } from "../../../../../../lib/messages";
 import { sameOrigin, to, withQuery } from "../../../../../../lib/http";
+import { readCappedForm } from "../../../../../../lib/read-capped";
 import { otpService } from "../../../../../../lib/services";
 import { nowSeconds, OTP_COOKIE, OTP_COOKIE_SECONDS, setShortCookie } from "../../../../../../lib/session-server";
 import { openValue, sealValue } from "../../../../../../lib/signed";
@@ -19,7 +20,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
   if (!sameOrigin(req.headers, cfg.appUrl)) return new NextResponse(null, { status: 403 });
 
-  const form = await req.formData();
+  const form = await readCappedForm(req);
+  if (form instanceof NextResponse) return form;
   const lang = parseLang(String(form.get("lang") ?? ""));
   const now = nowSeconds();
   const who = openValue<{ channel: OtpChannel; identifier: string }>(req.cookies.get(OTP_COOKIE)?.value, cfg.sessionSecret, "otp", now);

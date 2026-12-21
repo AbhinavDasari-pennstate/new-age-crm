@@ -26,6 +26,13 @@ beforeEach(() => { for (const [k, v] of Object.entries(ENQUIRY_ENV)) vi.stubEnv(
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("POST /api/v1/enquiry/start", () => {
+  it("rejects oversized multipart data before checking the captcha", async () => {
+    const f = fakeFetch(ok);
+    vi.stubGlobal("fetch", f.fetch);
+    expect((await POST(post(form({ extra: "x".repeat(256 * 1024) })))).status).toBe(413);
+    expect(f.calls).toEqual([]);
+  });
+
   it("checks the bot test, then the limits, then sends the code, and writes nothing", async () => {
     const f = fakeFetch(ok);
     vi.stubGlobal("fetch", f.fetch);
