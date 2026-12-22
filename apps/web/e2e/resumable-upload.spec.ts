@@ -16,8 +16,9 @@ test("a lost connection half way: the page says paused, and it carries on by its
   await page.goto("/account/documents");
   const sent = watchParts(page);
   await slowUpload(page, 2_500_000);
-  await row(page, "class_10").locator('input[type="file"]').focus();
-  await choose(page, "class_10", PDF);
+  const picker = page.waitForEvent("filechooser");
+  await row(page, "class_10").getByText("Choose a file").click();
+  await (await picker).setFiles(PDF);
   await expect(page.getByTestId("percent")).toHaveText(/^[1-9]\d*% sent$/);
   // The control goes while the file is on its way; the keyboard stays in the row, not back at the top of the page.
   expect(await row(page, "class_10").evaluate((el) => el.contains(document.activeElement))).toBe(true);

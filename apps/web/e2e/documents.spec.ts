@@ -80,7 +80,10 @@ test("a PDF with an Aadhaar number is turned away, with what to do next", async 
   await applicant(page);
   await seed({ applications: [{}] });
   await page.goto("/account/documents");
-  await choose(page, "class_10", { name: "marks.pdf", mimeType: "application/pdf", buffer: fixture("chromium-aadhaar.pdf") });
+  // Chosen the way a person on a phone does it: a tap on the button, then the file.
+  const picker = page.waitForEvent("filechooser");
+  await row(page, "class_10").getByText("Choose a file").click();
+  await (await picker).setFiles({ name: "marks.pdf", mimeType: "application/pdf", buffer: fixture("chromium-aadhaar.pdf") });
   await expect(status(page, "class_10")).toHaveText("Checking the file. This usually takes a minute.", { timeout: 20_000 });
   expect((await scan()).refused).toBe(1);
   await expect(status(page, "class_10")).toHaveText(
@@ -88,6 +91,8 @@ test("a PDF with an Aadhaar number is turned away, with what to do next", async 
     { timeout: 15_000 },
   );
   await expect(row(page, "class_10").getByLabel("Send a new file: Class 10 marksheet")).toBeAttached();
+  // The words hold the keyboard's place; after a tap they must not be boxed as if someone had tabbed there.
+  expect(await status(page, "class_10").evaluate((el) => [el === document.activeElement, el.matches(":focus-visible")])).toEqual([true, false]);
   await expect(row(page, "class_10").getByRole("button", { name: /^Open/ })).toHaveCount(0);
   await expectAccessible(page);
   await shot(page, info, "refused-aadhaar");
