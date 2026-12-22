@@ -78,3 +78,45 @@ describe("s3ObjectLockStore.latest", () => {
     await expect(store.latest()).rejects.toThrow(/missing its audit metadata/);
   });
 });
+
+// Nobody holds s3:PutObjectRetention, so the put sends no lock headers: the bucket's default retention locks the object, and the
+// adapter reads it back and fails unless it did.
+describe("s3ObjectLockStore.put", () => {
+  const retainUntil = new Date("2027-12-19T01:00:00Z");
+  const object = { key: k1, body: Buffer.from("x"), sha256: "cd".repeat(32), fromId: 1, toId: 10, lastHash: "ab".repeat(32), retainUntil, mode: "COMPLIANCE" as const };
+
+  function locked(head: Record<string, unknown>) {
+    const sent: unknown[] = [];
+    const client = {
+      async send(cmd: unknown) {
+        sent.push(cmd);
+        return cmd instanceof PutObjectCommand ? { VersionId: "v1" } : { VersionId: "v1", ObjectLockMode: "COMPLIANCE", ObjectLockRetainUntilDate: retainUntil, ...head };
+      },
+    };
+    return { sent, store: s3ObjectLockStore({ client, bucket: "b", PutObjectCommand, ListObjectsV2Command, HeadObjectCommand }) };
+  }
+
+  it("sends no lock headers, and reports the retention the bucket set", async () => {
+    const until = new Date(retainUntil.getTime() + 2000);
+    const { store, sent } = locked({ ObjectLockRetainUntilDate: until });
+    expect(await store.put(object)).toMatchObject({ versionId: "v1", retainUntil: until, mode: "COMPLIANCE" });
+    const input = (sent[0] as PutObjectCommand).input;
+    expect(Object.keys(input).filter((k) => k.startsWith("ObjectLock"))).toEqual([]);
+    expect(input).toMatchObject({ Bucket: "b", Key: k1, IfNoneMatch: "*" });
+    expect((sent[1] as HeadObjectCommand).input).toEqual({ Bucket: "b", Key: k1 });
+  });
+
+  it("allows the few minutes the two clocks may differ", async () => {
+    const { store } = locked({ ObjectLockRetainUntilDate: new Date(retainUntil.getTime() - 4 * 60_000) });
+    await expect(store.put(object)).resolves.toMatchObject({ versionId: "v1" });
+  });
+
+  it.each([
+    ["no lock at all", { ObjectLockMode: undefined, ObjectLockRetainUntilDate: undefined }],
+    ["the weaker mode", { ObjectLockMode: "GOVERNANCE" }],
+    ["a shorter retention", { ObjectLockRetainUntilDate: new Date(retainUntil.getTime() - 86_400_000) }],
+    ["another version", { VersionId: "v2" }],
+  ])("fails loudly on %s", async (_name, head) => {
+    await expect(locked(head).store.put(object)).rejects.toThrow(/is not locked in COMPLIANCE mode until 2027-12-19/);
+  });
+});
