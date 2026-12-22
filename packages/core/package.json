@@ -18,6 +18,8 @@
     "./imports": "./src/imports/index.ts",
     "./nba": "./src/nba/index.ts",
     "./push": "./src/push/index.ts",
+    "./forms": "./src/forms/lists.ts",
+    "./forms-sample": "./src/forms/sample.ts",
     "./nav": "./src/rbac/nav.generated.ts",
     "./enquiry": "./src/enquiry/index.ts",
     "./messaging": "./src/messaging/index.ts",

@@ -13,6 +13,7 @@ export default defineConfig({
       "**/node_modules/**",
       "apps/worker/test/turning18.int.test.ts",
       "apps/worker/test/frozen_profile.int.test.ts",
+      "apps/worker/test/form-schema.int.test.ts",
       "apps/worker/test/assignment.int.test.ts",
       "apps/worker/test/import-dob.int.test.ts",
       "apps/worker/test/purge.int.test.ts",

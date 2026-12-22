@@ -3,7 +3,7 @@ import { ID } from "@newage/core/rbac";
 import { FakeContactProtector } from "@newage/core/enquiry-fakes";
 import { PostgrestEnquiryWriter } from "@newage/core/enquiry";
 import { cfg, myProfiles, startChild, turning } from "./support/flows";
-import { addDays, call, minorDob, newUser, userToken } from "./support/stack";
+import { addDays, call, minorDob, newUser, serviceToken, userToken } from "./support/stack";
 import { isoToday } from "@newage/core/enquiry-client";
 
 // Roadmap R1-M7, the frozen profile, through PostgREST: a verified date of birth under 18 on a profile no parent owns hides it
@@ -23,11 +23,13 @@ async function visibleTo(token: string, leadId: string): Promise<boolean> {
 
 async function adultEnquiry(): Promise<{ userId: string; leadId: string }> {
   const user = await newUser("adult");
+  // The newest notice: form-schema.int.test.ts publishes one on the same stack.
+  const notice = (await call(serviceToken(), "public_notice", { p_lang: "en" })).json as { id: string };
   const leadId = crypto.randomUUID();
   const protector = new FakeContactProtector();
   const out = await new PostgrestEnquiryWriter(cfg).createAdultEnquiry({
     userId: user.id, leadId, contact: await protector.protect(leadId, { email: user.email }),
-    draft: { firstName: "Ravi", lastName: "Kumar", state: "Telangana", programmeId: null, dob: "1990-01-01", channel: "email", contact: user.email, purposes: ["counselling_contact"], noticeId: ID.notice.n1, source: "web_enquiry" },
+    draft: { firstName: "Ravi", lastName: "Kumar", state: "Telangana", programmeId: null, dob: "1990-01-01", channel: "email", contact: user.email, purposes: ["counselling_contact"], noticeId: notice.id, source: "web_enquiry" },
   });
   if (out.status !== "created") throw new Error(`the adult enquiry was not created: ${out.status}`);
   return { userId: user.id, leadId };
