@@ -131,7 +131,7 @@ export function defaultNotices(college: CollegeNames): { en: NoticeBody; hi: Not
           { key: "income", label: "Your family's income" },
           { key: "religion", label: "Religion and minority status, only if the form asks" },
           { key: "nri", label: "Your quota, and your passport number if you apply as an NRI or a foreign student" },
-          { key: "apaar", label: "Your APAAR id, only if you choose to give it" },
+          { key: "apaar", label: "Your APAAR ID, only if you choose to give it" },
           { key: "questions", label: "Your answers to the college's own questions" },
         ],
         purposes: [
@@ -154,7 +154,7 @@ export function defaultNotices(college: CollegeNames): { en: NoticeBody; hi: Not
           { key: "income", label: "Your family's income" },
           { key: "religion", label: "Religion and minority status, only if the form asks" },
           { key: "nri", label: "The quota, and your child's passport number if they apply as an NRI or a foreign student" },
-          { key: "apaar", label: "Your child's APAAR id, only if you choose to give it" },
+          { key: "apaar", label: "Your child's APAAR ID, only if you choose to give it" },
           { key: "questions", label: "Answers to the college's own questions" },
         ],
         purposes: [

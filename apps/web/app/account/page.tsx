@@ -109,7 +109,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
   if (me?.kind === "parent") {
     const owned = me.profiles.filter((p) => p.role === "owner");
     const shown = owned.find((p) => p.leadId === q.child) ?? owned.find((p) => p.leadId === q.added) ?? owned[0];
-    const block = shown ? <ApplicationBlock lang={lang} leadId={shown.leadId} data={await applications(shown.leadId)} admissions={admissionsContact()} /> : null;
+    const block = shown ? <ApplicationBlock lang={lang} leadId={shown.leadId} child data={await applications(shown.leadId)} admissions={admissionsContact()} /> : null;
     return (
       <SignInFrame lang={lang} path="/account" query={{ child: q.child, added: q.added }} explicitLang>
         <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} appUrl={baseConfig().appUrl} admissions={admissionsContact()} application={block} />

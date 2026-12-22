@@ -46,7 +46,7 @@ async function visit(page: Page, path: string) {
     case "/account/apply":
       await openApplications();
       await page.goto("/account");
-      return page.getByRole("link", { name: "Start your application" }).click();
+      return page.getByRole("link", { name: "Start the application" }).click();
     case "/account/application/[id]":
       await page.getByRole("checkbox", { name: /process my application/ }).check();
       await page.getByLabel("First choice").selectOption({ label: "BSc Physics" });

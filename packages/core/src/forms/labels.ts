@@ -38,7 +38,7 @@ export const FIELD_WORDS: Record<string, Start> = {
   religion: f("Religion", "धर्म"),
   family_income: f("Family income a year", "परिवार की सालाना आय", w("From everyone in the family, in rupees.", "परिवार के सभी लोगों की, रुपयों में।")),
   passport_no: f("Passport number", "पासपोर्ट संख्या"),
-  apaar_id: f("APAAR id", "अपार (APAAR) आईडी", w("Your academic account id, if you have one.", "आपकी शैक्षणिक खाता आईडी, अगर है।")),
+  apaar_id: f("APAAR ID", "अपार (APAAR) आईडी", w("Your academic account ID, if you have one.", "आपकी शैक्षणिक खाता आईडी, अगर है।")),
   ...family("father", "Father's", "पिता"),
   ...family("mother", "Mother's", "माता"),
   ...family("guardian", "Guardian's", "अभिभावक"),

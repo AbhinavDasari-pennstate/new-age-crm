@@ -20,7 +20,7 @@ export async function adultAccount(page: Page, contact = "98765 43210"): Promise
 
 /** From the account page: agree, pick BSc Physics, and land on the first section. */
 export async function startApplication(page: Page): Promise<string> {
-  await page.getByRole("link", { name: "Start your application" }).click();
+  await page.getByRole("link", { name: "Start the application" }).click();
   await page.getByRole("checkbox", { name: /process my application/ }).check();
   await page.getByLabel("First choice").selectOption({ label: "BSc Physics" });
   await page.getByRole("button", { name: "Start" }).click();

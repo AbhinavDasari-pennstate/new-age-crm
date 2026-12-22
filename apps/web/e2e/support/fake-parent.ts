@@ -57,7 +57,7 @@ function consentsOf(st: State, c: Child): unknown[] {
   const last = new Map<string, Consent>();
   for (const x of st.consents.filter((k) => k.leadId === c.leadId)) last.set(x.purpose, x);
   return [...last.values()].sort((a, b) => a.purpose.localeCompare(b.purpose)).map((k) => ({
-    purpose: k.purpose, state: k.kind === "withdrawn" ? "withdrawn" : c.superseded && k.channel !== "portal" ? "superseded" : "given", since: new Date().toISOString(), superseded_at: c.superseded && k.channel !== "portal" ? c.handedOverAt ?? null : null, given_by: c.relation, label: labelOf(st, k.purpose, k.channel === "parent_path"),
+    purpose: k.purpose, state: k.kind === "withdrawn" ? "withdrawn" : c.superseded && k.channel !== "portal" ? "superseded" : "given", since: new Date().toISOString(), superseded_at: c.superseded && k.channel !== "portal" ? c.handedOverAt ?? null : null, given_by: c.relation, label: labelOf(st, k.purpose, k.channel === "parent_path" || (k.purpose === "application_processing" && !c.handedTo)),
   }));
 }
 

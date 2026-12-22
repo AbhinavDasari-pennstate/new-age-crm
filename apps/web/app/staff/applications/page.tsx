@@ -152,7 +152,8 @@ export default async function Applications({ searchParams }: { searchParams: Pro
 
       {list.rows.length === 0 ? (
         <MarginRow columnClassName="py-6">
-          <p className="text-lead text-mut">{t(Object.keys(filters).length > 0 ? "noMatch" : "none")}</p>
+          <p className="text-lead text-mut">{t(Object.keys(filters).length === 0 ? "none" : filters.q && Object.keys(filters).length === 1 ? "noNumberMatch" : "noMatch")}</p>
+          {filters.q ? <a href="/staff/applications" className={`${LINK} font-semibold text-pri underline underline-offset-4`}>{t("clear")}</a> : null}
         </MarginRow>
       ) : (
         <ul>
@@ -207,7 +208,7 @@ function Line({ row, lang }: { row: ApplicationRow; lang: Lang }) {
           <span className="min-w-0">
             {statusName(lang, row.status)}
             <span className="block text-note text-mut">
-              {[row.academic_year, row.quota ? quotaName(lang, row.quota) : null, row.minor ? t("under18") : null].filter(Boolean).join(", ")}
+              {[row.academic_year, row.quota ? fill(t("quotaOf"), { quota: quotaName(lang, row.quota) }) : null, row.minor ? t("under18") : null].filter(Boolean).join(", ")}
             </span>
           </span>
           <span className={row.owner_name ? "min-w-0 text-mut md:text-ink" : "min-w-0 text-warn"}>{row.owner_name ?? t("unassigned")}</span>

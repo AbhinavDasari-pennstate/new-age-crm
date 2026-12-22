@@ -28,6 +28,7 @@ export function inWords(field: AppField, value: SaveValue | undefined, lang: Lan
   if (Array.isArray(value)) return value.map((r) => `${r.name}${r.marks ? `: ${r.marks}${r.out_of ? ` / ${r.out_of}` : ""}` : ""}`);
   if (field.type === "choice" || field.type === "yesno") return [optionsOf(field, lang).find((o) => o.value === value)?.label ?? value];
   if (field.type === "date") return [fmtDate(value, lang)];
+  if (field.type === "phone") return [value.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2")];
   return [value];
 }
 
@@ -45,7 +46,7 @@ const INPUT: Partial<Record<FieldType, { type?: string; inputMode?: "decimal" | 
 
 const EMPTY: SubjectRow = { name: "", marks: "", out_of: "" };
 const box = "h-[var(--na-control)] w-full min-w-0 rounded-na border border-edge bg-paper px-2 text-field text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--na-focus)]";
-const columns = "grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] gap-2";
+const columns = "grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem] gap-2";
 
 function Subjects({ field, lang, rows, hint, disabled }: { field: AppField; lang: Lang; rows: SubjectRow[]; hint: ReactNode; disabled: boolean }) {
   const shown = Math.min(12, Math.max(5, rows.length));

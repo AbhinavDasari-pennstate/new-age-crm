@@ -62,6 +62,6 @@ describe("the Applications list", () => {
     expect(html).toContain('href="/staff/leads/lead-1"');
     expect([...html.matchAll(/href="\/staff\/leads\//g)]).toHaveLength(1);
     expect(html).toContain("First2");
-    expect(html).toContain("2027-28, NRI, Under 18");
+    expect(html).toContain("2027-28, NRI quota, Under 18");
   });
 });

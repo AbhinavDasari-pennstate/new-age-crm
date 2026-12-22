@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { adultAccount, listening, openApplications, saved, startApplication, stored } from "./support/apply";
 import { FAKE } from "./support/env";
 import { backendState, expectAccessible, openParentPath, resetBackend } from "./support/helpers";
-import { lookWhenShooting } from "./support/look";
+import { lookWhenShooting, shot } from "./support/look";
 import { childDetails, consent, readyParent } from "./support/parent";
 
 // R2-M2: an applicant, or a parent for a child, fills in the application and sends it.
@@ -34,7 +34,6 @@ async function fillAll(page: Page, info: Parameters<typeof lookWhenShooting>[1],
   await page.getByLabel("Father's phone").fill("98480 12345");
   await next(page);
   await heading(page, "Marks");
-  if (shots) await lookWhenShooting(page, info, "application-marks");
   await page.getByLabel("Class 12 board").fill("CBSE");
   await page.getByLabel("Year of passing").fill("2026");
   await page.getByLabel("Percentage").fill("87.5");
@@ -43,6 +42,15 @@ async function fillAll(page: Page, info: Parameters<typeof lookWhenShooting>[1],
   await page.getByLabel("Out of, subject 1", { exact: true }).fill("100");
   await page.getByText("Add a subject").click();
   await page.getByLabel("Subject 6", { exact: true }).fill("Sanskrit");
+  if (shots) {
+    // The longest usual names, in the narrowest box.
+    await page.getByLabel("Subject 2", { exact: true }).fill("Computer Science");
+    await page.getByLabel("Subject 3", { exact: true }).fill("Physical Education");
+    await page.getByLabel("Marks, subject 3", { exact: true }).fill("87.5");
+    await page.getByLabel("Marks, subject 3", { exact: true }).blur();
+    await saved(page);
+    await lookWhenShooting(page, info, "application-marks");
+  }
   await next(page);
   await heading(page, "Category and support");
   // The first two conditions.
@@ -62,9 +70,11 @@ test("from the account page to a sent application, with the conditions, an Aadha
   test.setTimeout(180_000);
   await adultAccount(page);
   await lookWhenShooting(page, info, "account-not-started");
-  await page.getByRole("link", { name: "Start your application" }).click();
+  await page.getByRole("link", { name: "Start the application" }).click();
   await expect(page.getByRole("checkbox", { name: /process my application/ })).not.toBeChecked();
   await lookWhenShooting(page, info, "apply-start");
+  await page.getByText("What the form may ask").click();
+  await shot(page, info, "apply-start-open");
   await page.goto("/account");
   const id = await startApplication(page);
   await expect(page.getByText("1 of 5")).toBeVisible();
@@ -81,9 +91,9 @@ test("from the account page to a sent application, with the conditions, an Aadha
   await next(page);
 
   await expect(page).toHaveURL(new RegExp(`/application/${id}/check`));
-  await heading(page, "Check your application");
+  await heading(page, "Check the application");
   await expect(page.locator('[data-answer="legal_name"]')).toHaveText("Asha Verma");
-  await expect(page.locator('[data-answer="father_phone"]')).toHaveText("+919848012345");
+  await expect(page.locator('[data-answer="father_phone"]')).toHaveText("+91 98480 12345");
   await expect(page.locator('[data-answer="gender"]')).toHaveText("Female");
   await expect(page.locator('[data-answer="class12_subjects"]')).toContainText("Physics: 0 / 100");
   await expect(page.locator('[data-answer="class12_subjects"]')).toContainText("Sanskrit");
@@ -98,14 +108,14 @@ test("from the account page to a sent application, with the conditions, an Aadha
   await page.goto(`/account/application/${id}/check`);
   await page.getByRole("button", { name: "Send application" }).click();
 
-  await heading(page, "Your application is sent");
+  await heading(page, "The application is sent");
   await expect(page.getByTestId("application-number")).toHaveText("APP-27-000001");
   await expect(page.locator("input:not([type=hidden]), select, textarea")).toHaveCount(0);
   await expect(page.locator('[data-answer="legal_name"]')).toHaveText("Asha Verma");
   await lookWhenShooting(page, info, "application-sent");
   await page.goto("/account");
   await expect(page.getByTestId("application-number")).toHaveText("APP-27-000001");
-  await expect(page.getByRole("link", { name: "Read your application" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Read the application" })).toBeVisible();
   await lookWhenShooting(page, info, "account-sent");
 });
 
@@ -118,7 +128,7 @@ test("what is missing is listed with a link to the exact field, the third condit
   await page.getByLabel("Quota").selectOption("nri");
   await saved(page);
   await page.getByRole("button", { name: "Check and send" }).click();
-  await heading(page, "Check your application");
+  await heading(page, "Check the application");
   await expect(page.getByText(/\d+ answers are left\./)).toBeVisible();
   await expect(page.getByRole("button", { name: "Send application" })).toHaveCount(0);
   await lookWhenShooting(page, info, "application-missing");
@@ -179,7 +189,7 @@ test("closed applications read back without boxes, and a withdrawn consent asks 
 
   await fetch(`${FAKE}/__test/apply-close`);
   await page.reload();
-  await expect(page.getByTestId("read-only")).toContainText("Applications for this year are closed");
+  await expect(page.getByTestId("read-only")).toContainText("Applications for this year are closed. This application was not sent");
   await expect(page.locator("input:not([type=hidden]), select, textarea")).toHaveCount(0);
   await expect(page.locator('[data-answer="legal_name"]')).toHaveText("Asha Verma");
   await lookWhenShooting(page, info, "application-closed");
@@ -192,7 +202,7 @@ test("a parent fills in for a child; once the child has taken over, the parent s
   await consent(page);
   await childDetails(page, "Kiran");
   await page.goto("/account");
-  await page.getByRole("link", { name: "Start your application" }).click();
+  await page.getByRole("link", { name: "Start the application" }).click();
   await heading(page, "Applying to New Age for your child");
   await lookWhenShooting(page, info, "apply-parent");
   await page.getByRole("checkbox", { name: /process/ }).check();
@@ -203,9 +213,9 @@ test("a parent fills in for a child; once the child has taken over, the parent s
   await page.getByLabel("Full name as on your certificates").fill("Kiran Rao");
   await saved(page);
   await page.goto("/account");
-  await expect(page.getByRole("link", { name: "Continue your application" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue the application" })).toBeVisible();
   await lookWhenShooting(page, info, "account-parent-draft");
-  const url = (await page.getByRole("link", { name: "Continue your application" }).getAttribute("href"))!;
+  const url = (await page.getByRole("link", { name: "Continue the application" }).getAttribute("href"))!;
   const lead = (await backendState()).parent.children[0]!.leadId;
 
   const other = await (await browser.newContext({ baseURL })).newPage();
@@ -220,7 +230,7 @@ test("a parent fills in for a child; once the child has taken over, the parent s
   await page.goto(url);
   await expect(page.getByRole("heading", { level: 1, name: "Nothing was found" })).toBeVisible();
   await page.goto("/account");
-  await expect(page.getByRole("link", { name: "Continue your application" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Continue the application" })).toHaveCount(0);
 });
 
 test("without JavaScript, the whole way", async ({ browser, baseURL }, info) => {
@@ -243,7 +253,7 @@ test("without JavaScript, the whole way", async ({ browser, baseURL }, info) => 
   await heading(page, "Questions from the college");
   await expect(page.getByText("We took out an Aadhaar number. Please never send it to us.")).toBeVisible();
   await next(page);
-  await heading(page, "Check your application");
+  await heading(page, "Check the application");
   await expect(page.locator('[data-answer="q_whyus001"]')).toHaveText("Line one\nAnd [Aadhaar removed]");
   await page.getByRole("button", { name: "Send application" }).click();
   await expect(page.getByTestId("application-number")).toHaveText("APP-27-000001");
@@ -279,7 +289,7 @@ test("in Hindi, the pages fit and are accessible", async ({ page }, info) => {
   test.setTimeout(90_000);
   await adultAccount(page);
   await page.goto("/account?lang=hi");
-  await page.getByRole("link", { name: "अपना आवेदन शुरू करें" }).click();
+  await page.getByRole("link", { name: "आवेदन शुरू करें" }).click();
   await page.getByRole("checkbox").check();
   await page.getByLabel("पहला विकल्प").selectOption({ label: "बीएससी भौतिकी" });
   await page.getByRole("button", { name: "शुरू करें" }).click();

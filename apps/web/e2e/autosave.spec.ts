@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { adultAccount, listening, openApplications, saved, startApplication, stored } from "./support/apply";
 import { resetBackend } from "./support/helpers";
-import { lookWhenShooting } from "./support/look";
+import { lookWhenShooting, shot } from "./support/look";
 
 // R2-M2: what a person types into the application form is never lost without the page saying so, and never written to the
 // device or put in an address.
@@ -41,11 +41,12 @@ test("half a section filled, the page reloaded in the middle of typing and the t
   await listening(page);
   await page.getByLabel("State of domicile").pressSequentially("Telangana");
   await saved(page);
+  await shot(page, info, "application-saved");
   await page.close();
   const again = await context.newPage();
   if (info.project.metadata.lowEndAndroid) await slow(again);
   await again.goto("/account");
-  await again.getByRole("link", { name: "Continue your application" }).click();
+  await again.getByRole("link", { name: "Continue the application" }).click();
   await expect(again.getByLabel("State of domicile")).toBeFocused();
   await expect(again.getByLabel("State of domicile")).toHaveValue("Telangana");
   await expect(name(again)).toHaveValue("Asha Verma");
@@ -83,6 +84,7 @@ test("a refused answer is said under its field once the person leaves it, and a 
   await adultAccount(page);
   await startApplication(page);
   await page.getByRole("button", { name: "All sections" }).or(page.getByText("All sections")).click();
+  await shot(page, info, "application-all-sections");
   await page.getByRole("button", { name: /^Family/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Family" })).toBeVisible();
   await listening(page);

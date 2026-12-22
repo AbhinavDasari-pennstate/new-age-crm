@@ -17,7 +17,7 @@ const C = {
   searchEndedFiltered: ["Your search has ended. Your other filters are still on.", "आपकी खोज समाप्त हो गई है। आपके बाकी फ़िल्टर अभी भी लगे हैं।"],
   byStatus: ["Applications by status", "स्थिति के अनुसार आवेदन"],
   all: ["All", "सभी"],
-  drafts: ["Drafts", "ड्राफ़्ट"],
+  drafts: ["Drafts", "मसौदे"],
   awaitingFee: ["Submitted, awaiting fee", "जमा, शुल्क बाकी"],
   awaitingScrutiny: ["Paid, awaiting scrutiny", "शुल्क मिला, जाँच बाकी"],
   search: ["Application number or enquiry reference", "आवेदन संख्या या पूछताछ संदर्भ"],
@@ -26,6 +26,7 @@ const C = {
   programme: ["Programme", "कार्यक्रम"],
   intake: ["Year of admission", "प्रवेश का वर्ष"],
   quota: ["Quota", "कोटा"],
+  quotaOf: ["{quota} quota", "{quota} कोटा"],
   under18: ["Under 18", "18 से कम उम्र"],
   category: ["Category", "श्रेणी"],
   supernumerary: ["Supernumerary", "अधिसंख्य"],
@@ -35,10 +36,11 @@ const C = {
   apply: ["Apply filters", "फ़िल्टर लगाएँ"],
   clear: ["Clear", "हटाएँ"],
   none: ["No applications yet.", "अभी कोई आवेदन नहीं है।"],
+  noNumberMatch: ["No application has this number or reference.", "इस संख्या या संदर्भ का कोई आवेदन नहीं मिला।"],
   noMatch: ["No applications match these filters.", "इन फ़िल्टर से कोई आवेदन नहीं मिला।"],
   noNumber: ["No number yet", "अभी संख्या नहीं"],
   noName: ["No name yet", "अभी नाम नहीं"],
-  unassigned: ["Unassigned", "किसी को नहीं सौंपी"],
+  unassigned: ["Unassigned", "किसी को नहीं सौंपा"],
   prev: ["Previous", "पिछला"],
   next: ["Next", "अगला"],
   showing: ["Showing {from}-{to} of {total}", "{total} में से {from}-{to} दिख रहे हैं"],
@@ -46,7 +48,7 @@ const C = {
 } satisfies Record<string, Pair>;
 
 const STATUS: Record<ApplicationStatus, Pair> = {
-  draft: ["Draft", "ड्राफ़्ट"],
+  draft: ["Draft", "मसौदा"],
   submitted: ["Submitted", "जमा किया गया"],
   fee_paid: ["Fee paid", "शुल्क मिला"],
   under_scrutiny: ["Under scrutiny", "जाँच में"],

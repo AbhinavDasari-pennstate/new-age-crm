@@ -33,7 +33,7 @@ async function fillOwn(page: Page, en: string, hi: string, type: string): Promis
   await page.getByLabel("Type of answer").selectOption({ label: type });
 }
 
-test("an administrator builds a form with a condition and an own question, reorders it, is refused caste and Aadhaar, and publishes it", async ({ page }, info) => {
+test("an administrator builds a form with a condition and an own question, reorders it, is refused category and Aadhaar, and publishes it", async ({ page }, info) => {
   await signInAndEnrol(page);
   await page.goto("/staff/setup");
   await page.getByRole("main").getByRole("link", { name: "Application forms" }).click();
@@ -47,6 +47,9 @@ test("an administrator builds a form with a condition and an own question, reord
   await expect(page.getByText("No sections yet.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Publish" })).toHaveCount(0);
   await lookWhenShooting(page, info, "forms-empty");
+  await page.getByRole("link", { name: "Add a section" }).click();
+  await lookWhenShooting(page, info, "forms-add-section");
+  await page.getByRole("link", { name: "Cancel" }).click();
 
   await addSection(page, "About you", "आपके बारे में");
   await page.getByRole("link", { name: "Add fields: About you" }).click();
@@ -97,9 +100,9 @@ test("an administrator builds a form with a condition and an own question, reord
   await page.getByRole("button", { name: "Move down: Full name as on your certificates" }).click();
   expect(await questions(page, "About you")).toEqual(["Quota", "Full name as on your certificates", "How did you hear of us?"]);
   await page.getByRole("button", { name: "Remove: Quota" }).click();
-  await expect(said(page, "A later question is shown only because of an answer to this one.")).toBeVisible();
+  await expect(said(page, "Nothing was changed. A question that is shown only for a certain answer would stop working.")).toBeVisible();
   await page.getByRole("button", { name: "Move up: NRI details" }).click();
-  await expect(said(page, "A later question is shown only because of an answer to this one.")).toBeVisible();
+  await expect(said(page, "Nothing was changed. A question that is shown only for a certain answer would stop working.")).toBeVisible();
   await expectAccessible(page);
   await lookWhenShooting(page, info, "forms-draft");
 
@@ -186,6 +189,8 @@ test("the builder works in Hindi", async ({ page }, info) => {
   await page.getByLabel("भाग का शीर्षक, अंग्रेज़ी में").fill("Category and support");
   await page.getByLabel("भाग का शीर्षक, हिन्दी में").fill("श्रेणी और सहायता");
   await page.getByRole("button", { name: "जोड़ें", exact: true }).click();
+  // The reader's own language comes first.
+  await expect(page.getByRole("heading", { name: "श्रेणी और सहायता" })).toBeVisible();
   await page.getByRole("link", { name: "तैयार प्रश्न जोड़ें: श्रेणी और सहायता" }).click();
   await page.getByRole("checkbox", { name: "क्या आपको सुगम्यता सहायता चाहिए?" }).check();
   await page.getByRole("checkbox", { name: "अपार (APAAR) आईडी" }).check();
@@ -218,7 +223,7 @@ test("the list says when no intake is open, and links to the intakes of Setup", 
   await expect(page.getByText(closed)).toBeVisible();
   await expectAccessible(page);
   await lookWhenShooting(page, info, "forms-list-closed");
-  await page.getByRole("link", { name: "Set its dates in Setup." }).click();
+  await page.getByRole("link", { name: "Set the intake dates" }).click();
   await expect(page).toHaveURL(/\/staff\/setup#intakes$/);
   await page.getByRole("link", { name: "Add an intake" }).click();
   await page.getByLabel("Academic year, for example 2027-28").fill("2000-01");
@@ -228,6 +233,7 @@ test("the list says when no intake is open, and links to the intakes of Setup", 
   await page.goto("/staff/setup/forms");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   await expect(page.getByText(closed)).toHaveCount(0);
+  await lookWhenShooting(page, info, "forms-list-open");
 });
 
 test("a page that is behind changes nothing and shows the form as it now is", async ({ page }, info) => {
@@ -238,13 +244,14 @@ test("a page that is behind changes nothing and shows the form as it now is", as
   await other.goto(FORM);
   await addSection(other, "Marks", "अंक");
   await page.getByRole("button", { name: "Remove: About you" }).click();
-  await expect(said(page, "Someone else changed the form. This is how it stands now.")).toBeVisible();
+  await expect(said(page, "Someone else changed the form, so your change was not saved. This is how it stands now.")).toBeVisible();
   await expect(region(page, "Marks")).toBeVisible();
   await expect(region(page, "About you")).toBeVisible();
   await lookWhenShooting(page, info, "forms-changed-under-you");
   // An empty section cannot be published.
   await page.getByRole("button", { name: "Publish" }).click();
   await expect(said(page, "Give every section at least one question before you publish.")).toBeVisible();
+  await lookWhenShooting(page, info, "forms-publish-refused");
 });
 
 test("without the authenticator step, or without the role, there is no form and no way to change one", async ({ page }, info) => {

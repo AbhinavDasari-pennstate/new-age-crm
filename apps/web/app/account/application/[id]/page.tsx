@@ -12,7 +12,7 @@ import { accountHref, applicant, applicationNotice, ApplyFrame, isParent, Nothin
 import { openValues } from "../../../../lib/apply-save";
 import type { AppView } from "../../../../lib/apply-view";
 import { admissionsContact } from "../../../../lib/config";
-import { fmtDate } from "../../../../lib/dates";
+import { fmtLong } from "../../../../lib/dates";
 import type { Lang } from "../../../../lib/messages";
 import { AdmissionsLinks, H1, Say } from "../../../../lib/page-bits";
 
@@ -64,12 +64,12 @@ export default async function ApplicationPage({ params, searchParams }: { params
     return (
       <ApplyFrame {...frame} query={{}}>
         <MarginRow>
-          <H1>{at(lang, q.done === "1" ? "sentTitle" : "yourApplication")}</H1>
+          <H1>{at(lang, q.done === "1" ? "sentTitle" : "application")}</H1>
           <p className="mt-2 text-body text-mut">{at(lang, "sentAs")}</p>
           <p className="text-[18px] leading-[1.4] font-semibold tabular-nums" data-testid="application-number">
             {view.application.application_number}
           </p>
-          {view.application.submitted_at ? <p className="text-body text-mut">{at(lang, "sentOn", { date: fmtDate(view.application.submitted_at, lang) })}</p> : null}
+          {view.application.submitted_at ? <p className="text-body text-mut">{at(lang, "sentOn", { date: fmtLong(view.application.submitted_at, lang) })}</p> : null}
           <ul className="mt-2 list-disc pl-5 text-lead">
             {view.application.programmes.map((p) => (
               <li key={p.id}>{p.name[lang]}</li>
@@ -90,7 +90,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
     return (
       <ApplyFrame {...frame} query={{}}>
         <MarginRow>
-          <H1>{at(lang, "yourApplication")}</H1>
+          <H1>{at(lang, "application")}</H1>
           {say}
           <p className="my-2 text-lead" data-testid="read-only">
             {at(lang, view.open ? "programmeClosed" : "closedDraft")}
@@ -113,7 +113,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
     return (
       <ApplyFrame {...frame} query={{}}>
         <MarginRow>
-          <H1>{notice?.title ?? at(lang, "yourApplication")}</H1>
+          <H1>{notice?.title ?? at(lang, "application")}</H1>
           {say}
           {notice ? (
             <form method="post" action="/api/v1/application/consent" className="mt-2">
@@ -140,7 +140,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
     return (
       <ApplyFrame {...frame}>
         <MarginRow>
-          <H1>{at(lang, "yourApplication")}</H1>
+          <H1>{at(lang, "application")}</H1>
           <p className="my-2 text-lead">{at(lang, "unavailable")}</p>
           {toAccount}
         </MarginRow>

@@ -64,8 +64,10 @@ test("the director lists, counts and filters every application", async ({ page }
   await expect(main(page)).not.toContainText("Asha Rao");
   await page.getByLabel("Application number or enquiry reference").fill("NA-A27-999999");
   await main(page).getByRole("button", { name: "Search", exact: true }).click();
-  await expect(main(page)).toContainText("No applications match these filters.");
+  await expect(main(page)).toContainText("No application has this number or reference.");
   await lookWhenShooting(page, info, "applications-none-found");
+  await main(page).getByRole("link", { name: "Clear" }).last().click();
+  await expect(page).toHaveURL(/\/staff\/applications$/);
 });
 
 test("the director's lead record says when a person needs accessibility support, in Hindi too", async ({ page }, info) => {

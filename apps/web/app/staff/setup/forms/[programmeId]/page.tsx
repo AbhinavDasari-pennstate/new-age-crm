@@ -9,6 +9,7 @@ import { StatusText } from "../../../../../components/ui/status-text";
 import { baseConfig } from "../../../../../lib/config";
 import { conditionWords, fieldLine, FORM_COOKIE, formStatus, type ApplicationForm, type Typed } from "../../../../../lib/forms-builder";
 import { errorText, ftext, typeName, type FormsKey } from "../../../../../lib/forms-copy";
+import type { Lang } from "../../../../../lib/messages";
 import { SelectField } from "../../../../../lib/select-field";
 import { api, nowSeconds, requireStaff } from "../../../../../lib/session-server";
 import { openValue } from "../../../../../lib/signed";
@@ -225,10 +226,12 @@ export default async function ApplicationFormBuilder({ params, searchParams }: {
     </form>
   );
 
+  // Both languages, the reader's own first.
+  const other: Lang = lang === "hi" ? "en" : "hi";
   const both = (w: Words, strong: string) => (
     <>
-      <p className={`${strong} break-words`} lang="en">{w.en}</p>
-      <p className="text-small break-words" lang="hi">{w.hi}</p>
+      <p className={`${strong} break-words`} lang={lang}>{w[lang]}</p>
+      <p className="text-small break-words" lang={other}>{w[other]}</p>
     </>
   );
 
@@ -262,10 +265,10 @@ export default async function ApplicationFormBuilder({ params, searchParams }: {
       {definition.sections.map((s, i) => (
         <section key={s.id} id={`s-${s.id}`} aria-label={s.title[lang]}>
           <MarginHeading>
-            <span lang="en" className="break-words">{s.title.en}</span>
+            <span lang={lang} className="break-words">{s.title[lang]}</span>
           </MarginHeading>
           <MarginRow columnClassName="pb-1">
-            <p className="text-small break-words text-mut" lang="hi">{s.title.hi}</p>
+            <p className="text-small break-words text-mut" lang={other}>{s.title[other]}</p>
             {editing === `section-${s.id}`
               ? box("rename_section", { section: s.id }, t("renameSection"), titleBoxes(s), "save")
               : editing === `remove-${s.id}`
