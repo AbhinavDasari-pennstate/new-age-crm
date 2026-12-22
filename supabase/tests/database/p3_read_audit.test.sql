@@ -162,11 +162,14 @@ select is((select count(*) from app.audit_log where action = 'privileged_read' a
 select is(pg_temp.val(null, null, $$ select api.get_applicant_sensitive('77777777-7777-4777-8777-000000000001')::text $$), 'error:42501', 'the anon role cannot call it at all');
 
 -- ---- no other reader of a P3 row -----------------------------------------------------------------------------------------------
+-- R2-M4's document functions: open_document hands out a file and audits it. The others are the owner's own rows (no key in
+-- my_documents), the upload steps, and the service jobs, whose every write is in the log.
 select is(
-  (select string_agg(n.nspname || '.' || p.proname, ',' order by 1) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  (select string_agg(n.nspname || '.' || p.proname, ',' order by n.nspname, p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('api', 'app') and p.prosrc ~* 'app\.(applicant_sensitive|guardians|documents|merit_list_entries|waitlist_entries|seat_allocations)\M'),
-  'api.get_applicant_sensitive',
-  'get_applicant_sensitive is the only function that reads a P3 table of R2: a new one must be audited and added here');
+  'api.document_upload_opened,api.finish_document,api.get_applicant_sensitive,api.my_upload,api.open_document,api.start_document,'
+  || 'app.document_day_full,app.document_refusal,app.my_documents_impl,app.svc_digilocker_document_impl,app.svc_document_result_impl,app.svc_documents_to_scan_impl',
+  'only these functions read a P3 table of R2: a new one must be audited and added here');
 
 select * from finish();
 rollback;

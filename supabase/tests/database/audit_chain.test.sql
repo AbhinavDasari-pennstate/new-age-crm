@@ -299,7 +299,7 @@ select is(pg_temp.verify_after('update app.audit_log set hash = decode(repeat(''
 select is(pg_temp.verify_after('update app.audit_log set prev_hash = decode(repeat(''ab'', 32), ''hex'') where id = 29'), 'false:29', 'overwriting the prev_hash of row 29 fails verification at row 29');
 select is(pg_temp.verify_after('delete from app.audit_log where id = 31'), 'false:32', 'deleting row 31 fails verification at row 32 (the next row no longer chains)');
 select is(pg_temp.verify_after('delete from app.audit_log where id = 1'), 'false:2', 'deleting the first row fails verification');
-select is(pg_temp.verify_after('update app.audit_log set id = id + 1000 where id = 33'), 'false:34', 'moving row 33 away leaves a gap');
+select is(pg_temp.verify_after('update app.audit_log set id = id + 1000000 where id = 33'), 'false:34', 'moving row 33 away leaves a gap');
 
 -- Deleting the tail leaves a consistent chain, so the chain alone cannot see it. The anchor can: the head the log had
 -- when it was last shipped (id and hash), kept in the Object Lock bucket.
@@ -422,7 +422,7 @@ select is((select count(*) from pg_trigger where tgrelid = 'app.audit_log'::regc
 select is(
   (select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'app' and t.tgname in ('audit_write', 'audit_truncate') and not t.tgisinternal and t.tgenabled = 'A'),
-  126::bigint, 'and there is a write and a truncate trigger on all 63 audited tables, each enabled always'
+  128::bigint, 'and there is a write and a truncate trigger on all 64 audited tables, each enabled always'
 );
 
 select * from finish();

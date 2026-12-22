@@ -37,6 +37,8 @@ create table app.file_deletions (
 alter table app.file_deletions owner to app_owner;
 alter table app.file_deletions enable row level security;
 alter table app.file_deletions force row level security;
+-- No token reads or writes the queue: the trigger below fills it and the service functions empty it.
+create policy file_deletions_nobody on app.file_deletions for select using (false);
 revoke all on table app.file_deletions from public, anon, authenticated, service_role;
 create trigger audit_write after insert or update or delete on app.file_deletions for each row execute function app.audit_write('id');
 create trigger audit_truncate after truncate on app.file_deletions for each statement execute function app.audit_truncate();
