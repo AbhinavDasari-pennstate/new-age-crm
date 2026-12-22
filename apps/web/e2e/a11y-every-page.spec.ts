@@ -85,6 +85,9 @@ async function visit(page: Page, path: string) {
       await page.context().clearCookies();
       await signInAndEnrol(page, "ravi@college.test");
       break;
+    case "/staff/setup/forms/[programmeId]":
+      path = "/staff/setup/forms/33333333-3333-4333-8333-000000000001";
+      break;
     case "/programmes/[slug]":
       path = "/programmes/bsc-physics";
       break;
@@ -117,7 +120,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       for (const path of paths) {
         await test.step(path, async () => {
           await visit(page, path);
-          const pattern = path.replace("[id]", "[0-9a-f-]{36}").replace("[slug]", "bsc-physics");
+          const pattern = path.replace("[id]", "[0-9a-f-]{36}").replace("[programmeId]", "[0-9a-f-]{36}").replace("[slug]", "bsc-physics");
           await expect(page).toHaveURL((url) => new RegExp(`^${pattern}$`).test(url.pathname));
           await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
           await expectAccessible(page);

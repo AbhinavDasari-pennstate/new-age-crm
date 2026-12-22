@@ -11,6 +11,7 @@ import { trackStaffView } from "./analytics";
 import { fmtCount } from "./count";
 import type { Lang } from "./messages";
 import { inboxUnreadCount } from "./inbox-api";
+import { ftext } from "./forms-copy";
 import { itext } from "./inbox-copy";
 import { overdueFollowUps } from "./leads-api";
 import { copy, text, type CopyKey } from "./leads-copy";
@@ -91,6 +92,7 @@ const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: Label;
   inbox: { href: "/staff/inbox", icon: "inbox", label: I },
   duplicates: { href: "/staff/duplicates", icon: "doc", label: L("navDuplicates") },
   imports: { href: "/staff/imports", icon: "doc", label: M("navImports") },
+  application_forms: { href: "/staff/setup/forms", icon: "template", label: (lang) => ftext(lang, "navForms") },
   stages_rules: { href: "/staff/setup/stages", icon: "matrix", label: L("navStages") },
   nba_rules: { href: "/staff/setup/next-best-action", icon: "matrix", label: M("navNba") },
   templates: { href: "/staff/setup/templates", icon: "template", label: L("navTemplates") },
@@ -115,6 +117,7 @@ const hasItem = (roles: string[], id: string): boolean => roles.some((r) => navB
 /** Roles whose rbac.yaml grants include lead.create: the ones that see the Add lead button. */
 export const canOpenStages = (roles: string[]): boolean => hasItem(roles, "stages_rules");
 export const canOpenNba = (roles: string[]): boolean => hasItem(roles, "nba_rules");
+export const canOpenForms = (roles: string[]): boolean => hasItem(roles, "application_forms");
 export const canImport = (roles: string[]): boolean => hasItem(roles, "imports");
 export const canOpenMyDay = (roles: string[]): boolean => hasItem(roles, "my_day");
 export const canOpenOverview = (roles: string[]): boolean => hasItem(roles, "overview");
@@ -173,7 +176,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
     { label: ptext(lang, "groupPrivacy"), items: ["consent_requests", "erasure_approvals", "retention_periods"].flatMap(privacy) },
     { label: ctext(lang, "groupAudit"), items: ["breach_register", "audit_log"].flatMap(compliance) },
     { label: t.people, items: people },
-    { label: t.setup, items: [...programmes, ...["stages_rules", "nba_rules", "templates"].flatMap(item), ...parentPath, ...["users_roles"].flatMap(item)] },
+    { label: t.setup, items: [...programmes, ...["application_forms", "stages_rules", "nba_rules", "templates"].flatMap(item), ...parentPath, ...["users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
   // The phone bar holds up to five places with one short word each: Home, Overview, My Day, Leads, Inbox, Follow-ups, Identity checks, Setup and Users. Overview
   // is there for the roles whose mobile list in rbac.yaml names it (the director and the leadership viewer), second after Home. A person

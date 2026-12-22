@@ -946,6 +946,9 @@ nav_items:
   - id: nba_rules
     label: Next best action
     permission: setup.manage
+  - id: application_forms
+    label: Application forms
+    permission: setup.manage
   - id: users_roles
     label: Users and Roles
     permission: user.manage
@@ -981,7 +984,7 @@ nav:
     mobile: [overview]
   ADM:
     home: setup_home
-    items: [overview, leads, duplicates, imports, setup_home, stages_rules, nba_rules, templates, users_roles, integrations, audit_log]
+    items: [overview, leads, duplicates, imports, setup_home, application_forms, stages_rules, nba_rules, templates, users_roles, integrations, audit_log]
     mobile: [setup_home, integrations, users_roles, audit_log]
   DPO:
     home: consent_requests
