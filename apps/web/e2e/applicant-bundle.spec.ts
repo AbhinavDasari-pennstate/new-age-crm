@@ -31,6 +31,8 @@ test(`the application form loads at most ${BUDGET_BYTES} bytes of gzipped JavaSc
   await openApplications();
   await adultAccount(page);
   const id = await startApplication(page);
+  // That page may still be loading its own scripts: leave it, so only the load below is measured.
+  await page.goto("about:blank");
   const sizes = new Map<string, number>();
   page.on("response", async (res) => {
     const url = new URL(res.url());
