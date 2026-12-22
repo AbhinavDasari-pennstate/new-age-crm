@@ -62,7 +62,8 @@ end
 $$;
 
 -- What waits for the scanner, oldest first. An upload nobody finished in a day goes first, and its file with it.
-create function app.svc_documents_to_scan_impl(p_limit integer)
+-- p_after goes on behind that file, so files that stay pending do not hide the newer ones.
+create function app.svc_documents_to_scan_impl(p_limit integer, p_after uuid default null)
 returns table (id uuid, key text, sha256 text, size_bytes bigint, content_type text, waiting_seconds integer)
 language plpgsql
 security definer
@@ -76,6 +77,7 @@ begin
     select d.id, d.s3_key, d.sha256, d.size_bytes, d.content_type, greatest(floor(extract(epoch from now() - d.uploaded_at)), 0)::integer
     from app.documents d
     where d.tenant_id = app.tenant_id() and d.uploaded_at is not null and d.scan_status = 'pending' and d.deleted_at is null
+      and (p_after is null or (d.uploaded_at, d.id) > (select a.uploaded_at, a.id from app.documents a where a.id = p_after and a.tenant_id = app.tenant_id()))
     order by d.uploaded_at, d.id
     limit least(greatest(coalesce(p_limit, 10), 0), 100);
 end
@@ -164,12 +166,12 @@ security definer
 set search_path = ''
 as $$ select app.svc_digilocker_document_impl(p_user_id, p_application_id, p_doc_type, p_issuer, p_issuer_ref, p_holder_name, p_holder_dob, p_size, p_sha256, p_content_type) $$;
 
-create function api.svc_documents_to_scan(p_limit integer default 10)
+create function api.svc_documents_to_scan(p_limit integer default 10, p_after uuid default null)
 returns table (id uuid, key text, sha256 text, size_bytes bigint, content_type text, waiting_seconds integer)
 language sql
 security definer
 set search_path = ''
-as $$ select * from app.svc_documents_to_scan_impl(p_limit) $$;
+as $$ select * from app.svc_documents_to_scan_impl(p_limit, p_after) $$;
 
 create function api.svc_document_result(p_id uuid, p_status text, p_note text default null, p_sha256 text default null, p_content_type text default null)
 returns boolean
@@ -194,23 +196,23 @@ set search_path = ''
 as $$ select app.svc_file_deleted_impl(p_id) $$;
 
 revoke all on function
-  app.svc_digilocker_document_impl(uuid, uuid, text, text, text, text, date, bigint, text, text), app.svc_documents_to_scan_impl(integer),
+  app.svc_digilocker_document_impl(uuid, uuid, text, text, text, text, date, bigint, text, text), app.svc_documents_to_scan_impl(integer, uuid),
   app.svc_document_result_impl(uuid, text, text, text, text), app.svc_files_to_delete_impl(integer), app.svc_file_deleted_impl(uuid)
   from public;
 grant execute on function
-  app.svc_digilocker_document_impl(uuid, uuid, text, text, text, text, date, bigint, text, text), app.svc_documents_to_scan_impl(integer),
+  app.svc_digilocker_document_impl(uuid, uuid, text, text, text, text, date, bigint, text, text), app.svc_documents_to_scan_impl(integer, uuid),
   app.svc_document_result_impl(uuid, text, text, text, text), app.svc_files_to_delete_impl(integer), app.svc_file_deleted_impl(uuid)
   to app_owner;
 alter function api.svc_digilocker_document(uuid, uuid, text, text, text, text, date, bigint, text, text) owner to app_owner;
-alter function api.svc_documents_to_scan(integer) owner to app_owner;
+alter function api.svc_documents_to_scan(integer, uuid) owner to app_owner;
 alter function api.svc_document_result(uuid, text, text, text, text) owner to app_owner;
 alter function api.svc_files_to_delete(integer) owner to app_owner;
 alter function api.svc_file_deleted(uuid) owner to app_owner;
 revoke all on function
-  api.svc_digilocker_document(uuid, uuid, text, text, text, text, date, bigint, text, text), api.svc_documents_to_scan(integer),
+  api.svc_digilocker_document(uuid, uuid, text, text, text, text, date, bigint, text, text), api.svc_documents_to_scan(integer, uuid),
   api.svc_document_result(uuid, text, text, text, text), api.svc_files_to_delete(integer), api.svc_file_deleted(uuid)
   from public, anon, authenticated;
 grant execute on function
-  api.svc_digilocker_document(uuid, uuid, text, text, text, text, date, bigint, text, text), api.svc_documents_to_scan(integer),
+  api.svc_digilocker_document(uuid, uuid, text, text, text, text, date, bigint, text, text), api.svc_documents_to_scan(integer, uuid),
   api.svc_document_result(uuid, text, text, text, text), api.svc_files_to_delete(integer), api.svc_file_deleted(uuid)
   to service_role;

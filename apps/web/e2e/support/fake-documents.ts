@@ -192,7 +192,8 @@ export function digilockerGateway(route: string, asked: Record<string, unknown>,
 export function documentsService(name: string, args: Record<string, unknown>): Answer | null {
   if (name === "svc_digilocker_document") return ok(digilockerDocument(args));
   if (name === "svc_documents_to_scan") {
-    return ok(documents.filter((d) => live(d) && d.uploadedAt && d.scanStatus === "pending").map((d) => ({ id: d.id, key: d.key, sha256: d.sha256, size_bytes: d.size, content_type: d.contentType, waiting_seconds: 0 })));
+    const rest = documents.slice(documents.findIndex((d) => d.id === args.p_after) + 1);
+    return ok(rest.filter((d) => live(d) && d.uploadedAt && d.scanStatus === "pending").slice(0, Number(args.p_limit)).map((d) => ({ id: d.id, key: d.key, sha256: d.sha256, size_bytes: d.size, content_type: d.contentType, waiting_seconds: 0 })));
   }
   if (name === "svc_document_result") {
     const d = documents.find((x) => x.id === args.p_id && live(x) && x.scanStatus === "pending");

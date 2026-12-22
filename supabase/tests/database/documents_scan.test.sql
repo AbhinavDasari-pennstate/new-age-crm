@@ -1,7 +1,7 @@
 -- R2-M4: the file's life after the upload. F is the service's functions (DigiLocker, the scan queue, the verdict, the
 -- deletion queue's reader), G the trigger that fills the deletion queue, and the constraint that makes "clean" mean the key.
 begin;
-select plan(55);
+select plan(58);
 
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text
 language plpgsql as $fn$
@@ -160,6 +160,14 @@ select is(pg_temp.svc($$select string_agg(right(key, 3), ' ') || ' ' || bool_and
 select is((select string_agg(right(id::text, 3), ' ' order by id) from app.documents), '601 602 604 605 606', 'an upload never finished within 24 hours is removed');
 select is(pg_temp.queued(), 'documents:603 quarantine:603', 'and its file is queued for deletion');
 select is(pg_temp.svc('select count(*)::text from api.svc_documents_to_scan(1)'), '1', 'the list takes a limit');
+create function pg_temp.after(p_after text, p_limit integer default 10) returns text
+language sql as $$
+  select pg_temp.svc(format('select coalesce(string_agg(right(key, 3), '' ''), ''none'') from api.svc_documents_to_scan(%s, %L)', p_limit, pg_temp.uid(p_after)))
+$$;
+select is(pg_temp.after('602'), '601 606', 'the list goes on after a given file, in the same order');
+select is(pg_temp.after('606'), 'none', 'after the last file there are none');
+update app.documents set uploaded_at = (select uploaded_at from app.documents where id = pg_temp.uid('601')) where id = pg_temp.uid('606');
+select is(concat_ws(' ', pg_temp.after('602', 1), pg_temp.after('601', 1), pg_temp.after('606', 1)), '601 606 none', 'two files uploaded at the same moment are neither skipped nor repeated');
 
 -- ---- F. the verdict --------------------------------------------------------------------------------------------------------------
 create function pg_temp.result(p_id text, p_status text, p_note text default null, p_sha text default null, p_mime text default null) returns text

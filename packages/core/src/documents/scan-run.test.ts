@@ -20,6 +20,8 @@ let files: ReturnType<typeof memoryImportStore>;
 let store: LocalDocumentStore;
 let scanner: MalwareScanner;
 let waiting: Row[];
+/** Every id ever added, oldest first: a file keeps its place after its verdict, as in the database. */
+let order: string[];
 let queue: { id: string; key: string }[];
 let results: Result[];
 let done: string[];
@@ -39,7 +41,10 @@ const fakeFetch = (async (url: string | URL | Request, init?: RequestInit) => {
   calls.push({ name, args, auth: new Headers(init?.headers).get("authorization") });
   const other = answer[name];
   if (other) return other();
-  if (name === "svc_documents_to_scan") return Response.json(waiting);
+  if (name === "svc_documents_to_scan") {
+    const from = args.p_after == null ? 0 : order.indexOf(String(args.p_after)) + 1;
+    return Response.json(waiting.filter((w) => order.indexOf(w.id) >= from).slice(0, Number(args.p_limit)));
+  }
   if (name === "svc_document_result") {
     const r = args as Result;
     results.push(r);
@@ -62,6 +67,7 @@ async function add(bytes: Uint8Array | string, over: Partial<Row> = {}): Promise
   const row = { id, key: `quarantine/${id}`, sha256: sha(body), size_bytes: body.length, content_type: PDF, waiting_seconds: 5, ...over };
   await store.put(row.key, body, PDF);
   waiting.push(row);
+  order.push(id);
   return { ...row, released: `documents/${id}` };
 }
 const released = () => files.keys().filter((k) => k.startsWith("documents/"));
@@ -72,6 +78,7 @@ beforeEach(() => {
   store = localDocumentStore({ files, secret: randomBytes(32), now: Date.now });
   scanner = standInScanner(store);
   waiting = [];
+  order = [];
   queue = [];
   results = [];
   done = [];
@@ -81,12 +88,23 @@ beforeEach(() => {
 });
 
 describe("a waiting file", () => {
-  it("is asked for twenty at a time with the service key, and a clean one is stored as checked and recorded", async () => {
+  it("is asked for a hundred at a time with the service key, and a clean one is stored as checked and recorded", async () => {
     const f = await add(marksheet);
     expect(await run()).toEqual({ ...none, clean: 1 });
-    expect(calls[0]).toEqual({ name: "svc_documents_to_scan", args: { p_limit: 100 }, auth: "Bearer service-key" });
+    expect(calls[0]).toEqual({ name: "svc_documents_to_scan", args: { p_limit: 100, p_after: null }, auth: "Bearer service-key" });
     expect(Buffer.from((await store.get(f.released))!)).toEqual(marksheet);
     expect(results).toEqual([{ p_id: f.id, p_status: "clean", p_note: null, p_sha256: sha(marksheet), p_content_type: PDF }]);
+  });
+
+  it("is reached in the same pass behind a hundred that stay pending, and each file is asked about once", async () => {
+    for (let i = 0; i < 100; i++) await add(marksheet);
+    const last = await add(marksheet);
+    const asked: string[] = [];
+    scanner = { verdict: async (key) => (asked.push(key), key === last.key ? "clean" : "pending") };
+    expect(await run()).toEqual({ ...none, clean: 1, waiting: 100 });
+    expect(released()).toEqual([last.released]);
+    expect(asked).toHaveLength(101);
+    expect(new Set(asked).size).toBe(101);
   });
 
   it("stores the very bytes that were checked, even if the upload changes while it is being checked", async () => {

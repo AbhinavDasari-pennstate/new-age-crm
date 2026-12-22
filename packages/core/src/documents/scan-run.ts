@@ -61,16 +61,23 @@ export async function runDocumentScan(d: ScanDeps): Promise<ScanCounts> {
     return "clean";
   }
 
-  for (const f of await rpc<Waiting[]>(cfg, "svc_documents_to_scan", { p_limit: 100 })) {
-    let outcome: Awaited<ReturnType<typeof judge>> | "failed";
-    try {
-      outcome = await judge(f);
-    } catch {
-      outcome = "failed";
+  // Page by page, each page behind the last file of the one before: files that stay waiting do not hide the newer ones.
+  let after: string | null = null;
+  let page: Waiting[];
+  do {
+    page = await rpc<Waiting[]>(cfg, "svc_documents_to_scan", { p_limit: 100, p_after: after });
+    for (const f of page) {
+      let outcome: Awaited<ReturnType<typeof judge>> | "failed";
+      try {
+        outcome = await judge(f);
+      } catch {
+        outcome = "failed";
+      }
+      counts[outcome ?? "waiting"] += 1;
+      if ((outcome === null || outcome === "failed") && f.waiting_seconds > LATE_SECONDS) counts.late += 1;
+      after = f.id;
     }
-    counts[outcome ?? "waiting"] += 1;
-    if ((outcome === null || outcome === "failed") && f.waiting_seconds > LATE_SECONDS) counts.late += 1;
-  }
+  } while (page.length === 100);
 
   for (const f of await rpc<{ id: string; key: string }[]>(cfg, "svc_files_to_delete", { p_limit: 100 })) {
     try {
