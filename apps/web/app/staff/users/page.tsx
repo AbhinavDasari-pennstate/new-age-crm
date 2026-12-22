@@ -16,7 +16,9 @@ type Staff = { id: string; name: string; work_email: string; status: string; rol
 type Grant = { id: string; target_email: string; target_name: string | null; role_code: string; second_approval_required: boolean; requested_by: string; status: string };
 type Who = { kind: string; aal: string; roles?: string[] };
 
-const STAFF_ROLES = Object.keys(navByRole).filter((c) => c !== "APL" && c !== "GRD");
+// ponytail: SCR and MOF are not offered here because this page cannot set their programmes or queue, so they
+// would see an empty list. Offer them once it can (R2-M5).
+const STAFF_ROLES = Object.keys(navByRole).filter((c) => !["APL", "GRD", "SCR", "MOF"].includes(c));
 
 const COPY = {
   en: {
