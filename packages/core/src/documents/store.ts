@@ -2,9 +2,8 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { ImportStore } from "../imports/store";
 import { LINK_SECONDS, MAX_BYTES } from "./types";
 
-// Where an uploaded document lives. In staging and production this will be S3; there is no adapter yet, because the AWS account
-// and its client do not exist, so each method names the S3 call it stands for. In dev and test it is a folder, or memory in
-// tests, behind signed links of our own.
+// Where an uploaded document lives. In staging and production this will be S3 (s3-store.ts), so each method names the S3 calls it
+// stands for. In dev and test it is a folder, or memory in tests, behind signed links of our own.
 
 export interface DocumentStore {
   /** S3 CreateMultipartUpload. */
@@ -13,7 +12,7 @@ export interface DocumentStore {
   partLink(key: string, uploadId: string, part: number, bytes: number): Promise<string>;
   /** S3 ListParts: what really arrived, or null when the upload is gone. */
   parts(key: string, uploadId: string): Promise<{ part: number; bytes: number }[] | null>;
-  /** S3 ListParts then CompleteMultipartUpload; HeadObject when the upload is gone, to answer a repeat. */
+  /** S3 ListParts then CompleteMultipartUpload; ListObjectsV2 when the upload is gone, to answer a repeat. */
   complete(key: string, uploadId: string, bytes: number): Promise<"done" | "incomplete" | "gone">;
   /** A presigned S3 GetObject with ResponseContentType. */
   readLink(key: string, contentType: string): Promise<string>;
@@ -38,10 +37,14 @@ const KEY = new RegExp(`^(quarantine|documents)/(${UUID})$`);
 const UPLOAD = new RegExp(`^${UUID}$`);
 
 /** The uuid of a key. Nothing but the two folders and a uuid is a key, so no key can point anywhere else. */
-function uuidOf(key: string, folder?: "quarantine" | "documents"): string {
+export function uuidOf(key: string, folder?: "quarantine" | "documents"): string {
   const m = KEY.exec(key);
   if (!m || (folder && m[1] !== folder)) throw new Error("invalid document key");
   return m[2]!;
+}
+
+export function checkPart(part: number, bytes: number): void {
+  if (!Number.isInteger(part) || part < 1 || part > 10_000 || !Number.isInteger(bytes) || bytes < 1 || bytes > MAX_BYTES) throw new Error("invalid upload part");
 }
 
 export function localDocumentStore({ files, secret, now }: { files: ImportStore; secret: Uint8Array; now: () => number }): LocalDocumentStore {
@@ -92,9 +95,8 @@ export function localDocumentStore({ files, secret, now }: { files: ImportStore;
 
     async partLink(key, uploadId, part, bytes) {
       uuidOf(key, "quarantine");
-      if (!UPLOAD.test(uploadId) || !Number.isInteger(part) || part < 1 || part > 10_000 || !Number.isInteger(bytes) || bytes < 1 || bytes > MAX_BYTES) {
-        throw new Error("invalid upload part");
-      }
+      checkPart(part, bytes);
+      if (!UPLOAD.test(uploadId)) throw new Error("invalid upload part");
       return link({ op: "put", key, upload: uploadId, part: String(part), bytes: String(bytes) });
     },
 

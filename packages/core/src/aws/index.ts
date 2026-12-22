@@ -1,5 +1,6 @@
 import { s3ObjectLockStore, type ObjectLockStore } from "../audit/ship";
 import { awsKmsApi, type KmsApi } from "../crypto/keys";
+import type { DocumentS3 } from "../documents/s3-store";
 import type { S3Like } from "../imports/store";
 
 // Server only: the one place the AWS SDK clients are built, for the web app and the worker. The SDK is loaded when a client is first
@@ -32,12 +33,69 @@ export async function kmsApi(env: Env): Promise<KmsApi> {
   return awsKmsApi({ client: new KMSClient({ region }), GenerateDataKeyCommand, DecryptCommand });
 }
 
-/** The documents bucket as the import store sees it. A missing setting is refused now; the SDK loads at the first call. */
-export function importS3(env: Env): S3Like {
+/** The documents bucket and its client. A missing setting is refused now; the SDK loads at the first call. */
+function documentsBucket(env: Env) {
   const { AWS_REGION: region, DOCUMENTS_BUCKET: Bucket } = awsSettings(env, "AWS_REGION", "DOCUMENTS_BUCKET");
   const load = () => import("@aws-sdk/client-s3").then((sdk) => ({ sdk, client: new sdk.S3Client({ region }) }));
   let loaded: ReturnType<typeof load> | undefined;
-  const s3 = () => (loaded ??= load());
+  return { Bucket, s3: () => (loaded ??= load()) };
+}
+
+/** The documents bucket as the import store sees it. */
+export function importS3(env: Env): S3Like {
+  return objects(documentsBucket(env));
+}
+
+/** The documents bucket as the document store sees it (documents/s3-store.ts). */
+export function documentS3(env: Env): DocumentS3 {
+  const bucket = documentsBucket(env);
+  const { Bucket, s3 } = bucket;
+  // "No such upload" only. A refusal or an outage must not read as an upload that is over.
+  const over = (e: unknown): void => {
+    if ((e as { name?: unknown }).name !== "NoSuchUpload") throw e;
+  };
+  return {
+    ...objects(bucket),
+    async createUpload(Key, ContentType) {
+      const { sdk, client } = await s3();
+      const { UploadId } = await client.send(new sdk.CreateMultipartUploadCommand({ Bucket, Key, ContentType }));
+      if (!UploadId) throw new Error("S3 returned no upload id");
+      return UploadId;
+    },
+    async listParts(Key, UploadId) {
+      const { sdk, client } = await s3();
+      try {
+        // One page holds 1,000 parts; a document has a few.
+        const { Parts } = await client.send(new sdk.ListPartsCommand({ Bucket, Key, UploadId }));
+        return (Parts ?? []).map((p) => ({ part: p.PartNumber ?? 0, bytes: p.Size ?? 0, etag: p.ETag ?? "" })).sort((a, b) => a.part - b.part);
+      } catch (e) {
+        over(e);
+        return null;
+      }
+    },
+    async completeUpload(Key, UploadId, parts) {
+      const { sdk, client } = await s3();
+      try {
+        await client.send(new sdk.CompleteMultipartUploadCommand({ Bucket, Key, UploadId, MultipartUpload: { Parts: parts.map((p) => ({ PartNumber: p.part, ETag: p.etag })) } }));
+        return true;
+      } catch (e) {
+        over(e);
+        return false;
+      }
+    },
+    async openUploads(key) {
+      const { sdk, client } = await s3();
+      const { Uploads } = await client.send(new sdk.ListMultipartUploadsCommand({ Bucket, Prefix: key }));
+      return (Uploads ?? []).flatMap((u) => (u.Key === key && u.UploadId ? [u.UploadId] : []));
+    },
+    async abortUpload(Key, UploadId) {
+      const { sdk, client } = await s3();
+      await client.send(new sdk.AbortMultipartUploadCommand({ Bucket, Key, UploadId })).catch(over);
+    },
+  };
+}
+
+function objects({ Bucket, s3 }: ReturnType<typeof documentsBucket>): S3Like {
   return {
     async putObject(Key, Body) {
       const { sdk, client } = await s3();

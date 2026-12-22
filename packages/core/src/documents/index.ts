@@ -3,6 +3,7 @@ export * from "./check";
 export * from "./digilocker";
 export * from "./pdf-text";
 export * from "./runtime";
+export * from "./s3-store";
 export * from "./scan-run";
 export * from "./scanner";
 export * from "./store";
