@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { verhoeffCheckDigit } from "../aadhaar";
 import { checkFile } from "./check";
-import { flate, onePage, pdf, show } from "./fixtures/build";
+import { cpuMs, flate, onePage, pdf, show } from "./fixtures/build";
 import { MAX_BYTES } from "./types";
 
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
@@ -103,8 +103,16 @@ describe("what is inside a PDF", () => {
     ["every digit placed by itself (wkhtmltopdf)", marks.map((m, i) => `BT /F1 9 Tf 1 0 0 1 ${80 + i * 60} 700 Tm 0 0 Td (${m[0]}) Tj 5 0 Td (${m[1]}) Tj ET`).join("\n")],
     ["every digit placed by itself, more marks than twelve digits", ["95", ...marks, "88"].map((m, i) => `BT /F1 9 Tf 1 0 0 1 ${80 + i * 60} 700 Tm 0 0 Td (${m[0]}) Tj 5 0 Td (${m[1]}) Tj ET`).join("\n")],
     ["a column, every digit placed by itself", `BT /F1 9 Tf 20 700 Td ${marks.map((m) => `(${m[0]}) Tj 5 0 Td (${m[1]}) Tj -5 -14 Td`).join(" ")} ET`],
+    ["every digit placed by itself in one text object", `BT /F1 9 Tf 20 700 Td ${["95", ...marks].map((m) => `(${m[0]}) Tj 5 0 Td (${m[1]}) Tj 55 0 Td`).join(" ")} ET`],
   ])("passes a row of marks, with %s", (_name, content) => {
     expect(check(onePage({ content }))).toMatchObject({ ok: true });
+  });
+
+  it("passes a longer number printed a digit at a time, as wkhtmltopdf does", () => {
+    const line = (step: number) => onePage({ content: `BT /F1 9 Tf 20 700 Td ${[..."Certificate No 1", ...NUMBER, "3"].map((d) => `(${d}) Tj ${step} 0 Td`).join(" ")} ET` });
+    expect(check(line(5))).toMatchObject({ ok: true });
+    // A digit to a box is wider than the digit: there the twelve are looked for beside the others.
+    expect(check(line(12))).toEqual({ ok: false, note: "aadhaar" });
   });
 
   it("refuses a number in separate cells, also right after a year", () => {
@@ -127,9 +135,9 @@ describe("what is inside a PDF", () => {
 
   it("reads the largest sample and a 10 MB PDF well inside the worker's time", () => {
     const largest = samples.map(sample).sort((a, b) => b.length - a.length)[0] as Buffer;
-    let from = performance.now();
+    let from = cpuMs();
     check(largest);
-    const small = performance.now() - from;
+    const small = cpuMs() - from;
 
     // Twenty pages of ruled tables with a little text each, not compressed, just under the limit.
     const row = `${"10 10 m 500 10 l S 10 10 m 10 700 l S ".repeat(6)}BT /F1 9 Tf 20 20 Td (Subject 95) Tj ET\n`;
@@ -142,9 +150,9 @@ describe("what is inside a PDF", () => {
       ...Array.from({ length: 20 }, () => ({ dict: "", data: content })),
     ]);
     expect(big.length).toBeGreaterThan(MAX_BYTES - 100_000);
-    from = performance.now();
+    from = cpuMs();
     expect(check(big)).toMatchObject({ ok: true });
-    const large = performance.now() - from;
+    const large = cpuMs() - from;
     console.info(`largest sample ${largest.length} bytes in ${small.toFixed(0)} ms; ${big.length} bytes in ${large.toFixed(0)} ms`);
     expect(large).toBeLessThan(3000);
   });

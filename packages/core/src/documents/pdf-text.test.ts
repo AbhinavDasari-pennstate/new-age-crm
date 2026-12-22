@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { constants, deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { verhoeffCheckDigit } from "../aadhaar";
-import { ascii85, flate, hex, lzw, onePage, type Page, pdf, pngRows, runLength, show, tiffRows } from "./fixtures/build";
+import { ascii85, cpuMs, flate, hex, lzw, onePage, type Page, pdf, pngRows, runLength, show, tiffRows } from "./fixtures/build";
 import { holdsAadhaar, pdfText } from "./pdf-text";
 
 // A made-up number, built here so that no twelve digit number sits in the source.
@@ -287,9 +287,9 @@ describe("what it cannot read", () => {
 
 describe("hostile files", () => {
   const quick = (bytes: Buffer, want: "ok" | "unreadable") => {
-    const from = performance.now();
+    const from = cpuMs();
     expect(pdfText(bytes).status).toBe(want);
-    expect(performance.now() - from).toBeLessThan(3000);
+    expect(cpuMs() - from).toBeLessThan(3000);
   };
 
   it("stops a zip bomb, one big or many small", () => {
@@ -339,9 +339,9 @@ describe("hostile files", () => {
   });
 
   it.each(["1 0 obj <<>> (", "1 0 obj <<>> %", "1 0 obj 5 (", "1 0 obj 5 %", "1 0 obj 5 <"])("does not look ahead over the rest of the file from every '%s'", (unit) => {
-    const from = performance.now();
+    const from = cpuMs();
     pdfText(Buffer.from(`%PDF-1.7\n${unit.repeat(19_000)}${"x".repeat(8_000_000)}`));
-    expect(performance.now() - from).toBeLessThan(3000);
+    expect(cpuMs() - from).toBeLessThan(3000);
   });
 
   it("keeps what one code can stand for short, in a map or a glyph name", () => {
@@ -399,9 +399,9 @@ describe("hostile files", () => {
   it.each(["[", "(", "<<", "<", "(\\", "%", "/", ")", "]>>"])("returns for a megabyte of %s, in an object and in a page", (mark) => {
     const lots = mark.repeat(Math.ceil((1024 * 1024) / mark.length));
     for (const bytes of [page({ content: lots }), page({ content: LINE, more: [lots] })]) {
-      const from = performance.now();
+      const from = cpuMs();
       pdfText(bytes);
-      expect(performance.now() - from).toBeLessThan(3000);
+      expect(cpuMs() - from).toBeLessThan(3000);
     }
   });
 
@@ -415,7 +415,7 @@ describe("hostile files", () => {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return Math.floor((seed / 0x1_0000_0000) * below);
     };
-    const from = performance.now();
+    const from = cpuMs();
     for (let round = 0; round < 400; round++) {
       let bytes = Buffer.from(samples[round % samples.length] as Buffer);
       if (round % 3 === 0) bytes = bytes.subarray(0, next(bytes.length));
@@ -426,6 +426,6 @@ describe("hostile files", () => {
       for (let flips = next(8); flips >= 0; flips--) if (bytes.length > 0) bytes[next(bytes.length)] = next(256);
       expect(["ok", "locked", "unreadable"]).toContain(pdfText(bytes).status);
     }
-    expect(performance.now() - from).toBeLessThan(5000);
+    expect(cpuMs() - from).toBeLessThan(5000);
   });
 });

@@ -47,6 +47,12 @@ export function onePage(p: Page, opts: Parameters<typeof pdf>[1] = {}): Buffer {
   );
 }
 
+/** Milliseconds of processor time this process has used: a time limit held against it does not fail on a busy machine. */
+export const cpuMs = (): number => {
+  const { user, system } = process.cpuUsage();
+  return (user + system) / 1000;
+};
+
 export const show = (s: string): string => `BT /F1 12 Tf 10 700 Td (${s}) Tj ET`;
 
 export const flate = (s: string | Buffer): Buffer => deflateSync(typeof s === "string" ? Buffer.from(s, "latin1") : s);

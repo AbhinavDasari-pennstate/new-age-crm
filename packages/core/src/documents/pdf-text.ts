@@ -469,8 +469,7 @@ function read(s: string, font: Font | undefined): [string, string | null] {
 // --- the file -----------------------------------------------------------------------------------------------------------
 
 type Obj = { val: Val; at: number; start?: number };
-/** What one show says, a second reading of it, and whether it is characters that were each placed by themselves. */
-type Show = [string, string | null, true?];
+type Show = [string, string | null];
 const TWELVE = /(?<!\p{Nd})\p{Nd}{12}(?!\p{Nd})/gu;
 
 function reader(bytes: Uint8Array): PdfText {
@@ -703,14 +702,16 @@ function reader(bytes: Uint8Array): PdfText {
     const fonts = dictOf(resources?.get("Font"));
     const states = dictOf(resources?.get("ExtGState"));
     const shows: Show[] = [];
-    const outer: (Font | undefined)[] = [];
+    const outer: [Font | undefined, number][] = [];
     let font: Font | undefined;
+    let size = 0; // 0 when a graphics state set the font
     let pending: string[] = [];
     let waiting = 0;
     let name = "";
-    let operand = 0;
-    // Some producers place every character by itself (wkhtmltopdf does): those of one text object that only step along the line
-    // are one string. True while the next single character would carry on the last.
+    let x = 0; // the last two numbers, as Td takes them
+    let y = 0;
+    // Some producers place every character by itself (wkhtmltopdf does). Characters close together on one line are one string;
+    // digits a box apart are not. True while the next single character would carry on the last.
     let along = false;
     for (let t = lex(content, 0); t.t !== "end"; t = lex(content, t.end)) {
       if (t.t === "str") {
@@ -725,7 +726,8 @@ function reader(bytes: Uint8Array): PdfText {
       if (t.t !== "word") continue;
       const c = t.v.charCodeAt(0);
       if (isDigit(c) || c === 43 || c === 45 || c === 46) {
-        operand = Number(t.v); // also in the middle of a TJ list
+        x = y;
+        y = Number(t.v); // also in the middle of a TJ list
         continue;
       }
       if (t.v === "Tj" || t.v === "TJ" || t.v === "'" || t.v === '"') {
@@ -738,24 +740,24 @@ function reader(bytes: Uint8Array): PdfText {
         if (last && along && single && t.v.length === 2) {
           if (last[1] !== null || second !== null) last[1] = (last[1] ?? last[0]) + (second ?? text);
           last[0] += text;
-          last[2] = true;
         } else shows.push([text, second]);
         along = single;
       } else if (t.v === "Td" || t.v === "TD") {
-        if (operand !== 0) along = false;
+        if (y !== 0 || Math.abs(x) >= 0.8 * size) along = false;
       } else if (t.v === "Tm" || t.v === "T*" || t.v === "BT") {
         along = false;
       } else if (t.v === "Tf") {
+        size = Math.abs(y);
         const dict = dictOf(fonts?.get(name));
         font = dict && fontOf(dict);
       } else if (t.v === "gs") {
         const set = resolve(dictOf(states?.get(name))?.get("Font"));
         const dict = Array.isArray(set) ? dictOf(set[0]) : undefined;
-        if (dict) font = fontOf(dict);
+        if (dict) [font, size] = [fontOf(dict), 0];
       } else if (t.v === "q") {
-        if (outer.length < 256) outer.push(font);
+        if (outer.length < 256) outer.push([font, size]);
       } else if (t.v === "Q") {
-        if (outer.length > 0) font = outer.pop();
+        [font, size] = outer.pop() ?? [font, size];
       } else if (t.v === "ID") {
         // The bytes of a picture inside the page: jump to the "EI" that stands on its own.
         let at = content.indexOf("EI", t.end);
@@ -856,7 +858,7 @@ function reader(bytes: Uint8Array): PdfText {
     return text.replace(TWELVE, (digits, at: number) => ([...digits].filter((_, i) => i > 0 && starts.has(at + i)).length > 2 ? ";" : digits));
   };
   const apart = "\n;\n";
-  return { status: "ok", text: [glued(apart), ...strings].join(apart), joined: [...views.flatMap((view) => runs.map((r) => touching(r, view))), glued(" "), ...runs.flatMap(boxed), ...runs.flat().flatMap((s) => (s[2] ? boxed([...s[0]].map((d) => [d, null])) : []))].join(apart) };
+  return { status: "ok", text: [glued(apart), ...strings].join(apart), joined: [...views.flatMap((view) => runs.map((r) => touching(r, view))), glued(" "), ...runs.flatMap(boxed)].join(apart) };
 }
 
 /** Whether the text layer holds an Aadhaar number. Within one string a mistyped one counts too. Across strings the checksum must
