@@ -1,7 +1,7 @@
 -- R2-M2: what an applicant (or the parent who holds the profile) does with a draft: the options, starting, saving field by
 -- field, reading it back, and changing the programmes. Submitting is submit_transition.test.sql.
 begin;
-select plan(71);
+select plan(75);
 
 -- Runs one statement as an account holder (or anon) and returns its one value.
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text
@@ -158,6 +158,10 @@ select is(pg_temp.one('q_sibling0', '"12345678901"'), 'bad_value', 'eleven digit
 select is(pg_temp.one('test_score', '"99.1234"'), 'ok', 'four decimals');
 select is(pg_temp.one('q_hostel00', '"both"'), 'bad_value', 'not an option');
 select is(pg_temp.one('q_sports00', '"maybe"'), 'bad_value', 'not yes or no');
+select is(pg_temp.one('q_sports00', '"no"'), 'ok', 'no is an answer to the college''s own question');
+select is((select f ->> 'value' from jsonb_array_elements(pg_temp.read() -> 'sections') s, jsonb_array_elements(s -> 'fields') f where f ->> 'key' = 'q_sports00'), 'no', 'and reads back as it was given');
+select is(pg_temp.one('q_sports00', '"yes"'), 'ok', 'so is yes');
+select is(pg_temp.one('q_sports00', '""'), 'ok', 'and it can be taken back');
 select is(pg_temp.one('legal_name', '12'), 'bad_value', 'a number is not a text');
 select is(pg_temp.one('legal_name', to_jsonb(repeat('a', 501))), 'too_long', '501 characters');
 select is(pg_temp.one('q_essay000', to_jsonb(repeat('a', 4001))), 'too_long', '4001 in a long text');

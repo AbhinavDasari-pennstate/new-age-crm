@@ -38,10 +38,7 @@ const T = {
   missingMark: ["has a missing answer", "में उत्तर बाकी है"],
   checkLink: ["Check and send", "जाँचें और भेजें"],
   changeChoices: ["Change programme choices", "पाठ्यक्रम के विकल्प बदलें"],
-  required: ["needed", "ज़रूरी"],
   optional: ["You can leave this empty.", "इसे खाली छोड़ सकते हैं।"],
-  yes: ["Yes", "हाँ"],
-  no: ["No", "नहीं"],
   subject: ["Subject", "विषय"],
   marks: ["Marks", "अंक"],
   outOf: ["Out of", "पूर्णांक"],
@@ -65,7 +62,6 @@ const T = {
   noChange: ["You cannot change your answers after you send it. To ask for a change, contact the admissions office.", "भेजने के बाद आप अपने उत्तर बदल नहीं सकते। बदलाव के लिए प्रवेश कार्यालय से संपर्क करें।"],
   send: ["Send application", "आवेदन भेजें"],
   sentTitle: ["Your application is sent", "आपका आवेदन भेज दिया गया है"],
-  change: ["Change", "बदलें"],
   closedDraft: ["Applications for this year are closed, so this one cannot be changed. Ask the admissions office.", "इस वर्ष के आवेदन बंद हो गए हैं, इसलिए इसे बदला नहीं जा सकता। प्रवेश कार्यालय से पूछें।"],
   programmeClosed: ["A programme you chose no longer takes applications. Change your choices, or ask the admissions office.", "आपके चुने एक पाठ्यक्रम में अब आवेदन नहीं लिए जाते। विकल्प बदलें, या प्रवेश कार्यालय से पूछें।"],
 } satisfies Record<string, Pair>;
@@ -104,7 +100,7 @@ export function fieldError(lang: Lang, code: string, type: FieldType): string {
 const WHOLE = {
   no_access: ["There is nothing here for your account.", "आपके खाते के लिए यहाँ कुछ नहीं है।"],
   already_submitted: ["This application was already sent. It cannot be changed.", "यह आवेदन पहले ही भेजा जा चुका है। इसे बदला नहीं जा सकता।"],
-  consent_needed: ["We need your agreement before the form can be filled in.", "आवेदन भरने से पहले हमें आपकी सहमति चाहिए।"],
+  consent_needed: ["That was not saved or sent. We need your agreement first.", "यह सहेजा या भेजा नहीं गया। पहले हमें आपकी सहमति चाहिए।"],
   closed: ["Applications are closed, so this was not saved.", "आवेदन बंद हो गए हैं, इसलिए यह सहेजा नहीं गया।"],
   programme_closed: ["A programme you chose no longer takes applications.", "आपके चुने एक पाठ्यक्रम में अब आवेदन नहीं लिए जाते।"],
   bad_choice: ["Choose a first choice. Each choice must be a different programme.", "पहला विकल्प चुनें। हर विकल्प अलग पाठ्यक्रम होना चाहिए।"],

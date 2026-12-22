@@ -24,23 +24,21 @@ const JSON_BYTES = 128 * 1024;
 const REFRESH_WITHIN_SECONDS = 120;
 
 type Call = <T>(fn: string, args?: Record<string, unknown>) => Promise<T>;
-type Ended = { expired?: "idle" | "absolute" | "refresh" };
 
 const answer = (body: unknown, status = 200): NextResponse => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store, private" } });
 
-async function liveSession(req: NextRequest, cfg: BaseConfig): Promise<SessionData | Ended> {
+async function liveSession(req: NextRequest, cfg: BaseConfig): Promise<SessionData | null> {
   const raw = req.cookies.get(SESSION_COOKIE)?.value;
   const now = nowSeconds();
   const opened = raw ? openSession(raw, cfg.sessionSecret, now) : null;
-  if (!opened?.ok) return opened && (opened.reason === "idle" || opened.reason === "absolute") ? { expired: opened.reason } : {};
-  if (opened.session.kind !== "applicant") return {};
+  if (!opened?.ok || opened.session.kind !== "applicant") return null;
   const session = touchSession(opened.session, now);
   if (session.accessExp - now >= REFRESH_WITHIN_SECONDS) return session;
   try {
     const fresh = await gotrue(cfg).refresh(session.refreshToken);
     return newSessionData(session.kind, fresh, now, { issuedAt: session.issuedAt, ...(session.lang ? { lang: session.lang } : {}) });
   } catch {
-    return { expired: "refresh" };
+    return null;
   }
 }
 
@@ -78,7 +76,8 @@ async function saveSection(form: FormData, call: Call, cfg: BaseConfig, lang: "e
 
   const view = await call<ViewAnswer>("get_my_application", { p_application_id: application });
   // The application's own page says why it cannot be changed, or that nothing was found.
-  if (!view.granted || view.application.status !== "draft" || !view.consent || !view.open) return go(page);
+  if (!view.granted || view.application.status !== "draft") return go(page);
+  if (!view.open || !view.consent) return go(page, { error: view.open ? "consent_needed" : "closed" });
   const section = view.sections.find((s) => s.id === wanted);
   if (!section) return go(page);
 
@@ -156,9 +155,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
     const lang = parseLang(String(form?.get("lang") ?? ""));
     const session = await liveSession(r as NextRequest, cfg);
-    if (!("accessToken" in session)) {
+    if (!session) {
       if (json) return answer({ code: "session" }, 401);
-      return to(cfg.appUrl, addQuery("/sign-in", { expired: session.expired, lang: lang === "en" ? undefined : lang }));
+      // A plain post cannot keep what was typed, so the sign-in page says that it was not saved.
+      return to(cfg.appUrl, addQuery("/sign-in", { expired: "unsaved", lang: lang === "en" ? undefined : lang }));
     }
     if (body && body.values.some(([k]) => !KEY.test(k))) return answer({ saved: false, code: "unknown_field" });
     const call: Call = <T>(fn: string, args: Record<string, unknown> = {}) => rpc<T>({ baseUrl: cfg.supabaseUrl, apiKey: cfg.anonKey, token: session.accessToken }, fn, args);

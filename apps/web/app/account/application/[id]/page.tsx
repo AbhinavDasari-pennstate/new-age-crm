@@ -3,6 +3,7 @@ import { Autosave, type AutosaveCopy } from "../../../../components/apply/autosa
 import { Field } from "../../../../components/apply/field";
 import { ApplicationNotice } from "../../../../components/apply/notice";
 import { Button } from "../../../../components/ui/button";
+import { Icon } from "../../../../components/ui/icon";
 import { MarginNote, MarginRow } from "../../../../components/ui/margin";
 import { StatusText } from "../../../../components/ui/status-text";
 import { at, fieldError, wholeError } from "../../../../lib/apply-copy";
@@ -189,8 +190,11 @@ export default async function ApplicationPage({ params, searchParams }: { params
               {at(lang, "back")}
             </Button>
           </div>
-          <details className="mt-4 border-t border-line pt-1">
-            <summary className="flex min-h-11 cursor-pointer items-center text-lead font-semibold text-pri">{at(lang, "sections")}</summary>
+          <details className="group mt-4 border-t border-line pt-1">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-lead font-semibold text-pri">
+              {at(lang, "sections")}
+              <Icon name="chevron" className="transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+            </summary>
             <ol>
               {sections.map((s) => (
                 <li key={s.id}>

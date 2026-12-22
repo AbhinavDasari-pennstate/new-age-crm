@@ -39,7 +39,7 @@ async function fillAll(page: Page, info: Parameters<typeof lookWhenShooting>[1],
   await page.getByLabel("Year of passing").fill("2026");
   await page.getByLabel("Percentage").fill("87.5");
   await page.getByLabel("Subject 1", { exact: true }).fill("Physics");
-  await page.getByLabel("Marks, subject 1", { exact: true }).fill("91");
+  await page.getByLabel("Marks, subject 1", { exact: true }).fill("0");
   await page.getByLabel("Out of, subject 1", { exact: true }).fill("100");
   await page.getByText("Add a subject").click();
   await page.getByLabel("Subject 6", { exact: true }).fill("Sanskrit");
@@ -71,7 +71,7 @@ test("from the account page to a sent application, with the conditions, an Aadha
   await listening(page);
   await fillAll(page, info, true);
   await next(page);
-  await heading(page, "Your choices of the college");
+  await heading(page, "Questions from the college");
   await listening(page);
   const why = page.getByLabel("Why do you want to join this college?");
   await why.fill(`I like the laboratory. My number is ${AADHAAR}.`);
@@ -85,7 +85,7 @@ test("from the account page to a sent application, with the conditions, an Aadha
   await expect(page.locator('[data-answer="legal_name"]')).toHaveText("Asha Verma");
   await expect(page.locator('[data-answer="father_phone"]')).toHaveText("+919848012345");
   await expect(page.locator('[data-answer="gender"]')).toHaveText("Female");
-  await expect(page.locator('[data-answer="class12_subjects"]')).toContainText("Physics: 91 / 100");
+  await expect(page.locator('[data-answer="class12_subjects"]')).toContainText("Physics: 0 / 100");
   await expect(page.locator('[data-answer="class12_subjects"]')).toContainText("Sanskrit");
   await expect(page.locator('[data-answer="category_certificate_no"]')).toHaveText("SC/2026/771");
   await expect(page.getByText("You cannot change your answers after you send it.")).toBeVisible();
@@ -155,7 +155,7 @@ test("a refused answer in a field that a later choice hides does not stop the se
   await page.getByLabel("Do you need accessibility support?").selectOption("no");
   await expect(page.getByLabel("Percentage of disability")).toBeHidden();
   await next(page);
-  await heading(page, "Your choices of the college");
+  await heading(page, "Questions from the college");
 });
 
 test("closed applications read back without boxes, and a withdrawn consent asks again before anything can be typed", async ({ page }, info) => {
@@ -236,11 +236,11 @@ test("without JavaScript, the whole way", async ({ browser, baseURL }, info) => 
   await startApplication(page);
   await fillAll(page, info);
   await next(page);
-  await heading(page, "Your choices of the college");
+  await heading(page, "Questions from the college");
   await page.getByLabel("Why do you want to join this college?").fill(`Line one\nAnd ${AADHAAR}`);
   await next(page);
   // Taken out, and said on the page it came from.
-  await heading(page, "Your choices of the college");
+  await heading(page, "Questions from the college");
   await expect(page.getByText("We took out an Aadhaar number. Please never send it to us.")).toBeVisible();
   await next(page);
   await heading(page, "Check your application");

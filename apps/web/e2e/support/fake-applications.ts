@@ -146,7 +146,7 @@ export type ApplyEnv = {
 };
 
 const today = (): string => new Date().toISOString().slice(0, 10);
-const isOpen = (i: Intake | undefined): boolean => !!i && (!i.opens_on || i.opens_on <= today()) && (!i.closes_on || i.closes_on >= today());
+const isOpen = (i: Intake | undefined): boolean => !!i?.opens_on && i.opens_on <= today() && (!i.closes_on || i.closes_on >= today());
 const takes = (e: ApplyEnv, id: string): boolean => e.programmes.some((p) => p.id === id && p.listed) && (e.forms[id]?.published.length ?? 0) > 0;
 const programmeRef = (e: ApplyEnv, id: string) => {
   const p = e.programmes.find((x) => x.id === id)!;
@@ -291,7 +291,8 @@ export function applicantRpc(e: ApplyEnv, name: string, a: Record<string, unknow
         }
         const empty = value === "" || (Array.isArray(value) && value.length === 0);
         if (empty) delete storeOf(e, app!, f.key)[f.key];
-        else storeOf(e, app!, f.key)[f.key] = value;
+        // Marks are kept as numbers, and null for none, as the database keeps them.
+        else storeOf(e, app!, f.key)[f.key] = Array.isArray(value) ? value.map((r: Record<string, string>) => ({ name: r.name, marks: r.marks ? Number(r.marks) : null, out_of: r.out_of ? Number(r.out_of) : null })) : value;
         answers[f.key] = { ok: true };
         app!.resumeKey = f.key;
       }

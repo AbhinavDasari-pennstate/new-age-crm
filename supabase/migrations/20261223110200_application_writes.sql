@@ -154,8 +154,13 @@ begin
     v_clean := app.redact_aadhaar(v_text);
     return jsonb_build_object('v', v_clean) || case when v_clean <> v_text then '{"redacted": true}'::jsonb else '{}'::jsonb end;
   end if;
-  if p_type in ('choice', 'yesno') then
+  if p_type = 'choice' then
     if v_text = any (p_options) is not true then
+      return '{"code": "bad_value"}';
+    end if;
+  elsif p_type = 'yesno' then
+    -- A yes or no of the college's own lists no options in its form.
+    if v_text not in ('yes', 'no') then
       return '{"code": "bad_value"}';
     end if;
   elsif p_type = 'number' then

@@ -35,7 +35,10 @@ export async function openValues(view: AppView): Promise<{ values: Record<string
         const text = await openValue(view.application.lead_id, f.key, f.sealed);
         if (text === null) unreadable.add(f.key);
         else values[f.key] = text;
-      } else if (f.value !== undefined) values[f.key] = f.value;
+      } else if (f.value !== undefined) {
+        // A box holds text: a mark of 0 is an answer, and no mark is an empty box.
+        values[f.key] = typeof f.value === "string" ? f.value : f.value.map((r) => ({ name: r.name, marks: String(r.marks ?? ""), out_of: String(r.out_of ?? "") }));
+      }
     }),
   );
   return { values, unreadable };

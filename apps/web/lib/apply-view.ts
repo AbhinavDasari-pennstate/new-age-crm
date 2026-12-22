@@ -1,6 +1,5 @@
 import type { FieldType, Words } from "@newage/core/forms";
 import type { Condition } from "./apply-fields";
-import type { SubjectRow } from "./apply-saver";
 
 // What api.get_my_application, api.my_applications and api.application_options answer, as the pages read them
 // (supabase/migrations/20261223110200_application_writes.sql). An encrypted field's value arrives under `sealed` in place
@@ -18,7 +17,8 @@ export type AppField = {
   help?: Words;
   options: Option[];
   show_if: Condition[];
-  value?: string | SubjectRow[];
+  /** Text, or the rows of a marks table, whose numbers the database keeps as numbers. */
+  value?: string | { name: string; marks: number | null; out_of: number | null }[];
 };
 export type AppSection = { id: string; title: Words; fields: AppField[] };
 export type ProgrammeRef = { id: string; name: Words; level: string };

@@ -73,9 +73,11 @@ describe("who may save", () => {
 
   it("sends a form post without a session to sign-in, saying why", async () => {
     backend();
-    const res = await formPost([["application", APP], ["s", "about"]], { session: session({ lastActive: now() - 31 * 60 }) });
-    expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe("https://app.test/sign-in?expired=idle");
+    for (const s of [null, session({ lastActive: now() - 31 * 60 })]) {
+      const res = await formPost([["application", APP], ["s", "about"]], { session: s });
+      expect(res.status).toBe(303);
+      expect(res.headers.get("location")).toBe("https://app.test/sign-in?expired=unsaved");
+    }
   });
 
   it("moves the idle clock on a save, so typing keeps the session alive", async () => {
@@ -189,7 +191,7 @@ async function view(over: { father?: string; locked?: boolean; quota?: string } 
         ],
       },
       { id: "nri", title: { en: "NRI", hi: "NRI" }, fields: [field("passport_no", "text", { show_if: [{ field: "quota", value: "nri" }] })] },
-      { id: "marks", title: { en: "Marks", hi: "Marks" }, fields: [field("class12_percentage", "percent")] },
+      { id: "marks", title: { en: "Marks", hi: "Marks" }, fields: [field("class12_percentage", "percent"), field("class12_subjects", "subjects", { value: [{ name: "Physics", marks: 0, out_of: 100 }, { name: "Sanskrit", marks: null, out_of: null }] })] },
     ],
   };
 }
@@ -217,6 +219,13 @@ describe("a whole section posted as a form", () => {
     expect(b.call("save_application_fields")).toHaveLength(0);
   });
 
+  it("does not write marks again when they did not change: the database holds them as numbers", async () => {
+    const b = backend({ "rpc/get_my_application": { json: await view() } });
+    const rows = [["Physics", "0", "100"], ["Sanskrit", "", ""], ["", "", ""]];
+    await formPost([["application", APP], ["s", "marks"], ...rows.flatMap((r) => ["name", "marks", "out_of"].map((part, i): [string, string] => [`a.class12_subjects.${part}`, r[i]!]))]);
+    expect(b.call("save_application_fields")).toHaveLength(0);
+  });
+
   it("stays on the section when an answer opens a new field on it", async () => {
     backend({ "rpc/get_my_application": { json: await view() } });
     expect(where(await formPost([...BASE, ["a.quota", "nri"]]))).toBe(`/account/application/${APP}?s=about#f-nri_note`);
@@ -241,6 +250,12 @@ describe("a whole section posted as a form", () => {
   it("says the whole save was refused, and takes a long Hindi answer", async () => {
     backend({ "rpc/get_my_application": { json: await view() }, "rpc/save_application_fields": { json: { saved: false, code: "closed" } } });
     expect(where(await formPost([...BASE, ["a.legal_name", "अ".repeat(500)]]))).toBe(`/account/application/${APP}?s=about&error=closed`);
+  });
+
+  it.each([[{ open: false }, "closed"], [{ consent: false }, "consent_needed"]])("says that nothing was saved when the draft can no longer be typed in: %o", async (over, code) => {
+    const b = backend({ "rpc/get_my_application": { json: { ...(await view()), ...over } } });
+    expect(where(await formPost([...BASE, ["a.legal_name", "Asha"]]))).toBe(`/account/application/${APP}?error=${code}`);
+    expect(b.call("save_application_fields")).toHaveLength(0);
   });
 
   it("goes to the application's page, which says so, when it is not this person's", async () => {

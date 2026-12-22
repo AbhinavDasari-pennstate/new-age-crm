@@ -7,6 +7,7 @@ import { fmtDate } from "../../lib/dates";
 import type { Lang } from "../../lib/messages";
 import { SelectField } from "../../lib/select-field";
 import { TextareaField } from "../../lib/textarea-field";
+import { Icon } from "../ui/icon";
 import { Input } from "../ui/input";
 
 // One field of the application form. It is drawn on the server and posts without JavaScript; the autosave component
@@ -66,8 +67,11 @@ function Subjects({ field, lang, rows, hint, disabled }: { field: AppField; lang
       </div>
       {all.slice(0, shown).map(line)}
       {shown < 12 ? (
-        <details>
-          <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-pri">{at(lang, "addSubject")}</summary>
+        <details className="group">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold text-pri">
+            {at(lang, "addSubject")}
+            <Icon name="chevron" className="transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+          </summary>
           {all.slice(shown).map((r, i) => line(r, shown + i))}
         </details>
       ) : null}

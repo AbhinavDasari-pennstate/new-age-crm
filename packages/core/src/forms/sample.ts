@@ -52,7 +52,7 @@ export const SAMPLE_FORM: FormDefinition = {
     },
     {
       id: "choices",
-      title: w("Your choices of the college", "कॉलेज के प्रश्न"),
+      title: w("Questions from the college", "कॉलेज के प्रश्न"),
       fields: [
         ask("q_whyus001", w("Why do you want to join this college?", "आप इस कॉलेज में क्यों आना चाहते हैं?"), true, { type: "long_text" }),
         ask("q_hostel01", w("Which hostel room would you like?", "आपको कैसा हॉस्टल कमरा चाहिए?"), false, {
