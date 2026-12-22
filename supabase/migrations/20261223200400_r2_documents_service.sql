@@ -81,8 +81,9 @@ begin
 end
 $$;
 
--- The verdict on one waiting file. False when the row is gone or already decided, and when the college verified the file of
--- that type while this one waited: the verified one stands and this one is dropped.
+-- The verdict on one waiting file. False means the worker must delete the copy it made in documents/: the row is gone, or the
+-- college verified the file of that type while this one waited, so the verified one stands and this one is dropped. A second
+-- verdict on a file another worker found clean changes nothing and is true, because that copy is the one in use.
 create function app.svc_document_result_impl(p_id uuid, p_status text, p_note text, p_sha256 text, p_content_type text)
 returns boolean
 language plpgsql
@@ -106,7 +107,7 @@ begin
   where d.id = p_id and d.tenant_id = app.tenant_id() and d.scan_status = 'pending' and d.uploaded_at is not null and d.deleted_at is null
   for update;
   if not found then
-    return false;
+    return exists (select 1 from app.documents d where d.id = p_id and d.tenant_id = app.tenant_id() and d.scan_status = 'clean' and d.deleted_at is null);
   end if;
   if p_status <> 'clean' then
     update app.documents set scan_status = p_status, scan_note = p_note, scanned_at = now(), updated_at = now() where id = p_id;

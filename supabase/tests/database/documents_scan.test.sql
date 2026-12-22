@@ -172,8 +172,8 @@ select is((select scan_status || ' ' || s3_key || ' ' || sha256 || ' ' || conten
   'clean documents/' || pg_temp.uid('601') || ' ' || pg_temp.sha('c1') || ' image/jpeg true', 'moves the file to documents under the same name with the worker''s hash');
 select is(pg_temp.queued(), 'quarantine:601', 'and queues the quarantine copy');
 create temp table seen as select updated_at, s3_key from app.documents where id = pg_temp.uid('601');
-select is(concat_ws(' ', pg_temp.result('601', 'clean', null, 'c2', 'application/pdf'), pg_temp.result('601', 'infected')), 'false false', 'a second verdict changes nothing');
-select ok((select d.updated_at = s.updated_at and d.s3_key = s.s3_key and d.scan_status = 'clean' from app.documents d, seen s where d.id = pg_temp.uid('601')), 'the row is as it was');
+select is(concat_ws(' ', pg_temp.result('601', 'clean', null, 'c2', 'application/pdf'), pg_temp.result('601', 'infected')), 'true true', 'a second verdict says the copy in documents is in use');
+select ok((select d.updated_at = s.updated_at and d.s3_key = s.s3_key and d.scan_status = 'clean' from app.documents d, seen s where d.id = pg_temp.uid('601')), 'and leaves the row as it was');
 
 -- Replacing: the clean file stays until the new one is clean.
 insert into r values ('n', pg_temp.val(pg_temp.uid('201'), format('select api.start_document(%L, ''class_10'', 1000, %L, ''application/pdf'')::text', pg_temp.uid('401'), pg_temp.sha('e1')))::jsonb);
