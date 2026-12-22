@@ -67,7 +67,7 @@ Inputs a person supplies once per college, because they depend on the college's 
 | `infra/test/college-stack.test.ts`, `baseline-stack.test.ts` | `unit` job | Encryption, private buckets, Object Lock 365 days, TLS-only, 365 day logs, Bedrock only for the worker and only on the India profile, caching rules, break-glass limits |
 | `pnpm infra:synth` then `pnpm lint:infra` | `infra` job | The synthesized templates have no IAM user or key, no public bucket, no log group under 365 days, no log archive bucket that expires at any other number of days, no wildcard action, no administrator role outside break-glass. Proven to fail by five bad fixtures |
 | `pnpm lint:workflows` | `workflow-lint` job | The production deploy: manual trigger only, a guard job, the `production` environment, main only, OIDC, no stored AWS keys. Every workflow: a job that assumes an AWS role names its `environment:`, because each role trusts one environment only. Proven to fail by eight bad fixtures |
-| `ci/src/deploy-guard.test.ts` | `unit` job | The guard refuses non-main refs, a missing or failed `master-reviewer` status, and a missing AWS role |
+| `ci/src/deploy-guard.test.ts` | `unit` job | The guard refuses non-main refs, a missing or failed `master-reviewer` status, a `ci-pass` that is not green, and a missing AWS role |
 | `infra/test/live-logic.test.ts` | `unit` job | The logic of the live checks, against invented answers. It says nothing about a real account |
 | `infra/test/bootstrap.test.ts` | `unit` job | Both bootstrap templates trust one repository and one environment, with no branch wildcard. The audit role can only Get, List or Describe, and grants exactly the actions `infra/src/live/account-checks.ts` calls |
 | `infra/test/live-workflow.test.ts` | `unit` job | `live-checks.yml` runs in the environment it is asked to check, assumes the audit role and never a deploy role, runs only the two live files it can feed, and sets every variable those files read |
@@ -103,7 +103,7 @@ Also not exercised by any test, because each needs AWS, Docker or GitHub setting
 
 `.github/workflows/deploy-production.yml` is manual only. It runs three gates in order and fails, never skips, at any of them:
 
-1. `guard` (`ci/src/deploy-guard.ts`): the ref is `refs/heads/main`; the head SHA has a `master-reviewer` commit status of `success`; the repository variable `AWS_DEPLOY_ROLE_ARN` is set. With no AWS configured the run fails here, before anyone is asked to approve.
+1. `guard` (`ci/src/deploy-guard.ts`): the ref is `refs/heads/main`; the head SHA has a `master-reviewer` commit status of `success` and a green `ci-pass` check of GitHub Actions; the repository variable `AWS_DEPLOY_ROLE_ARN` is set. With no AWS configured the run fails here, before anyone is asked to approve.
 2. The `production` environment: Abhinav is the required reviewer, and the environment only deploys from `main`.
 3. `deploy`: assumes the AWS role through OIDC (no stored keys) and runs `infra/scripts/deploy-env.sh production`.
 

@@ -25,7 +25,7 @@ Secret shapes:
    gh api -X POST repos/<owner>/<repo>/statuses/<full 40 character sha> -f state=success -f context=master-reviewer -f description="PASS"
    ```
    Do this only after the reviewer's PASS for that SHA. A later `failure` status on the same SHA cancels it.
-3. Actions, Deploy production, Run workflow, branch `main`.
+3. Actions, Deploy production, Run workflow, branch `main`. Wait first for CI on that commit of `main` to finish: the guard refuses it until the `ci-pass` check is green there. Re-run a failed job from the CI run; a new run replaces the old result.
 4. `guard` runs. Fix whatever it names.
 5. Abhinav approves the `production` environment deployment.
 6. `deploy` runs `infra/scripts/deploy-env.sh production`: platform and baseline stacks, image build and push, app secrets, college stacks, migrations, pgaudit.
@@ -52,6 +52,7 @@ These need a real AWS account, so they run only after step 1 to 4 above, and eac
 |---|---|
 | Run from a branch or tag | `guard` (ref must be `refs/heads/main`) and the deploy job's own `if`; the environment's branch rule |
 | Head commit not reviewed, or reviewed then failed | `guard` (needs the newest `master-reviewer` status to be `success`) |
+| CI red, cancelled, still running or never run on the head commit | `guard` (needs every `ci-pass` check of GitHub Actions on that SHA to be `success`) |
 | No AWS configured | `guard` (empty `AWS_DEPLOY_ROLE_ARN`); the deploy job could not assume a role either |
 | Nobody approved | The `production` environment holds the deploy job until the required reviewer approves |
 | Edit the workflow to drop a gate | `pnpm lint:workflows` in CI, proven to fail on eight bad copies |
