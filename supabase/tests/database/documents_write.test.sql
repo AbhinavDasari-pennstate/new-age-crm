@@ -3,7 +3,7 @@
 -- Every account below signs in as itself. Files made clean or verified here are inserted by the test's own role, which the
 -- row rules do not bind.
 begin;
-select plan(72);
+select plan(74);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -174,7 +174,7 @@ select is(pg_temp.start('204', '401', 'class_12', 'c1') ->> 'status', 'denied', 
 select is((select string_agg(distinct pg_temp.start(s.n::text, '401', 'class_12', 'c1') ->> 'status', ',') from staff s), 'denied', 'no staff role can start one');
 select is((select count(distinct actor_id)::int || ' ' || count(distinct detail ->> 'application')::int || ' ' || count(*) filter (where row_id = pg_temp.id('a')::text)::int
              from app.audit_log where action = 'access_denied' and detail ->> 'kind' = 'document_write' and detail ->> 'code' = 'not_owner'),
-  '12 1 12', 'and each of those refusals, to start or to finish, is one audit row that names who asked');
+  '12 1 14', 'and each of those refusals, to start, to read or to finish, is one audit row that names who asked');
 
 select is(
   concat_ws(' ', pg_temp.start('201', '401', 'class_12', 'd1', 0) ->> 'status', pg_temp.start('201', '401', 'class_12', 'd1', 10485761) ->> 'status',
@@ -187,6 +187,10 @@ select is(
   concat_ws(' ', pg_temp.start('201', '406', 'class_10', 'f1') ->> 'status', pg_temp.start('201', '407', 'class_10', 'f1') ->> 'status',
     pg_temp.start('201', '408', 'class_10', 'f1') ->> 'status', pg_temp.start('201', '409', 'class_10', 'f1') ->> 'status'),
   'closed closed closed closed', 'no file is taken once an application is withdrawn, rejected, confirmed or handed over');
+insert into app.documents (id, tenant_id, application_id, doc_type, s3_key, sha256, size_bytes, content_type, created_by)
+select pg_temp.uid('526'), pg_temp.uid('1'), pg_temp.uid('406'), 'photo', 'quarantine/' || pg_temp.uid('526'), pg_temp.sha('f'), 9, 'image/jpeg', pg_temp.uid('201');
+select is(pg_temp.opened('201', pg_temp.uid('526'), 'u') || ' ' || pg_temp.finish('201', pg_temp.uid('526')) || ' ' || (select concat_ws(',', upload_id, uploaded_at) from app.documents where id = pg_temp.uid('526')),
+  'false denied ', 'and one begun before that is not carried on or finished');
 update app.documents set verification_status = 'verified' where id = pg_temp.uid('501');
 select is(pg_temp.start('201', '401', 'class_10', '1a') ->> 'status', 'verified', 'a type the college has verified cannot be replaced');
 update app.documents set verification_status = 'pending' where id = pg_temp.uid('501');
@@ -251,7 +255,10 @@ select is((select string_agg(distinct pg_temp.open(s, pg_temp.uid(d)) ->> 'code'
   'not_ready', 'a pending, infected or refused file is opened by nobody who can see it');
 select is((select string_agg(distinct pg_temp.open(s.n::text, pg_temp.uid(d)) ->> 'granted', ',') from staff s, unnest(array['506', '507', '508']) d),
   'false', 'nor by any staff role');
-select is(pg_temp.open('201', pg_temp.id('q1')) ->> 'code', 'not_ready', 'a replaced file is not opened');
+insert into app.documents (id, tenant_id, application_id, doc_type, s3_key, scan_status, uploaded_at, deleted_at)
+select pg_temp.uid('527'), pg_temp.uid('1'), pg_temp.uid('401'), 'class_10', 'documents/' || pg_temp.uid('527'), 'clean', now(), now();
+select is((select string_agg(distinct pg_temp.open(s, pg_temp.uid('527')) ->> 'code', ',') from unnest(array['201', '101']) s), 'not_ready', 'a clean file that was replaced is not opened');
+select is(pg_temp.open('201', pg_temp.id('q1')) ->> 'code', 'not_ready', 'nor is a replaced one that was never checked');
 select is(concat_ws(' ', pg_temp.open('203', pg_temp.uid('501')) ->> 'code', pg_temp.open('204', pg_temp.uid('501')) ->> 'code', pg_temp.open('101', pg_temp.uid('501'), 'aal1') ->> 'code'),
   'no_access no_access no_access', 'a linked parent, another applicant and staff without a second factor open nothing');
 

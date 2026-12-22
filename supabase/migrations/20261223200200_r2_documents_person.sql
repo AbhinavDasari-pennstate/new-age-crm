@@ -196,14 +196,23 @@ $$;
 -- Only a file the person uploads: a DigiLocker file's key is never handed out as a place to write.
 create function api.my_upload(p_document_id uuid)
 returns jsonb
-language sql
-stable
+language plpgsql
 security definer
 set search_path = ''
 as $$
-  select jsonb_build_object('key', d.s3_key, 'upload_id', d.upload_id, 'size_bytes', d.size_bytes, 'finished', d.uploaded_at is not null)
-  from app.documents d
-  where d.id = p_document_id and d.source = 'upload' and d.deleted_at is null and app.holder_owns_application(app.uid(), d.application_id)
+declare
+  v_row app.documents;
+begin
+  select * into v_row from app.documents d where d.id = p_document_id and app.holder_owns_application(app.uid(), d.application_id);
+  if not found then
+    perform app.audit_denied('document_write', 'not_owner', 'documents', p_document_id::text);
+    return null;
+  end if;
+  if v_row.source <> 'upload' or v_row.deleted_at is not null then
+    return null;
+  end if;
+  return jsonb_build_object('key', v_row.s3_key, 'upload_id', v_row.upload_id, 'size_bytes', v_row.size_bytes, 'finished', v_row.uploaded_at is not null);
+end
 $$;
 
 -- The bytes are all in the store: the worker takes it from here.

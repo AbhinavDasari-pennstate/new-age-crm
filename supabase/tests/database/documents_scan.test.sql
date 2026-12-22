@@ -1,7 +1,7 @@
 -- R2-M4: the file's life after the upload. F is the service's functions (DigiLocker, the scan queue, the verdict, the
 -- deletion queue's reader), G the trigger that fills the deletion queue, and the constraint that makes "clean" mean the key.
 begin;
-select plan(54);
+select plan(55);
 
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text
 language plpgsql as $fn$
@@ -139,6 +139,11 @@ update app.leads set restricted_at = now(), erasure_state = 'restricted', erase_
 update app.leads set frozen_at = now(), erasure_state = 'restricted', erase_after = current_date + 15 where id = pg_temp.uid('304');
 select is(concat_ws(' ', pg_temp.dl('202', '403', 'Bela Sen') ->> 'status', pg_temp.dl('203', '405', 'Divya Iyer', '2012-01-01') ->> 'status'),
   'denied denied', 'a restricted or frozen profile takes no document');
+
+insert into app.documents (tenant_id, application_id, doc_type, s3_key, deleted_at)
+select pg_temp.uid('1'), pg_temp.uid('401'), 'photo', 'quarantine/' || gen_random_uuid(), now()
+from generate_series(1, 40 - (select count(*)::int from app.documents where application_id = pg_temp.uid('401')));
+select is(pg_temp.dl('201', '401', 'Asha Rao', '', 'class_12', 'cc') ->> 'status', 'too_many', 'the forty files a day are counted for DigiLocker too');
 
 -- ---- F. the scan queue ----------------------------------------------------------------------------------------------------------
 delete from app.documents;
