@@ -89,10 +89,12 @@ Items that need code are built in R1 gate prep 3.
 - R1-M11 build 2. One unread count per thread for the pilot, shared with the team lead.
 - R1-M11 build 6. A team lead who is also an administrator sees Inbox on the phone bar. Identity checks stay on Home.
 - R1-M12 merge of main 1 and R1-M11 build 7. Freeze and restriction stay separate. Unshared threads are cleared at frozen deletion and later contact starts a new hold.
-- R1-M15 build 8. Deployment requires a green ci-pass for that commit, enforced in the deploy guard.
+- R1-M15 build 8. Deployment requires a green ci-pass for that commit, enforced in the deploy guard, which reads the CI run that holds that job.
 - R1-M16 build 9. Reminders are off on shared devices and need a fresh opt-in.
 - R1 security review 2 and 3. The Leads search text moves out of the page address and out of saved views. A search can then no longer be bookmarked.
 - R1-M4 build 6. The KMS and S3 clients are approved. A developer machine keeps its local key. Staging and production use them for contact encryption, imports and the audit archive (M6 4, M8 4, M9 5, M12 8, M2 6). Not yet run against AWS.
+
+Decided by the conductor on 22 December, as Abhinav left the remaining gate choices to the conductor's recommendation: an expired Leads search says it has ended.
 
 ## Waits on an outside party
 
