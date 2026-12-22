@@ -85,7 +85,7 @@ export function documentsRpc(name: string, args: Record<string, unknown>, sub: s
     if (!a.open) return ok({ status: "closed" });
     const same = documents.filter((d) => d.applicationId === a.id && d.type === args.p_doc_type && live(d));
     if (same.some((d) => d.verification === "verified")) return ok({ status: "verified" });
-    const again = same.find((d) => d.sha256 === args.p_sha256 && d.size === args.p_size && d.scanStatus === "pending" && !d.uploadedAt);
+    const again = same.find((d) => d.source === "upload" && d.sha256 === args.p_sha256 && d.size === args.p_size && d.scanStatus === "pending" && !d.uploadedAt);
     if (again) return ok({ status: "started", document_id: again.id, key: again.key, upload_id: again.uploadId, resumed: true });
     for (const d of same.filter((x) => x.scanStatus !== "clean")) drop(d);
     const d: FakeDocument = {
