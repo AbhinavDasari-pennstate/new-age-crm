@@ -7,6 +7,7 @@
 -- of that person's applications. A restricted profile, and a frozen one for staff, has no scope at all (app.lead_scope).
 
 -- ponytail: one function call per row; the lists R2 builds over these tables will need the set-wise form of R1-M16.
+-- The 'application' key is what a programme grant (scope G) asks for in app.can: no lead's scope carries it.
 create function app.application_row_scope(p_lead_id uuid, p_status text, p_programme_ids uuid[])
 returns jsonb
 language sql
@@ -14,7 +15,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select app.lead_scope(p_lead_id) || jsonb_build_object('stage', p_status, 'programme_ids', to_jsonb(coalesce(p_programme_ids, '{}'::uuid[])))
+  select app.lead_scope(p_lead_id) || jsonb_build_object('application', true, 'stage', p_status, 'programme_ids', to_jsonb(coalesce(p_programme_ids, '{}'::uuid[])))
 $$;
 
 create function app.application_scope(p_application_id uuid)

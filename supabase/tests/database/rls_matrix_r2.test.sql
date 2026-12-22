@@ -2498,7 +2498,7 @@ select is(pg_temp.matrix_run('SCR aal2', 'account_profile_links', 'select'), '',
 select is(pg_temp.matrix_run('SCR aal2', 'account_profile_links', 'insert'), 'denied', 'SCR aal2: insert account_profile_links');
 select is(pg_temp.matrix_run('SCR aal2', 'account_profile_links', 'update'), 'rows:0', 'SCR aal2: update account_profile_links');
 select is(pg_temp.matrix_run('SCR aal2', 'account_profile_links', 'delete'), 'rows:0', 'SCR aal2: delete account_profile_links');
-select is(pg_temp.matrix_run('MOF aal2', 'account_profile_links', 'select'), 'link:GRD:L4', 'MOF aal2: select account_profile_links');
+select is(pg_temp.matrix_run('MOF aal2', 'account_profile_links', 'select'), '', 'MOF aal2: select account_profile_links');
 select is(pg_temp.matrix_run('MOF aal2', 'account_profile_links', 'insert'), 'denied', 'MOF aal2: insert account_profile_links');
 select is(pg_temp.matrix_run('MOF aal2', 'account_profile_links', 'update'), 'rows:0', 'MOF aal2: update account_profile_links');
 select is(pg_temp.matrix_run('MOF aal2', 'account_profile_links', 'delete'), 'rows:0', 'MOF aal2: delete account_profile_links');
@@ -2810,7 +2810,7 @@ select is(pg_temp.matrix_run('SCR aal2', 'consent_supersessions', 'select'), '',
 select is(pg_temp.matrix_run('SCR aal2', 'consent_supersessions', 'insert'), 'denied', 'SCR aal2: insert consent_supersessions');
 select is(pg_temp.matrix_run('SCR aal2', 'consent_supersessions', 'update'), 'rows:0', 'SCR aal2: update consent_supersessions');
 select is(pg_temp.matrix_run('SCR aal2', 'consent_supersessions', 'delete'), 'rows:0', 'SCR aal2: delete consent_supersessions');
-select is(pg_temp.matrix_run('MOF aal2', 'consent_supersessions', 'select'), 'c3', 'MOF aal2: select consent_supersessions');
+select is(pg_temp.matrix_run('MOF aal2', 'consent_supersessions', 'select'), '', 'MOF aal2: select consent_supersessions');
 select is(pg_temp.matrix_run('MOF aal2', 'consent_supersessions', 'insert'), 'denied', 'MOF aal2: insert consent_supersessions');
 select is(pg_temp.matrix_run('MOF aal2', 'consent_supersessions', 'update'), 'rows:0', 'MOF aal2: update consent_supersessions');
 select is(pg_temp.matrix_run('MOF aal2', 'consent_supersessions', 'delete'), 'rows:0', 'MOF aal2: delete consent_supersessions');
@@ -2912,11 +2912,11 @@ select is(pg_temp.matrix_run('SCR aal2', 'leads', 'delete'), 'rows:0', 'SCR aal2
 select is(pg_temp.matrix_run('SCR aal1', 'leads', 'select'), '', 'SCR aal1: select leads');
 select is(pg_temp.matrix_run('SCR aal1', 'leads', 'insert'), 'denied', 'SCR aal1: insert leads');
 select is(pg_temp.matrix_run('SCR aal1', 'leads', 'update'), 'rows:0', 'SCR aal1: update leads');
-select is(pg_temp.matrix_run('MOF aal2', 'leads', 'select'), 'L3,L4,L6', 'MOF aal2: select leads');
+select is(pg_temp.matrix_run('MOF aal2', 'leads', 'select'), '', 'MOF aal2: select leads');
 select is(pg_temp.matrix_run('MOF aal2', 'leads', 'insert'), 'denied', 'MOF aal2: insert leads');
 select is(pg_temp.matrix_run('MOF aal2', 'leads', 'update'), 'rows:0', 'MOF aal2: update leads');
 select is(pg_temp.matrix_run('MOF aal2', 'leads', 'delete'), 'rows:0', 'MOF aal2: delete leads');
-select is(pg_temp.matrix_run('MOF aal1', 'leads', 'select'), 'L3,L4,L6', 'MOF aal1: select leads');
+select is(pg_temp.matrix_run('MOF aal1', 'leads', 'select'), '', 'MOF aal1: select leads');
 select is(pg_temp.matrix_run('MOF aal1', 'leads', 'insert'), 'denied', 'MOF aal1: insert leads');
 select is(pg_temp.matrix_run('MOF aal1', 'leads', 'update'), 'rows:0', 'MOF aal1: update leads');
 select is(pg_temp.matrix_run('ACC aal2', 'leads', 'select'), '', 'ACC aal2: select leads');
@@ -3020,7 +3020,7 @@ select is(pg_temp.matrix_run('SCR aal2', 'lead_contact', 'delete'), 'rows:0', 'S
 select is(pg_temp.matrix_run('SCR aal1', 'lead_contact', 'select'), '', 'SCR aal1: select lead_contact');
 select is(pg_temp.matrix_run('SCR aal1', 'lead_contact', 'insert'), 'denied', 'SCR aal1: insert lead_contact');
 select is(pg_temp.matrix_run('SCR aal1', 'lead_contact', 'update'), 'rows:0', 'SCR aal1: update lead_contact');
-select is(pg_temp.matrix_run('MOF aal2', 'lead_contact', 'select'), 'L3,L4', 'MOF aal2: select lead_contact');
+select is(pg_temp.matrix_run('MOF aal2', 'lead_contact', 'select'), '', 'MOF aal2: select lead_contact');
 select is(pg_temp.matrix_run('MOF aal2', 'lead_contact', 'insert'), 'denied', 'MOF aal2: insert lead_contact');
 select is(pg_temp.matrix_run('MOF aal2', 'lead_contact', 'update'), 'rows:0', 'MOF aal2: update lead_contact');
 select is(pg_temp.matrix_run('MOF aal2', 'lead_contact', 'delete'), 'rows:0', 'MOF aal2: delete lead_contact');
@@ -3128,7 +3128,7 @@ select is(pg_temp.matrix_run('SCR aal2', 'lead_sensitive', 'delete'), 'rows:0', 
 select is(pg_temp.matrix_run('SCR aal1', 'lead_sensitive', 'select'), '', 'SCR aal1: select lead_sensitive');
 select is(pg_temp.matrix_run('SCR aal1', 'lead_sensitive', 'insert'), 'denied', 'SCR aal1: insert lead_sensitive');
 select is(pg_temp.matrix_run('SCR aal1', 'lead_sensitive', 'update'), 'rows:0', 'SCR aal1: update lead_sensitive');
-select is(pg_temp.matrix_run('MOF aal2', 'lead_sensitive', 'select'), 'L3,L4', 'MOF aal2: select lead_sensitive');
+select is(pg_temp.matrix_run('MOF aal2', 'lead_sensitive', 'select'), '', 'MOF aal2: select lead_sensitive');
 select is(pg_temp.matrix_run('MOF aal2', 'lead_sensitive', 'insert'), 'denied', 'MOF aal2: insert lead_sensitive');
 select is(pg_temp.matrix_run('MOF aal2', 'lead_sensitive', 'update'), 'rows:0', 'MOF aal2: update lead_sensitive');
 select is(pg_temp.matrix_run('MOF aal2', 'lead_sensitive', 'delete'), 'rows:0', 'MOF aal2: delete lead_sensitive');
@@ -4262,7 +4262,7 @@ select is(pg_temp.matrix_run('SCR aal2', 'consents', 'select'), '', 'SCR aal2: s
 select is(pg_temp.matrix_run('SCR aal2', 'consents', 'insert'), 'denied', 'SCR aal2: insert consents');
 select is(pg_temp.matrix_run('SCR aal2', 'consents', 'update'), 'rows:0', 'SCR aal2: update consents');
 select is(pg_temp.matrix_run('SCR aal2', 'consents', 'delete'), 'rows:0', 'SCR aal2: delete consents');
-select is(pg_temp.matrix_run('MOF aal2', 'consents', 'select'), 'c3', 'MOF aal2: select consents');
+select is(pg_temp.matrix_run('MOF aal2', 'consents', 'select'), '', 'MOF aal2: select consents');
 select is(pg_temp.matrix_run('MOF aal2', 'consents', 'insert'), 'denied', 'MOF aal2: insert consents');
 select is(pg_temp.matrix_run('MOF aal2', 'consents', 'update'), 'rows:0', 'MOF aal2: update consents');
 select is(pg_temp.matrix_run('MOF aal2', 'consents', 'delete'), 'rows:0', 'MOF aal2: delete consents');
@@ -7083,9 +7083,9 @@ select is(pg_temp.matrix_api('SCR aal2', 'list_leads'), '', 'SCR aal2: api.list_
 select is(pg_temp.matrix_api('SCR aal1', 'whoami'), 'staff', 'SCR aal1: api.whoami');
 select is(pg_temp.matrix_api('SCR aal1', 'list_leads'), '', 'SCR aal1: api.list_leads');
 select is(pg_temp.matrix_api('MOF aal2', 'whoami'), 'staff', 'MOF aal2: api.whoami');
-select is(pg_temp.matrix_api('MOF aal2', 'list_leads'), 'L3,L4,L6', 'MOF aal2: api.list_leads');
+select is(pg_temp.matrix_api('MOF aal2', 'list_leads'), '', 'MOF aal2: api.list_leads');
 select is(pg_temp.matrix_api('MOF aal1', 'whoami'), 'staff', 'MOF aal1: api.whoami');
-select is(pg_temp.matrix_api('MOF aal1', 'list_leads'), 'L3,L4,L6', 'MOF aal1: api.list_leads');
+select is(pg_temp.matrix_api('MOF aal1', 'list_leads'), '', 'MOF aal1: api.list_leads');
 select is(pg_temp.matrix_api('ACC aal2', 'whoami'), 'staff', 'ACC aal2: api.whoami');
 select is(pg_temp.matrix_api('ACC aal2', 'list_leads'), '', 'ACC aal2: api.list_leads');
 select is(pg_temp.matrix_api('ACC aal1', 'whoami'), 'staff', 'ACC aal1: api.whoami');

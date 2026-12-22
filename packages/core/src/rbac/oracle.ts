@@ -41,7 +41,7 @@ function activeMemberships(p: Principal): Membership[] {
 const grantFor = (model: Model, perm: string, role: string): Grant | undefined => model.permissions.find((x) => x.code === perm)?.grants[role];
 
 // stageAny: a queue grant ignores the stage (the check on the new row of an update, so a lead may leave the queue).
-type Scope = { lead_id: string; owner_id: string | null; team_id: string | null; stage: string; programme_ids: string[]; stageAny?: boolean };
+type Scope = { lead_id: string; owner_id: string | null; team_id: string | null; stage: string; programme_ids: string[]; stageAny?: boolean; application?: boolean };
 
 const overlaps = (a: string[], b: string[]) => a.some((x) => b.includes(x));
 
@@ -55,7 +55,8 @@ export function can(model: Model, p: Principal, perm: string, scope: Scope | nul
     if (g.scope === "T" && m.teamId !== null && scope.team_id === m.teamId) return true;
     if (g.scope === "O" && scope.owner_id === p.sub) return true;
     if (g.scope === "Q" && (scope.stageAny || m.queueStages.includes(scope.stage)) && overlaps(scope.programme_ids, m.programmeIds)) return true;
-    if (g.scope === "G" && overlaps(scope.programme_ids, m.programmeIds)) return true;
+    // Blueprint 4.2: a programme set is over applications, so a lead's own interests never match.
+    if (g.scope === "G" && scope.application && overlaps(scope.programme_ids, m.programmeIds)) return true;
   }
   if (p.kind === "holder" && p.holder) {
     const h = HOLDERS.find((x) => x.key === p.holder);
@@ -107,7 +108,7 @@ function leadScope(source: Row, leadId: string): Scope {
 // An application is read with its lead's owner, team and link, but with its own status and programmes.
 function applicationScope(row: { cols: Record<string, Val> }): Scope | null {
   const lead = homeLead(row.cols.lead_id);
-  return lead ? { ...leadScope(lead, lead.id), stage: String(row.cols.status), programme_ids: uuids(row.cols.programme_ids) } : null;
+  return lead ? { ...leadScope(lead, lead.id), application: true, stage: String(row.cols.status), programme_ids: uuids(row.cols.programme_ids) } : null;
 }
 
 // The row_scope a row presents to app.can(). A lead row describes itself, so a lead about to be inserted carries its own scope.

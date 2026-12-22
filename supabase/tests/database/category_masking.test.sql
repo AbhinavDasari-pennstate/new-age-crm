@@ -1,7 +1,7 @@
 -- R2-M1 acceptance: the counsellor never sees an applicant's category, and no export carries it (blueprint C-3, 4.4). The row
 -- reads run as app_owner with the person's claims, which is how every api function reads, so the policies are what is tested.
 begin;
-select plan(17);
+select plan(27);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_role text default 'authenticated') returns text
 language plpgsql as $fn$
@@ -79,7 +79,7 @@ $f$;
 select is(pg_temp.seen('44444444-4444-4444-8444-000000000006'), '0,0,0,0,0,0,0', 'the counsellor who owns the lead reads no row that carries the category');
 select is(pg_temp.seen('44444444-4444-4444-8444-000000000004'), '0,0,0,0,0,0,0', 'nor does their team leader');
 select is(pg_temp.seen('44444444-4444-4444-8444-000000000011'), '0,0,0,0,0,0,0', 'nor accounts');
-select is(pg_temp.seen('44444444-4444-4444-8444-000000000010'), '1,1,1,1,1,1,1', 'the merit and offers officer does, so the zeros above are the rule and not an empty table');
+select is(pg_temp.seen('44444444-4444-4444-8444-000000000010'), '1,0,1,1,1,1,1', 'the merit and offers officer reads each of them but the lead''s own record (4.2: applications, not leads), so the zeros above are the rule and not an empty table');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000006', 'select count(*)::text from app.documents', 'app_owner'), '1', 'the counsellor still sees the other document');
 select is(
   (select string_agg(table_name || '.' || column_name, ',' order by table_name, column_name) from information_schema.columns
@@ -118,6 +118,42 @@ select is(
    where n.nspname = 'api' and p.proname = 'export_leads_masked' and p.prosrc ~* 'sensitive|applicant|categor|offers|waitlist|merit|seat_'),
   0::bigint, 'the masked export reads nothing that carries a category');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000006', $$select count(*)::text from app.applicant_sensitive$$), 'error:42501', 'and no login reads the table itself');
+
+-- ---- an enquirer who never applied (blueprint 4.2: a programme grant is over applications, never over a lead) -----------------------
+-- E is interested in the officer's programme, has no application, and has written to the college.
+insert into app.leads (id, tenant_id, enquiry_ref, first_name, phone_masked, phone_bidx, stage, interested_programme_ids)
+values ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000001', 'NA-27-CM0002', 'zzenquirerzz', '98xxxxxx02', 'ph-enq', 'new',
+  array['33333333-3333-4333-8333-000000000001']::uuid[]);
+insert into app.lead_contact (lead_id, tenant_id, phone_enc) values ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000001', decode('0102', 'hex'));
+insert into app.lead_sensitive (lead_id, tenant_id, category_declared) values ('77777777-7777-4777-8777-000000000002', '11111111-1111-4111-8111-000000000001', 'zzenquirercategoryzz');
+insert into app.consent_notices (id, tenant_id, version, language, body)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-000000000001', '11111111-1111-4111-8111-000000000001', 1, 'en', jsonb_build_object(
+  'title', 'Notice', 'intro', 'Why we ask', 'withdrawal', 'Withdraw any time',
+  'fields', jsonb_build_array(jsonb_build_object('key', 'name', 'label', 'Name')),
+  'purposes', jsonb_build_array(jsonb_build_object('purpose', 'counselling_contact', 'label', 'Contact', 'detail', 'Detail', 'required', true))));
+insert into app.consents (tenant_id, lead_id, purpose, given_at, notice_id, channel, given_by_relation)
+values ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000002', 'counselling_contact', now(), 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'web_enquiry', 'self');
+insert into app.tasks (tenant_id, lead_id, due_at) values ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000002', now());
+insert into app.conversations (id, tenant_id, channel, phone_bidx, phone_masked, phone_enc, first_inbound_at, last_inbound_at)
+values ('cccccccc-cccc-4ccc-8ccc-000000000001', '11111111-1111-4111-8111-000000000001', 'whatsapp', 'ph-enq', '98xxxxxx02', decode('aa02', 'hex'), now(), now());
+insert into app.interactions (tenant_id, lead_id, conversation_id, kind, direction, body_enc, actor_kind)
+values ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000002', 'cccccccc-cccc-4ccc-8ccc-000000000001', 'whatsapp', 'inbound', decode('0102', 'hex'), 'system');
+-- How many of the lead side rows the person's policies let through.
+create function pg_temp.lead_rows(p_sub uuid) returns text
+language sql as $fn$
+  select string_agg(pg_temp.val(p_sub, format('select count(*)::text from app.%s', t), 'app_owner'), ',' order by n)
+  from unnest(array['leads', 'lead_contact', 'lead_sensitive', 'consents', 'tasks', 'interactions']) with ordinality as u(t, n)
+$fn$;
+select is(pg_temp.lead_rows('44444444-4444-4444-8444-000000000001'), '2,1,2,1,1,1', 'the director reads the rows of both leads, so the zeros below are the rule and not an empty table');
+select is(pg_temp.lead_rows('44444444-4444-4444-8444-000000000010'), '0,0,0,0,0,0', 'the merit and offers officer reads no lead row, not even of an applicant in their programme');
+select ok(pg_temp.val('44444444-4444-4444-8444-000000000001', $$select api.get_lead('77777777-7777-4777-8777-000000000002')::text$$) like '%zzenquirerzz%', 'the director opens the enquirer');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000010', $$select api.get_lead('77777777-7777-4777-8777-000000000002')::text$$), null, 'the officer gets no record, so no name');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000010', $$select api.get_lead_sensitive('77777777-7777-4777-8777-000000000002') ->> 'code'$$), 'no_access', 'nor the declared category');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000010', $$select code from api.read_contact('phone', '77777777-7777-4777-8777-000000000002')$$), 'no_access', 'nor the phone number');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', $$select count(*)::text from api.list_conversations('all', 100)$$), '1', 'the director''s inbox holds the enquirer''s thread');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000010', $$select count(*)::text from api.list_conversations('all', 100)$$), '0', 'the officer''s inbox does not');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000010', $$select api.conversation_thread('cccccccc-cccc-4ccc-8ccc-000000000001')::text$$), null, 'and the thread does not open for them');
+select is(app.staff_in_conversation_scope('44444444-4444-4444-8444-000000000010', 'cccccccc-cccc-4ccc-8ccc-000000000001'), false, 'nor can it be assigned to them');
 
 select * from finish();
 rollback;

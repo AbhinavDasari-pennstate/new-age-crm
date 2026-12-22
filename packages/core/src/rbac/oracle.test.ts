@@ -209,9 +209,9 @@ describe("the oracle reads the R2 rows of the blueprint", () => {
     }
   });
 
-  it("applies the same grants to the R1 lead tables", () => {
-    sees("leads", { "MOF aal2": "L3,L4,L6", "SCR aal2": "", "ACC aal2": "" });
-    sees("lead_sensitive", { "MOF aal2": "L3,L4", "ACC aal2": "" });
+  // Blueprint 4.2: G is over applications for the programmes on the membership, so it never matches a lead, applied or not.
+  it("gives a programme grant no R1 lead row, and a queue without a lead stage none either", () => {
+    for (const t of ["leads", "lead_contact", "lead_sensitive", "consents", "tasks", "interactions"]) sees(t, { "MOF aal2": "", "SCR aal2": "", "ACC aal2": "" });
   });
 });
 
