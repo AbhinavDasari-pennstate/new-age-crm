@@ -16,7 +16,7 @@ import { complianceRpc, freshCompliance, type ComplianceState } from "./fake-com
 import { freshPrivacy, privacyRpc, privacyService, type PrivacyState } from "./fake-privacy";
 import { mydayRpc, seedMyDay } from "./fake-myday";
 import { emptyOverview, overviewRpc, seedOverview } from "./fake-overview";
-import { documentsRpc, documentsService, documentsState, resetDocuments, seedDocuments, type DocumentSeed } from "./fake-documents";
+import { digilockerGateway, documentsRpc, documentsService, documentsState, resetDocuments, seedDocuments, type DocumentSeed } from "./fake-documents";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
 const ACCOUNTS: Record<string, Account> = {
@@ -313,7 +313,7 @@ const server = createServer(async (req, res) => {
   try {
     if (path === "/__health") return json(res, 200, { ok: true });
     if (path === "/__test/advance") { skewMs += Number(url.searchParams.get("ms") ?? 0); return json(res, 200, { ok: true }); }
-    if (path === "/__test/reset") { st = fresh(); stashed = null; resetParent(); resetDocuments(); digilocker = { name: "Meera Rao", dob: "1980-01-01" }; return json(res, 200, { ok: true }); }
+    if (path === "/__test/reset") { st = fresh(); stashed = null; resetParent(); resetDocuments(); digilocker = { name: "Meera Rao", dob: "1980-01-01" }; digilockerDeclines = false; return json(res, 200, { ok: true }); }
     // The college records its lawyer sign-off (and, optionally, a DigiLocker approval), as Setup does; with no sign-off the parent path is closed.
     if (path === "/__test/parent-path") { setPath(url.searchParams.get("signoff") || null, url.searchParams.get("digilocker") || null); return json(res, 200, { ok: true }); }
     // What the daily turning-18 job does for one child, so a spec need not wait eighteen years.
@@ -330,13 +330,21 @@ const server = createServer(async (req, res) => {
     // The person DigiLocker will vouch for (name and date of birth), and the stand-in for DigiLocker itself, in the contract of
     // core/parent/digilocker.ts. NOT the real service: it proves only that the pages and routes keep their side of that contract.
     if (path === "/__test/digilocker") { digilocker = { name: url.searchParams.get("name") ?? digilocker.name, dob: url.searchParams.get("dob") ?? digilocker.dob }; return json(res, 200, { ok: true }); }
+    if (path === "/__test/digilocker-declines") { digilockerDeclines = true; return json(res, 200, { ok: true }); }
     if (path === "/digilocker/authorize") {
-      res.writeHead(302, { Location: `${url.searchParams.get("redirect_uri")}?code=dl-ok&state=${encodeURIComponent(url.searchParams.get("state") ?? "")}` });
+      const answer = digilockerDeclines ? "error=access_denied" : "code=dl-ok";
+      res.writeHead(302, { Location: `${url.searchParams.get("redirect_uri")}?${answer}&state=${encodeURIComponent(url.searchParams.get("state") ?? "")}` });
       return void res.end();
     }
     if (path === "/digilocker/exchange") {
       const b = JSON.parse((await body(req)) || "{}") as { code?: string };
       return b.code === "dl-ok" ? json(res, 200, { token_ref: "dl-ref-1", name: digilocker.name, dob: digilocker.dob }) : fail(res, 403, "403", "declined");
+    }
+    if (path === "/digilocker/documents" || path === "/digilocker/document") {
+      const answer = digilockerGateway(path.slice("/digilocker/".length), JSON.parse((await body(req)) || "{}") as Record<string, unknown>, digilocker)!;
+      if (!answer.bytes) return json(res, answer.status, answer.json ?? {});
+      res.writeHead(200, { "Content-Type": "application/octet-stream" });
+      return void res.end(answer.bytes);
     }
     if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, parent: parentState(), enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks, privacy: st.privacy, compliance: st.compliance, inbound: st.leads.inbound, sends: st.leads.sends, templates: st.leads.templates, myday: st.leads.myday, inbox: st.leads.inbox.conversations });
     if (path === "/__test/third-duplicate") {
@@ -527,5 +535,6 @@ const server = createServer(async (req, res) => {
 });
 let provider = "google";
 let digilocker = { name: "Meera Rao", dob: "1980-01-01" };
+let digilockerDeclines = false;
 
 server.listen(FAKE_PORT, "127.0.0.1", () => console.log(`fake backend on ${FAKE_PORT}`));

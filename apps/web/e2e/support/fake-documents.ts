@@ -1,6 +1,8 @@
 // The documents functions of the fake backend: just enough of api.* and api.svc_* for the pages, the routes and the real
 // scan pass to run end to end. The SQL tests prove the real ones.
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 export type FakeDocument = {
   id: string; applicationId: string; type: string; source: string; issuer: string | null; scanStatus: string; scanNote: string | null; verification: string; rejectionReason: string | null;
@@ -8,26 +10,39 @@ export type FakeDocument = {
 };
 export type FakeApplication = {
   id: string; number: string | null; owner: string; child: string | null; programmes: { en: string; hi: string }[]; open: boolean; required: { type: string; for: string }[];
+  /** The applicant's own name and date of birth, which a DigiLocker document has to match. */
+  name: string; dob: string;
 };
-export type DocumentSeed = { applications?: Partial<FakeApplication>[]; documents?: Partial<FakeDocument>[] };
+/** A document in the person's DigiLocker; `file` is a fixture of the Aadhaar check. */
+export type WalletDocument = { ref: string; type: string; issuer: string; file: string };
+export type DocumentSeed = { applications?: Partial<FakeApplication>[]; documents?: Partial<FakeDocument>[]; digilocker?: boolean; wallet?: WalletDocument[] };
+
+const WALLET: WalletDocument[] = [{ ref: "dl-class-12", type: "class_12", issuer: "CBSE", file: "chromium-marksheet.pdf" }];
 
 let applications: FakeApplication[] = [];
 let documents: FakeDocument[] = [];
 let deletions: { id: string; key: string }[] = [];
+/** Whether the college has an approval for fetching documents, as settings.digilocker_documents_ref. */
+let digilocker = false;
+let wallet = WALLET;
 
 export function resetDocuments(): void {
   applications = [];
   documents = [];
   deletions = [];
+  digilocker = false;
+  wallet = WALLET;
 }
 
 export const documentsState = () => ({ applications, documents, deletions });
 
 /** `owner` is the signed-in person the spec set up; a seeded application without one is theirs. */
 export function seedDocuments(seed: DocumentSeed, owner: string): void {
+  digilocker = seed.digilocker ?? digilocker;
+  wallet = seed.wallet ?? wallet;
   for (const a of seed.applications ?? []) {
     applications.push({
-      id: randomUUID(), number: `NA-APP-${applications.length + 1}`, owner, child: null, programmes: [{ en: "BSc Physics", hi: "बीएससी भौतिकी" }], open: true,
+      id: randomUUID(), number: `NA-APP-${applications.length + 1}`, owner, child: null, name: "Meera Rao", dob: "1980-01-01", programmes: [{ en: "BSc Physics", hi: "बीएससी भौतिकी" }], open: true,
       required: [{ type: "class_10", for: "all" }, { type: "class_12", for: "all" }, { type: "photo", for: "all" }, { type: "income_certificate", for: "if_applies" }, { type: "passport", for: "nri_foreign" }],
       ...a,
     });
@@ -54,7 +69,7 @@ const drop = (d: FakeDocument) => {
 export function documentsRpc(name: string, args: Record<string, unknown>, sub: string): Answer | null {
   if (name === "my_documents") {
     return ok({
-      digilocker: false,
+      digilocker,
       applications: applications.filter((a) => a.owner === sub).map((a) => ({
         application_id: a.id, application_number: a.number, child: a.child, programmes: a.programmes, open: a.open, required: a.required,
         documents: documents.filter((d) => d.applicationId === a.id && live(d)).map((d) => ({
@@ -104,7 +119,45 @@ export function documentsRpc(name: string, args: Record<string, unknown>, sub: s
   return null;
 }
 
+const tokens = (name: string) => name.toLowerCase().split(/[\s.,'"_-]+/).filter(Boolean);
+
+/** api.svc_digilocker_document: whose application, and then whose document. */
+function digilockerDocument(args: Record<string, unknown>): { status: string; document_id?: string; key?: string } {
+  if (!digilocker) return { status: "method_unavailable" };
+  const a = mine(String(args.p_user_id), String(args.p_application_id));
+  if (!a) return { status: "denied" };
+  if (!a.open) return { status: "closed" };
+  const same = documents.filter((d) => d.applicationId === a.id && d.type === args.p_doc_type && live(d));
+  if (same.some((d) => d.verification === "verified")) return { status: "verified" };
+  const holder = tokens(String(args.p_holder_name));
+  const asked = tokens(a.name);
+  if (!asked.length || !asked.every((t) => holder.includes(t))) return { status: "name_mismatch" };
+  if (args.p_holder_dob && args.p_holder_dob !== a.dob) return { status: "dob_mismatch" };
+  for (const d of same.filter((x) => x.scanStatus !== "clean")) drop(d);
+  const d: FakeDocument = {
+    id: randomUUID(), applicationId: a.id, type: String(args.p_doc_type), source: "digilocker", issuer: String(args.p_issuer), scanStatus: "pending", scanNote: null, verification: "pending", rejectionReason: null,
+    uploadedAt: null, scannedAt: null, key: `quarantine/${randomUUID()}`, uploadId: null, size: Number(args.p_size), sha256: String(args.p_sha256), contentType: String(args.p_content_type), deleted: false,
+  };
+  documents.push(d);
+  return { status: "started", document_id: d.id, key: d.key };
+}
+
+/** The stand-in gateway's two document calls, in the contract of core/documents/digilocker.ts. NOT the real service. */
+export function digilockerGateway(route: string, asked: Record<string, unknown>, holder: { name: string; dob: string }): { status: number; json?: unknown; bytes?: Buffer } | null {
+  if (route === "documents") {
+    if (asked.code !== "dl-ok") return { status: 403 };
+    return { status: 200, json: { access: "dl-access-1", documents: wallet.map(({ ref, type, issuer }) => ({ ref, type, issuer, holder })) } };
+  }
+  if (route === "document") {
+    const found = wallet.find((d) => d.ref === asked.ref);
+    if (asked.access !== "dl-access-1" || !found) return { status: 403 };
+    return { status: 200, bytes: readFileSync(path.join(__dirname, "../../../../packages/core/src/documents/fixtures", found.file)) };
+  }
+  return null;
+}
+
 export function documentsService(name: string, args: Record<string, unknown>): Answer | null {
+  if (name === "svc_digilocker_document") return ok(digilockerDocument(args));
   if (name === "svc_documents_to_scan") {
     return ok(documents.filter((d) => live(d) && d.uploadedAt && d.scanStatus === "pending").map((d) => ({ id: d.id, key: d.key, sha256: d.sha256, size_bytes: d.size, content_type: d.contentType, waiting_seconds: 0 })));
   }

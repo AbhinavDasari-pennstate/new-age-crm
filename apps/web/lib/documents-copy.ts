@@ -1,6 +1,6 @@
-import type { DocumentType } from "@newage/core/documents-client";
+import { DIGILOCKER_TYPES, type DocumentType } from "@newage/core/documents-client";
 import type { StatusTone } from "../components/ui/status-text";
-import type { RowStatus } from "./documents";
+import type { FetchOutcome, RowStatus } from "./documents";
 import type { Lang } from "./messages";
 
 // Every word of the Documents page, in both languages. Used by the page on the server and by the upload control in the
@@ -22,6 +22,8 @@ export type DocumentsCopy = {
     choose: string; again: string; open: string; retry: string; signIn: string; preparing: string; sending: string;
     sent: (percent: number) => string; paused: (percent: number) => string; retrying: (percent: number) => string;
   };
+  /** Fetching from DigiLocker: the button, and what is said on the way back. */
+  fetch: { button: string; sendInstead: string; said: Record<FetchOutcome, string> };
   problem: { tooBig: string; cannotRead: string; failed: string; signed_out: string; closed: string; verified: string; too_many: string; denied: string; off: string };
 };
 
@@ -76,6 +78,22 @@ const COPY: Record<Lang, DocumentsCopy> = {
       sent: (p) => `${p}% sent`,
       paused: (p) => `Paused at ${p}%. It carries on by itself when you are back online.`,
       retrying: (p) => `Paused at ${p}%. The connection is weak, so we are trying again.`,
+    },
+    fetch: {
+      button: "Fetch from DigiLocker",
+      sendInstead: "Send a file instead.",
+      said: {
+        ok: "fetched from DigiLocker. We are checking the file.",
+        none: "it is not in your DigiLocker.",
+        name_mismatch: "the name on it in DigiLocker is not the name on this application, so we did not take it.",
+        dob_mismatch: "the date of birth on it in DigiLocker is not the one on this application, so we did not take it.",
+        declined: "you did not approve it in DigiLocker, so nothing was fetched.",
+        too_many: "too many files were sent today. Try again tomorrow.",
+        closed: "documents can no longer be changed for this application. Ask the admissions office.",
+        verified: "the college has already checked it, so it cannot be changed.",
+        unavailable: "DigiLocker could not be reached.",
+        failed: "it did not work.",
+      },
     },
     problem: {
       tooBig: "This file is larger than 10 MB. Choose a smaller PDF, or send a photo.",
@@ -140,6 +158,22 @@ const COPY: Record<Lang, DocumentsCopy> = {
       paused: (p) => `${p}% पर रुका है। इंटरनेट लौटते ही अपने आप आगे बढ़ेगा।`,
       retrying: (p) => `${p}% पर रुका है। इंटरनेट कमज़ोर है, इसलिए दोबारा कोशिश हो रही है।`,
     },
+    fetch: {
+      button: "DigiLocker से लाएँ",
+      sendInstead: "इसकी जगह फ़ाइल भेजें।",
+      said: {
+        ok: "DigiLocker से मिल गया। हम फ़ाइल जाँच रहे हैं।",
+        none: "यह आपके DigiLocker में नहीं है।",
+        name_mismatch: "DigiLocker में इस पर लिखा नाम इस आवेदन वाला नाम नहीं है, इसलिए हमने इसे नहीं लिया।",
+        dob_mismatch: "DigiLocker में इस पर लिखी जन्म तारीख़ इस आवेदन वाली नहीं है, इसलिए हमने इसे नहीं लिया।",
+        declined: "आपने DigiLocker में अनुमति नहीं दी, इसलिए कुछ नहीं लाया गया।",
+        too_many: "आज बहुत सारी फ़ाइलें भेजी जा चुकी हैं। कल दोबारा कोशिश करें।",
+        closed: "इस आवेदन के दस्तावेज़ अब बदले नहीं जा सकते। प्रवेश कार्यालय से पूछें।",
+        verified: "कॉलेज इसे जाँच चुका है, इसलिए इसे बदला नहीं जा सकता।",
+        unavailable: "DigiLocker से संपर्क नहीं हो सका।",
+        failed: "यह नहीं हो पाया।",
+      },
+    },
     problem: {
       tooBig: "यह फ़ाइल 10 MB से बड़ी है। छोटी PDF चुनें, या फ़ोटो भेजें।",
       cannotRead: "यह फ़ाइल नहीं भेजी जा सकती। फ़ोटो को JPEG में दोबारा लें, या PDF भेजें।",
@@ -155,6 +189,19 @@ const COPY: Record<Lang, DocumentsCopy> = {
 };
 
 export const copy = (lang: Lang): DocumentsCopy => COPY[lang];
+
+/** A failure that sending a file from the phone would get around. */
+const SEND_INSTEAD: readonly FetchOutcome[] = ["none", "name_mismatch", "dob_mismatch", "declined", "unavailable", "failed"];
+
+/** The line said on the way back from DigiLocker. Both words come from the address, so only ones on the lists are used. */
+export function fetchLine(outcome: string | undefined, type: string | undefined, canSend: boolean, lang: Lang): { ok: boolean; text: string } | null {
+  const c = copy(lang);
+  const doc = DIGILOCKER_TYPES.find((t) => t === type);
+  if (!doc || !outcome || !Object.hasOwn(c.fetch.said, outcome)) return null;
+  const o = outcome as FetchOutcome;
+  const instead = canSend && SEND_INSTEAD.includes(o) ? ` ${c.fetch.sendInstead}` : "";
+  return { ok: o === "ok", text: `${c.names[doc]}: ${c.fetch.said[o]}${instead}` };
+}
 
 /** The one sentence a row says, and the colour that goes with it. */
 export function statusLine(s: RowStatus, lang: Lang): { tone: StatusTone; text: string } {

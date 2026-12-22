@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { documentRows, parseMyDocuments, type DocApplication, type DocFile } from "./documents";
-import { copy, statusLine } from "./documents-copy";
+import { documentRows, FETCH_OUTCOMES, parseMyDocuments, type DocApplication, type DocFile } from "./documents";
+import { copy, fetchLine, statusLine } from "./documents-copy";
 
 const NOW = Date.parse("2026-12-22T10:00:00Z");
 const file = (over: Partial<DocFile> = {}): DocFile => ({
@@ -152,6 +152,33 @@ describe("the main button is for what the college is waiting on", () => {
     ["from DigiLocker", { source: "digilocker", issuer: "CBSE" }],
   ] as const)("not a row that is %s", (_why, over) => {
     expect(todo([file({ ...over })]).class_10).toBe(false);
+  });
+});
+
+describe("the line after coming back from DigiLocker", () => {
+  it("names the document, says what happened, and points at sending a file where one can be sent", () => {
+    expect(fetchLine("ok", "class_12", true, "en")).toEqual({ ok: true, text: "Class 12 marksheet: fetched from DigiLocker. We are checking the file." });
+    expect(fetchLine("name_mismatch", "class_10", true, "en")).toEqual({ ok: false, text: "Class 10 marksheet: the name on it in DigiLocker is not the name on this application, so we did not take it. Send a file instead." });
+    expect(fetchLine("unavailable", "class_10", false, "en")!.text).toBe("Class 10 marksheet: DigiLocker could not be reached.");
+  });
+
+  it.each(["none", "name_mismatch", "dob_mismatch", "declined", "unavailable", "failed"])("%s ends with sending a file instead, in both languages", (dl) => {
+    expect(fetchLine(dl, "class_10", true, "en")!.text.endsWith(" Send a file instead.")).toBe(true);
+    expect(fetchLine(dl, "class_10", true, "hi")!.text.endsWith(" इसकी जगह फ़ाइल भेजें।")).toBe(true);
+  });
+
+  it.each(["ok", "too_many", "closed", "verified"])("%s does not, where another file would not help", (dl) => {
+    expect(fetchLine(dl, "class_10", true, "en")!.text).not.toContain("Send a file");
+  });
+
+  it.each([
+    [undefined, "class_10"], ["ok", undefined], ["ok", "passport"], ["ok", "aadhaar"], ["toString", "class_10"], ["hello", "class_10"], ["ok", "__proto__"],
+  ])("says nothing for %s and %s from the address", (dl, doc) => {
+    expect(fetchLine(dl, doc, true, "en")).toBeNull();
+  });
+
+  it("has words for every way a fetch can end", () => {
+    for (const lang of ["en", "hi"] as const) expect(Object.keys(copy(lang).fetch.said).sort()).toEqual([...FETCH_OUTCOMES].sort());
   });
 });
 

@@ -142,13 +142,13 @@ async function everyStatus(): Promise<void> {
       { type: "class_10" },
       { type: "class_12", verification: "verified" },
       { type: "cuet_scorecard", verification: "rejected", rejectionReason: "The <roll number> is cut off" },
-      { type: "category_certificate", scanStatus: "pending" },
+      { type: "category_certificate", source: "digilocker", issuer: "Revenue Department" },
       { type: "transfer_certificate", scanStatus: "refused", scanNote: "wrong_type" },
       { type: "migration", scanStatus: "infected" },
       { type: "photo", scanStatus: "error", scanNote: "unscannable" },
       { type: "income_certificate", scanStatus: "pending", uploadedAt: null },
       { type: "pwd_certificate", scanStatus: "refused", scanNote: "locked" },
-      { type: "passport", source: "digilocker", issuer: "Ministry of External Affairs" },
+      { type: "passport", scanStatus: "pending" },
       { type: "oci_card", uploadedAt: "2026-11-02T08:00:00Z" },
       { type: "oci_card", scanStatus: "refused", scanNote: "missing" },
       { type: "class_10", applicationId: "00000000-0000-4000-8000-0000000000e2", scanStatus: "pending", uploadedAt: AGO(12) },
@@ -160,14 +160,14 @@ const EVERY: [string, string][] = [
   ["class_10", "Received. The college will look at it."],
   ["class_12", "Checked by the college."],
   ["cuet_scorecard", "Please send this again: The <roll number> is cut off"],
-  ["category_certificate", "Checking the file. This usually takes a minute."],
+  ["category_certificate", "Issuer verified: Revenue Department (from DigiLocker)."],
   ["transfer_certificate", "This file could not be read as a PDF or a photo. Send a different PDF, or a clear photo."],
   ["migration", "We found a virus in this file, so we did not keep it. Send a clean copy, from another device if you can."],
   ["photo", "We could not check this file. Send it again, or send a photo of it."],
   ["signature", "Not sent yet."],
   ["income_certificate", "Not finished. Choose the same file again and we carry on where it stopped."],
   ["pwd_certificate", "This PDF has a password, so we did not keep it. Save it without a password and send it again, or send a photo."],
-  ["passport", "Issuer verified: Ministry of External Affairs (from DigiLocker)."],
+  ["passport", "Checking the file. This usually takes a minute."],
   ["oci_card", "The file did not arrive whole. Send it again."],
 ];
 
@@ -188,7 +188,7 @@ test("every status says what happened in its own words, with the actions that fi
   await expect(open.getByTestId("document-passport")).toContainText("Only for NRI and foreign applicants");
   // Verified takes no new file; a clean file can be opened.
   await expect(open.getByTestId("document-class_12").locator('input[type="file"]')).toHaveCount(0);
-  for (const type of ["class_10", "class_12", "cuet_scorecard", "passport", "oci_card"]) await expect(open.getByTestId(`document-${type}`).getByRole("button", { name: /^Open: / })).toBeVisible();
+  for (const type of ["class_10", "class_12", "cuet_scorecard", "category_certificate", "oci_card"]) await expect(open.getByTestId(`document-${type}`).getByRole("button", { name: /^Open: / })).toBeVisible();
   await expect(open.getByRole("button", { name: /^Open: / })).toHaveCount(5);
   await expect(open.locator('input[type="file"]')).toHaveCount(11);
   await expect(open.getByTestId("document-signature").getByLabel("Choose a file: Signature")).toBeAttached();

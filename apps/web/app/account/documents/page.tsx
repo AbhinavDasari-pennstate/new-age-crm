@@ -1,19 +1,20 @@
 import { Button } from "../../../components/ui/button";
 import { MarginHeading, MarginRow } from "../../../components/ui/margin";
-import { documentsRuntime } from "@newage/core/documents";
-import { admissionsContact } from "../../../lib/config";
+import { DIGILOCKER_TYPES, documentsRuntime } from "@newage/core/documents";
+import { admissionsContact, baseConfig } from "../../../lib/config";
 import { fmtDM } from "../../../lib/dates";
 import { documentRows, parseMyDocuments } from "../../../lib/documents";
-import { copy, statusLine } from "../../../lib/documents-copy";
+import { copy, fetchLine, statusLine } from "../../../lib/documents-copy";
 import { parseLang } from "../../../lib/messages";
 import { AdmissionsLinks, H1, Say } from "../../../lib/page-bits";
 import { SignInFrame } from "../../../lib/portal";
+import { digiLockerDocuments } from "../../../lib/services";
 import { api, requireSession } from "../../../lib/session-server";
 import { RefreshWhileChecking, UploadControl } from "./upload-control";
 
 export const dynamic = "force-dynamic";
 
-type Search = Promise<{ lang?: string; error?: string }>;
+type Search = Promise<{ lang?: string; error?: string; dl?: string; doc?: string }>;
 
 // The applicant's documents: every file each application asks for, what became of what was sent, and the upload. A parent
 // sees each child they own. The database decides whose files these are.
@@ -26,6 +27,9 @@ export default async function Documents({ searchParams }: { searchParams: Search
   // No file store yet (staging and production, until AWS exists): the list still shows, with nothing to send with.
   const sending = documentsRuntime(process.env) !== null;
   const contact = admissionsContact();
+  // Fetching needs the college's approval, a gateway on this server and somewhere to keep the file.
+  const fetching = sending && mine?.digilocker === true && digiLockerDocuments(baseConfig()) !== null;
+  const back = fetchLine(q.dl, q.doc, sending, lang);
   const off = (
     <>
       <Say tone="warn">{c.off}</Say>
@@ -33,6 +37,8 @@ export default async function Documents({ searchParams }: { searchParams: Search
     </>
   );
   const applications = (mine?.applications ?? []).map((app) => ({ app, rows: documentRows(app, Date.now()) }));
+  // "We are checking the file" is not left beside a row that has moved on.
+  const said = back?.ok && !applications.some((a) => a.rows.some((r) => r.type === q.doc && r.status.kind === "checking")) ? null : back;
   return (
     <SignInFrame lang={lang} path="/account/documents" explicitLang>
       <MarginRow>
@@ -42,6 +48,7 @@ export default async function Documents({ searchParams }: { searchParams: Search
         <p>
           <a href={lang === "hi" ? "/account?lang=hi" : "/account"} className="inline-flex min-h-11 items-center text-pri underline underline-offset-4">{c.back}</a>
         </p>
+        {said ? <Say tone={said.ok ? "ok" : "warn"} alert={!said.ok}>{said.text}</Say> : null}
         {q.error === "open" ? <Say tone="warn" alert>{c.openFailed}</Say> : null}
         {sending ? <noscript>{off}</noscript> : off}
         {!mine ? <Say tone="warn">{c.loadFailed}</Say> : applications.length === 0 ? <p className="mt-2 text-lead text-mut">{c.none}</p> : null}
@@ -76,6 +83,15 @@ export default async function Documents({ searchParams }: { searchParams: Search
                       lang={lang} applicationId={app.id} docType={row.type} label={label} canSend={sending && row.canSend} again={row.sentAt !== null || row.openId !== null} todo={row.todo}
                       tone={line.tone} text={line.text} earlier={row.openId ? c.status.earlier : null} hasEarlier={row.hasEarlier}
                     >
+                      {fetching && row.canSend && (DIGILOCKER_TYPES as readonly string[]).includes(row.type) ? (
+                        <form method="post" action="/api/v1/digilocker/start">
+                          <input type="hidden" name="for" value="documents" />
+                          <input type="hidden" name="application_id" value={app.id} />
+                          <input type="hidden" name="doc_type" value={row.type} />
+                          <input type="hidden" name="lang" value={lang} />
+                          <Button type="submit" aria-label={`${c.fetch.button}: ${label}`}>{c.fetch.button}</Button>
+                        </form>
+                      ) : null}
                       {sending && row.openId ? (
                         <form method="post" action="/api/v1/documents/open" target="_blank">
                           <input type="hidden" name="document_id" value={row.openId} />
