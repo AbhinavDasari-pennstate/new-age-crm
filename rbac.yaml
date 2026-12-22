@@ -403,7 +403,7 @@ permissions:
 # every (principal, table, operation) from this and the permissions above; the RLS policies in
 # supabase/migrations are written by hand and must agree.
 #
-# rule := term ( or term )* [ + mfa ] [ + not_self:<column> ]
+# rule := term ( or term )* [ + mfa ] [ + owner ] [ + not_self:<column> ]
 #   none              nobody, through a direct table operation
 #   any               every caller of this tenant, signed in or not (P0 data)
 #   identity          any active staff user or account holder
@@ -414,6 +414,8 @@ permissions:
 #   perm_wide:<code>  the caller holds the permission with scope A or Y (no row needed)
 #   + mfa             a staff caller also needs aal2 (account holders have no MFA)
 #   + not_self:<col>  the row's column must not be the caller's own user id (nobody changes their own grants)
+#   + owner           the caller's account must own the profile the row belongs to (a linked parent does not). A qualified
+#                     grant counts here: a parent may act for the child whose profile their account owns (blueprint 4.3 note)
 # scope: how a row becomes the row_scope that app.can() reads
 #   lead        the row is a lead
 #   lead_child  the row belongs to the lead named by lead_id
@@ -753,6 +755,14 @@ tables:
     insert: none
     update: none
     delete: none
+  # R2-M4: keys waiting to be removed from the file store. A trigger on documents writes them and the worker reads them
+  # through the service functions, so no token reads or writes a row.
+  file_deletions:
+    class: P1
+    select: none
+    insert: none
+    update: none
+    delete: none
   # R2-M1 (blueprint 2.3, 4.3, 4.4). Nothing writes these yet: each later milestone adds its write rule with its function.
   fee_schedules:
     class: P0
@@ -832,11 +842,12 @@ tables:
     scope: application_child
     sensitive:
       column: doc_type
-      values: [category_certificate, income_certificate, pwd_certificate, passport, transfer_certificate]
+      values: [category_certificate, income_certificate, pwd_certificate, passport, transfer_certificate, oci_card]
       permission: pii.sensitive.view
     select: perm:documents.view + mfa
-    insert: none
-    update: none
+    # R2-M4: only the account that owns the profile adds or changes a file. Staff and a linked parent do not.
+    insert: perm:application.manage + owner
+    update: perm:application.manage + owner
     delete: none
   # The offer names the category seat: the officers who issue offers, and the people who pay them.
   offers:

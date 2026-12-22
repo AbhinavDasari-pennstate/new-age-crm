@@ -167,12 +167,12 @@ describe("the oracle reads the R2 rows of the blueprint", () => {
     sees("applicant_sensitive", { "DIR aal2": "L1,L2,L3,L4,L6", "SCR aal2": "L1", "MOF aal2": "L3,L4", APL: "L1", GRD: "L4", "SCR aal1": "" });
     for (const who of ["CNS_A aal2", "CNS_B aal2", "TL_A aal2", "TC aal2", "ACC aal2", "ADM aal2", "DPO aal2", "LDR aal2", "PAR_ADULT"]) {
       for (const t of ["applicant_sensitive", "offers", "merit_list_entries", "waitlist_entries", "seat_allocations"]) expect(run(who, t, "select"), `${who} ${t}`).toBe("");
-      expect(run(who, "documents", "select"), who).not.toMatch(/D1C|D4I/);
+      expect(run(who, "documents", "select"), who).not.toMatch(/D1C|D1O|D4I/);
     }
   });
 
-  it("asks for the sensitive permission on category, income and disability certificates", () => {
-    sees("documents", { "DIR aal2": "D1,D1C,D3,D4I", "CNS_A aal2": "D1", "TL_A aal2": "D1", "SCR aal2": "D1,D1C", "MOF aal2": "D3,D4I", "ACC aal2": "", APL: "D1,D1C", GRD: "D4I", PAR_ADULT: "" });
+  it("asks for the sensitive permission on category, income and disability certificates, passports and OCI cards", () => {
+    sees("documents", { "DIR aal2": "D1,D1C,D1O,D3,D4I", "CNS_A aal2": "D1", "TL_A aal2": "D1", "SCR aal2": "D1,D1C,D1O", "MOF aal2": "D3,D4I", "ACC aal2": "", APL: "D1,D1C,D1O", GRD: "D4I", PAR_ADULT: "" });
   });
 
   it("gives guardian rows to whoever may see full contact details", () => {
@@ -202,10 +202,21 @@ describe("the oracle reads the R2 rows of the blueprint", () => {
     const names = ["applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "documents", "offers", "fee_schedules", "fee_items", "payments", "refunds", "refund_policies", "seat_matrix", "merit_lists", "merit_list_entries", "seat_allocations", "waitlist_entries", "erp_handovers"];
     for (const name of names) {
       for (const p of principals()) {
-        expect(run(p.label, name, "insert"), `${p.label} insert ${name}`).toBe("denied");
-        expect(run(p.label, name, "update"), `${p.label} update ${name}`).toBe("rows:0");
+        // documents has its write rule since R2-M4 (the next test).
+        if (name !== "documents") {
+          expect(run(p.label, name, "insert"), `${p.label} insert ${name}`).toBe("denied");
+          expect(run(p.label, name, "update"), `${p.label} update ${name}`).toBe("rows:0");
+        }
         expect(run(p.label, name, "delete"), `${p.label} delete ${name}`).toBe("rows:0");
       }
+    }
+  });
+
+  it("lets only the account that owns the profile add or change a document (R2-M4)", () => {
+    // The insert goes on A1, the application of the adult applicant's own profile. PAR_ADULT is linked to it and does not own it.
+    for (const p of principals()) {
+      expect(run(p.label, "documents", "insert"), p.label).toBe(p.label === "APL" ? "allowed" : "denied");
+      expect(run(p.label, "documents", "update"), p.label).toBe(p.label === "APL" ? "rows:3" : p.label === "GRD" ? "rows:1" : "rows:0");
     }
   });
 

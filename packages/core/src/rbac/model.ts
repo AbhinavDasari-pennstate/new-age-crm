@@ -25,7 +25,8 @@ export type Term =
   | { type: "perm_wide"; code: string };
 // notSelf: columns of the row that must not hold the caller's own user id (nobody changes their own grants).
 // staff: the caller must be an active staff member of this college, whatever the terms say.
-export type Rule = { terms: Term[]; mfa: boolean; notSelf: string[]; staff: boolean };
+// owner: the caller's account must own the profile the row belongs to, whatever the terms say (set only when the rule asks).
+export type Rule = { terms: Term[]; mfa: boolean; notSelf: string[]; staff: boolean; owner?: true };
 // How a row becomes the row_scope app.can() reads: a lead row; a row of a lead; an application; a row of an application; a row that
 // describes an applicant (the lead by owner, team or link, or any of their applications).
 export const TABLE_SCOPES = ["lead", "lead_child", "application", "application_child", "applicant"] as const;
@@ -71,10 +72,11 @@ function strings(v: YamlValue | undefined, what: string): string[] {
 }
 
 export function parseRule(text: string, label: string): Rule {
-  // A rule is terms joined by `or`, then optional suffixes joined by `+`: `mfa` and `not_self:<column>`.
+  // A rule is terms joined by `or`, then optional suffixes joined by `+`: `mfa`, `staff`, `owner` and `not_self:<column>`.
   const [body, ...suffixes] = text.trim().split(/\s+\+\s+/) as [string, ...string[]];
   let mfa = false;
   let staff = false;
+  let owner = false;
   const notSelf: string[] = [];
   for (const raw of suffixes) {
     const suffix = raw.trim();
@@ -85,6 +87,9 @@ export function parseRule(text: string, label: string): Rule {
     } else if (suffix === "staff") {
       if (staff) throw new Error(`rbac.yaml: ${label}: repeated rule suffix staff`);
       staff = true;
+    } else if (suffix === "owner") {
+      if (owner) throw new Error(`rbac.yaml: ${label}: repeated rule suffix owner`);
+      owner = true;
     } else if ((x = /^not_self:([a-z_]+)$/.exec(suffix))) {
       const column = x[1] as string;
       if (notSelf.includes(column)) throw new Error(`rbac.yaml: ${label}: repeated rule suffix ${suffix}`);
@@ -105,7 +110,7 @@ export function parseRule(text: string, label: string): Rule {
     throw new Error(`rbac.yaml: ${label}: unknown rule term ${t}`);
   });
   if (terms.some((t) => t.type === "none") && terms.length > 1) throw new Error(`rbac.yaml: ${label}: none cannot be combined with another term`);
-  return { terms, mfa, notSelf, staff };
+  return { terms, mfa, notSelf, staff, ...(owner ? { owner } : {}) };
 }
 
 export function loadModel(text: string): Model {
@@ -184,6 +189,7 @@ export function loadModel(text: string): Model {
       const text = o[op];
       if (typeof text !== "string") throw new Error(`rbac.yaml: ${name}: missing ${op} rule`);
       const rule = parseRule(text, `${name}.${op}`);
+      if (rule.owner && scope === null) throw new Error(`rbac.yaml: ${name}.${op}: owner needs a table scope`);
       for (const term of rule.terms) {
         if ((term.type === "perm" || term.type === "perm_wide") && !permByCode.has(term.code)) throw new Error(`rbac.yaml: ${name}.${op}: unknown permission ${term.code}`);
         if (term.type === "perm" && scope === null) throw new Error(`rbac.yaml: ${name}.${op}: perm: needs a table scope`);

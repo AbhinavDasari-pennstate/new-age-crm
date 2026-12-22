@@ -132,7 +132,7 @@ describe("loadModel on rbac.yaml", () => {
       }
     }
     // The 28 tables of the base, plus the parent starts and the three tables of the turning-18 handover (R1-M7), the four of My Day, imports and push (R1-M9), the four of messaging (R1-M10) and the three of privacy (R1-M12). R2-M1 adds nineteen.
-    expect(model.tables).toHaveLength(66);
+    expect(model.tables).toHaveLength(67);
   });
 
   it("lists only nav items whose permission the role holds", () => {
@@ -178,6 +178,10 @@ describe("parseRule", () => {
   });
   it("rejects an unknown term", () => {
     expect(() => parseRule("everyone", "t.select")).toThrow(/t\.select: unknown rule term everyone/);
+  });
+  it("reads + owner: the caller's account must own the profile of the row", () => {
+    expect(parseRule("perm:application.manage + owner", "x")).toEqual({ terms: [{ type: "perm", code: "application.manage" }], mfa: false, notSelf: [], staff: false, owner: true });
+    expect(() => parseRule("any + owner + owner", "t.insert")).toThrow(/t\.insert: repeated rule suffix owner/);
   });
 });
 
