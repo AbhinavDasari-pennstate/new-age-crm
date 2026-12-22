@@ -1,4 +1,8 @@
 // For servers: reading a file takes Node. A browser imports "@newage/core/documents-client" (types.ts alone).
 export * from "./check";
 export * from "./pdf-text";
+export * from "./runtime";
+export * from "./scan-run";
+export * from "./scanner";
+export * from "./store";
 export * from "./types";
