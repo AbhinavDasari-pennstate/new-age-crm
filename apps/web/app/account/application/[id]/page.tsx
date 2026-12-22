@@ -198,9 +198,12 @@ export default async function ApplicationPage({ params, searchParams }: { params
             <ol>
               {sections.map((s) => (
                 <li key={s.id}>
-                  <Button variant="quiet" type="submit" name="to" value={s.id} wrap className="text-left" aria-current={s.id === current.id ? "step" : undefined}>
-                    {s.title[lang]}
-                    {lacking.has(s.id) ? <StatusText tone="warn"> ({at(lang, "missingMark")})</StatusText> : null}
+                  <Button variant="quiet" type="submit" name="to" value={s.id} wrap className="py-2 text-left" aria-current={s.id === current.id ? "step" : undefined}>
+                    {/* One span, so a long title and its mark wrap as one sentence. */}
+                    <span>
+                      {s.title[lang]}
+                      {lacking.has(s.id) ? <StatusText tone="warn"> ({at(lang, "missingMark")})</StatusText> : null}
+                    </span>
                   </Button>
                 </li>
               ))}
