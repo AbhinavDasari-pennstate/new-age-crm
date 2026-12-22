@@ -40,7 +40,7 @@ The KPI "withdrawals not yet applied" on `/staff/privacy` counts withdrawals old
 
 ## Settings
 
-`DPO_NAME` with `DPO_EMAIL` or `DPO_PHONE` (already required by the enquiry; the footer of every page a person can reach, and every reply, show them), `APP_ENV`, `COLLEGE_SLUG`, `BLIND_INDEX_KEY_WRAPPED` (the DPO's identification opens the contact to send a code, so it needs the contact keys like Reveal does: in staging and production that means the KMS client, which is not wired yet). Worker: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and for the withdraw link in marketing messages `APP_URL` and `SESSION_SECRET` (the same values as the web app).
+`DPO_NAME` with `DPO_EMAIL` or `DPO_PHONE` (already required by the enquiry; the footer of every page a person can reach, and every reply, show them), `APP_ENV`, `COLLEGE_SLUG`, `BLIND_INDEX_KEY_WRAPPED` (the DPO's identification opens the contact to send a code, so it needs the contact keys like Reveal does: in staging and production that means KMS, which has not yet run against AWS). Worker: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and for the withdraw link in marketing messages `APP_URL` and `SESSION_SECRET` (the same values as the web app).
 
 ## What is not done
 

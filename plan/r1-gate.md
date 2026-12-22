@@ -5,8 +5,8 @@ Links show what CI checks. Read the results for the deployed commit. Pilot outco
 
 | Item | Evidence | Status | What is missing |
 | --- | --- | --- | --- |
-| Every R1 role and table | [pgtap](../.github/workflows/ci.yml#L43) [rls_matrix_r1.test.sql](../supabase/tests/database/rls_matrix_r1.test.sql) [tenant_guard.test.sql](../supabase/tests/database/tenant_guard.test.sql) [postgrest-probe](../.github/workflows/ci.yml#L136) [postgrest-probe.int.test.ts](../apps/worker/test/postgrest-probe.int.test.ts) | met in code | |
-| Security review by master-guardian | [follow-ups](followups.md): first pass by Codex on `a1dfd0d`, one finding fixed and two open | open in code | Settle the two open findings and record the guardian PASS for the release commit. |
+| Every R1 role and table | [pgtap](../.github/workflows/ci.yml#L43) [rls_matrix_r2.test.sql](../supabase/tests/database/rls_matrix_r2.test.sql) [tenant_guard.test.sql](../supabase/tests/database/tenant_guard.test.sql) [postgrest-probe](../.github/workflows/ci.yml#L136) [postgrest-probe.int.test.ts](../apps/worker/test/postgrest-probe.int.test.ts) | met in code | |
+| Security review by master-guardian | [follow-ups](followups.md): first pass by Codex on `a1dfd0d`, all three findings fixed | open in code | Record the guardian PASS for the release commit. |
 | C-1 Notices, consent, rights and grievances | [pgtap](../.github/workflows/ci.yml#L43) [consents_append_only.test.sql](../supabase/tests/database/consents_append_only.test.sql) [privacy_requests.test.sql](../supabase/tests/database/privacy_requests.test.sql) [withdraw_link.test.sql](../supabase/tests/database/withdraw_link.test.sql) [send_family_withdrawal.test.sql](../supabase/tests/database/send_family_withdrawal.test.sql) [e2e](../.github/workflows/ci.yml#L93) [privacy-self-service.spec.ts](../apps/web/e2e/privacy-self-service.spec.ts) [postgrest-probe](../.github/workflows/ci.yml#L136) [withdrawal-stops.int.test.ts](../apps/worker/test/withdrawal-stops.int.test.ts) | open in code | Notify people when the DPO replies and confirm the DPO contact appears in each reply. |
 | C-2 Children and guardians | [e2e](../.github/workflows/ci.yml#L93) [age-gate.spec.ts](../apps/web/e2e/age-gate.spec.ts) [analytics-guard.spec.ts](../apps/web/e2e/analytics-guard.spec.ts) [pgtap](../.github/workflows/ci.yml#L43) [parent_start.test.sql](../supabase/tests/database/parent_start.test.sql) [is_adult.test.sql](../supabase/tests/database/is_adult.test.sql) [send_guards.test.sql](../supabase/tests/database/send_guards.test.sql) [postgrest-flows](../.github/workflows/ci.yml#L168) [turning18.int.test.ts](../apps/worker/test/turning18.int.test.ts) [postgrest-probe](../.github/workflows/ci.yml#L136) [import-dob.int.test.ts](../apps/worker/test/import-dob.int.test.ts) | open in code | Keep the parent path closed until verification is approved and wire delivery of handover notices. |
 | C-4 Keep Aadhaar out of R1 forms, imports and messages | [unit](../.github/workflows/ci.yml#L34) [aadhaar-detector.test.ts](../packages/core/src/aadhaar/aadhaar-detector.test.ts) [service.test.ts](../packages/core/src/enquiry/service.test.ts) [check.test.ts](../packages/core/src/imports/check.test.ts) [inbound.test.ts](../packages/core/src/messaging/inbound.test.ts) [webhook.test.ts](../packages/core/src/messaging/webhook.test.ts) | met in code | |
@@ -22,7 +22,7 @@ Links show what CI checks. Read the results for the deployed commit. Pilot outco
 | Daily counsellor adoption above 90% | [pgtap](../.github/workflows/ci.yml#L43) [pilot_metrics.test.sql](../supabase/tests/database/pilot_metrics.test.sql) [e2e](../.github/workflows/ci.yml#L93) [overview.spec.ts](../apps/web/e2e/overview.spec.ts) | waits on outside | Show more than 90% on every counted working day. |
 | Unassigned enquiries below 1% | [pgtap](../.github/workflows/ci.yml#L43) [assignment.test.sql](../supabase/tests/database/assignment.test.sql) [pilot_metrics.test.sql](../supabase/tests/database/pilot_metrics.test.sql) [postgrest-probe](../.github/workflows/ci.yml#L136) [assignment.int.test.ts](../apps/worker/test/assignment.int.test.ts) [pilot-metrics.int.test.ts](../apps/worker/test/pilot-metrics.int.test.ts) | waits on outside | Show a peak below 1% on at least 100 enquiries. |
 | Median first response cut by 50% | [pgtap](../.github/workflows/ci.yml#L43) [first_response.test.sql](../supabase/tests/database/first_response.test.sql) [pilot_metrics.test.sql](../supabase/tests/database/pilot_metrics.test.sql) [postgrest-probe](../.github/workflows/ci.yml#L136) [pilot-metrics.int.test.ts](../apps/worker/test/pilot-metrics.int.test.ts) | waits on outside | Show a median at most half the college baseline, including waits so far. |
-| Zero unauthorised access | [pgtap](../.github/workflows/ci.yml#L43) [rls_matrix_r1.test.sql](../supabase/tests/database/rls_matrix_r1.test.sql) [access_denied.test.sql](../supabase/tests/database/access_denied.test.sql) [read_contact.test.sql](../supabase/tests/database/read_contact.test.sql) [pilot_metrics.test.sql](../supabase/tests/database/pilot_metrics.test.sql) [postgrest-probe](../.github/workflows/ci.yml#L136) [postgrest-probe.int.test.ts](../apps/worker/test/postgrest-probe.int.test.ts) | waits on outside | Check scope tests on the deployed commit and sign the monthly review of denials, privileged reads and emergency access. |
+| Zero unauthorised access | [pgtap](../.github/workflows/ci.yml#L43) [rls_matrix_r2.test.sql](../supabase/tests/database/rls_matrix_r2.test.sql) [access_denied.test.sql](../supabase/tests/database/access_denied.test.sql) [read_contact.test.sql](../supabase/tests/database/read_contact.test.sql) [pilot_metrics.test.sql](../supabase/tests/database/pilot_metrics.test.sql) [postgrest-probe](../.github/workflows/ci.yml#L136) [postgrest-probe.int.test.ts](../apps/worker/test/postgrest-probe.int.test.ts) | waits on outside | Check scope tests on the deployed commit and sign the monthly review of denials, privileged reads and emergency access. |
 | R2 scrutiny baseline started | no test found | waits on outside | Have the college start timing document checks and record the first sample. |
 
 ## Open in code
@@ -31,7 +31,7 @@ Numbers refer to [follow-ups](followups.md). Later fixes take precedence. Condit
 
 - R1-M3 review 7. Check staff details exposed before the second factor. Track lead sub-reasons, DOB document source and later R5 scoring separately.
 - R1-M4 build 2. Test first read, reveal and export after sign-in without a membership.
-- R1-M4 build 3. Schedule daily audit shipping after SDK approval. Stop and alert on a broken chain.
+- R1-M4 build 3. The worker schedules daily audit shipping and alerts on a broken chain; none of it has run against AWS.
 - R1-M4 build 5. Cover remaining data routes with denial logging and set the trusted proxy count.
 - R1-M4 build 8. Log forbidden stage changes when R2 adds transition rules.
 - R1-M4 build 9. Separate phone and email blind indexes by prefix when reindexing.
@@ -71,26 +71,30 @@ Numbers refer to [follow-ups](followups.md). Later fixes take precedence. Condit
 - R1-M15 build 3. Make working days configurable if the pilot week differs from Monday to Saturday.
 - R1-M16 build 7. Reject nested programme arrays in the adult enquiry function.
 
-## Needs Abhinav's decision
+## Decided by Abhinav (2026-12-22)
 
-- R1-M3 review 2. Confirm the [implemented rule](../supabase/tests/database/memberships.test.sql)? Keep self-grants blocked and require a second approver for director grants.
-- R1-M4 build 6. Approve the KMS and S3 clients? Approve both for contacts, audits and imports (M6 4, M8 4, M9 5, M12 8, M2 6).
-- R1-M6 build 11. Keep sign-in contacts in Supabase Auth? Keep them for the pilot and disclose the plaintext exception.
-- R1-M12 build 4. Remove erased users from Auth? Delete the sign-in record at purge only after checking for other active profiles.
-- R1-M8 build 1. Where should unmatched leads go? Require a catch-all before launch and keep unmatched leads visible to the director.
-- R1-M2 build 10. Who takes alerts? Keep Abhinav and the college DPO on the topic and name a rotating responder.
-- R1-M2 build 15. What should a worker do after an unhandled rejection? Log safely and exit so ECS restarts it.
-- R1-M12 build 6. How should the two blank DPO counts work? Count starts still incomplete after seven days and profiles currently frozen by verified DOB.
-- R1-M7 build 1. Which route should the pilot use? Start with adults only unless the college has approved verification in writing.
-- R1-M7 build 2. May handover notices use account contacts without a consent row? Require written clearance and college-approved service templates first.
-- R1-M10 build 3 and R1-M11 build 4. Should STOP opt out the number? Honour STOP for marketing on that number and keep the link.
-- R1-M10 build 12. Allow a WhatsApp sign-in code after SMS fails? Require channel consent unless the lawyer clears the fallback.
-- R1-M11 build 2. Who owns unread counts? Keep one count per thread for the pilot, shared with the team lead.
-- R1-M11 build 6. Should a team lead who is also an administrator see Inbox on the phone bar? Show Inbox and keep Identity checks on Home.
-- R1-M12 merge of main 1 and R1-M11 build 7. Merge freeze and restriction? Keep them separate, clear unshared threads at frozen deletion and start a new hold on later contact.
-- R1-M15 build 8. Should deployment require a green ci-pass for that commit? Enforce it in the deploy guard.
-- R1-M16 build 9. Should reminders survive session expiry? Turn them off on shared devices and require a fresh opt-in.
-- R1 security review 2 and 3. Move the Leads search text out of the page address and out of saved views? Yes. A search can then no longer be bookmarked.
+Items that need code are built in R1 gate prep 3.
+
+- R1-M3 review 2. The [implemented rule](../supabase/tests/database/memberships.test.sql) stays: no one gives themselves a role, and the director role needs a second approver.
+- R1-M6 build 11. Sign-in contacts stay in Supabase Auth for now. There are no real users yet, so nothing is disclosed yet. The plaintext exception goes into the privacy notice before the first real user.
+- R1-M12 build 4. The sign-in record is deleted at purge, only after checking that no other active profile uses it.
+- R1-M8 build 1. As in the original prototype: a lead no rule takes stays unassigned and shows in the Overview alert and under the Unassigned filter in Leads. This is built. At college setup, add a last rule with no programme to catch the rest.
+- R1-M2 build 10. Abhinav and the college DPO are on the alert topic, with a named rotating responder.
+- R1-M2 build 15. After an unhandled rejection the worker logs safely and exits so ECS restarts it.
+- R1-M12 build 6. The two DPO counts: starts still incomplete after seven days, and profiles currently frozen by verified DOB.
+- R1-M7 build 1. The pilot starts with adults only unless the college has approved verification in writing.
+- R1-M7 build 2. Handover notices wait for written clearance and college-approved service templates.
+- R1-M10 build 3 and R1-M11 build 4. STOP opts that number out of marketing and keeps the link.
+- R1-M10 build 12. A WhatsApp sign-in code after SMS fails needs channel consent unless the lawyer clears the fallback.
+- R1-M11 build 2. One unread count per thread for the pilot, shared with the team lead.
+- R1-M11 build 6. A team lead who is also an administrator sees Inbox on the phone bar. Identity checks stay on Home.
+- R1-M12 merge of main 1 and R1-M11 build 7. Freeze and restriction stay separate. Unshared threads are cleared at frozen deletion and later contact starts a new hold.
+- R1-M15 build 8. Deployment requires a green ci-pass for that commit, enforced in the deploy guard, which reads the CI run that holds that job.
+- R1-M16 build 9. Reminders are off on shared devices and need a fresh opt-in.
+- R1 security review 2 and 3. The Leads search text moves out of the page address and out of saved views. A search can then no longer be bookmarked.
+- R1-M4 build 6. The KMS and S3 clients are approved. A developer machine keeps its local key. Staging and production use them for contact encryption, imports and the audit archive (M6 4, M8 4, M9 5, M12 8, M2 6). Not yet run against AWS.
+
+Decided by the conductor on 22 December, as Abhinav left the remaining gate choices to the conductor's recommendation: an expired Leads search says it has ended.
 
 ## Waits on an outside party
 
@@ -123,7 +127,7 @@ Get written answers to [blueprint 9.3](blueprint.md#93-needs-a-lawyer-before-rea
 ### Staging and CI
 
 - Expose only the API schema on hosted Supabase. Provision college keys, the wrapped blind index and the shared session secret.
-- After SDK approval, test contact encryption for enquiries, lead edits, reveal and DPO identification. Test imports on S3.
+- On a real AWS account, where the KMS and S3 clients have never run, test contact encryption for enquiries, lead edits, reveal and DPO identification. Test imports on S3.
 - Check the Supabase log location, vendor register and payment provider authorisation. Verify the India model path before any agent use.
 - Send an Auth event through the real drain to Mumbai within five minutes. Check pgaudit, clock sync, 365 day storage and audit Object Lock.
 - Verify daily audit shipments use governance mode in staging and compliance mode in production. Check the alert watcher reaches the DPO and Abhinav.

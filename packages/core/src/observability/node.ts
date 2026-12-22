@@ -53,7 +53,18 @@ export function initServerObservability(env: Env, service: ServerService, option
 
   // What the process itself reports when nothing else caught an error: class and code only, never the message.
   process.on("uncaughtExceptionMonitor", (err) => log.error("process.uncaught_exception", { err }));
-  process.on("unhandledRejection", (reason) => log.error("process.unhandled_rejection", { err: reason }));
+  process.on("unhandledRejection", (reason) => {
+    log.error("process.unhandled_rejection", { err: reason });
+    // Listening turns off Node's own ending on an unhandled rejection. A worker whose job promise nobody handled may have left work half
+    // done, so it ends and ECS starts a fresh one. A web request's error is caught by its route, so the web server carries on.
+    if (service === "worker") endAfterSending();
+  });
+
+  // Ends non-zero once the error tracker has the error. The timer is for a tracker or collector that never answers.
+  function endAfterSending(): void {
+    setTimeout(() => process.exit(1), 5_000);
+    void Promise.allSettled([tracing?.flush(), errorTracking ? Sentry.flush(2000) : undefined]).then(() => process.exit(1));
+  }
 
   started = {
     log,

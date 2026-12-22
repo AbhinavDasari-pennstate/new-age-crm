@@ -41,7 +41,11 @@ describe("POST /staff/leads/export", () => {
   it("does not cut a view off at the cap: it says to filter first and keeps the filters on the list", async () => {
     vi.stubGlobal("fetch", fakeFetch({ export_leads_masked: { json: { granted: false, code: "too_many" } } }).fetch);
     expect((await POST(post())).headers.get("location")).toBe("https://app.test/staff/leads?error=too_many");
-    expect((await POST(post(undefined, { q: "farah" }))).headers.get("location")).toBe("https://app.test/staff/leads?q=farah&error=too_many");
+    const searched = await POST(post(undefined, { q: "farah", stage: "new" }));
+    // The search text stays out of the address: it goes back in the cookie, and the address only says a search is on.
+    expect(searched.headers.get("location")).toBe("https://app.test/staff/leads?stage=new&error=too_many&searched=1");
+    expect(searched.cookies.get("na_lead_search")).toMatchObject({ httpOnly: true, path: "/staff/leads" });
+    expect(searched.headers.getSetCookie().join(" ")).not.toContain("farah");
   });
 
   it("goes back to the list with a reason when the database does not grant the export", async () => {
