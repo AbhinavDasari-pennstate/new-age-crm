@@ -78,8 +78,8 @@ export class KmsKeyProvider implements KeyProvider {
   }
 }
 
-// The AWS SDK is not a dependency yet (adding @aws-sdk/client-kms needs approval), so this adapter takes the client and the
-// two command classes from the caller. Written against the SDK v3 shapes and NOT run against it: see README, "What needs live AWS".
+// The client and the two command classes come from the caller: aws/index.ts builds them from the SDK, tests pass fakes. NOT run
+// against real KMS: see README, "What needs live AWS".
 export type AwsKmsDeps = {
   client: { send(command: unknown): Promise<unknown> };
   GenerateDataKeyCommand: new (input: { KeyId: string; KeySpec: "AES_256"; EncryptionContext: Record<string, string> }) => unknown;

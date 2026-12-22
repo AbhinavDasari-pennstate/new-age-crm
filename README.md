@@ -152,7 +152,7 @@ Keep `CiphertextBlob` (base64) as the secret and discard `Plaintext`. Rotating t
 | `apps/worker/test/api-403.int.test.ts` | through PostgREST in the `postgrest-probe` job: a 403, a 401, a refused reveal each write one `access_denied` row; a P3 read and an export one `privileged_read` row |
 | `infra/test/live/audit-ship.int.test.ts` | by hand, needs AWS: the real bucket holds a locked object that cannot be deleted or overwritten |
 
-**Needs a live AWS account and is not exercised by any test here:** the KMS adapter (`awsKmsApi`) and the S3 adapter (`s3ObjectLockStore`), both written against injected SDK clients (`@aws-sdk/client-kms` and `@aws-sdk/client-s3` are not dependencies yet; adding them needs approval), the live Object Lock test, and the daily job's schedule.
+**Needs a live AWS account and is not exercised by any test here:** the KMS adapter (`awsKmsApi`) and the S3 adapter (`s3ObjectLockStore`), both built on the SDK clients (`@aws-sdk/client-kms` and `@aws-sdk/client-s3`) and tested only with a fake `send`, the live Object Lock test, and the worker's daily shipment against a real bucket.
 
 ## Sign-in (R1-M5)
 
@@ -210,7 +210,7 @@ The public site (`/`, `/programmes`, `/programmes/<slug>`, `/privacy`, `/accessi
 
 **Under 18.** The page builds a share link in the browser (`/parent/start?r=<random id>&p=<programme>`), holds no date and keeps nothing. The parent page is a closed page until a lawyer sign-off is recorded (R1-M7, below).
 
-**What needs live services and is not verified here.** AWS KMS and S3 (the SDK is not approved yet, so the enquiry in staging and production answers 503 "unavailable"; dev and test use a local key), live Turnstile, a DLT SMS gateway, WhatsApp, DigiLocker (not verified, see the R1-M7 section), and the real Supabase image for pgTAP.
+**What needs live services and is not verified here.** AWS KMS and S3 (staging and production use them, but nothing has run against AWS; dev and test use a local key), live Turnstile, a DLT SMS gateway, WhatsApp, DigiLocker (not verified, see the R1-M7 section), and the real Supabase image for pgTAP.
 
 ## Parent-led start and turning 18 (R1-M7)
 
@@ -248,7 +248,7 @@ Staff pages under `/staff`: Leads (`/staff/leads`), Add lead (`/new`, date of bi
 | Contact data in and out (always through `protectContact`, `revealContact`) | `packages/core/src/leads`, `apps/web/lib/leads-crypto.ts`; Reveal is `apps/web/app/staff/leads/[id]/reveal.ts` |
 | Assignment | round robin by team and programme: `api.svc_run_assignment(limit, lead_ids)`, service key only, run every minute by the worker, a hundred leads at a time |
 
-**Settings (contact encryption).** Add lead, the contact edit and Reveal need `APP_ENV` (`dev`, `test`, `staging` or `production`), `COLLEGE_SLUG`, `BLIND_INDEX_KEY_WRAPPED`. In dev and test the local key root is derived from `SESSION_SECRET` (the same root the public adult enquiry uses), so there is no separate key to set. A missing one is reported by name and the action answers 503. Staging and production need the KMS client (`@aws-sdk/client-kms`), which is not a dependency yet, so contact crypto is unavailable there until it is added.
+**Settings (contact encryption).** Add lead, the contact edit and Reveal need `APP_ENV` (`dev`, `test`, `staging` or `production`), `COLLEGE_SLUG`, `BLIND_INDEX_KEY_WRAPPED`. In dev and test the local key root is derived from `SESSION_SECRET` (the same root the public adult enquiry uses), so there is no separate key to set. A missing one is reported by name and the action answers 503. Staging and production take their keys from KMS (`AWS_REGION` must be `ap-south-1`), which has not yet run against AWS.
 
 **Tests.** pgTAP: `leads_scope`, `lead_actions`, `read_contact`, `dedupe`, `assignment`, `lead_grants`. Playwright: `lead-record`, `add-lead-minor`, `leads-admin` (on a fake leads backend, `apps/web/e2e/support/fake-leads.ts`, which mirrors the api functions; the real audit rows are proved in pgTAP). `pnpm test:int:load` creates 1,000 enquiries in parallel and runs one assignment cycle (needs the local stack, like `pnpm test:int`).
 

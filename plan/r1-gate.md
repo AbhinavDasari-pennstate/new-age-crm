@@ -31,7 +31,7 @@ Numbers refer to [follow-ups](followups.md). Later fixes take precedence. Condit
 
 - R1-M3 review 7. Check staff details exposed before the second factor. Track lead sub-reasons, DOB document source and later R5 scoring separately.
 - R1-M4 build 2. Test first read, reveal and export after sign-in without a membership.
-- R1-M4 build 3. Schedule daily audit shipping after SDK approval. Stop and alert on a broken chain.
+- R1-M4 build 3. The worker schedules daily audit shipping and alerts on a broken chain; none of it has run against AWS.
 - R1-M4 build 5. Cover remaining data routes with denial logging and set the trusted proxy count.
 - R1-M4 build 8. Log forbidden stage changes when R2 adds transition rules.
 - R1-M4 build 9. Separate phone and email blind indexes by prefix when reindexing.
@@ -125,7 +125,7 @@ Get written answers to [blueprint 9.3](blueprint.md#93-needs-a-lawyer-before-rea
 ### Staging and CI
 
 - Expose only the API schema on hosted Supabase. Provision college keys, the wrapped blind index and the shared session secret.
-- After SDK approval, test contact encryption for enquiries, lead edits, reveal and DPO identification. Test imports on S3.
+- On a real AWS account, where the KMS and S3 clients have never run, test contact encryption for enquiries, lead edits, reveal and DPO identification. Test imports on S3.
 - Check the Supabase log location, vendor register and payment provider authorisation. Verify the India model path before any agent use.
 - Send an Auth event through the real drain to Mumbai within five minutes. Check pgaudit, clock sync, 365 day storage and audit Object Lock.
 - Verify daily audit shipments use governance mode in staging and compliance mode in production. Check the alert watcher reaches the DPO and Abhinav.
