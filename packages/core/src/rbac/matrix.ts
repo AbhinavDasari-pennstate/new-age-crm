@@ -16,9 +16,12 @@ export function generateMatrix(model: Model): Matrix {
   for (const t of tables) {
     const mfa = hasMfaRule(t);
     for (const p of principals()) {
-      // Staff at aal1 only matter where a rule asks for aal2.
-      if (p.label.endsWith(" aal1") && !mfa) continue;
+      // Staff at aal1 only matter on a table where a rule asks for aal2.
+      const aal1 = p.label.endsWith(" aal1");
+      if (aal1 && !mfa) continue;
       for (const op of OPS) {
+        // An operation nobody may do is refused whatever the second factor: the aal2 assertion covers it.
+        if (aal1 && t.ops[op].terms.every((term) => term.type === "none")) continue;
         const e = expectation(model, p, t, op);
         asserts.push(`select is(pg_temp.matrix_run(${sqlString(p.label)}, ${sqlString(t.name)}, ${sqlString(op)}), ${sqlString(e.expected)}, ${sqlString(`${p.label}: ${op} ${t.name}`)});`);
       }
@@ -47,12 +50,12 @@ export function generateMatrix(model: Model): Matrix {
   lines.push(
     GENERATED_SQL_BANNER,
     `-- model sha256: ${modelHash(model)}`,
-    "-- Every principal against every R1 table for select, insert, update and delete (blueprint 4.5 item 9).",
+    "-- Every principal against every R1 and R2 table for select, insert, update and delete (blueprint 4.5 item 9).",
     "-- Each statement runs as app_owner (the role api functions run as, RLS forced) with the principal's",
     "-- JWT claims. Insert, update and delete are rolled back inside matrix_run, so assertions do not interfere.",
     "begin;",
     `select plan(${total});`,
-    `select diag('rls_matrix_r1: ${asserts.length} matrix assertions, ${tables.length} tables, ${principals().length} principals');`,
+    `select diag('rls_matrix_r2: ${asserts.length} matrix assertions, ${tables.length} tables, ${principals().length} principals');`,
     "",
     "-- The world the matrix runs in: two colleges, two teams, seven leads and the people around them.",
     // The matrix supplies its own register and templates with fixed IDs.

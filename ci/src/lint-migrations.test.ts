@@ -55,6 +55,13 @@ describe("grant-protected-table and rls-disabled-protected-table", () => {
       expect(rules(`grant select on ${t} to authenticated;`)).toEqual(["grant-protected-table"]);
     }
   });
+  // The R2 tables of class P2 or P3 in rbac.yaml (blueprint 2.2 and 2.3; R2-M1).
+  it("flags a grant, or RLS turned off, on every R2 table that holds P2 or P3 data", () => {
+    for (const t of ["applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "documents", "offers", "payments", "refunds", "merit_list_entries", "waitlist_entries", "seat_allocations"]) {
+      expect(rules(`grant select on app.${t} to authenticated;`), t).toEqual(["grant-protected-table"]);
+      expect(rules(`alter table app.${t} disable row level security;`), t).toEqual(["rls-disabled-protected-table"]);
+    }
+  });
   it("allows grants on other tables and on functions", () => {
     expect(rules("grant select on colleges to authenticated;")).toEqual([]);
     expect(rules("grant execute on function api.get_lead(uuid) to authenticated;")).toEqual([]);

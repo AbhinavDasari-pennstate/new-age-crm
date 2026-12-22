@@ -14,7 +14,7 @@ export type Principal = {
   holder: HolderKey | null;
 };
 
-const STAFF_ROLES: StaffKey[] = ["DIR", "LDR", "ADM", "DPO", "TL_A", "TL_B", "CNS_A", "CNS_B", "TC"];
+const STAFF_ROLES: StaffKey[] = ["DIR", "LDR", "ADM", "DPO", "TL_A", "TL_B", "CNS_A", "CNS_B", "TC", "SCR", "MOF", "ACC"];
 
 // Staff are tested at aal2 and aal1; the rest have no second factor.
 export function principals(): Principal[] {
@@ -41,7 +41,7 @@ function activeMemberships(p: Principal): Membership[] {
 const grantFor = (model: Model, perm: string, role: string): Grant | undefined => model.permissions.find((x) => x.code === perm)?.grants[role];
 
 // stageAny: a queue grant ignores the stage (the check on the new row of an update, so a lead may leave the queue).
-type Scope = { lead_id: string; owner_id: string | null; team_id: string | null; stage: string; programme_ids: string[]; stageAny?: boolean };
+type Scope = { lead_id: string; owner_id: string | null; team_id: string | null; stage: string; programme_ids: string[]; stageAny?: boolean; application?: boolean };
 
 const overlaps = (a: string[], b: string[]) => a.some((x) => b.includes(x));
 
@@ -55,7 +55,8 @@ export function can(model: Model, p: Principal, perm: string, scope: Scope | nul
     if (g.scope === "T" && m.teamId !== null && scope.team_id === m.teamId) return true;
     if (g.scope === "O" && scope.owner_id === p.sub) return true;
     if (g.scope === "Q" && (scope.stageAny || m.queueStages.includes(scope.stage)) && overlaps(scope.programme_ids, m.programmeIds)) return true;
-    if (g.scope === "G" && overlaps(scope.programme_ids, m.programmeIds)) return true;
+    // Blueprint 4.2: a programme set is over applications, so a lead's own interests never match.
+    if (g.scope === "G" && scope.application && overlaps(scope.programme_ids, m.programmeIds)) return true;
   }
   if (p.kind === "holder" && p.holder) {
     const h = HOLDERS.find((x) => x.key === p.holder);
@@ -90,25 +91,56 @@ const isIdentity = (p: Principal) => p.kind === "staff" || p.kind === "holder";
 
 const leadRows = (): Row[] => fixtureRows().leads as Row[];
 
-// The row_scope a lead row, or a row that belongs to a lead, presents to app.can().
-export function rowScope(table: TableSpec, row: { cols: Record<string, Val> }): Scope | null {
-  if (table.scope === null) return null;
-  // A lead row describes itself, so a lead about to be inserted carries its own scope. A row that
-  // belongs to a lead takes the scope of that lead, and has none when the lead is missing or in
-  // another tenant.
-  const source =
-    table.scope === "lead"
-      ? row
-      : leadRows().find((l) => l.id === String(row.cols.lead_id) && l.tenant === "T1");
-  if (!source) return null;
-  const progs = source.cols.interested_programme_ids as { raw: string };
+const uuids = (v: Val | undefined): string[] => [...String((v as { raw: string }).raw).matchAll(/'([0-9a-f-]{36})'/g)].map((m) => m[1] as string);
+const homeLead = (id: Val | undefined): Row | undefined => leadRows().find((l) => l.id === String(id) && l.tenant === "T1");
+const applicationRows = (): Row[] => fixtureRows().applications as Row[];
+
+function leadScope(source: Row, leadId: string): Scope {
   return {
-    lead_id: String(table.scope === "lead" ? row.cols.id : row.cols.lead_id),
+    lead_id: leadId,
     owner_id: (source.cols.owner_id as string | null) ?? null,
     team_id: (source.cols.team_id as string | null) ?? null,
     stage: String(source.cols.stage),
-    programme_ids: [...progs.raw.matchAll(/'([0-9a-f-]{36})'/g)].map((m) => m[1] as string),
+    programme_ids: uuids(source.cols.interested_programme_ids),
   };
+}
+
+// An application is read with its lead's owner, team and link, but with its own status and programmes.
+function applicationScope(row: { cols: Record<string, Val> }): Scope | null {
+  const lead = homeLead(row.cols.lead_id);
+  return lead ? { ...leadScope(lead, lead.id), application: true, stage: String(row.cols.status), programme_ids: uuids(row.cols.programme_ids) } : null;
+}
+
+// The row_scope a row presents to app.can(). A lead row describes itself, so a lead about to be inserted carries its own scope.
+// A row that belongs to a lead or an application takes that one's scope, and has none when it is missing or in another tenant.
+// A row describing an applicant takes the lead without its stage and interests (applicantCan adds the applications).
+export function rowScope(table: TableSpec, row: { cols: Record<string, Val> }): Scope | null {
+  switch (table.scope) {
+    case null:
+      return null;
+    case "lead":
+      return leadScope(row as Row, String(row.cols.id));
+    case "lead_child":
+    case "applicant": {
+      const lead = homeLead(row.cols.lead_id);
+      if (!lead) return null;
+      const scope = leadScope(lead, lead.id);
+      return table.scope === "lead_child" ? scope : { ...scope, stage: "", programme_ids: [] };
+    }
+    case "application":
+      return applicationScope(row);
+    case "application_child": {
+      const app = applicationRows().find((a) => a.id === String(row.cols.application_id) && a.tenant === "T1");
+      return app ? applicationScope(app) : null;
+    }
+  }
+}
+
+// app.can over a row, and for an applicant row also over each of the person's applications.
+function rowCan(model: Model, p: Principal, table: TableSpec, perm: string, row: { cols: Record<string, Val> }): boolean {
+  if (can(model, p, perm, rowScope(table, row))) return true;
+  if (table.scope !== "applicant") return false;
+  return applicationRows().some((a) => a.tenant === "T1" && a.cols.lead_id === row.cols.lead_id && can(model, p, perm, applicationScope(a)));
 }
 
 function termPasses(model: Model, p: Principal, table: TableSpec, term: Term, row: { cols: Record<string, Val> }, selectLeadIds: () => Set<string>): boolean {
@@ -128,7 +160,7 @@ function termPasses(model: Model, p: Principal, table: TableSpec, term: Term, ro
     case "via":
       return selectLeadIds().has(String(row.cols[term.column]));
     case "perm":
-      return can(model, p, term.code, rowScope(table, row));
+      return rowCan(model, p, table, term.code, row);
     case "perm_wide":
       return canWide(model, p, term.code);
   }
@@ -141,6 +173,8 @@ function rulePasses(model: Model, p: Principal, table: TableSpec, rule: Rule, ro
   if (rule.staff && p.kind !== "staff") return false;
   // A not_self guard: the row's column must not be the caller's own id (nobody changes their own grants).
   if (rule.notSelf.some((column) => p.sub !== null && row.cols[column] === p.sub)) return false;
+  const restricted = table.sensitive;
+  if (restricted && restricted.values.includes(String(row.cols[restricted.column])) && !rowCan(model, p, table, restricted.permission, row)) return false;
   return rule.terms.some((t) => termPasses(model, p, table, t, row, selectLeadIds));
 }
 
@@ -469,6 +503,120 @@ export const TEMPLATES: Record<string, Template> = {
     insertRow: { tenant: T1, cols: { lead_id: ID.lead.L6 } },
     updateSql: "update app.lead_sensitive set updated_at = now()",
     deleteSql: `delete from app.lead_sensitive where lead_id = '${ID.lead.L1}'`, deleteRowId: ID.lead.L1,
+  },
+  fee_schedules: {
+    selectMode: "ids", selectSql: "select id from app.fee_schedules",
+    insertSql: `insert into app.fee_schedules (tenant_id, name) values ('${tid("T1")}', 'Tmp')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.fee_schedules set updated_at = now()",
+    deleteSql: `delete from app.fee_schedules where id = '${ID.feeSchedule.f1}'`, deleteRowId: ID.feeSchedule.f1,
+  },
+  fee_items: {
+    selectMode: "ids", selectSql: "select id from app.fee_items",
+    insertSql: `insert into app.fee_items (tenant_id, fee_schedule_id, kind, amount_paise) values ('${tid("T1")}', '${ID.feeSchedule.f1}', 'admission_fee', 1)`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.fee_items set updated_at = now()",
+    deleteSql: `delete from app.fee_items where id = '${ID.feeItem.fi1}'`, deleteRowId: ID.feeItem.fi1,
+  },
+  refund_policies: {
+    selectMode: "ids", selectSql: "select id from app.refund_policies",
+    insertSql: `insert into app.refund_policies (tenant_id, academic_year) values ('${tid("T1")}', '2098-99')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.refund_policies set updated_at = now()",
+    deleteSql: `delete from app.refund_policies where id = '${ID.refundPolicy.rp1}'`, deleteRowId: ID.refundPolicy.rp1,
+  },
+  seat_matrix: {
+    selectMode: "ids", selectSql: "select id from app.seat_matrix",
+    insertSql: `insert into app.seat_matrix (tenant_id, programme_id, intake_id, category, sanctioned) values ('${tid("T1")}', '${ID.p1}', '${ID.intake1}', 'st', 1)`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.seat_matrix set updated_at = now()",
+    deleteSql: `delete from app.seat_matrix where id = '${ID.seatCell.sm1}'`, deleteRowId: ID.seatCell.sm1,
+  },
+  merit_lists: {
+    selectMode: "ids", selectSql: "select id from app.merit_lists",
+    insertSql: `insert into app.merit_lists (tenant_id, programme_id, intake_id, round, category) values ('${tid("T1")}', '${ID.p1}', '${ID.intake1}', 9, 'st')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.merit_lists set updated_at = now()",
+    deleteSql: `delete from app.merit_lists where id = '${ID.meritList.ml1}'`, deleteRowId: ID.meritList.ml1,
+  },
+  applicants: {
+    selectMode: "ids", selectSql: "select lead_id from app.applicants",
+    insertSql: `insert into app.applicants (lead_id, tenant_id) values ('${ID.lead.L5}', '${tid("T1")}')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.applicants set updated_at = now()",
+    deleteSql: `delete from app.applicants where lead_id = '${ID.lead.L1}'`, deleteRowId: ID.lead.L1,
+  },
+  applicant_sensitive: {
+    selectMode: "ids", selectSql: "select lead_id from app.applicant_sensitive",
+    insertSql: `insert into app.applicant_sensitive (lead_id, tenant_id) values ('${ID.lead.L5}', '${tid("T1")}')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.applicant_sensitive set updated_at = now()",
+    deleteSql: `delete from app.applicant_sensitive where lead_id = '${ID.lead.L1}'`, deleteRowId: ID.lead.L1,
+  },
+  guardians: {
+    selectMode: "ids", selectSql: "select id from app.guardians",
+    insertSql: `insert into app.guardians (tenant_id, lead_id, relation) values ('${tid("T1")}', '${ID.lead.L1}', 'mother')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.guardians set updated_at = now()",
+    deleteSql: `delete from app.guardians where id = '${ID.guardian.g1}'`, deleteRowId: ID.guardian.g1,
+  },
+  academic_records: {
+    selectMode: "ids", selectSql: "select id from app.academic_records",
+    insertSql: `insert into app.academic_records (tenant_id, lead_id) values ('${tid("T1")}', '${ID.lead.L1}')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.academic_records set updated_at = now()",
+    deleteSql: `delete from app.academic_records where id = '${ID.academic.ar1}'`, deleteRowId: ID.academic.ar1,
+  },
+  applications: {
+    selectMode: "ids", selectSql: "select id from app.applications",
+    insertSql: `insert into app.applications (tenant_id, lead_id, intake_id) values ('${tid("T1")}', '${ID.lead.L6}', '${ID.intake1}')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.applications set updated_at = now()",
+    deleteSql: `delete from app.applications where id = '${ID.application.a1}'`, deleteRowId: ID.application.a1,
+  },
+  application_status_history: {
+    selectMode: "ids", selectSql: "select id from app.application_status_history",
+    insertSql: `insert into app.application_status_history (tenant_id, application_id, to_status) values ('${tid("T1")}', '${ID.application.a1}', 'submitted')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.application_status_history set updated_at = now()",
+    deleteSql: `delete from app.application_status_history where id = '${ID.history.h1}'`, deleteRowId: ID.history.h1,
+  },
+  documents: {
+    selectMode: "ids", selectSql: "select id from app.documents",
+    insertSql: `insert into app.documents (tenant_id, application_id, doc_type, s3_key) values ('${tid("T1")}', '${ID.application.a1}', 'photo', 'tmp')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.documents set updated_at = now()",
+    deleteSql: `delete from app.documents where id = '${ID.document.d1}'`, deleteRowId: ID.document.d1,
+  },
+  offers: {
+    selectMode: "ids", selectSql: "select id from app.offers",
+    insertSql: `insert into app.offers (tenant_id, application_id, programme_id) values ('${tid("T1")}', '${ID.application.a1}', '${ID.p1}')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.offers set updated_at = now()",
+    deleteSql: `delete from app.offers where id = '${ID.offer.o1}'`, deleteRowId: ID.offer.o1,
+  },
+  payments: {
+    selectMode: "ids", selectSql: "select id from app.payments",
+    insertSql: `insert into app.payments (tenant_id, application_id, payer, purpose, amount_paise) values ('${tid("T1")}', '${ID.application.a1}', 'applicant', 'application_fee', 1)`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.payments set updated_at = now()",
+    deleteSql: `delete from app.payments where id = '${ID.payment.p1}'`, deleteRowId: ID.payment.p1,
+  },
+  refunds: {
+    selectMode: "ids", selectSql: "select id from app.refunds",
+    insertSql: `insert into app.refunds (tenant_id, application_id, payment_id, reason, amount_paise) values ('${tid("T1")}', '${ID.application.a1}', '${ID.payment.p1}', 'tmp', 1)`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.refunds set updated_at = now()",
+    deleteSql: `delete from app.refunds where id = '${ID.refund.r1}'`, deleteRowId: ID.refund.r1,
+  },
+  merit_list_entries: {
+    selectMode: "ids", selectSql: "select id from app.merit_list_entries",
+    insertSql: `insert into app.merit_list_entries (tenant_id, merit_list_id, application_id, rank_overall, score) values ('${tid("T1")}', '${ID.meritList.ml2}', '${ID.application.a1}', 9, 1)`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.merit_list_entries set updated_at = now()",
+    deleteSql: `delete from app.merit_list_entries where id = '${ID.meritEntry.e1}'`, deleteRowId: ID.meritEntry.e1,
+  },
+  waitlist_entries: {
+    selectMode: "ids", selectSql: "select id from app.waitlist_entries",
+    insertSql: `insert into app.waitlist_entries (tenant_id, programme_id, intake_id, round, category, application_id, position) values ('${tid("T1")}', '${ID.p1}', '${ID.intake1}', 1, 'gen', '${ID.application.a1}', 9)`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.waitlist_entries set updated_at = now()",
+    deleteSql: `delete from app.waitlist_entries where id = '${ID.waitlist.w1}'`, deleteRowId: ID.waitlist.w1,
+  },
+  seat_allocations: {
+    selectMode: "ids", selectSql: "select id from app.seat_allocations",
+    insertSql: `insert into app.seat_allocations (tenant_id, seat_matrix_id, application_id, lead_id, intake_id, status) values ('${tid("T1")}', '${ID.seatCell.sm1}', '${ID.application.a1}', '${ID.lead.L1}', '${ID.intake1}', 'released')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.seat_allocations set updated_at = now()",
+    deleteSql: `delete from app.seat_allocations where id = '${ID.seatAllocation.sa3}'`, deleteRowId: ID.seatAllocation.sa3,
+  },
+  erp_handovers: {
+    selectMode: "ids", selectSql: "select id from app.erp_handovers",
+    insertSql: `insert into app.erp_handovers (tenant_id, batch_id) values ('${tid("T1")}', 'tmp')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.erp_handovers set updated_at = now()",
+    deleteSql: `delete from app.erp_handovers where id = '${ID.handoverBatch.eh1}'`, deleteRowId: ID.handoverBatch.eh1,
   },
 };
 
