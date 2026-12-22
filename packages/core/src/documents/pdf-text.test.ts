@@ -214,6 +214,17 @@ describe("forms, strings outside the page, and objects", () => {
     expect(finds(bytes)).toBe(false);
   });
 
+  it("leaves out the identifiers XMP metadata makes at random", () => {
+    const id = `uuid:1a2b3c4d-${GROUPS.join("-")}-abcdefabcdef`;
+    const more = [{ dict: "/Type/Metadata/Subtype/XML", data: `<?xpacket?><x:xmpmeta><xmpMM:DocumentID>${id}</xmpMM:DocumentID></x:xmpmeta>` }];
+    expect(finds(page({ content: show("Marks"), more }))).toBe(false);
+  });
+
+  it("does not take a page that starts with a hex string for XML", () => {
+    const form = { dict: "/Subtype/Form", data: `<${Buffer.from(SPACED).toString("hex")}> Tj /Span <</MCID 0>> BDC EMC` };
+    expect(finds(page({ content: "", more: [form] }))).toBe(true);
+  });
+
   it("keeps separate strings apart, so three years in three titles are not a number", () => {
     const more = ["<</Title(2022)>>", "<</Title(2023)>>", "<</Title(2024)>>"];
     expect(finds(page({ content: "", more }))).toBe(false);
@@ -276,6 +287,45 @@ describe("hostile files", () => {
 
   it("does not read one shared span once for every stream", () => {
     quick(Buffer.from(`%PDF-1.7\n${"1 0 obj <<>> stream\n".repeat(19_000)}${" ".repeat(4_000_000)}endstream`), "unreadable");
+  });
+
+  it("stops a flood of empty strings, shown or left waiting", () => {
+    quick(page(stream("/FlateDecode", flate(`BT ${"()Tj ".repeat(2_000_000)} ET`))), "unreadable");
+    quick(page(stream("/FlateDecode", flate("() ".repeat(4_000_000)))), "unreadable");
+  });
+
+  it("stops a ToUnicode map that never ends", () => {
+    const map = { dict: "/Filter/FlateDecode", data: flate(`beginbfchar ${"<0041> <0042> ".repeat(2_000_000)}`) };
+    quick(page({ content: show("a"), font: "<</Type/Font/ToUnicode 6 0 R>>", more: [map] }), "unreadable");
+  });
+
+  it("reads a list of glyph names once, however many fonts share it", () => {
+    const names = Array.from({ length: 5000 }, (_, i) => `/F${i} ${9 + i} 0 R`).join("");
+    const content = Array.from({ length: 5000 }, (_, i) => `/F${i} 1 Tf`).join(" ");
+    const fonts = Array.from({ length: 5000 }, () => "<</Type/Font/Encoding<</Differences 6 0 R>>>>");
+    const bytes = pdf([
+      "<</Type/Catalog>>",
+      `<</Type/Page/Resources<</Font<<${names}>>>>/Contents 3 0 R>>`,
+      { dict: "", data: content },
+      "null",
+      "null",
+      `[0 ${"/one ".repeat(200_000)}]`,
+      "null",
+      "null",
+      ...fonts,
+    ]);
+    quick(bytes, "ok");
+  });
+
+  it("reads a list of contents once, however many pages share it", () => {
+    const pages = Array.from({ length: 5000 }, () => "<</Type/Page/Contents 2 0 R>>");
+    quick(pdf(["<</Type/Catalog>>", `[${"3 0 R ".repeat(200_000)}]`, { dict: "", data: LINE }, ...pages]), "ok");
+  });
+
+  it("reads a list of forms once, however many resources share it", () => {
+    const xobjects = `<<${Array.from({ length: 100_000 }, (_, i) => `/X${i} 1 0 R`).join("")}>>`;
+    const pages = Array.from({ length: 5000 }, () => "<</Type/Page/Resources<</XObject 2 0 R>>>>");
+    quick(pdf(["<</Type/Catalog>>", xobjects, ...pages]), "ok");
   });
 
   it("stops when there is more text than any document holds", () => {

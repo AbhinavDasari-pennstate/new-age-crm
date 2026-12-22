@@ -86,10 +86,11 @@ function lex(s: string, i: number): Token {
     return { t: "str", v: fromHex(s.slice(i + 1, to)).toString("latin1"), end: to + 1 };
   }
   if (c === ">" && s[i + 1] === ">") return { t: ">>", v: "", end: i + 2 };
+  if (c !== "/" && !isRegular(c.charCodeAt(0))) return { t: "word", v: c, end: i + 1 };
   let end = i + 1;
   while (end < s.length && isRegular(s.charCodeAt(end))) end++;
   if (c === "/") return { t: "name", v: s.slice(i + 1, end).replace(/#([0-9a-fA-F]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16))), end };
-  return { t: "word", v: isRegular(c.charCodeAt(0)) ? s.slice(i, end) : c, end: isRegular(c.charCodeAt(0)) ? end : i + 1 };
+  return { t: "word", v: s.slice(i, end), end };
 }
 
 // --- values -------------------------------------------------------------------------------------------------------------
@@ -365,6 +366,8 @@ function glyph(name: string): string | undefined {
   return Object.hasOwn(GLYPHS, base) ? GLYPHS[base] : undefined;
 }
 
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
 type CMap = { map: Map<number, string>; oneByte: boolean };
 type Font = { wide: boolean; map: Map<number, string> | null; names: Map<number, string> };
 
@@ -383,8 +386,10 @@ function cmap(text: string, size: { entries: number }): CMap {
   };
   let strings: string[] = [];
   let list: string[] | null = null;
-  let oneByte: boolean | null = null;
+  let oneByte = false;
   for (let t = lex(text, 0); t.t !== "end"; t = lex(text, t.end)) {
+    // Waiting for its "end" word, a section may not pile up more than a whole map would hold.
+    if (strings.length > 3 * MAX_MAP || (list && list.length > MAX_MAP)) throw OVER;
     if (t.t === "str") (list ?? strings).push(t.v);
     else if (t.t === "[") list = [];
     else if (t.t === "]" && list) {
@@ -406,7 +411,7 @@ function cmap(text: string, size: { entries: number }): CMap {
       strings = [];
     }
   }
-  return { map, oneByte: oneByte === true };
+  return { map, oneByte };
 }
 
 /** The text of one shown string, and a second reading of it when the codes leave room for doubt. */
@@ -493,7 +498,13 @@ function reader(bytes: Uint8Array): PdfText {
     const obj: Obj = { val: found.val, at };
     if (found.val instanceof Map) {
       const t = lex(s, found.end);
-      if (t.t === "word" && t.v === "stream") obj.start = t.end + (s[t.end] === "\r" ? 1 : 0) + (s[t.end + (s[t.end] === "\r" ? 1 : 0)] === "\n" ? 1 : 0);
+      if (t.t === "word" && t.v === "stream") {
+        // The data starts after the line end that follows the word.
+        let start = t.end;
+        if (s[start] === "\r") start++;
+        if (s[start] === "\n") start++;
+        obj.start = start;
+      }
     }
     all.push(obj);
     byNumber.set(Number(s.slice(i + 1, to)), obj);
@@ -563,7 +574,7 @@ function reader(bytes: Uint8Array): PdfText {
     const n = resolve(dict.get("N"));
     const first = resolve(dict.get("First"));
     const text = decode(stm)?.toString("latin1");
-    if (text === undefined || typeof n !== "number" || typeof first !== "number") continue;
+    if (text === undefined || typeof n !== "number" || n < 0 || typeof first !== "number") continue;
     if ((objects += n) > MAX_OBJECTS) throw OVER;
     const header: number[] = [];
     for (let t = lex(text, 0); header.length < 2 * n && wholeNumber(t); t = lex(text, t.end)) header.push(Number(t.v));
@@ -617,6 +628,23 @@ function reader(bytes: Uint8Array): PdfText {
   const size = { entries: 0 };
   const cmaps = new Map<Obj, CMap>();
   const fontCache = new Map<Dict, Font>();
+  // Many fonts, pages or resources can point at one long list. Each list is read once, or the file could stall us.
+  const nameCache = new Map<Val[], Map<number, string>>();
+  const glyphNames = (differences: Val[]): Map<number, string> => {
+    let names = nameCache.get(differences);
+    if (names) return names;
+    nameCache.set(differences, (names = new Map()));
+    let at = 0;
+    for (const item of differences) {
+      if (typeof item === "number") at = item;
+      else {
+        const text = glyph(nameOf(item));
+        if (text !== undefined) names.set(at, text);
+        at++;
+      }
+    }
+    return names;
+  };
   const fontOf = (dict: Dict): Font => {
     let font = fontCache.get(dict);
     if (font) return font;
@@ -630,17 +658,8 @@ function reader(bytes: Uint8Array): PdfText {
         if (data) cmaps.set(stm, (toUnicode = cmap(data.toString("latin1"), size)));
       }
     }
-    const names = new Map<number, string>();
     const differences = resolve(dictOf(dict.get("Encoding"))?.get("Differences"));
-    let at = 0;
-    for (const item of Array.isArray(differences) ? differences : []) {
-      if (typeof item === "number") at = item;
-      else {
-        const text = glyph(nameOf(item));
-        if (text !== undefined) names.set(at, text);
-        at++;
-      }
-    }
+    const names = Array.isArray(differences) ? glyphNames(differences) : new Map<number, string>();
     font = { wide: nameOf(dict.get("Subtype")) === "Type0" && !toUnicode?.oneByte, map: toUnicode?.map ?? null, names };
     fontCache.set(dict, font);
     return font;
@@ -663,7 +682,8 @@ function reader(bytes: Uint8Array): PdfText {
         if (name === "ActualText") write(textOf(t.v));
         name = "";
         pending.push(t.v);
-        if ((waiting += t.v.length) > MAX_TEXT) throw OVER;
+        // Each string costs at least one, so that empty ones cannot pile up either.
+        if ((waiting += t.v.length + 1) > MAX_TEXT) throw OVER;
         continue;
       }
       if (t.t === "name") name = t.v;
@@ -671,10 +691,10 @@ function reader(bytes: Uint8Array): PdfText {
       const c = t.v.charCodeAt(0);
       if (isDigit(c) || c === 43 || c === 45 || c === 46) continue; // a number: an operand, as in the middle of a TJ list
       if (t.v === "Tj" || t.v === "TJ" || t.v === "'" || t.v === '"') {
-        const read1 = pending.map((p) => read(p, font));
-        const text = read1.map((r) => r[0]).join("");
-        took(text.length);
-        shows.push([text, read1.some((r) => r[1] !== null) ? read1.map((r) => r[1] ?? r[0]).join("") : null]);
+        const readings = pending.map((p) => read(p, font));
+        const text = readings.map((r) => r[0]).join("");
+        took(text.length + 1);
+        shows.push([text, readings.some((r) => r[1] !== null) ? readings.map((r) => r[1] ?? r[0]).join("") : null]);
       } else if (t.v === "Tf") {
         const dict = dictOf(fonts?.get(name));
         font = dict && fontOf(dict);
@@ -702,11 +722,14 @@ function reader(bytes: Uint8Array): PdfText {
   const drawnBy = new Map<number, Dict>();
   const lent = new Set<Dict>();
   const lend = (resources: Dict | undefined) => {
-    if (!resources || lent.has(resources)) return;
-    lent.add(resources);
-    for (const x of dictOf(resources.get("XObject"))?.values() ?? []) if (isRef(x) && !drawnBy.has(x.r)) drawnBy.set(x.r, resources);
+    const xobjects = dictOf(resources?.get("XObject"));
+    if (!resources || !xobjects || lent.has(xobjects)) return;
+    lent.add(xobjects);
+    for (const x of xobjects.values()) if (isRef(x) && !drawnBy.has(x.r)) drawnBy.set(x.r, resources);
   };
-  const done = new Set<Obj>();
+  /** Streams already opened, and whether that worked. */
+  const tried = new Map<Obj, boolean>();
+  const lists = new Set<Val[]>();
   let pages = 0;
   let claimed = 0;
   let decoded = 0;
@@ -722,20 +745,22 @@ function reader(bytes: Uint8Array): PdfText {
     lend(resources);
     const contents = o.val.get("Contents");
     const many = resolve(contents);
+    if (Array.isArray(many)) {
+      if (lists.has(many)) continue;
+      lists.add(many);
+    }
     const parts: string[] = [];
     for (const part of Array.isArray(many) ? many : contents === undefined ? [] : [contents]) {
       claimed++;
       const stm = isRef(part) ? byNumber.get(part.r) : undefined;
       if (!stm) continue;
-      if (done.has(stm)) {
-        decoded++;
-        continue;
+      let worked = tried.get(stm);
+      if (worked === undefined) {
+        const data = decode(stm);
+        if (data) parts.push(data.toString("latin1"));
+        tried.set(stm, (worked = data !== null));
       }
-      const data = decode(stm);
-      if (!data) continue;
-      done.add(stm);
-      decoded++;
-      parts.push(data.toString("latin1"));
+      if (worked) decoded++;
     }
     if (parts.length > 0) interpret(parts.join("\n"), resources);
   }
@@ -745,17 +770,20 @@ function reader(bytes: Uint8Array): PdfText {
   for (const o of all) if (o.val instanceof Map && o.start !== undefined) lend(dictOf(o.val.get("Resources")));
   const numbers = new Map([...byNumber].map(([n, o]) => [o, n]));
   for (const o of all) {
-    if (!(o.val instanceof Map) || o.start === undefined || done.has(o) || skipped.has(o)) continue;
+    if (!(o.val instanceof Map) || o.start === undefined || tried.has(o) || skipped.has(o)) continue;
     const type = nameOf(o.val.get("Type"));
     const subtype = nameOf(o.val.get("Subtype"));
     if (type === "XRef" || type === "ObjStm" || subtype === "Image") continue;
     const data = decode(o);
     if (!data) continue;
     const content = data.toString("latin1");
-    const start = content.slice(0, 256).trimStart();
-    const xml = type === "Metadata" || type === "EmbeddedFile" || subtype === "XML" || (start.startsWith("<") && !start.startsWith("<<") && content.includes("</"));
-    if (xml) write(content.startsWith("\xfe\xff") || content.startsWith("\xff\xfe") ? textOf(content) : data.toString("utf8"));
-    else interpret(content, dictOf(o.val.get("Resources")) ?? drawnBy.get(numbers.get(o) ?? -1));
+    // XML starts with a tag, and a tag's name holds something a hex string cannot.
+    const xml = type === "Metadata" || type === "EmbeddedFile" || subtype === "XML" || /^<[^<>]{0,64}?[^0-9a-fA-F\s<>]/.test(content.slice(0, 256).trimStart());
+    if (xml) {
+      const text = content.startsWith("\xfe\xff") || content.startsWith("\xff\xfe") ? textOf(content) : data.toString("utf8");
+      // Like the file identifier, the UUIDs that editors write are random, and their middle groups can look like a number.
+      write(text.replace(UUID, " "));
+    } else interpret(content, dictOf(o.val.get("Resources")) ?? drawnBy.get(numbers.get(o) ?? -1));
   }
 
   // A number can be cut into any number of shows with moves between them, so each page is given to the detector joined with
