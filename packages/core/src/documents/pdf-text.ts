@@ -781,8 +781,9 @@ function reader(bytes: Uint8Array): PdfText {
     const data = decode(o);
     if (!data) continue;
     const content = data.toString("latin1");
-    // XML starts with a tag, and a tag's name holds something a hex string cannot.
-    const xml = type === "Metadata" || type === "EmbeddedFile" || subtype === "XML" || /^<[^<>]{0,64}?[^0-9a-fA-F\s<>]/.test(content.slice(0, 256).trimStart());
+    // XML starts with a tag (after its byte order mark, if any), and a tag's name holds something a hex string cannot.
+    const head = content.slice(0, 256).replace(/^\xef\xbb\xbf/, "").trimStart();
+    const xml = type === "Metadata" || type === "EmbeddedFile" || subtype === "XML" || /^<[^<>]{0,64}?[^0-9a-fA-F\s<>]/.test(head);
     if (xml) {
       const text = content.startsWith("\xfe\xff") || content.startsWith("\xff\xfe") ? textOf(content) : data.toString("utf8");
       // Like the file identifier, the UUIDs that editors write are random, and their middle groups can look like a number.

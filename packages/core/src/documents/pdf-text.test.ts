@@ -193,6 +193,7 @@ describe("forms, strings outside the page, and objects", () => {
     ["the document information", { content: "", more: [`<</Author(${SPACED})>>`] }],
     ["XMP metadata", { content: "", more: [{ dict: "/Type/Metadata/Subtype/XML", data: `<?xpacket?><x:xmpmeta><dc:title>${SPACED}</dc:title></x:xmpmeta>` }] }],
     ["an XFA form's data", { content: "", more: [{ dict: "/Filter/FlateDecode", data: flate(`<xfa:data><uid>${NUMBER}</uid></xfa:data>`) }] }],
+    ["XML that starts with a byte order mark", { content: "", more: [{ dict: "", data: `\xef\xbb\xbf<xfa:data><uid>${NUMBER}</uid></xfa:data>` }] }],
     ["an attached file", { content: "", more: [{ dict: "/Type/EmbeddedFile", data: `uid,${NUMBER}\n` }] }],
     ["a UTF-16 string", { content: "", more: [`<</V<feff${wide(SPACED)}>>>`] }],
     ["a UTF-16 string in Devanagari digits", { content: "", more: [`<</V<feff${wide(SPACED.replace(/[0-9]/g, (d) => String.fromCharCode(0x966 + Number(d))))}>>>`] }],
