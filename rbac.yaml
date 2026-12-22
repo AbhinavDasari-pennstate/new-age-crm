@@ -832,7 +832,7 @@ tables:
     scope: application_child
     sensitive:
       column: doc_type
-      values: [category_certificate, income_certificate, pwd_certificate]
+      values: [category_certificate, income_certificate, pwd_certificate, passport, transfer_certificate]
       permission: pii.sensitive.view
     select: perm:documents.view + mfa
     insert: none

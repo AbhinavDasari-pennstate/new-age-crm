@@ -1,7 +1,7 @@
 -- R2-M1 acceptance: the counsellor never sees an applicant's category, and no export carries it (blueprint C-3, 4.4). The row
 -- reads run as app_owner with the person's claims, which is how every api function reads, so the policies are what is tested.
 begin;
-select plan(27);
+select plan(30);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_role text default 'authenticated') returns text
 language plpgsql as $fn$
@@ -65,7 +65,8 @@ declare
   v_app uuid; v_list uuid; v_cell uuid;
 begin
   insert into app.applications (tenant_id, lead_id, intake_id, programme_ids, status) values (v_t, v_lead, v_intake, array[v_prog], 'under_scrutiny') returning id into v_app;
-  insert into app.documents (tenant_id, application_id, doc_type, s3_key) values (v_t, v_app, 'class_10', 'a'), (v_t, v_app, 'category_certificate', 'b');
+  insert into app.documents (tenant_id, application_id, doc_type, s3_key) values (v_t, v_app, 'class_10', 'a'), (v_t, v_app, 'category_certificate', 'b'),
+    (v_t, v_app, 'passport', 'c'), (v_t, v_app, 'transfer_certificate', 'd');
   insert into app.offers (tenant_id, application_id, programme_id, category_seat) values (v_t, v_app, v_prog, 'obc_ncl');
   insert into app.merit_lists (tenant_id, programme_id, intake_id, round, category) values (v_t, v_prog, v_intake, 1, 'obc_ncl') returning id into v_list;
   insert into app.merit_list_entries (tenant_id, merit_list_id, application_id, rank_overall, score) values (v_t, v_list, v_app, 1, 1);
@@ -81,6 +82,15 @@ select is(pg_temp.seen('44444444-4444-4444-8444-000000000004'), '0,0,0,0,0,0,0',
 select is(pg_temp.seen('44444444-4444-4444-8444-000000000011'), '0,0,0,0,0,0,0', 'nor accounts');
 select is(pg_temp.seen('44444444-4444-4444-8444-000000000010'), '1,0,1,1,1,1,1', 'the merit and offers officer reads each of them but the lead''s own record (4.2: applications, not leads), so the zeros above are the rule and not an empty table');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000006', 'select count(*)::text from app.documents', 'app_owner'), '1', 'the counsellor still sees the other document');
+-- A passport is hidden from both by 4.4, and a transfer certificate often states the caste.
+select is(
+  (select string_agg(pg_temp.val(u::uuid, $$select count(*)::text from app.documents where doc_type in ('passport', 'transfer_certificate')$$, 'app_owner'), ',' order by n)
+   from unnest(array['44444444-4444-4444-8444-000000000006', '44444444-4444-4444-8444-000000000004']) with ordinality as t(u, n)),
+  '0,0', 'neither the counsellor nor the team leader reads a passport or a transfer certificate');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000010', $$select string_agg(doc_type, ',' order by doc_type) from app.documents$$, 'app_owner'),
+  'category_certificate,class_10,passport,transfer_certificate', 'the merit and offers officer reads them');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000006', $$select string_agg(doc_type, ',' order by doc_type) from app.documents$$, 'app_owner'),
+  'class_10', 'and the counsellor''s one document is the mark sheet');
 select is(
   (select string_agg(table_name || '.' || column_name, ',' order by table_name, column_name) from information_schema.columns
    where table_schema = 'app' and column_name ~ 'categor|caste' and table_name <> 'templates'),  -- a template's category is the message kind

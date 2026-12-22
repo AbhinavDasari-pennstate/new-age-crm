@@ -79,11 +79,12 @@ create policy application_status_history_select on app.application_status_histor
   tenant_id = (select app.tenant_id()) and (select app.mfa_ok())
   and (app.can('application.manage', app.application_scope(application_id))
     or app.can('documents.view', app.application_scope(application_id))));
--- A category, income or disability certificate says what the category or income is, so it asks for that permission too.
+-- A category, income or disability certificate says what the category or income is, so it asks for that permission too. So do a
+-- transfer certificate, which often states the caste, and a passport, which blueprint 4.4 hides from team leaders and counsellors.
 create policy documents_select on app.documents for select using (
   tenant_id = (select app.tenant_id()) and (select app.mfa_ok())
   and app.can('documents.view', app.application_scope(application_id))
-  and (doc_type not in ('category_certificate', 'income_certificate', 'pwd_certificate')
+  and (doc_type not in ('category_certificate', 'income_certificate', 'pwd_certificate', 'passport', 'transfer_certificate')
     or app.can('pii.sensitive.view', app.application_scope(application_id))));
 -- The offer names the category seat, so a counsellor does not read the row.
 create policy offers_select on app.offers for select using (
