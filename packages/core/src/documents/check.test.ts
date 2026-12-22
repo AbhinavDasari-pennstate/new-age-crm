@@ -94,6 +94,19 @@ describe("what is inside a PDF", () => {
     expect(check(cells("Roll 2345", "6789", wrong))).toMatchObject({ ok: true });
   });
 
+  // A row whose marks run together into twelve digits that pass the checksum, as about one row in ten does.
+  const marks = Array.from({ length: 6 }, (_, i) => NUMBER.slice(2 * i, 2 * i + 2));
+  const cell = (text: string, i: number) => `BT /F1 9 Tf 1 0 0 1 ${20 + i * 60} 700 Tm (${text}) Tj ET`;
+  it.each<[string, string]>([
+    ["a text object for each cell (Chromium)", ["PHYSICS", ...marks, "PASS"].map(cell).join("\n")],
+    ["one text object", `BT /F1 9 Tf (PHYSICS) Tj ${marks.map((m) => `60 0 Td (${m}) Tj`).join(" ")} 60 0 Td (PASS) Tj ET`],
+    ["every digit placed by itself (wkhtmltopdf)", marks.map((m, i) => `BT /F1 9 Tf 1 0 0 1 ${80 + i * 60} 700 Tm 0 0 Td (${m[0]}) Tj 5 0 Td (${m[1]}) Tj ET`).join("\n")],
+    ["every digit placed by itself, more marks than twelve digits", ["95", ...marks, "88"].map((m, i) => `BT /F1 9 Tf 1 0 0 1 ${80 + i * 60} 700 Tm 0 0 Td (${m[0]}) Tj 5 0 Td (${m[1]}) Tj ET`).join("\n")],
+    ["a column, every digit placed by itself", `BT /F1 9 Tf 20 700 Td ${marks.map((m) => `(${m[0]}) Tj 5 0 Td (${m[1]}) Tj -5 -14 Td`).join(" ")} ET`],
+  ])("passes a row of marks, with %s", (_name, content) => {
+    expect(check(onePage({ content }))).toMatchObject({ ok: true });
+  });
+
   it("refuses a number in separate cells, also right after a year", () => {
     const groups = [NUMBER.slice(0, 4), NUMBER.slice(4, 8), NUMBER.slice(8)];
     expect(check(cells(...groups))).toEqual(refused("aadhaar"));

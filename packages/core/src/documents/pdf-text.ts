@@ -10,6 +10,7 @@ import { containsAadhaar, detectAadhaar } from "../aadhaar";
 //   - drawn as a picture or as vector outlines, which includes every scanned page (there is no OCR here);
 //   - set in a font with private codes and neither a ToUnicode map nor glyph names that say what they are;
 //   - written by operators in another order than it is read, or cut between a page and a form it draws;
+//   - cut into more than three pieces, unless each piece is one digit: that is what a row of marks looks like;
 //   - inside an attached file that is itself compressed (a zip, another PDF);
 //   - by someone who sets out to hide it, for example with two objects under one number.
 
@@ -469,6 +470,7 @@ function read(s: string, font: Font | undefined): [string, string | null] {
 
 type Obj = { val: Val; at: number; start?: number };
 type Show = [string, string | null];
+const TWELVE = /(?<!\p{Nd})\p{Nd}{12}(?!\p{Nd})/gu;
 
 function reader(bytes: Uint8Array): PdfText {
   const file = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -582,6 +584,8 @@ function reader(bytes: Uint8Array): PdfText {
         out = unfilter(nameOf(resolve(f)), data, dictOf(Array.isArray(parms) ? parms[i] : parms) ?? new Map(), MAX_INFLATED - inflated);
       } catch (e) {
         if (e === OVER) throw e;
+        // It may have inflated a long way before it broke, and deflate makes at most 1032 bytes of one.
+        if ((inflated += data.length * 1032) > MAX_INFLATED) throw OVER;
         return null;
       }
       if (!out) return null;
@@ -703,6 +707,10 @@ function reader(bytes: Uint8Array): PdfText {
     let pending: string[] = [];
     let waiting = 0;
     let name = "";
+    let operand = 0;
+    // Some producers place every character by itself (wkhtmltopdf does): those of one text object that only step along the line
+    // are one string. True while the next single character would carry on the last.
+    let along = false;
     for (let t = lex(content, 0); t.t !== "end"; t = lex(content, t.end)) {
       if (t.t === "str") {
         if (name === "ActualText") write(textOf(t.v));
@@ -715,12 +723,26 @@ function reader(bytes: Uint8Array): PdfText {
       if (t.t === "name") name = t.v;
       if (t.t !== "word") continue;
       const c = t.v.charCodeAt(0);
-      if (isDigit(c) || c === 43 || c === 45 || c === 46) continue; // a number: an operand, as in the middle of a TJ list
+      if (isDigit(c) || c === 43 || c === 45 || c === 46) {
+        operand = Number(t.v); // also in the middle of a TJ list
+        continue;
+      }
       if (t.v === "Tj" || t.v === "TJ" || t.v === "'" || t.v === '"') {
         const readings = pending.map((p) => read(p, font));
         const text = readings.map((r) => r[0]).join("");
+        const second = readings.some((r) => r[1] !== null) ? readings.map((r) => r[1] ?? r[0]).join("") : null;
         took(text.length + 1);
-        shows.push([text, readings.some((r) => r[1] !== null) ? readings.map((r) => r[1] ?? r[0]).join("") : null]);
+        const last = shows.at(-1);
+        const single = (second ?? text).length === 1;
+        if (last && along && single && t.v.length === 2) {
+          if (last[1] !== null || second !== null) last[1] = (last[1] ?? last[0]) + (second ?? text);
+          last[0] += text;
+        } else shows.push([text, second]);
+        along = single;
+      } else if (t.v === "Td" || t.v === "TD") {
+        if (operand !== 0) along = false;
+      } else if (t.v === "Tm" || t.v === "T*" || t.v === "BT") {
+        along = false;
       } else if (t.v === "Tf") {
         const dict = dictOf(fonts?.get(name));
         font = dict && fontOf(dict);
@@ -790,7 +812,8 @@ function reader(bytes: Uint8Array): PdfText {
     }
     if (parts.length > 0) interpret(parts.join("\n"), resources);
   }
-  if (pages === 0 || (claimed > 0 && decoded === 0)) return { status: "unreadable" };
+  // What a page holds and we cannot read may be the number.
+  if (pages === 0 || decoded < claimed) return { status: "unreadable" };
 
   // Then every other stream: forms, annotation appearances, patterns, and the XML of metadata, forms data and attachments.
   for (const o of all) if (o.val instanceof Map && o.start !== undefined) lend(dictOf(o.val.get("Resources")));
@@ -819,8 +842,19 @@ function reader(bytes: Uint8Array): PdfText {
   const views: ((show: Show) => string)[] = [(show) => show[0]];
   if (runs.some((r) => r.some((show) => show[1] !== null))) views.push((show) => show[1] ?? show[0]);
   const glued = (glue: string): string => views.map((view) => runs.map((r) => r.map(view).join(glue)).join("\n")).join("\n;\n");
+  // Joined with nothing, the marks in a row of cells also make twelve digits, and one row in ten would pass the checksum. A
+  // number is cut into its three groups at most, or typed one digit to a box (boxed, above).
+  const touching = (run: Show[], view: (show: Show) => string): string => {
+    const starts = new Set<number>();
+    let text = "";
+    for (const show of run) {
+      starts.add(text.length);
+      text += view(show);
+    }
+    return text.replace(TWELVE, (digits, at: number) => ([...digits].filter((_, i) => i > 0 && starts.has(at + i)).length > 2 ? ";" : digits));
+  };
   const apart = "\n;\n";
-  return { status: "ok", text: [glued(apart), ...strings].join(apart), joined: [glued(""), glued(" "), ...runs.flatMap(boxed)].join(apart) };
+  return { status: "ok", text: [glued(apart), ...strings].join(apart), joined: [...views.flatMap((view) => runs.map((r) => touching(r, view))), glued(" "), ...runs.flatMap(boxed)].join(apart) };
 }
 
 /** Whether the text layer holds an Aadhaar number. Within one string a mistyped one counts too. Across strings the checksum must

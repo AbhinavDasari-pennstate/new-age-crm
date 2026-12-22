@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { constants, deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { verhoeffCheckDigit } from "../aadhaar";
 import { ascii85, flate, hex, lzw, onePage, type Page, pdf, pngRows, runLength, show, tiffRows } from "./fixtures/build";
@@ -53,6 +54,7 @@ describe("how a number is placed on the page", () => {
     ["digit by digit, each in its own text object", [...NUMBER].map((d, i) => `BT /F1 12 Tf ${10 + i * 9} 700 Td (${d}) Tj ET`).join("\n")],
     ["digit by digit right after a serial number", at(["Sl 1", ...NUMBER])],
     ["digit by digit between other single digits", at(["7", ...NUMBER, "3"])],
+    ["digit by digit with spaces between the groups", `BT /F1 12 Tf ${[...SPACED].map((d) => `8 0 Td (${d}) Tj`).join(" ")} ET`],
     ["across two show operators", `BT /F1 12 Tf (${NUMBER.slice(0, 7)}) Tj 50 0 Td (${NUMBER.slice(7)}) Tj ET`],
     ["in three groups placed one by one", at(GROUPS)],
     ["after a label that ends in a digit", at(["Sl 1", ...GROUPS])],
@@ -259,6 +261,18 @@ describe("what it cannot read", () => {
     expect(status(whole.subarray(0, whole.indexOf("5 0 obj")))).toBe("unreadable");
   });
 
+  it("says unreadable when one page of two will not decode, or is not there", () => {
+    const two = (second: string | { dict: string; data: string | Buffer }) => pdf([
+      "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R 4 0 R]/Count 2>>",
+      "<</Type/Page/Parent 2 0 R/Contents 5 0 R>>", "<</Type/Page/Parent 2 0 R/Contents 6 0 R>>", { dict: "", data: "BT (Page one) Tj ET" }, second,
+    ]);
+    expect(status(two({ dict: "", data: LINE }))).toBe("ok");
+    const damaged = flate(LINE.repeat(50));
+    damaged.fill(0xff, damaged.length >> 1);
+    expect(status(two({ dict: "/Filter/FlateDecode", data: damaged }))).toBe("unreadable");
+    expect(status(two("null"))).toBe("unreadable");
+  });
+
   it("skips one broken stream when others decode", () => {
     const form = { dict: "/Subtype/Form/Filter/FlateDecode", data: "broken" };
     expect(status(page({ content: LINE, more: [form] }))).toBe("ok");
@@ -280,6 +294,12 @@ describe("hostile files", () => {
     quick(page(stream("/FlateDecode", flate(Buffer.alloc(200 * 1024 * 1024)))), "unreadable");
     const bomb = { dict: "/Subtype/Form/Filter/FlateDecode", data: flate(Buffer.alloc(1024 * 1024, " ")) };
     quick(page({ content: LINE, more: Array.from({ length: 80 }, () => bomb) }), "unreadable");
+  });
+
+  it("counts a stream that inflates a long way and then breaks", () => {
+    const bomb = deflateRawSync(Buffer.alloc(60 * 1024 * 1024), { finishFlush: constants.Z_SYNC_FLUSH });
+    const broken = Buffer.concat([Buffer.from([0x78, 0x9c]), bomb, Buffer.from([0x07, 0xff, 0xff])]);
+    quick(page({ content: LINE, more: Array.from({ length: 150 }, () => ({ dict: "/Subtype/Form/Filter/FlateDecode", data: broken })) }), "unreadable");
   });
 
   it("stops bombs in the other filters", () => {
