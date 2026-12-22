@@ -1,0 +1,35 @@
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { canCheckIdentity, StaffFrame } from "./staff-frame";
+import { ENV, fakeFetch, jwt } from "./test-support";
+
+// The words on the phone bar of a person with these roles, read from the frame the staff pages are drawn in.
+async function phoneBar(roles: string[]): Promise<string[]> {
+  vi.stubGlobal("fetch", fakeFetch({ overdue_follow_ups: { json: 0 }, inbox_unread_count: { json: 0 } }).fetch);
+  const session = { kind: "staff" as const, sub: "u1", accessToken: jwt({ sub: "u1", email: "a@college.test" }), refreshToken: "RT", accessExp: 9999999999, issuedAt: 0, lastActive: 0 };
+  const html = renderToStaticMarkup((await StaffFrame({ session, roles, current: "/staff", title: "Staff", children: null })) as ReactElement);
+  const bar = html.match(/<nav aria-label="Sections".*?<\/nav>/s)?.[0] ?? "";
+  return [...bar.matchAll(/<span class="max-w-full truncate px-0.5">([^<]*)<\/span>/g)].map((m) => m[1] ?? "");
+}
+
+beforeEach(() => {
+  for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v);
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe("the phone bar", () => {
+  it("shows Inbox to a team lead who is also an administrator, and leaves Identity checks to Staff home", async () => {
+    expect(await phoneBar(["ADM", "TL"])).toEqual(["Staff home", "My Day", "Leads", "Inbox", "Follow-ups"]);
+    // Staff home draws its Identity checks button from this.
+    expect(canCheckIdentity(["ADM", "TL"])).toBe(true);
+  });
+
+  it("is unchanged for an administrator alone and for a team lead alone", async () => {
+    expect(await phoneBar(["ADM"])).toEqual(["Staff home", "Leads", "Audit", "Setup", "Users"]);
+    expect(await phoneBar(["TL"])).toEqual(["Staff home", "My Day", "Leads", "Inbox", "Follow-ups"]);
+  });
+});
