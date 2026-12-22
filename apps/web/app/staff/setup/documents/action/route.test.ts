@@ -51,7 +51,8 @@ describe("what a programme asks for", () => {
 
   it("refuses an unknown type, an unknown answer and a missing answer, and sends nothing", async () => {
     const f = answer("set_required_documents", { json: { status: "saved" } });
-    const { for_photo: _gone, ...short } = programme();
+    const short = programme();
+    delete short.for_photo;
     for (const fields of [programme({ for_aadhaar: "all" }), programme({ for_class_10: "everyone" }), programme({ for_class_10: "" }), short]) {
       expect(location(await POST(post(fields)))).toBe(`${BACK}&error=bad_input#edit`);
     }
