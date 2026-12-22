@@ -4,7 +4,7 @@
 --   C. the daily erasure removes it on the 15th day, keeps the consent evidence, and spares a profile on legal hold.
 --   D. app.outreach_allowed, the one question every send, campaign, export and agent tool asks: a truth table.
 begin;
-select plan(68);
+select plan(69);
 
 create function pg_temp.call(p_role text, p_sub uuid, p_stmt text, p_aal text default null) returns text language plpgsql as $fn$
 declare v text;
@@ -67,6 +67,8 @@ insert into app.lead_contact (lead_id, tenant_id, phone_enc) values
   ('77777777-7777-4777-8777-0000000000f1', '11111111-1111-4111-8111-000000000001', decode('0102', 'hex')),
   ('77777777-7777-4777-8777-0000000000f2', '11111111-1111-4111-8111-000000000001', decode('0304', 'hex')),
   ('77777777-7777-4777-8777-0000000000a1', '11111111-1111-4111-8111-000000000001', decode('0506', 'hex'));
+insert into app.guardians (tenant_id, lead_id, relation, phone_enc, email_enc) values
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-0000000000f1', 'mother', decode('0102', 'hex'), decode('0102', 'hex'));
 -- The consent evidence of F, which must outlive her profile.
 insert into app.consents (tenant_id, lead_id, purpose, given_at, notice_id, channel, given_by, given_by_relation)
   select '11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-0000000000f1', 'counselling_contact', now(), id, 'web_enquiry', '66666666-6666-4666-8666-000000000001', 'self' from notices where language = 'en';
@@ -95,6 +97,7 @@ select is(pg_temp.call('service_role', null, $$ select api.svc_record_verified_d
 select is((select (frozen_at is null)::text || ':' || erasure_state from app.leads where first_name = 'Mohan'), 'true:none', 'Mohan is not frozen: his parent owns him');
 select is(pg_temp.call('service_role', null, $$ select api.svc_record_verified_dob('77777777-7777-4777-8777-0000000000f1', (current_date - interval '16 years')::date, current_date) ->> 'status' $$), 'frozen', 'a verified date of 16 on a profile with no parent freezes it');
 select is((select (frozen_at is not null)::text || ':' || (erase_after = current_date + 15)::text || ':' || erasure_state || ':' || (dob_verified = (current_date - interval '16 years')::date)::text from app.leads where first_name = 'Fatima'), 'true:true:restricted:true', 'frozen, restricted, erasure set 15 days out, the date recorded');
+select is((select (phone_enc is not null)::text || ':' || (email_enc is not null)::text from app.guardians where lead_id = '77777777-7777-4777-8777-0000000000f1'), 'true:true', 'a freeze is not a restriction: the guardian contact stays, for a parent who may still claim the profile');
 select is(pg_temp.call('service_role', null, $$ select api.svc_record_verified_dob('77777777-7777-4777-8777-0000000000f1', (current_date - interval '16 years')::date, current_date + 5) ->> 'status' $$), 'frozen', 'a second verified date does not extend the 15 days');
 select is((select (erase_after = current_date + 15)::text from app.leads where first_name = 'Fatima'), 'true', 'the erasure date stands');
 select is(pg_temp.call('service_role', null, $$ select api.svc_record_verified_dob('77777777-7777-4777-8777-0000000000f2', (current_date - interval '15 years')::date, current_date) ->> 'status' $$), 'frozen', 'Fiona, on legal hold, is frozen too');

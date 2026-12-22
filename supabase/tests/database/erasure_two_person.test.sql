@@ -6,7 +6,7 @@
 --      their consents (withdrawn in the ledger, never edited); another person is untouched.
 --   D. refusal restricts nothing. Nothing is audited away: every refusal and every change has its row.
 begin;
-select plan(71);
+select plan(73);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -69,6 +69,12 @@ insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, re
 insert into app.lead_contact (lead_id, tenant_id, phone_enc) values
   ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', decode('0102', 'hex')),
   ('77777777-7777-4777-8777-000000000003', '11111111-1111-4111-8111-000000000001', decode('0304', 'hex'));
+insert into app.guardians (tenant_id, lead_id, relation, name, phone_enc, email_enc) values
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'mother', 'Meena', decode('0102', 'hex'), decode('0102', 'hex')),
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000002', 'father', 'Ravi', decode('0102', 'hex'), decode('0102', 'hex')),
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000003', 'mother', 'Sana', decode('0304', 'hex'), decode('0304', 'hex'));
+-- Written long before the latest activity, so they do not move the floor date the assertions below count from.
+update app.guardians set created_at = now() - interval '400 days', updated_at = now() - interval '400 days';
 insert into app.tasks (tenant_id, lead_id, due_at, assignee_id) values
   ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', now() + interval '1 day', '44444444-4444-4444-8444-000000000005'),
   ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000002', now() + interval '2 day', '44444444-4444-4444-8444-000000000005'),
@@ -139,6 +145,8 @@ select is((select erase_after - current_date from app.leads where id = '77777777
 select is((select erase_after - current_date from app.leads where id = '77777777-7777-4777-8777-000000000002'), 0 - 100 + 365 + 0, 'and it is the same date on the merged profile: neither is deleted before the other''s year is up');
 select is((select count(*) from app.lead_contact where lead_id in ('77777777-7777-4777-8777-000000000001', '77777777-7777-4777-8777-000000000002')), 0::bigint, 'the contact ciphertext of both profiles is deleted at once, not kept to the floor');
 select is((select count(*) from app.lead_contact where lead_id = '77777777-7777-4777-8777-000000000003'), 1::bigint, 'the other person keeps theirs');
+select is((select count(*) || '|' || count(phone_enc) || '|' || count(email_enc) || '|' || count(name) from app.guardians where lead_id in ('77777777-7777-4777-8777-000000000001', '77777777-7777-4777-8777-000000000002')), '2|0|0|2', 'the guardians of both profiles keep their rows and names and lose their phone and email');
+select is((select count(phone_enc) || '|' || count(email_enc) from app.guardians where lead_id = '77777777-7777-4777-8777-000000000003'), '1|1', 'the other person''s guardian keeps both');
 select is((select count(*) from app.audit_log where action = 'delete' and table_name = 'lead_contact' and row_id = '77777777-7777-4777-8777-000000000001'), 1::bigint, 'and the deletion is an audit row');
 select is((select count(*) from app.tasks where status = 'cancelled'), 2::bigint, 'the follow-ups of both profiles are cancelled');
 select is((select count(*) from app.tasks where status = 'open' and lead_id = '77777777-7777-4777-8777-000000000003'), 1::bigint, 'the other person keeps theirs');
