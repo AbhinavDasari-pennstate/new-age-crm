@@ -312,6 +312,8 @@ insert into classified (fn, how) values
   ('open_breach', 'no profile'), ('update_breach', 'no profile'), ('set_breach_notice', 'no profile'), ('record_breach_notification', 'no profile'),
   ('list_breaches', 'no profile'), ('svc_seed_breach_templates', 'no profile'), ('record_processing_agreement', 'no profile'), ('onboarding_status', 'no profile'),
   ('set_onboarding_item', 'no profile'), ('finish_onboarding', 'no profile'), ('audit_search', 'no profile'), ('audit_kpis', 'no profile'), ('svc_recent_alerts', 'no profile'),
+  -- R2-M2: the application forms are setup, and name no person.
+  ('list_application_forms', 'no profile'), ('get_application_form', 'no profile'), ('save_application_form', 'no profile'), ('publish_application_form', 'no profile'),
   -- Functions about staff, setup, sign-in, the audit log, public pages and the service jobs: they read no profile.
   ('audit_ship_batch', 'no profile'), ('audit_ship_commit', 'no profile'), ('claim_staff_access', 'no profile'), ('decide_membership_grant', 'no profile'),
   ('delete_assignment_rule', 'no profile'), ('delete_saved_view', 'no profile'), ('grant_membership', 'no profile'), ('invite_staff', 'no profile'),

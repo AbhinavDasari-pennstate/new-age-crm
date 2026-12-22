@@ -630,6 +630,12 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.erp_handovers set updated_at = now()",
     deleteSql: `delete from app.erp_handovers where id = '${ID.handoverBatch.eh1}'`, deleteRowId: ID.handoverBatch.eh1,
   },
+  application_forms: {
+    selectMode: "ids", selectSql: "select id from app.application_forms",
+    insertSql: `insert into app.application_forms (tenant_id, programme_id, definition) values ('${tid("T1")}', '${ID.p2}', '{"sections":[]}')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.application_forms set updated_at = now()",
+    deleteSql: `delete from app.application_forms where id = '${ID.applicationForm.af1}'`, deleteRowId: ID.applicationForm.af1,
+  },
 };
 
 // ---- expectations ---------------------------------------------------------------------------

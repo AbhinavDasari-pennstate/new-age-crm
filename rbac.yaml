@@ -889,6 +889,13 @@ tables:
     insert: none
     update: none
     delete: none
+  # R2-M2: the application forms. Published ones are the college's public setup; setup.manage writes drafts and publishes.
+  application_forms:
+    class: P0
+    select: any
+    insert: perm_wide:setup.manage + mfa
+    update: perm_wide:setup.manage + mfa
+    delete: none
 
 # Nav items. `permission` is the permission a role must hold to see the item; the generator
 # fails when a role lists an item whose permission it does not hold. R2 and later pages join with
