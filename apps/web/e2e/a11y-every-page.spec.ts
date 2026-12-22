@@ -5,7 +5,7 @@ import { openApplications } from "./support/apply";
 import { openBreach } from "./support/breach";
 import { confirmWithCode, passAgeGate, sendDetails } from "./support/enquiry";
 import { APP, SESSION_SECRET } from "./support/env";
-import { backendState, expectAccessible, openParentPath, resetBackend, seedMyDay, seedOverview, signInAndEnrol, signInAsStaff, turnEighteen } from "./support/helpers";
+import { backendState, expectAccessible, openParentPath, resetBackend, seedApplications, seedMyDay, seedOverview, signInAndEnrol, signInAsStaff, turnEighteen } from "./support/helpers";
 import { PARENT_CONV, seedParentWithTwoChildren } from "./support/inbox";
 import { askForCode, childDetails, consent, declareAdult, enterCode, LINK } from "./support/parent";
 
@@ -125,6 +125,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await seedParentWithTwoChildren();
       }
       if (group === "director") await seedOverview();
+      if (group === "director") await seedApplications();
       if (group === "dpo") await makePrivacyRequest(page);
       if (["admin", "director", "ravi", "dpo"].includes(group)) await signInAndEnrol(page, `${group}@college.test`);
 

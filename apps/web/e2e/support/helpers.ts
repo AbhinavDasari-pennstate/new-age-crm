@@ -64,6 +64,10 @@ export const seedMyDay = async (): Promise<void> => {
 export const seedOverview = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/overview-seed`);
 };
+// Three applications on the seeded leads, for the staff list (support/fake-applications.ts).
+export const seedApplications = async (): Promise<void> => {
+  await fetch(`${FAKE}/__test/applications-seed`);
+};
 // The same college with no enquiry in it at all: the Overview of a period where nobody has enquired.
 export const seedOverviewEmpty = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/overview-empty`);

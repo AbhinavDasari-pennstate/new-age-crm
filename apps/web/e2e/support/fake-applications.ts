@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { fieldType, FIXED_FIELDS, OWN_KEY, type FormDefinition, type FormField, type Words } from "@newage/core/forms";
 import { SAMPLE_FORM } from "@newage/core/forms-sample";
 import { shownKeys } from "../../lib/apply-fields";
+import { COUNSELLOR, COUNSELLOR2, TEAM, type Lead } from "./fake-leads";
 
 type Saved = { definition: FormDefinition; revision: number; updated_at: string };
 type Published = Saved & { version: number; published_at: string };
@@ -129,7 +130,8 @@ export function formsRpc(st: FormsState, programmes: Programme[], name: string, 
 
 type Intake = { id: string; academic_year: string; opens_on: string | null; closes_on: string | null };
 type Consent = { leadId: string; purpose: string; kind: string; noticeId: string; channel: string; retiredAt?: string; at?: string };
-type AppRow = { id: string; leadId: string; intakeId: string; programmeIds: string[]; status: "draft" | "submitted"; number: string | null; submittedAt: string | null; updatedAt: string; answers: Record<string, unknown>; resumeKey: string | null };
+// The statuses the applicant's pages reach, and the two the seeded staff list shows besides them.
+type AppRow = { id: string; leadId: string; intakeId: string; programmeIds: string[]; status: "draft" | "submitted" | "fee_paid" | "under_scrutiny"; number: string | null; submittedAt: string | null; updatedAt: string; answers: Record<string, unknown>; resumeKey: string | null; quota?: string; minor?: boolean };
 /** A fixed field is the profile's and is shared by its applications; a college's own question is one application's answer. */
 export type ApplyState = { apps: AppRow[]; profiles: Record<string, Record<string, unknown>> };
 export const freshApply = (): ApplyState => ({ apps: [], profiles: {} });
@@ -327,4 +329,71 @@ export function seedApply(forms: FormsState, programmes: Programme[]): Intake {
     forms[p.id] = { published: [{ definition: structuredClone(i === 0 ? SAMPLE_FORM : short), revision: 1, updated_at: new Date().toISOString(), version: 1, published_at: new Date().toISOString() }] };
   });
   return { id: "44444444-4444-4444-8444-000000000009", academic_year: "2026-27", opens_on: day(-30), closes_on: day(60) };
+}
+
+// ---- the staff list (20261223120000_applications_list.sql) -------------------------------------------------------------
+
+const OWNERS: Record<string, string> = { [COUNSELLOR]: "Ravi Counsellor", [COUNSELLOR2]: "Meera Counsellor" };
+export type StaffEnv = { apply: ApplyState; programmes: Programme[]; intakes: Intake[]; leads: Lead[] };
+const STAFF_RPCS = ["list_applications", "application_counts", "accessibility_support"];
+
+export function staffApplicationsRpc(e: StaffEnv, name: string, a: Record<string, unknown>, who: Who & { id: string }): unknown {
+  if (!STAFF_RPCS.includes(name)) return undefined;
+  const has = (...roles: string[]) => who.roles.some((r) => roles.includes(r));
+  const full = has("DIR", "SCR", "MOF");
+  if (name === "accessibility_support") {
+    const lead = e.leads.find((l) => l.id === a.p_lead_id && !l.restricted);
+    if (!lead || !who.staff || who.aal !== "aal2" || !(full || (has("CNS") && lead.owner_id === who.id))) return { granted: false, code: "no_access" };
+    return { granted: true, code: "ok", needs_support: e.apply.profiles[lead.id]?.["accessibility_support"] === "yes" };
+  }
+  const f = (a.p_filters ?? {}) as Record<string, string | undefined>;
+  const code = !who.staff || !has("DIR", "TL", "CNS", "SCR", "MOF") ? "no_access" : who.aal !== "aal2" ? "mfa_required" : f["category"] && !full ? "not_permitted" : null;
+  if (code) return { granted: false, code };
+  const seen = e.apply.apps.flatMap((app) => {
+    const lead = e.leads.find((l) => l.id === app.leadId && !l.restricted);
+    if (!lead) return [];
+    const mine = has("DIR") || (has("TL") && lead.team_id === TEAM) || (has("CNS") && lead.owner_id === who.id)
+      || (has("SCR") && ["fee_paid", "under_scrutiny"].includes(app.status) && app.programmeIds.includes(e.programmes[0]!.id))
+      || (has("MOF") && app.programmeIds.includes(e.programmes[1]!.id));
+    const search = f["q"]?.toLowerCase();
+    const matches = mine
+      && (!f["programme_id"] || app.programmeIds.includes(f["programme_id"]))
+      && (!f["intake_id"] || app.intakeId === f["intake_id"])
+      && (!f["quota"] || app.quota === f["quota"])
+      && (!f["minor"] || String(app.minor === true) === f["minor"])
+      && (!search || !!app.number?.toLowerCase().startsWith(search) || lead.enquiry_ref.toLowerCase().startsWith(search))
+      && (!f["category"] || e.apply.profiles[lead.id]?.["category"] === f["category"]);
+    return matches ? [{ app, lead }] : [];
+  });
+  if (name === "application_counts") {
+    const counts: Record<string, number> = {};
+    for (const { app } of seen) counts[app.status] = (counts[app.status] ?? 0) + 1;
+    return { granted: true, code: "ok", counts };
+  }
+  const listed = seen.filter(({ app }) => !f["status"] || app.status === f["status"]).sort((x, y) => y.app.updatedAt.localeCompare(x.app.updatedAt));
+  const from = Number(a.p_offset ?? 0);
+  return {
+    granted: true, code: "ok", total: listed.length,
+    rows: listed.slice(from, from + Number(a.p_limit ?? 50)).map(({ app, lead }) => ({
+      id: app.id, application_number: app.number, first_name: lead.first_name, last_name: lead.last_name,
+      lead_id: has("DIR", "TL") || (has("CNS") && lead.owner_id === who.id) ? lead.id : null,
+      programmes: app.programmeIds.map((id) => { const p = e.programmes.find((x) => x.id === id)!; return { id, name: { en: p.name, hi: p.name_hi ?? p.name } }; }),
+      academic_year: e.intakes.find((i) => i.id === app.intakeId)?.academic_year ?? "", quota: app.quota ?? null, status: app.status,
+      submitted_at: app.submittedAt, updated_at: app.updatedAt, owner_name: OWNERS[lead.owner_id ?? ""] ?? null, minor: app.minor === true,
+    })),
+  };
+}
+
+/** Three applications on the seeded leads: Ravi's submitted and draft ones (the draft under 18), and Meera's one in scrutiny. */
+export function seedStaffApplications(apply: ApplyState, programmes: Programme[], intakeId: string, leads: Lead[]): void {
+  const [asha, vikram, neha] = ["Asha", "Vikram", "Neha"].map((n) => leads.find((l) => l.first_name === n)!);
+  const [first, second] = [programmes[0]!.id, programmes[1]!.id];
+  const at = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
+  const row = (n: number, lead: Lead, programmeIds: string[], status: AppRow["status"], quota: string, days: number, minor = false): AppRow => ({
+    id: `abababab-abab-4bab-8bab-${String(n).padStart(12, "0")}`, leadId: lead.id, intakeId, programmeIds, status, quota, minor,
+    number: status === "draft" ? null : `NA-A27-${String(n).padStart(6, "0")}`, submittedAt: status === "draft" ? null : at(days), updatedAt: at(days), answers: {}, resumeKey: null,
+  });
+  apply.apps = [row(1, asha!, [first, second], "submitted", "general", 1), row(2, vikram!, [second], "draft", "management", 2, true), row(3, neha!, [first], "under_scrutiny", "nri", 3)];
+  apply.profiles[asha!.id] = { category: "sc", accessibility_support: "yes" };
+  apply.profiles[neha!.id] = { category: "obc_ncl" };
 }

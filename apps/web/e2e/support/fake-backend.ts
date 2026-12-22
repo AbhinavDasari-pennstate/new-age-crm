@@ -12,7 +12,7 @@ import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTIL
 import { accountParentRpc, handedOverEnquiry, takenOver, ownedProfiles, parentState, publicParentRpc, resetParent, serviceParentRpc, setPath, staffParentRpc, turnEighteen } from "./fake-parent";
 import { arrive, deliverPending, inboxRpc, type FakeConversation } from "./fake-inbox";
 import { freshLeads, leadRpc, withdrawnAtOf, type Lead, type LeadsState, type Tpl } from "./fake-leads";
-import { applicantRpc, formsRpc, freshApply, seedApply, type ApplyState, type FormsState } from "./fake-applications";
+import { applicantRpc, formsRpc, freshApply, seedApply, seedStaffApplications, staffApplicationsRpc, type ApplyState, type FormsState } from "./fake-applications";
 import { complianceRpc, freshCompliance, type ComplianceState } from "./fake-compliance";
 import { freshPrivacy, privacyRpc, privacyService, type PrivacyState } from "./fake-privacy";
 import { mydayRpc, seedMyDay } from "./fake-myday";
@@ -31,6 +31,8 @@ const ACCOUNTS: Record<string, Account> = {
   // R1-M12: the Data Protection Officer, who takes privacy requests, and the Director, who is the second person on an erasure.
   dpo: { id: "00000000-0000-4000-8000-0000000000a8", email: "dpo@college.test", staff: true, roles: ["DPO"] },
   director: { id: "00000000-0000-4000-8000-0000000000a9", email: "director@college.test", staff: true, roles: ["DIR"] },
+  // R2-M2: the scrutiny officer, whose home is the list of applications.
+  scrutiny: { id: "00000000-0000-4000-8000-0000000000aa", email: "scrutiny@college.test", staff: true, roles: ["SCR"] },
 };
 const PEOPLE = [
   { id: ACCOUNTS.admin!.id, name: "Asha Admin", work_email: ACCOUNTS.admin!.email, status: "active", roles: [{ membership_id: "00000000-0000-4000-8000-0000000000c1", role: "ADM", team_id: null, valid_to: null }], mfa_enrolled: false, deleted_at: null },
@@ -258,6 +260,8 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   if (comp) return json(res, comp.status, comp.data);
   const form = formsRpc(st.forms, st.programmes, name, args, { staff: isStaff, roles: account?.roles ?? [], aal: c.aal ?? "aal1" });
   if (form) return json(res, 200, form);
+  const staffList = staffApplicationsRpc({ apply: st.apply, programmes: st.programmes, intakes: st.intakes, leads: st.leads.leads }, name, args, { id: c.sub ?? "", staff: isStaff, roles: account?.roles ?? [], aal: c.aal ?? "aal1" });
+  if (staffList !== undefined) return json(res, 200, staffList);
   const application = applicantRpc({ apply: st.apply, forms: st.forms, programmes: st.programmes, intakes: st.intakes, consents: st.consents, notices: st.notices, owned: ownedProfiles(st, c.sub) }, name, args);
   if (application !== undefined) return json(res, 200, application);
   if (name === "claim_staff_access") {
@@ -325,6 +329,7 @@ const server = createServer(async (req, res) => {
     if (path === "/__test/retire-consents") { const e = st.enquiries[0]; for (const c of st.consents) if (e && c.leadId === e.leadId && c.kind === "given") c.retiredAt = new Date().toISOString(); return json(res, 200, { ok: !!e }); }
     if (path === "/__test/apply-seed") { const open = seedApply(st.forms, st.programmes); st.intakes = [...st.intakes.filter((i) => i.id !== open.id), open]; return json(res, 200, { ok: true }); }
     if (path === "/__test/hand-over") return json(res, 200, { ok: takenOver(url.searchParams.get("lead") ?? "") });
+    if (path === "/__test/applications-seed") { seedStaffApplications(st.apply, st.programmes, st.intakes[0]!.id, st.leads.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/apply-close") { for (const i of st.intakes) i.closes_on = "2020-01-01"; return json(res, 200, { ok: true }); }
     if (path === "/__test/turn-18") return json(res, 200, { ok: turnEighteen(url.searchParams.get("lead") ?? "") });
     if (path === "/__test/new-notice") {
