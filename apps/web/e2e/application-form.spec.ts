@@ -109,12 +109,12 @@ test("from the account page to a sent application, with the conditions, an Aadha
   await page.getByRole("button", { name: "Send application" }).click();
 
   await heading(page, "The application is sent");
-  await expect(page.getByTestId("application-number")).toHaveText("APP-27-000001");
+  await expect(page.getByTestId("application-number")).toHaveText("NA-A27-000001");
   await expect(page.locator("input:not([type=hidden]), select, textarea")).toHaveCount(0);
   await expect(page.locator('[data-answer="legal_name"]')).toHaveText("Asha Verma");
   await lookWhenShooting(page, info, "application-sent");
   await page.goto("/account");
-  await expect(page.getByTestId("application-number")).toHaveText("APP-27-000001");
+  await expect(page.getByTestId("application-number")).toHaveText("NA-A27-000001");
   await expect(page.getByRole("link", { name: "Read the application" })).toBeVisible();
   await lookWhenShooting(page, info, "account-sent");
 });
@@ -256,7 +256,7 @@ test("without JavaScript, the whole way", async ({ browser, baseURL }, info) => 
   await heading(page, "Check the application");
   await expect(page.locator('[data-answer="q_whyus001"]')).toHaveText("Line one\nAnd [Aadhaar removed]");
   await page.getByRole("button", { name: "Send application" }).click();
-  await expect(page.getByTestId("application-number")).toHaveText("APP-27-000001");
+  await expect(page.getByTestId("application-number")).toHaveText("NA-A27-000001");
   expect(await stored("legal_name")).toBe("Asha Verma");
 });
 

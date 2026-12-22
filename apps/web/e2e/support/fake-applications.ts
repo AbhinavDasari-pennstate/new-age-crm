@@ -308,7 +308,7 @@ export function applicantRpc(e: ApplyEnv, name: string, a: Record<string, unknow
       if (missing.length > 0) return { submitted: false, code: "incomplete", missing };
       app!.status = "submitted";
       app!.submittedAt = new Date().toISOString();
-      app!.number = `APP-27-${String(e.apply.apps.filter((x) => x.status === "submitted").length).padStart(6, "0")}`;
+      app!.number = `NA-A27-${String(e.apply.apps.filter((x) => x.status === "submitted").length).padStart(6, "0")}`;
       return { submitted: true, code: "ok", application_number: app!.number };
     }
     default:
