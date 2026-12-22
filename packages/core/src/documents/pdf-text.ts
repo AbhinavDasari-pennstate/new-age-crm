@@ -1,4 +1,5 @@
 import { constants, inflateRawSync, inflateSync } from "node:zlib";
+import { containsAadhaar, detectAadhaar } from "../aadhaar";
 
 // The text layer of a PDF, for one purpose: so that the Aadhaar detector can look at it before the file is kept. It is not a
 // viewer. It does not follow the cross-reference table: it reads every "N G obj" and every stream in the file, so a broken or
@@ -19,7 +20,9 @@ const MAX_DEPTH = 64; // nested arrays and dictionaries
 const MAX_TEXT = 1_000_000; // characters shown or written; far above any certificate
 const MAX_MAP = 200_000; // ToUnicode entries
 
-export type PdfText = { status: "ok"; text: string } | { status: "locked" } | { status: "unreadable" };
+/** `text` is each string as it was written, kept apart. `joined` is the same strings run together, page by page. */
+type Layer = { text: string; joined: string };
+export type PdfText = ({ status: "ok" } & Layer) | { status: "locked" } | { status: "unreadable" };
 
 /** Thrown for a limit: the whole file is then unreadable. Anything else that goes wrong skips one object or stream. */
 const OVER = new Error("over a limit");
@@ -810,16 +813,19 @@ function reader(bytes: Uint8Array): PdfText {
     } else interpret(content, dictOf(o.val.get("Resources")) ?? drawnBy.get(numbers.get(o) ?? -1));
   }
 
-  // A number can be cut into any number of shows with moves between them, so each page is given to the detector joined with
-  // nothing and joined with a space, and again in the second reading when there is one. A semicolon keeps unlike things apart.
+  // A number can be cut into any number of shows with moves between them, so each page is also joined with nothing and joined
+  // with a space, and again in the second reading when there is one. A semicolon keeps unlike things apart.
   if (fields.length > 0) runs.push(fields);
   const views: ((show: Show) => string)[] = [(show) => show[0]];
   if (runs.some((r) => r.some((show) => show[1] !== null))) views.push((show) => show[1] ?? show[0]);
-  const out: string[] = [];
-  for (const view of views) for (const glue of ["", " "]) out.push(runs.map((r) => r.map(view).join(glue)).join("\n"));
-  out.push(...runs.flatMap(boxed), strings.join("\n;\n"));
-  return { status: "ok", text: out.join("\n;\n") };
+  const glued = (glue: string): string => views.map((view) => runs.map((r) => r.map(view).join(glue)).join("\n")).join("\n;\n");
+  const apart = "\n;\n";
+  return { status: "ok", text: [glued(apart), ...strings].join(apart), joined: [glued(""), glued(" "), ...runs.flatMap(boxed)].join(apart) };
 }
+
+/** Whether the text layer holds an Aadhaar number. Within one string a mistyped one counts too. Across strings the checksum must
+ *  pass, or three years in three cells of a marksheet would be a number. */
+export const holdsAadhaar = (layer: Layer): boolean => containsAadhaar(layer.text) || detectAadhaar(layer.joined, true).length > 0;
 
 /** The text of a PDF, or why there is none to be had. Never throws. */
 export function pdfText(bytes: Uint8Array): PdfText {

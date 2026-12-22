@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { containsAadhaar, verhoeffCheckDigit } from "../aadhaar";
+import { verhoeffCheckDigit } from "../aadhaar";
 import { ascii85, flate, hex, lzw, onePage, type Page, pdf, pngRows, runLength, show, tiffRows } from "./fixtures/build";
-import { pdfText } from "./pdf-text";
+import { holdsAadhaar, pdfText } from "./pdf-text";
 
 // A made-up number, built here so that no twelve digit number sits in the source.
 const NUMBER = "23456789012" + verhoeffCheckDigit("23456789012");
@@ -13,7 +13,7 @@ const LINE = show(`UID ${SPACED}`);
 const finds = (bytes: Buffer): boolean => {
   const r = pdfText(bytes);
   expect(r.status).toBe("ok");
-  return r.status === "ok" && containsAadhaar(r.text);
+  return r.status === "ok" && holdsAadhaar(r);
 };
 const page = (p: Page, opts?: Parameters<typeof onePage>[1]): Buffer => onePage(p, opts);
 const stream = (filter: string, data: Buffer | string, more = "") => ({ content: { dict: `/Filter ${filter}${more}`, data } });

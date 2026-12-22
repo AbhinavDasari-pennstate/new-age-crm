@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { containsAadhaar } from "../aadhaar";
-import { pdfText } from "./pdf-text";
+import { holdsAadhaar, pdfText } from "./pdf-text";
 import { type ContentType, MAX_BYTES, type ScanNote } from "./types";
 
 // Whether an uploaded file may be kept, from its bytes alone. Nothing from inside the file is returned, logged or put in
@@ -25,7 +24,7 @@ export function checkFile(bytes: Uint8Array, declared: { sha256: string; sizeByt
   if (contentType === "application/pdf") {
     const read = pdfText(bytes);
     if (read.status !== "ok") return no(read.status);
-    if (containsAadhaar(read.text)) return no("aadhaar");
+    if (holdsAadhaar(read)) return no("aadhaar");
   }
   return { ok: true, sha256, contentType };
 }

@@ -86,6 +86,25 @@ describe("what is inside a PDF", () => {
     expect(check(onePage({ content }))).toMatchObject({ ok: true });
   });
 
+  const cells = (...parts: string[]) => onePage({ content: parts.map((p, i) => `BT /F1 12 Tf ${20 + i * 60} 700 Td (${p}) Tj ET`).join("\n") });
+  const wrong = NUMBER.slice(8, 11) + ((Number(NUMBER[11]) + 1) % 10);
+
+  it("passes table cells that only look like a number side by side", () => {
+    expect(check(cells("2022", "2023", "2024"))).toMatchObject({ ok: true });
+    expect(check(cells("Roll 2345", "6789", wrong))).toMatchObject({ ok: true });
+  });
+
+  it("refuses a number in separate cells, also right after a year", () => {
+    const groups = [NUMBER.slice(0, 4), NUMBER.slice(4, 8), NUMBER.slice(8)];
+    expect(check(cells(...groups))).toEqual(refused("aadhaar"));
+    expect(check(cells("2022", ...groups))).toEqual(refused("aadhaar"));
+    expect(check(cells("2022", "2023", ...groups, "2024"))).toEqual(refused("aadhaar"));
+  });
+
+  it("refuses a mistyped number written as one string", () => {
+    expect(check(onePage({ content: show(`UID 2345 6789 ${wrong}`) }))).toEqual(refused("aadhaar"));
+  });
+
   it("refuses a number in the text, and says nothing from the file back", () => {
     const bytes = pdf(["<</Type/Page>>", `<</V(${NUMBER})/T(secret name)>>`]);
     const result = check(bytes);
