@@ -24,7 +24,7 @@ const WHOM = ["all", "nri_foreign", "if_applies"] as const;
 type Copy = {
   title: string; sub: string; unfinished: string; finish: string; notYours: string; programmes: string; noProgrammes: string; nothing: string;
   group: Record<Wanted["whom"], string>; choice: Record<Wanted["whom"] | "no", string>; change: string; save: string; cancel: string;
-  state: string; off: string; on: (names: string) => string; notConnected: string; ref: string; refHint: string; clear: string;
+  digilocker: string; state: string; off: string; on: (names: string) => string; notConnected: string; ref: string; refHint: string; clear: string;
   done: Record<string, string>; errors: Record<string, string>;
 };
 const COPY: Record<Lang, Copy> = {
@@ -42,6 +42,7 @@ const COPY: Record<Lang, Copy> = {
     change: "Change",
     save: "Save",
     cancel: "Cancel",
+    digilocker: "DigiLocker",
     state: "Right now",
     off: "Off. Applicants send their files themselves.",
     on: (names) => `On. Applicants can fetch these from DigiLocker: ${names}.`,
@@ -72,6 +73,7 @@ const COPY: Record<Lang, Copy> = {
     change: "बदलें",
     save: "सहेजें",
     cancel: "रद्द करें",
+    digilocker: "DigiLocker",
     state: "अभी की स्थिति",
     off: "बंद। आवेदक अपनी फ़ाइलें खुद भेजते हैं।",
     on: (names) => `चालू। आवेदक इन्हें DigiLocker से ला सकते हैं: ${names}।`,
@@ -202,7 +204,7 @@ export default async function DocumentsSetup({ searchParams }: { searchParams: P
             </ul>
           )}
 
-          <MarginHeading>DigiLocker</MarginHeading>
+          <MarginHeading>{c.digilocker}</MarginHeading>
           <MarginRow columnClassName="border-t border-rule py-2">
             <p className="mb-3 text-lead" data-testid="digilocker-state">
               <b className="font-semibold">{c.state}: </b>
