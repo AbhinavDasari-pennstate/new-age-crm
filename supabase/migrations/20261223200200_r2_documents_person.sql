@@ -51,6 +51,7 @@ begin
     return 'bad_input';
   end if;
   if not app.holder_owns_application(p_holder, p_application_id) then
+    perform app.audit_denied('document_write', 'not_owner', 'documents', null, '{}', jsonb_build_object('user', p_holder, 'application', p_application_id));
     return 'denied';
   end if;
   perform 1 from app.applications a where a.id = p_application_id for update;
@@ -192,6 +193,7 @@ begin
 end
 $$;
 
+-- Only a file the person uploads: a DigiLocker file's key is never handed out as a place to write.
 create function api.my_upload(p_document_id uuid)
 returns jsonb
 language sql
@@ -201,7 +203,7 @@ set search_path = ''
 as $$
   select jsonb_build_object('key', d.s3_key, 'upload_id', d.upload_id, 'size_bytes', d.size_bytes, 'finished', d.uploaded_at is not null)
   from app.documents d
-  where d.id = p_document_id and d.deleted_at is null and app.holder_owns_application(app.uid(), d.application_id)
+  where d.id = p_document_id and d.source = 'upload' and d.deleted_at is null and app.holder_owns_application(app.uid(), d.application_id)
 $$;
 
 -- The bytes are all in the store: the worker takes it from here.
@@ -218,6 +220,7 @@ begin
   select d.application_id, d.uploaded_at is not null into v_application, v_done from app.documents d
   where d.id = p_document_id and d.deleted_at is null and app.holder_owns_application(app.uid(), d.application_id);
   if not found then
+    perform app.audit_denied('document_write', 'not_owner', 'documents', p_document_id::text);
     return jsonb_build_object('status', 'denied');
   end if;
   if not v_done then

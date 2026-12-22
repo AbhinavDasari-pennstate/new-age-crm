@@ -3,7 +3,7 @@
 -- Every account below signs in as itself. Files made clean or verified here are inserted by the test's own role, which the
 -- row rules do not bind.
 begin;
-select plan(71);
+select plan(72);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -172,6 +172,9 @@ select is((select v ->> 'status' from r where k = 'p') || ' ' || pg_temp.finish(
 select is(pg_temp.start('203', '401', 'class_12', 'c1') ->> 'status', 'denied', 'a parent linked by an adult applicant cannot start one');
 select is(pg_temp.start('204', '401', 'class_12', 'c1') ->> 'status', 'denied', 'another applicant cannot start one');
 select is((select string_agg(distinct pg_temp.start(s.n::text, '401', 'class_12', 'c1') ->> 'status', ',') from staff s), 'denied', 'no staff role can start one');
+select is((select count(distinct actor_id)::int || ' ' || count(distinct detail ->> 'application')::int || ' ' || count(*) filter (where row_id = pg_temp.id('a')::text)::int
+             from app.audit_log where action = 'access_denied' and detail ->> 'kind' = 'document_write' and detail ->> 'code' = 'not_owner'),
+  '12 1 12', 'and each of those refusals, to start or to finish, is one audit row that names who asked');
 
 select is(
   concat_ws(' ', pg_temp.start('201', '401', 'class_12', 'd1', 0) ->> 'status', pg_temp.start('201', '401', 'class_12', 'd1', 10485761) ->> 'status',

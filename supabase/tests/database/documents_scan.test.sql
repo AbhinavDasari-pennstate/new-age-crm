@@ -1,7 +1,7 @@
 -- R2-M4: the file's life after the upload. F is the service's functions (DigiLocker, the scan queue, the verdict, the
 -- deletion queue's reader), G the trigger that fills the deletion queue, and the constraint that makes "clean" mean the key.
 begin;
-select plan(53);
+select plan(54);
 
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text
 language plpgsql as $fn$
@@ -130,6 +130,7 @@ create function pg_temp.id(p_k text) returns uuid language sql as $$ select (v -
 select ok((select v ->> 'status' = 'started' and v ->> 'key' ~ '^quarantine/' from r where k = 'd'), 'a matching name starts a row in quarantine, with no date of birth given');
 select is((select source || ' ' || issuer || ' ' || issuer_ref || ' ' || verification_status || ' ' || scan_status || ' ' || coalesce(uploaded_at::text, 'unfinished')
              from app.documents where id = pg_temp.id('d')), 'digilocker CBSE in.gov.cbse-1 pending pending unfinished', 'it says where it came from and is still to be checked');
+select is(pg_temp.val(pg_temp.uid('201'), format('select coalesce(api.my_upload(%L)::text, ''null'')', pg_temp.id('d'))), 'null', 'nobody is told where to write a DigiLocker file, its owner included');
 select is(pg_temp.val(pg_temp.uid('201'), format('select (api.finish_document(%L)) ->> ''status''', pg_temp.id('d'))), 'finished', 'the person''s token finishes it once the bytes are stored');
 insert into app.applicants (lead_id, tenant_id, legal_name) values (pg_temp.uid('301'), pg_temp.uid('1'), 'Ashalata Rao');
 select is(concat_ws(' ', pg_temp.dl('201', '401', 'Asha Rao', '', 'class_12', 'bb') ->> 'status', pg_temp.dl('201', '401', 'Ashalata Rao', '2000-01-01', 'class_12', 'bb') ->> 'status'),
