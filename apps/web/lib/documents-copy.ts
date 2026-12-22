@@ -1,0 +1,186 @@
+import type { DocumentType } from "@newage/core/documents-client";
+import type { StatusTone } from "../components/ui/status-text";
+import type { RowStatus } from "./documents";
+import type { Lang } from "./messages";
+
+// Every word of the Documents page, in both languages. Used by the page on the server and by the upload control in the
+// browser, so it imports nothing that runs only on one of them.
+
+export type DocumentsCopy = {
+  title: string; link: string; back: string; lede: string; aadhaar: string; none: string; loadFailed: string; noList: string; closed: string; off: string; openFailed: string;
+  application: (n: string | null) => string;
+  childApplication: (child: string, n: string | null) => string;
+  group: { if_applies: string; nri_foreign: string };
+  names: Record<DocumentType, string>;
+  status: {
+    none: string; checking: string; late: string; unfinished: string; infected: string; error: string; received: string; verified: string; earlier: string;
+    rejected: (reason: string | null) => string;
+    digilocker: (issuer: string | null) => string;
+  };
+  refused: { aadhaar: string; locked: string; unreadable: string; incomplete: string };
+  send: {
+    choose: string; again: string; open: string; retry: string; signIn: string; preparing: string; sending: string;
+    sent: (percent: number) => string; paused: (percent: number) => string; retrying: (percent: number) => string;
+  };
+  problem: { tooBig: string; cannotRead: string; failed: string; signed_out: string; closed: string; verified: string; too_many: string; denied: string; off: string };
+};
+
+const COPY: Record<Lang, DocumentsCopy> = {
+  en: {
+    title: "Your documents",
+    link: "Documents",
+    back: "Back to your account",
+    lede: "Send a PDF or a clear photo of each document, up to 10 MB.",
+    aadhaar: "Do not send your Aadhaar. The college does not ask for it here, and a file with an Aadhaar number in it is turned away.",
+    none: "You have no application yet. Your documents will show here once you have one.",
+    loadFailed: "Your documents could not be loaded. Try again in a few minutes.",
+    noList: "The college has not listed the documents it needs yet.",
+    closed: "Documents can no longer be changed for this application. Ask the admissions office.",
+    off: "Documents cannot be sent here yet. Ask the admissions office.",
+    openFailed: "That file could not be opened. Try again.",
+    application: (n) => (n ? `Application ${n}` : "Your application"),
+    childApplication: (child, n) => (n ? `${child}: application ${n}` : `${child}: application`),
+    group: { if_applies: "Only if it applies to you", nri_foreign: "Only for NRI and foreign applicants" },
+    names: {
+      class_10: "Class 10 marksheet", class_12: "Class 12 marksheet", cuet_scorecard: "CUET score card", category_certificate: "Category certificate",
+      income_certificate: "Income certificate", pwd_certificate: "Disability certificate", transfer_certificate: "Transfer certificate",
+      migration: "Migration certificate", photo: "Passport size photograph", signature: "Signature", passport: "Passport", oci_card: "OCI card",
+    },
+    status: {
+      none: "Not sent yet.",
+      checking: "Checking the file. This usually takes a minute.",
+      late: "Checking the file is taking longer than usual. You can close this page and come back.",
+      unfinished: "Not finished. Choose the same file again and we carry on where it stopped.",
+      infected: "We found a virus in this file, so we did not keep it. Send a clean copy, from another device if you can.",
+      error: "We could not check this file. Send it again, or send a photo of it.",
+      received: "Received. The college will look at it.",
+      verified: "Checked by the college.",
+      earlier: "The college has the earlier file.",
+      rejected: (reason) => (reason ? `Please send this again: ${reason}` : "Please send this again."),
+      digilocker: (issuer) => (issuer ? `Issuer verified: ${issuer} (from DigiLocker).` : "Issuer verified (from DigiLocker)."),
+    },
+    refused: {
+      aadhaar: "We found a number that looks like an Aadhaar number, so we did not keep the file. Cover or remove the number and send it again. If there is no Aadhaar number in it, send a photo of the page instead.",
+      locked: "This PDF has a password, so we did not keep it. Save it without a password and send it again, or send a photo.",
+      unreadable: "This file could not be read as a PDF or a photo. Send a different PDF, or a clear photo.",
+      incomplete: "The file did not arrive whole. Send it again.",
+    },
+    send: {
+      choose: "Choose a file",
+      again: "Send a new file",
+      open: "Open",
+      retry: "Try again",
+      signIn: "Sign in",
+      preparing: "Getting the file ready.",
+      sending: "Sending. You can keep using this page, but do not close it.",
+      sent: (p) => `${p}% sent`,
+      paused: (p) => `Paused at ${p}%. It carries on by itself when you are back online.`,
+      retrying: (p) => `Paused at ${p}%. The connection is weak, so we are trying again.`,
+    },
+    problem: {
+      tooBig: "This file is larger than 10 MB. Choose a smaller PDF, or send a photo.",
+      cannotRead: "This file cannot be sent. Take the photo again as a JPEG, or send a PDF.",
+      failed: "Could not send. Try again.",
+      signed_out: "You have been signed out. Sign in again and choose the same file.",
+      closed: "Documents can no longer be changed for this application. Ask the admissions office.",
+      verified: "The college has already checked this document, so it cannot be changed.",
+      too_many: "Too many files were sent today. Try again tomorrow.",
+      denied: "You cannot send this document.",
+      off: "Documents cannot be sent here yet. Ask the admissions office.",
+    },
+  },
+  hi: {
+    title: "आपके दस्तावेज़",
+    link: "दस्तावेज़",
+    back: "अपने खाते पर वापस जाएँ",
+    lede: "हर दस्तावेज़ की PDF या साफ़ फ़ोटो भेजें, 10 MB तक।",
+    aadhaar: "अपना आधार न भेजें। कॉलेज यहाँ आधार नहीं माँगता, और जिस फ़ाइल में आधार नंबर हो वह लौटा दी जाती है।",
+    none: "आपका अभी कोई आवेदन नहीं है। आवेदन होने पर आपके दस्तावेज़ यहाँ दिखेंगे।",
+    loadFailed: "आपके दस्तावेज़ लोड नहीं हो सके। कुछ मिनट बाद दोबारा कोशिश करें।",
+    noList: "कॉलेज ने अभी तक नहीं बताया कि कौन से दस्तावेज़ चाहिए।",
+    closed: "इस आवेदन के दस्तावेज़ अब बदले नहीं जा सकते। प्रवेश कार्यालय से पूछें।",
+    off: "यहाँ से अभी दस्तावेज़ नहीं भेजे जा सकते। प्रवेश कार्यालय से पूछें।",
+    openFailed: "वह फ़ाइल नहीं खुल सकी। दोबारा कोशिश करें।",
+    application: (n) => (n ? `आवेदन ${n}` : "आपका आवेदन"),
+    childApplication: (child, n) => (n ? `${child}: आवेदन ${n}` : `${child}: आवेदन`),
+    group: { if_applies: "केवल तब, जब आप पर लागू हो", nri_foreign: "केवल NRI और विदेशी आवेदकों के लिए" },
+    names: {
+      class_10: "कक्षा 10 की अंकतालिका", class_12: "कक्षा 12 की अंकतालिका", cuet_scorecard: "CUET स्कोर कार्ड", category_certificate: "जाति या श्रेणी प्रमाणपत्र",
+      income_certificate: "आय प्रमाणपत्र", pwd_certificate: "दिव्यांगता प्रमाणपत्र", transfer_certificate: "स्थानांतरण प्रमाणपत्र",
+      migration: "प्रवासन प्रमाणपत्र", photo: "पासपोर्ट आकार का फ़ोटो", signature: "हस्ताक्षर", passport: "पासपोर्ट", oci_card: "OCI कार्ड",
+    },
+    status: {
+      none: "अभी नहीं भेजा गया।",
+      checking: "फ़ाइल जाँची जा रही है। इसमें आम तौर पर एक मिनट लगता है।",
+      late: "फ़ाइल की जाँच में सामान्य से ज़्यादा समय लग रहा है। आप यह पेज बंद करके बाद में आ सकते हैं।",
+      unfinished: "भेजना पूरा नहीं हुआ। वही फ़ाइल दोबारा चुनें, हम वहीं से आगे बढ़ेंगे जहाँ रुके थे।",
+      infected: "इस फ़ाइल में वायरस मिला, इसलिए हमने इसे नहीं रखा। साफ़ कॉपी भेजें, हो सके तो किसी दूसरे फ़ोन या कंप्यूटर से।",
+      error: "हम इस फ़ाइल को जाँच नहीं सके। इसे दोबारा भेजें, या इसकी फ़ोटो भेजें।",
+      received: "मिल गई। कॉलेज इसे देखेगा।",
+      verified: "कॉलेज ने जाँच लिया है।",
+      earlier: "कॉलेज के पास पहले वाली फ़ाइल है।",
+      rejected: (reason) => (reason ? `इसे दोबारा भेजें: ${reason}` : "इसे दोबारा भेजें।"),
+      digilocker: (issuer) => (issuer ? `जारी करने वाले से सत्यापित: ${issuer} (DigiLocker से)।` : "जारी करने वाले से सत्यापित (DigiLocker से)।"),
+    },
+    refused: {
+      aadhaar: "इसमें आधार नंबर जैसा एक नंबर मिला, इसलिए हमने फ़ाइल नहीं रखी। वह नंबर ढककर या हटाकर दोबारा भेजें। अगर इसमें आधार नंबर नहीं है, तो पन्ने की फ़ोटो भेजें।",
+      locked: "इस PDF पर पासवर्ड है, इसलिए हमने इसे नहीं रखा। बिना पासवर्ड के सहेजकर दोबारा भेजें, या फ़ोटो भेजें।",
+      unreadable: "यह फ़ाइल PDF या फ़ोटो की तरह पढ़ी नहीं जा सकी। कोई दूसरी PDF या साफ़ फ़ोटो भेजें।",
+      incomplete: "फ़ाइल पूरी नहीं पहुँची। इसे दोबारा भेजें।",
+    },
+    send: {
+      choose: "फ़ाइल चुनें",
+      again: "नई फ़ाइल भेजें",
+      open: "खोलें",
+      retry: "दोबारा कोशिश करें",
+      signIn: "साइन इन करें",
+      preparing: "फ़ाइल तैयार की जा रही है।",
+      sending: "भेजी जा रही है। आप यह पेज इस्तेमाल करते रहें, पर इसे बंद न करें।",
+      sent: (p) => `${p}% भेजा गया`,
+      paused: (p) => `${p}% पर रुका है। इंटरनेट लौटते ही अपने आप आगे बढ़ेगा।`,
+      retrying: (p) => `${p}% पर रुका है। इंटरनेट कमज़ोर है, इसलिए दोबारा कोशिश हो रही है।`,
+    },
+    problem: {
+      tooBig: "यह फ़ाइल 10 MB से बड़ी है। छोटी PDF चुनें, या फ़ोटो भेजें।",
+      cannotRead: "यह फ़ाइल नहीं भेजी जा सकती। फ़ोटो को JPEG में दोबारा लें, या PDF भेजें।",
+      failed: "भेज नहीं सके। दोबारा कोशिश करें।",
+      signed_out: "आप साइन आउट हो गए हैं। दोबारा साइन इन करें और वही फ़ाइल चुनें।",
+      closed: "इस आवेदन के दस्तावेज़ अब बदले नहीं जा सकते। प्रवेश कार्यालय से पूछें।",
+      verified: "कॉलेज यह दस्तावेज़ जाँच चुका है, इसलिए इसे बदला नहीं जा सकता।",
+      too_many: "आज बहुत सारी फ़ाइलें भेजी जा चुकी हैं। कल दोबारा कोशिश करें।",
+      denied: "आप यह दस्तावेज़ नहीं भेज सकते।",
+      off: "यहाँ से अभी दस्तावेज़ नहीं भेजे जा सकते। प्रवेश कार्यालय से पूछें।",
+    },
+  },
+};
+
+export const copy = (lang: Lang): DocumentsCopy => COPY[lang];
+
+/** The one sentence a row says, and the colour that goes with it. */
+export function statusLine(s: RowStatus, lang: Lang): { tone: StatusTone; text: string } {
+  const c = copy(lang);
+  switch (s.kind) {
+    case "none":
+      return { tone: "muted", text: c.status.none };
+    case "checking":
+      return { tone: s.late ? "warn" : "plain", text: s.late ? c.status.late : c.status.checking };
+    case "unfinished":
+      return { tone: "warn", text: c.status.unfinished };
+    case "refused": {
+      const by = { aadhaar: c.refused.aadhaar, locked: c.refused.locked, wrong_type: c.refused.unreadable, unreadable: c.refused.unreadable, changed: c.refused.incomplete, missing: c.refused.incomplete, unscannable: c.status.error };
+      return { tone: "hot", text: s.note ? by[s.note] : c.status.error };
+    }
+    case "infected":
+      return { tone: "hot", text: c.status.infected };
+    case "error":
+      return { tone: "hot", text: c.status.error };
+    case "received":
+      return { tone: "ok", text: c.status.received };
+    case "verified":
+      return { tone: "ok", text: c.status.verified };
+    case "rejected":
+      return { tone: "hot", text: c.status.rejected(s.reason) };
+    case "digilocker":
+      return { tone: "ok", text: c.status.digilocker(s.issuer) };
+  }
+}

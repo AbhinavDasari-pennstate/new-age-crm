@@ -1,0 +1,146 @@
+import { describe, expect, it } from "vitest";
+import { documentRows, parseMyDocuments, type DocApplication, type DocFile } from "./documents";
+import { copy, statusLine } from "./documents-copy";
+
+const NOW = Date.parse("2026-12-22T10:00:00Z");
+const file = (over: Partial<DocFile> = {}): DocFile => ({
+  id: "d1", type: "class_10", source: "upload", issuer: null, scanStatus: "clean", scanNote: null, verification: "pending", rejectionReason: null,
+  uploadedAt: "2026-12-22T09:59:00Z", scannedAt: "2026-12-22T09:59:30Z", ...over,
+});
+const application = (over: Partial<DocApplication> = {}): DocApplication => ({
+  id: "a1", number: "APP-1", child: null, programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true,
+  required: [{ type: "class_10", whom: "all" }], documents: [], ...over,
+});
+const only = (documents: DocFile[], over: Partial<DocApplication> = {}) => documentRows(application({ documents, ...over }), NOW)[0]!;
+
+describe("what my_documents answers", () => {
+  const raw = {
+    digilocker: true,
+    applications: [
+      {
+        application_id: "a1", application_number: "APP-1", child: "Maya", programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true,
+        required: [{ type: "class_10", for: "all" }, { type: "aadhaar", for: "all" }, { type: "passport", for: "nri_foreign" }],
+        documents: [{ id: "d1", type: "class_10", source: "upload", issuer: null, scan_status: "refused", scan_note: "aadhaar", verification_status: "pending", rejection_reason: null, uploaded_at: "2026-12-22T09:00:00Z", scanned_at: "2026-12-22T09:00:10Z" }],
+      },
+    ],
+  };
+
+  it("is read into the page's own shape, leaving out a type the code does not know", () => {
+    expect(parseMyDocuments(raw)).toEqual({
+      digilocker: true,
+      applications: [
+        {
+          id: "a1", number: "APP-1", child: "Maya", programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true,
+          required: [{ type: "class_10", whom: "all" }, { type: "passport", whom: "nri_foreign" }],
+          documents: [{ id: "d1", type: "class_10", source: "upload", issuer: null, scanStatus: "refused", scanNote: "aadhaar", verification: "pending", rejectionReason: null, uploadedAt: "2026-12-22T09:00:00Z", scannedAt: "2026-12-22T09:00:10Z" }],
+        },
+      ],
+    });
+  });
+
+  it("is nothing at all when it is not the shape the code knows", () => {
+    for (const bad of [null, 3, [], {}, { applications: "x" }]) expect(parseMyDocuments(bad)).toBeNull();
+    expect(parseMyDocuments({ digilocker: false, applications: [] })).toEqual({ digilocker: false, applications: [] });
+  });
+});
+
+describe("the rows of one application", () => {
+  it("run: for everyone, only if it applies, only for NRI and foreign, then what exists but is not asked for", () => {
+    const app = application({
+      required: [{ type: "passport", whom: "nri_foreign" }, { type: "income_certificate", whom: "if_applies" }, { type: "class_10", whom: "all" }, { type: "photo", whom: "all" }],
+      documents: [file({ type: "migration" })],
+    });
+    expect(documentRows(app, NOW).map((r) => [r.type, r.group])).toEqual([
+      ["class_10", "all"], ["photo", "all"], ["income_certificate", "if_applies"], ["passport", "nri_foreign"], ["migration", "extra"],
+    ]);
+  });
+
+  it.each<[string, DocFile[], string]>([
+    ["nothing sent", [], "none"],
+    ["uploaded and waiting", [file({ scanStatus: "pending" })], "checking"],
+    ["started and never finished", [file({ scanStatus: "pending", uploadedAt: null })], "unfinished"],
+    ["refused", [file({ scanStatus: "refused", scanNote: "locked" })], "refused"],
+    ["a virus", [file({ scanStatus: "infected" })], "infected"],
+    ["could not be checked", [file({ scanStatus: "error", scanNote: "unscannable" })], "error"],
+    ["clean and not looked at", [file()], "received"],
+    ["verified", [file({ verification: "verified" })], "verified"],
+    ["sent back", [file({ verification: "rejected", rejectionReason: "Blurred" })], "rejected"],
+    ["from DigiLocker", [file({ source: "digilocker", issuer: "CBSE" })], "digilocker"],
+    ["from DigiLocker and verified", [file({ source: "digilocker", issuer: "CBSE", verification: "verified" })], "verified"],
+    ["from DigiLocker and sent back", [file({ source: "digilocker", verification: "rejected", rejectionReason: "Old" })], "rejected"],
+  ])("%s", (_name, documents, kind) => {
+    expect(only(documents).status.kind).toBe(kind);
+  });
+
+  it("say so after five minutes of waiting, not before", () => {
+    const waiting = (seconds: number) => only([file({ scanStatus: "pending", uploadedAt: new Date(NOW - seconds * 1000).toISOString() })]).status;
+    expect(waiting(299)).toEqual({ kind: "checking", late: false });
+    expect(waiting(301)).toEqual({ kind: "checking", late: true });
+  });
+
+  it("show the newer attempt, and that the college still has the earlier file", () => {
+    for (const newer of [
+      file({ id: "d2", scanStatus: "pending" }),
+      file({ id: "d2", scanStatus: "refused", scanNote: "aadhaar" }),
+      file({ id: "d2", scanStatus: "infected" }),
+      file({ id: "d2", scanStatus: "error" }),
+      file({ id: "d2", scanStatus: "pending", uploadedAt: null }),
+    ]) {
+      const row = only([file({ uploadedAt: "2026-12-01T09:00:00Z" }), newer]);
+      expect(row).toMatchObject({ hasEarlier: true, openId: "d1" });
+      expect(row.status.kind).not.toBe("received");
+      expect(row.sentAt).toBe(newer.uploadedAt ?? "2026-12-01T09:00:00Z");
+    }
+    expect(only([file()])).toMatchObject({ hasEarlier: false, openId: "d1" });
+    expect(only([file({ scanStatus: "pending" })])).toMatchObject({ hasEarlier: false, openId: null });
+  });
+
+  it("do not ask for the same file again when nothing can be sent", () => {
+    const half = file({ id: "d2", scanStatus: "pending", uploadedAt: null });
+    expect(only([half], { open: false }).status.kind).toBe("none");
+    expect(only([file({ verification: "verified" }), half]).status.kind).toBe("verified");
+  });
+
+  it("take no new file once verified, or once the application is not open", () => {
+    expect(only([]).canSend).toBe(true);
+    expect(only([file()]).canSend).toBe(true);
+    expect(only([file({ verification: "verified" })]).canSend).toBe(false);
+    expect(only([], { open: false }).canSend).toBe(false);
+  });
+});
+
+describe("the words for each status", () => {
+  const line = (documents: DocFile[], lang: "en" | "hi" = "en") => statusLine(only(documents).status, lang);
+
+  it("say what happened and what to do, in English", () => {
+    expect(line([])).toEqual({ tone: "muted", text: "Not sent yet." });
+    expect(line([file({ scanStatus: "pending" })]).text).toBe("Checking the file. This usually takes a minute.");
+    expect(line([file({ scanStatus: "pending", uploadedAt: "2026-12-22T09:00:00Z" })]).text).toContain("longer than usual");
+    expect(line([file({ scanStatus: "pending", uploadedAt: null })]).text).toBe("Not finished. Choose the same file again and we carry on where it stopped.");
+    expect(line([file()]).text).toBe("Received. The college will look at it.");
+    expect(line([file({ verification: "verified" })])).toEqual({ tone: "ok", text: "Checked by the college." });
+    expect(line([file({ verification: "rejected", rejectionReason: "<b>Blurred</b>" })])).toEqual({ tone: "hot", text: "Please send this again: <b>Blurred</b>" });
+    expect(line([file({ verification: "rejected" })]).text).toBe("Please send this again.");
+    expect(line([file({ source: "digilocker", issuer: "CBSE" })]).text).toBe("Issuer verified: CBSE (from DigiLocker).");
+    expect(line([file({ scanStatus: "infected" })]).text).toContain("virus");
+  });
+
+  it("have one sentence for each reason a file is turned away", () => {
+    const refused = (scanNote: DocFile["scanNote"]) => line([file({ scanStatus: "refused", scanNote })]).text;
+    expect(refused("aadhaar")).toContain("Aadhaar number");
+    expect(refused("locked")).toContain("password");
+    expect(refused("wrong_type")).toBe(refused("unreadable"));
+    expect(refused("wrong_type")).toContain("PDF or a photo");
+    expect(refused("changed")).toBe(refused("missing"));
+    expect(refused("changed")).toContain("did not arrive whole");
+    expect(refused(null)).toBe(line([file({ scanStatus: "error" })]).text);
+  });
+
+  it("have Hindi for every key, and no jargon or dashes in either", () => {
+    const strings = (v: unknown): string[] => (typeof v === "string" ? [v] : typeof v === "function" ? [String((v as (a: string) => string)("x"))] : Object.values(v as object).flatMap(strings));
+    const keys = (v: object, at = ""): string[] => Object.entries(v).flatMap(([k, x]) => (typeof x === "object" ? keys(x as object, `${at}${k}.`) : [`${at}${k}`]));
+    expect(keys(copy("hi")).sort()).toEqual(keys(copy("en")).sort());
+    for (const s of strings(copy("hi"))) expect(s).toMatch(/\p{Script=Devanagari}/u);
+    for (const s of [...strings(copy("en")), ...strings(copy("hi"))]) expect(s).not.toMatch(/[–—]|\bscan|multipart|malware|upload session/i);
+  });
+});
