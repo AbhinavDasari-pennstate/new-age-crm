@@ -103,7 +103,7 @@ Also not exercised by any test, because each needs AWS, Docker or GitHub setting
 
 `.github/workflows/deploy-production.yml` is manual only. It runs three gates in order and fails, never skips, at any of them:
 
-1. `guard` (`ci/src/deploy-guard.ts`): the ref is `refs/heads/main`; the head SHA has a `master-reviewer` commit status of `success` and a green `ci-pass` check of GitHub Actions; the repository variable `AWS_DEPLOY_ROLE_ARN` is set. With no AWS configured the run fails here, before anyone is asked to approve.
+1. `guard` (`ci/src/deploy-guard.ts`): the ref is `refs/heads/main`; the head SHA has a `master-reviewer` commit status of `success`; `ci.yml` has run on it and every one of its runs completed with success (a run is green only when its `ci-pass` job is, and a rerun in progress is not completed); the repository variable `AWS_DEPLOY_ROLE_ARN` is set. With no AWS configured the run fails here, before anyone is asked to approve.
 2. The `production` environment: Abhinav is the required reviewer, and the environment only deploys from `main`.
 3. `deploy`: assumes the AWS role through OIDC (no stored keys) and runs `infra/scripts/deploy-env.sh production`.
 

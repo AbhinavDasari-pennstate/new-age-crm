@@ -1,7 +1,7 @@
 name: Deploy production
 
 # Manual only. Three gates, in order:
-#   1. guard: runs on main, for a commit with a recorded master-reviewer PASS and a green ci-pass check, with AWS configured. Any miss fails the run.
+#   1. guard: runs on main, for a commit with a recorded master-reviewer PASS and a green CI run, with AWS configured. Any miss fails the run.
 #   2. the `production` environment: Abhinav's approval (required reviewer) and a main-only branch rule, set in repository settings.
 #   3. deploy: runs with OIDC credentials for the production account. There are no stored AWS keys.
 # See infra/runbooks/production-deploy.md for recording the reviewer PASS and for the settings.
@@ -22,7 +22,7 @@ jobs:
     permissions:
       contents: read
       statuses: read
-      checks: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
