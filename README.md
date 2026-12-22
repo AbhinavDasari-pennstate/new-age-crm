@@ -87,7 +87,7 @@ To add a check: add the job, a bad fixture in `ci/fixtures/bad/`, and a case in 
 
 ## RBAC and row-level security
 
-`rbac.yaml` is the one place that says who may do what: the nine R1 roles and the R2 roles SCR, MOF and ACC, the permission codes with the scope each role holds (blueprint 4.3), what each table lets a caller do, and the nav each role sees. Nothing else is edited by hand to change access, except the RLS policies (`supabase/migrations/20261218100600_rls_policies.sql` and the later `_policies.sql` files), which the generated matrix checks. An applicant's sensitive record (category, religion, minority status) is read only through `api.get_applicant_sensitive`, which writes one audit row per record; no other function reads an R2 table that holds it, and `p3_read_audit.test.sql` fails when one is added.
+`rbac.yaml` is the one place that says who may do what: the nine R1 roles and the R2 roles SCR, MOF and ACC, the permission codes with the scope each role holds (blueprint 4.3), what each table lets a caller do, and the nav each role sees. Nothing else is edited by hand to change access, except the RLS policies (`supabase/migrations/20261218100600_rls_policies.sql` and the later `_policies.sql` files), which the generated matrix checks. An applicant's sensitive record is read only through `api.get_applicant_sensitive`, which returns the category alone (religion and minority status get a reader with the reveal) and writes one audit row per record; no other function reads an R2 table that holds it, and `p3_read_audit.test.sql` fails when one is added.
 
 **Change a permission:** edit `rbac.yaml`, run `pnpm rbac:generate`, commit the three generated files with it. `rbac-drift` fails the pull request if you forget.
 

@@ -1,6 +1,8 @@
 -- R2-M1: the one way to read an applicant's sensitive record, audited per record (blueprint 4.5 item 10, C-3). Who may read is
--- the table's own policy (app_owner is under forced RLS), so this function adds no rule of its own. The encrypted columns are
--- not returned: nothing writes them yet, and the milestone that does also decides how they are decrypted and revealed.
+-- the table's own policy (app_owner is under forced RLS), so this function adds no rule of its own. It returns the category
+-- only. Religion and minority status are behind a reveal with a reason for some readers (4.4), so they get a reader in the
+-- milestone that builds that reveal. The encrypted columns are not returned either: nothing writes them yet, and the milestone
+-- that does also decides how they are decrypted and revealed.
 create function api.get_applicant_sensitive(p_lead_id uuid)
 returns jsonb
 language plpgsql
@@ -16,12 +18,12 @@ begin
     return jsonb_build_object('granted', false, 'code', 'no_access');
   end if;
   perform app.audit_event(
-    'privileged_read', 'applicant_sensitive', p_lead_id::text, array['category', 'minority_status', 'religion'],
+    'privileged_read', 'applicant_sensitive', p_lead_id::text, array['category'],
     null, jsonb_build_object('kind', 'single_record')
   );
   return jsonb_build_object(
     'granted', true, 'code', 'ok',
-    'data', jsonb_build_object('category', v_row.category, 'minority_status', v_row.minority_status, 'religion', v_row.religion)
+    'data', jsonb_build_object('category', v_row.category)
   );
 end
 $$;

@@ -78,14 +78,14 @@ insert into answer values ('scr', pg_temp.read('44444444-4444-4444-8444-00000000
 -- ---- a granted read ------------------------------------------------------------------------------------------------------------
 select is((select j ->> 'code' from answer where who = 'scr'), 'ok', 'the scrutiny officer reads the record of an applicant in their queue');
 select is((select j -> 'data' ->> 'category' from answer where who = 'scr'), 'sc', 'with the category');
-select is((select string_agg(k, ',' order by k) from answer, jsonb_object_keys(j -> 'data') k where who = 'scr'), 'category,minority_status,religion', 'and no encrypted column (income, disability, government ids): those have no reader yet');
+select is((select string_agg(k, ',' order by k) from answer, jsonb_object_keys(j -> 'data') k where who = 'scr'), 'category', 'the category and nothing else: religion and minority status wait for the reveal (4.4), the encrypted columns for their readers');
 select is(
   (select string_agg(concat_ws(' ', action, table_name, row_id, detail ->> 'kind'), '; ') from app.audit_log where actor_id = '44444444-4444-4444-8444-000000000009'),
   'privileged_read applicant_sensitive 77777777-7777-4777-8777-000000000001 single_record',
   'one read, one privileged_read row naming the record');
 select is(
   (select array_to_string(fields, ',') from app.audit_log where actor_id = '44444444-4444-4444-8444-000000000009' and action = 'privileged_read'),
-  'category,minority_status,religion',
+  'category',
   'and the names of the columns that left');
 select is((select pg_temp.read('44444444-4444-4444-8444-000000000010', '77777777-7777-4777-8777-000000000001') ->> 'code'), 'ok', 'the merit and offers officer reads it too');
 select is((select pg_temp.read('55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000001', null) ->> 'code'), 'ok', 'and the applicant reads their own');
