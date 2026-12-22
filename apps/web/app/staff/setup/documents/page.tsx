@@ -1,4 +1,5 @@
 import { ApiError } from "@newage/core/auth";
+import { documentsRuntime } from "@newage/core/documents";
 import { DIGILOCKER_TYPES, DOCUMENT_TYPES, type DocumentType } from "@newage/core/documents-client";
 import { Button } from "../../../../components/ui/button";
 import { Input } from "../../../../components/ui/input";
@@ -24,7 +25,7 @@ const WHOM = ["all", "nri_foreign", "if_applies"] as const;
 type Copy = {
   title: string; sub: string; unfinished: string; finish: string; notYours: string; programmes: string; noProgrammes: string; nothing: string;
   group: Record<Wanted["whom"], string>; choice: Record<Wanted["whom"] | "no", string>; change: string; save: string; cancel: string;
-  digilocker: string; state: string; off: string; on: (names: string) => string; notConnected: string; ref: string; refHint: string; clear: string;
+  digilocker: string; state: string; noFiles: string; off: string; on: (names: string) => string; notConnected: string; ref: string; refHint: string; clear: string;
   done: Record<string, string>; errors: Record<string, string>;
 };
 const COPY: Record<Lang, Copy> = {
@@ -44,6 +45,7 @@ const COPY: Record<Lang, Copy> = {
     cancel: "Cancel",
     digilocker: "DigiLocker",
     state: "Right now",
+    noFiles: "Off. Applicants cannot send or fetch files on this server yet.",
     off: "Off. Applicants send their files themselves.",
     on: (names) => `On. Applicants can fetch these from DigiLocker: ${names}.`,
     notConnected: "An approval reference is recorded, but DigiLocker is not connected on this server, so applicants send their files themselves.",
@@ -75,6 +77,7 @@ const COPY: Record<Lang, Copy> = {
     cancel: "रद्द करें",
     digilocker: "DigiLocker से दस्तावेज़",
     state: "अभी की स्थिति",
+    noFiles: "बंद। इस सर्वर पर आवेदक अभी फ़ाइलें न भेज सकते हैं, न ला सकते हैं।",
     off: "बंद। आवेदक अपनी फ़ाइलें खुद भेजते हैं।",
     on: (names) => `चालू। आवेदक इन्हें DigiLocker से ला सकते हैं: ${names}।`,
     notConnected: "मंज़ूरी का संदर्भ दर्ज है, पर इस सर्वर पर DigiLocker जुड़ा नहीं है, इसलिए आवेदक अपनी फ़ाइलें खुद भेजते हैं।",
@@ -208,7 +211,9 @@ export default async function DocumentsSetup({ searchParams }: { searchParams: P
           <MarginRow columnClassName="border-t border-rule py-2">
             <p className="mb-3 text-lead" data-testid="digilocker-state">
               <b className="font-semibold">{c.state}: </b>
-              {!s.digilocker_ref ? (
+              {!documentsRuntime(process.env) ? (
+                <StatusText tone="warn">{c.noFiles}</StatusText>
+              ) : !s.digilocker_ref ? (
                 <StatusText tone="muted">{c.off}</StatusText>
               ) : digiLockerDocuments(baseConfig()) ? (
                 <StatusText tone="ok">{c.on(DIGILOCKER_TYPES.map((t) => names[t]).join(", "))}</StatusText>

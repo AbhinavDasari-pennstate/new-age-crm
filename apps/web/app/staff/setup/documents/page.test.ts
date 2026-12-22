@@ -32,6 +32,7 @@ const state = (html: string): string => (html.match(/data-testid="digilocker-sta
 beforeEach(() => {
   jar.clear();
   for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v);
+  vi.stubEnv("APP_ENV", "test");
   vi.stubEnv("DIGILOCKER_BASE_URL", "");
   vi.stubEnv("DIGILOCKER_CLIENT_ID", "");
 });
@@ -80,6 +81,13 @@ describe("the DigiLocker line", () => {
     const html = await show({ ref: "DL-7" });
     expect(state(html)).toContain("An approval reference is recorded, but DigiLocker is not connected on this server, so applicants send their files themselves.");
     expect(html).toContain("Clear and turn it off");
+  });
+
+  it.each([null, "DL-7"])("is off where the server cannot take files, whatever else is set up (reference %s)", async (ref) => {
+    vi.stubEnv("APP_ENV", "production");
+    vi.stubEnv("DIGILOCKER_BASE_URL", "https://dl.test");
+    vi.stubEnv("DIGILOCKER_CLIENT_ID", "client");
+    expect(state(await show({ ref }))).toContain("Off. Applicants cannot send or fetch files on this server yet.");
   });
 });
 

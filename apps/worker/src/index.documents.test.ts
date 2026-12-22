@@ -10,6 +10,8 @@ vi.mock("@newage/core/observability-node", async () => {
   const { createLogger } = await import("@newage/core/observability");
   return { initServerObservability: () => ({ log: createLogger({ sink: (l) => void lines.push(JSON.parse(l)) }) }) };
 });
+// Staging and production also ship the audit log, which has its own tests (audit-ship.test.ts) and would call AWS here.
+vi.mock("./audit-ship", () => ({ auditShipper: async () => null, startAuditShipper: () => undefined }));
 
 const argv = process.argv;
 let dir = "";
