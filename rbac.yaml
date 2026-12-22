@@ -27,7 +27,7 @@ scopes:
   Y: allowed, not row scoped
   Agg: aggregates only, never rows
 
-# R1 roles (roadmap R1-M3). The other roles of 4.1 join with the milestone that needs them.
+# R1 roles (roadmap R1-M3) and the scrutiny, merit and accounts officers of R2 (R2-M1). The other roles of 4.1 join with the milestone that needs them.
 # second_approval: true means granting the role needs a second person: not the one who asks and not the
 # one who receives it. The memberships policy and the Users and Roles functions both read this flag.
 # This is the default of R1-M5, pending the owner's confirmation (plan/followups.md item 2).
@@ -54,6 +54,15 @@ roles:
   - code: TC
     name: Tele-caller
     kind: staff
+  - code: SCR
+    name: Scrutiny Officer
+    kind: staff
+  - code: MOF
+    name: Merit and Offers Officer
+    kind: staff
+  - code: ACC
+    name: Accounts Officer
+    kind: staff
   - code: APL
     name: Applicant
     kind: account_holder
@@ -63,7 +72,7 @@ roles:
     kind: account_holder
     holder_kind: parent
 
-# Blueprint 4.3, R1 role columns only. A permission with no grant here is held by no R1 role yet.
+# Blueprint 4.3, the columns of the roles above only. A permission with no grant here is held by none of them yet.
 permissions:
   - code: lead.read
     grants:
@@ -74,6 +83,9 @@ permissions:
       TL: T
       CNS: O
       TC: Q
+      SCR: Q
+      MOF: G
+      ACC: Q
       APL: L
       GRD: L
   - code: lead.create
@@ -111,6 +123,7 @@ permissions:
     grants:
       DIR: Y
       DPO: Y
+      MOF: Y
   - code: lead.export_masked
     note: export with masked contact data
     grants:
@@ -118,6 +131,8 @@ permissions:
       ADM: Y
       DPO: Y
       TL: T
+      MOF: Y
+      ACC: Y
   - code: lead.merge
     grants:
       DIR: A
@@ -137,6 +152,8 @@ permissions:
       TL: T
       CNS: O
       TC: Q°
+      SCR: Q
+      MOF: G
       APL: L
       GRD: L
   - code: pii.reveal_with_reason
@@ -149,6 +166,9 @@ permissions:
     grants:
       DIR: A
       CNS: "O*"
+      SCR: Q
+      MOF: G
+      ACC: Q*
       APL: L
       GRD: L
   - code: academics.view
@@ -156,6 +176,8 @@ permissions:
       DIR: A
       TL: T
       CNS: O
+      SCR: Q
+      MOF: G
       APL: L
       GRD: L
   - code: documents.view
@@ -163,10 +185,14 @@ permissions:
       DIR: A
       TL: T
       CNS: O
+      SCR: Q
+      MOF: G
       APL: L
       GRD: L
   - code: documents.verify
-    grants: {}
+    grants:
+      SCR: Q
+      MOF: G
   - code: comm.send
     note: "1:1, approved templates or within WA window"
     grants:
@@ -175,10 +201,14 @@ permissions:
       TL: T
       CNS: O
       TC: Q
+      SCR: Q
+      MOF: G
+      ACC: Q
   - code: comm.bulk
     grants:
       DIR: Y
       TL: T
+      MOF: Y
   - code: campaign.manage
     grants: {}
   - code: automation.edit
@@ -196,6 +226,8 @@ permissions:
       DIR: A
       TL: T
       CNS: O
+      SCR: Q
+      MOF: G
       APL: L
       GRD: L§
   - code: application.submit
@@ -207,6 +239,7 @@ permissions:
   - code: review.view_all
     grants:
       DIR: Y
+      MOF: G
   - code: interview.schedule
     grants: {}
   - code: committee.recommend
@@ -219,13 +252,15 @@ permissions:
     grants:
       DIR: Y
   - code: merit.generate
-    grants: {}
+    grants:
+      MOF: G
   - code: merit.publish
     grants:
       DIR: Y
   - code: offer.issue
     grants:
       DIR: Y
+      MOF: G
   - code: offer.accept
     grants:
       APL: L
@@ -234,19 +269,24 @@ permissions:
     grants:
       DIR: Y
       ADM: Y
+      MOF: G
   - code: concession.recommend
     grants:
       DIR: Y
       TL: T
+      MOF: G
   - code: concession.award
     grants:
       DIR: Y
+      ACC: Y
   - code: payment.view
     grants:
       DIR: A
       LDR: Agg
       TL: T
       CNS: O
+      MOF: G
+      ACC: A
       APL: L
       GRD: L
   - code: payment.pay
@@ -255,11 +295,14 @@ permissions:
       GRD: L
   - code: refund.request
     grants:
+      MOF: Y
+      ACC: Y
       APL: L
       GRD: L
   - code: refund.approve
     grants:
       DIR: Y
+      ACC: Y¶
   - code: partner.manage
     grants:
       DIR: Y
@@ -267,6 +310,7 @@ permissions:
   - code: commission.approve
     grants:
       DIR: Y
+      ACC: Y
   - code: report.aggregate
     grants:
       DIR: Y
@@ -275,12 +319,18 @@ permissions:
       DPO: Y
       TL: T
       CNS: O
+      SCR: Q
+      MOF: G
+      ACC: Y
   - code: report.drill_to_rows
     grants:
       DIR: A
       ADM: "A#"
       TL: T
       CNS: O
+      SCR: Q
+      MOF: G
+      ACC: A#
   - code: privacy.requests
     grants:
       DPO: Y
@@ -329,6 +379,9 @@ permissions:
       TL: Y
       CNS: Y
       TC: Y
+      SCR: Y
+      MOF: Y
+      ACC: Y
       APL: Y
       GRD: Y
   - code: ai.propose_actions
@@ -338,6 +391,9 @@ permissions:
       TL: Y
       CNS: Y
       TC: Y
+      SCR: Y
+      MOF: Y
+      ACC: Y
   - code: ai.settings
     grants:
       ADM: Y

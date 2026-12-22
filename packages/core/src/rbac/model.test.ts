@@ -61,8 +61,8 @@ const mutate = (from: string, to: string) => {
 };
 
 describe("loadModel on rbac.yaml", () => {
-  it("has the nine R1 roles and every permission of blueprint 4.3", () => {
-    expect(model.roles.map((r) => r.code)).toEqual(["DIR", "LDR", "ADM", "DPO", "TL", "CNS", "TC", "APL", "GRD"]);
+  it("has the R1 and R2 roles and every permission of blueprint 4.3", () => {
+    expect(model.roles.map((r) => r.code)).toEqual(["DIR", "LDR", "ADM", "DPO", "TL", "CNS", "TC", "SCR", "MOF", "ACC", "APL", "GRD"]);
     // The 56 of blueprint 4.3, and the two of the identity check at turning 18 (R1-M7): record it, approve it.
     expect(model.permissions).toHaveLength(58);
   });
@@ -95,7 +95,7 @@ describe("loadModel on rbac.yaml", () => {
     expect(grant("lead.create", "LDR")).toBeUndefined();
   });
 
-  it("matches every R1 cell of the matrix in plan/blueprint.md section 4.3", () => {
+  it("matches every R1 and R2 cell of the matrix in plan/blueprint.md section 4.3, and grants nothing a cell leaves empty", () => {
     const lines = blueprint.split("\n");
     const start = lines.findIndex((l) => l.startsWith("| Permission | DIR |"));
     expect(start).toBeGreaterThan(0);
@@ -113,8 +113,7 @@ describe("loadModel on rbac.yaml", () => {
         if (!model.roles.some((r) => r.code === roleCode)) return;
         const cell = cells[idx + 1] as string;
         const have = perm?.grants[roleCode];
-        const want = cell === "." ? undefined : `${have?.scope}${have?.qualifier ?? ""}`;
-        expect(want, `${perm?.code} ${roleCode}`).toBe(cell === "." ? undefined : cell);
+        expect(have ? `${have.scope}${have.qualifier ?? ""}` : ".", `${perm?.code} ${roleCode}`).toBe(cell);
       });
       rows++;
     }
