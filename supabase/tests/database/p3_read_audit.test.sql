@@ -165,8 +165,8 @@ select is(pg_temp.val(null, null, $$ select api.get_applicant_sensitive('7777777
 select is(
   (select string_agg(n.nspname || '.' || p.proname, ',' order by n.nspname || '.' || p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('api', 'app') and p.prosrc ~* 'app\.(applicant_sensitive|guardians|documents|merit_list_entries|waitlist_entries|seat_allocations)\M'),
-  'api.get_applicant_sensitive,app.application_last_processing,app.clear_guardian_contact',
-  'of the functions that name a P3 table of R2, only get_applicant_sensitive returns a value of one, and it is audited: application_last_processing returns a date and clear_guardian_contact empties two columns. A new one must be audited or added here with its reason');
+  'api.get_applicant_sensitive,app.application_last_processing,app.application_values,app.clear_guardian_contact,app.write_application_fields',
+  'of the functions that name a P3 table of R2, only get_applicant_sensitive returns a value of one, and it is audited: application_last_processing returns a date and clear_guardian_contact empties two columns. application_values and write_application_fields serve the application form: only api functions that have checked app.owns_profile call them, a person reading their own values is audited by get_my_application, and nothing goes to staff. A new one must be audited or added here with its reason');
 
 select * from finish();
 rollback;
