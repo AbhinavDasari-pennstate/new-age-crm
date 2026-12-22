@@ -123,7 +123,7 @@ describe("a DigiLocker fetch that was never finished", () => {
 
   it("that did finish and was turned away gets the same sentence as an upload", () => {
     const refused = only([file({ source: "digilocker", issuer: "CBSE", scanStatus: "refused", scanNote: "aadhaar" })]);
-    expect(statusLine(refused.status, true, "en").text).toBe(copy("en").refused.aadhaar.join(" "));
+    expect(statusLine(refused.status, true, "en").text).toBe(Object.values(copy("en").refused.aadhaar).join(" "));
   });
 });
 

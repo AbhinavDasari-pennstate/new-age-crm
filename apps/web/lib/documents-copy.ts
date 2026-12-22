@@ -7,7 +7,7 @@ import type { Lang } from "./messages";
 // browser, so it imports nothing that runs only on one of them.
 
 /** What happened, and what to do about it. Only the first is said where nothing can be sent. */
-type Two = [why: string, then: string];
+type Two = { why: string; then: string };
 
 export type DocumentsCopy = {
   title: string; link: string; back: string; lede: string; aadhaar: string; none: string; loadFailed: string; noList: string; closed: string; off: string; openFailed: string;
@@ -57,9 +57,9 @@ const COPY: Record<Lang, DocumentsCopy> = {
       none: "Not sent yet.",
       checking: "Checking the file. This usually takes a minute.",
       late: "Checking the file is taking longer than usual. You can close this page and come back.",
-      unfinished: ["Not finished.", "Choose the same file again and we carry on where it stopped."],
-      infected: ["We found a virus in this file, so we did not keep it.", "Send a clean copy, from another device if you can."],
-      error: ["We could not check this file.", "Send it again, or send a photo of it."],
+      unfinished: { why: "Not finished.", then: "Choose the same file again and we carry on where it stopped." },
+      infected: { why: "We found a virus in this file, so we did not keep it.", then: "Send a clean copy, from another device if you can." },
+      error: { why: "We could not check this file.", then: "Send it again, or send a photo of it." },
       received: "Received. The college will look at it.",
       verified: "Checked by the college.",
       earlier: "The college has the earlier file.",
@@ -68,10 +68,10 @@ const COPY: Record<Lang, DocumentsCopy> = {
       digilocker: (issuer) => (issuer ? `Issuer verified: ${issuer} (from DigiLocker).` : "Issuer verified (from DigiLocker)."),
     },
     refused: {
-      aadhaar: ["We found a number that looks like an Aadhaar number, so we did not keep the file.", "Cover or remove the number and send it again. If there is no Aadhaar number in it, send a photo of the page instead."],
-      locked: ["This PDF has a password, so we did not keep it.", "Save it without a password and send it again, or send a photo."],
-      unreadable: ["This file could not be read as a PDF or a photo.", "Send a different PDF, or a clear photo."],
-      incomplete: ["The file did not arrive whole.", "Send it again."],
+      aadhaar: { why: "We found a number that looks like an Aadhaar number, so we did not keep the file.", then: "Cover or remove the number and send it again. If there is no Aadhaar number in it, send a photo of the page instead." },
+      locked: { why: "This PDF has a password, so we did not keep it.", then: "Save it without a password and send it again, or send a photo." },
+      unreadable: { why: "This file could not be read as a PDF or a photo.", then: "Send a different PDF, or a clear photo." },
+      incomplete: { why: "The file did not arrive whole.", then: "Send it again." },
     },
     send: {
       choose: "Choose a file",
@@ -137,9 +137,9 @@ const COPY: Record<Lang, DocumentsCopy> = {
       none: "अभी नहीं भेजा गया।",
       checking: "फ़ाइल जाँची जा रही है। इसमें आम तौर पर एक मिनट लगता है।",
       late: "फ़ाइल की जाँच में सामान्य से ज़्यादा समय लग रहा है। आप यह पेज बंद करके बाद में आ सकते हैं।",
-      unfinished: ["भेजना पूरा नहीं हुआ।", "वही फ़ाइल दोबारा चुनें, हम वहीं से आगे बढ़ेंगे जहाँ रुके थे।"],
-      infected: ["इस फ़ाइल में वायरस मिला, इसलिए हमने इसे नहीं रखा।", "साफ़ कॉपी भेजें, हो सके तो किसी दूसरे फ़ोन या कंप्यूटर से।"],
-      error: ["हम इस फ़ाइल को जाँच नहीं सके।", "इसे दोबारा भेजें, या इसकी फ़ोटो भेजें।"],
+      unfinished: { why: "भेजना पूरा नहीं हुआ।", then: "वही फ़ाइल दोबारा चुनें, हम वहीं से आगे बढ़ेंगे जहाँ रुके थे।" },
+      infected: { why: "इस फ़ाइल में वायरस मिला, इसलिए हमने इसे नहीं रखा।", then: "साफ़ कॉपी भेजें, हो सके तो किसी दूसरे फ़ोन या कंप्यूटर से।" },
+      error: { why: "हम इस फ़ाइल को जाँच नहीं सके।", then: "इसे दोबारा भेजें, या इसकी फ़ोटो भेजें।" },
       received: "मिल गई। कॉलेज इसे देखेगा।",
       verified: "कॉलेज ने जाँच लिया है।",
       earlier: "कॉलेज के पास पहले वाली फ़ाइल है।",
@@ -148,10 +148,10 @@ const COPY: Record<Lang, DocumentsCopy> = {
       digilocker: (issuer) => (issuer ? `जारी करने वाले से सत्यापित: ${issuer} (DigiLocker से)।` : "जारी करने वाले से सत्यापित (DigiLocker से)।"),
     },
     refused: {
-      aadhaar: ["इसमें आधार नंबर जैसा एक नंबर मिला, इसलिए हमने फ़ाइल नहीं रखी।", "वह नंबर ढककर या हटाकर दोबारा भेजें। अगर इसमें आधार नंबर नहीं है, तो पन्ने की फ़ोटो भेजें।"],
-      locked: ["इस PDF पर पासवर्ड है, इसलिए हमने इसे नहीं रखा।", "बिना पासवर्ड के सहेजकर दोबारा भेजें, या फ़ोटो भेजें।"],
-      unreadable: ["यह फ़ाइल PDF या फ़ोटो की तरह पढ़ी नहीं जा सकी।", "कोई दूसरी PDF या साफ़ फ़ोटो भेजें।"],
-      incomplete: ["फ़ाइल पूरी नहीं पहुँची।", "इसे दोबारा भेजें।"],
+      aadhaar: { why: "इसमें आधार नंबर जैसा एक नंबर मिला, इसलिए हमने फ़ाइल नहीं रखी।", then: "वह नंबर ढककर या हटाकर दोबारा भेजें। अगर इसमें आधार नंबर नहीं है, तो पन्ने की फ़ोटो भेजें।" },
+      locked: { why: "इस PDF पर पासवर्ड है, इसलिए हमने इसे नहीं रखा।", then: "बिना पासवर्ड के सहेजकर दोबारा भेजें, या फ़ोटो भेजें।" },
+      unreadable: { why: "यह फ़ाइल PDF या फ़ोटो की तरह पढ़ी नहीं जा सकी।", then: "कोई दूसरी PDF या साफ़ फ़ोटो भेजें।" },
+      incomplete: { why: "फ़ाइल पूरी नहीं पहुँची।", then: "इसे दोबारा भेजें।" },
     },
     send: {
       choose: "फ़ाइल चुनें",
@@ -213,7 +213,7 @@ export function fetchLine(outcome: string | undefined, type: string | undefined,
 /** The one sentence a row says, and the colour that goes with it. */
 export function statusLine(s: RowStatus, canSend: boolean, lang: Lang): { tone: StatusTone; text: string } {
   const c = copy(lang);
-  const two = ([why, then]: Two): string => (canSend ? `${why} ${then}` : why);
+  const two = ({ why, then }: Two): string => (canSend ? `${why} ${then}` : why);
   switch (s.kind) {
     case "none":
       return { tone: "muted", text: c.status.none };

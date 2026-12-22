@@ -469,7 +469,8 @@ function read(s: string, font: Font | undefined): [string, string | null] {
 // --- the file -----------------------------------------------------------------------------------------------------------
 
 type Obj = { val: Val; at: number; start?: number };
-type Show = [string, string | null];
+/** What one show says, a second reading of it, and whether it is characters that were each placed by themselves. */
+type Show = [string, string | null, true?];
 const TWELVE = /(?<!\p{Nd})\p{Nd}{12}(?!\p{Nd})/gu;
 
 function reader(bytes: Uint8Array): PdfText {
@@ -737,6 +738,7 @@ function reader(bytes: Uint8Array): PdfText {
         if (last && along && single && t.v.length === 2) {
           if (last[1] !== null || second !== null) last[1] = (last[1] ?? last[0]) + (second ?? text);
           last[0] += text;
+          last[2] = true;
         } else shows.push([text, second]);
         along = single;
       } else if (t.v === "Td" || t.v === "TD") {
@@ -854,7 +856,7 @@ function reader(bytes: Uint8Array): PdfText {
     return text.replace(TWELVE, (digits, at: number) => ([...digits].filter((_, i) => i > 0 && starts.has(at + i)).length > 2 ? ";" : digits));
   };
   const apart = "\n;\n";
-  return { status: "ok", text: [glued(apart), ...strings].join(apart), joined: [...views.flatMap((view) => runs.map((r) => touching(r, view))), glued(" "), ...runs.flatMap(boxed)].join(apart) };
+  return { status: "ok", text: [glued(apart), ...strings].join(apart), joined: [...views.flatMap((view) => runs.map((r) => touching(r, view))), glued(" "), ...runs.flatMap(boxed), ...runs.flat().flatMap((s) => (s[2] ? boxed([...s[0]].map((d) => [d, null])) : []))].join(apart) };
 }
 
 /** Whether the text layer holds an Aadhaar number. Within one string a mistyped one counts too. Across strings the checksum must

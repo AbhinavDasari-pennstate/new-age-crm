@@ -54,6 +54,8 @@ describe("how a number is placed on the page", () => {
     ["digit by digit, each in its own text object", [...NUMBER].map((d, i) => `BT /F1 12 Tf ${10 + i * 9} 700 Td (${d}) Tj ET`).join("\n")],
     ["digit by digit right after a serial number", at(["Sl 1", ...NUMBER])],
     ["digit by digit between other single digits", at(["7", ...NUMBER, "3"])],
+    ["digit by digit along the line, right after another digit", `BT /F1 12 Tf ${[...`7${NUMBER}`].map((d) => `12 0 Td (${d}) Tj`).join(" ")} ET`],
+    ["digit by digit along the line, right before other digits", `BT /F1 12 Tf ${[...`${NUMBER}305`].map((d) => `12 0 Td (${d}) Tj`).join(" ")} ET`],
     ["digit by digit with spaces between the groups", `BT /F1 12 Tf ${[...SPACED].map((d) => `8 0 Td (${d}) Tj`).join(" ")} ET`],
     ["across two show operators", `BT /F1 12 Tf (${NUMBER.slice(0, 7)}) Tj 50 0 Td (${NUMBER.slice(7)}) Tj ET`],
     ["in three groups placed one by one", at(GROUPS)],
@@ -294,6 +296,10 @@ describe("hostile files", () => {
     quick(page(stream("/FlateDecode", flate(Buffer.alloc(200 * 1024 * 1024)))), "unreadable");
     const bomb = { dict: "/Subtype/Form/Filter/FlateDecode", data: flate(Buffer.alloc(1024 * 1024, " ")) };
     quick(page({ content: LINE, more: Array.from({ length: 80 }, () => bomb) }), "unreadable");
+  });
+
+  it("does not look inside a longer number written as one string", () => {
+    expect(finds(page({ content: show(`Roll 7${NUMBER}3`) }))).toBe(false);
   });
 
   it("counts a stream that inflates a long way and then breaks", () => {
