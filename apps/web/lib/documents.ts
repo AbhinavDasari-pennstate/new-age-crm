@@ -13,7 +13,7 @@ export type DocApplication = { id: string; number: string | null; child: string 
 export type MyDocuments = { digilocker: boolean; applications: DocApplication[] };
 
 const obj = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
-const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.flatMap((x) => obj(x) ?? []) : []);
+const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.map(obj).filter((x) => x !== null) : []);
 const text = (v: unknown): string | null => (typeof v === "string" ? v : null);
 const oneOf = <T extends string>(allowed: readonly T[], v: unknown): T | null => (allowed.includes(v as T) ? (v as T) : null);
 

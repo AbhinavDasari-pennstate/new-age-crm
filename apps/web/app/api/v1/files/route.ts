@@ -19,5 +19,6 @@ export async function GET(req: Request): Promise<Response> {
 export async function PUT(req: Request): Promise<Response> {
   const runtime = documentsRuntime(process.env);
   if (!runtime) return no(404);
-  return no((await runtime.store.receive(req.url, (max) => readCappedBody(req.body, max))).status);
+  // A connection lost half way is everyday on a phone: the part is not kept and the browser sends it again.
+  return no((await runtime.store.receive(req.url, (max) => readCappedBody(req.body, max).catch(() => null))).status);
 }

@@ -57,6 +57,13 @@ describe("PUT /api/v1/files", () => {
     expect(b.seen.pulled).toBe(0);
   });
 
+  it("answers a part that was cut off part way, and keeps nothing of it", async () => {
+    const { id, link } = await partLink(100);
+    const cut = new ReadableStream<Uint8Array>({ pull: (c) => c.error(new Error("aborted")) }, { highWaterMark: 0 });
+    expect((await put(link, cut)).status).toBe(400);
+    expect(await runtime.store.parts(`quarantine/${UUID}`, id)).toEqual([]);
+  });
+
   it("reads no further than the signed length", async () => {
     const { link } = await partLink(10);
     const b = body(16 * 1024 * 1024);

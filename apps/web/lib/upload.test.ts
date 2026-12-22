@@ -57,6 +57,8 @@ describe("a photo", () => {
   it("is told from a PDF by its first bytes, not its name", () => {
     expect(isPdf(new TextEncoder().encode("junk\n%PDF-1.7"))).toBe(true);
     expect(isPdf(new Uint8Array([0xff, 0xd8, 0xff]))).toBe(false);
+    // A photo whose camera notes happen to hold the PDF mark is still a photo.
+    expect(isPdf(new Uint8Array([0xff, 0xd8, 0xff, 0xe1, ...new TextEncoder().encode("%PDF-")]))).toBe(false);
   });
 });
 

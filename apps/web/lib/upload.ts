@@ -32,7 +32,7 @@ export async function encodeWithin(encode: (quality: number) => Promise<Blob>): 
 }
 
 /** By the first bytes, as the server reads it: a file's name and declared type say nothing. */
-export const isPdf = (head: Uint8Array): boolean => new TextDecoder("latin1").decode(head).includes("%PDF-");
+export const isPdf = (head: Uint8Array): boolean => !(head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) && new TextDecoder("latin1").decode(head).includes("%PDF-");
 
 export type Progress = { state: "sending" | "paused" | "retrying"; percent: number };
 export type Outcome = "done" | "signed_out" | "closed" | "verified" | "too_many" | "denied" | "off" | "failed";

@@ -8,6 +8,7 @@ import { parseMyProfiles } from "../../lib/my-profiles";
 import { admissionsContact, baseConfig } from "../../lib/config";
 import { AdmissionsLinks, Say } from "../../lib/page-bits";
 import { loadNotice } from "../../lib/public-data";
+import { DocumentsLink } from "./documents/link";
 import { ParentAccount } from "./parent-view";
 import { parseLang, type Lang } from "../../lib/messages";
 import { LogOut, SignInFrame } from "../../lib/portal";
@@ -105,7 +106,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
   if (me?.kind === "parent") {
     return (
       <SignInFrame lang={lang} path="/account" query={{ child: q.child, added: q.added }} explicitLang>
-        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} appUrl={baseConfig().appUrl} admissions={admissionsContact()} />
+        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} appUrl={baseConfig().appUrl} admissions={admissionsContact()} documents={<DocumentsLink session={session} lang={lang} />} />
         <BreachBanner session={session} lang={lang} />
       </SignInFrame>
     );
@@ -146,6 +147,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
         ) : null}
       </MarginRow>
       <BreachBanner session={session} lang={lang} />
+      <DocumentsLink session={session} lang={lang} />
       {me?.claim && me.profiles.length === 0 ? (
         <>
           <MarginHeading>{c.claimTitle}</MarginHeading>
