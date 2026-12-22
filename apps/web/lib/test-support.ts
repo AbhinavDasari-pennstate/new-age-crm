@@ -1,5 +1,5 @@
 import { sealSession } from "@newage/core/auth";
-import { LocalKeyProvider } from "@newage/core/crypto";
+import { LocalKeyProvider, type KeyContext, type KmsApi } from "@newage/core/crypto";
 import { localContactRoot } from "./config";
 
 // Shared by the route tests: a complete environment and a fetch that answers by address.
@@ -64,6 +64,27 @@ export const TEST_KEY_ROOT = localContactRoot(ENV.SESSION_SECRET ?? "");
 export async function cryptoEnv(): Promise<Record<string, string>> {
   const wrapped = (await new LocalKeyProvider(TEST_KEY_ROOT).generateDataKey({ college: "stjohns", purpose: "blind-index" })).wrapped.toString("base64");
   return { APP_ENV: "test", COLLEGE_SLUG: "stjohns", BLIND_INDEX_KEY_WRAPPED: wrapped };
+}
+
+/** Stands in for KMS in the staging and production tests: it wraps under a root of its own and records the key ids it was asked for. */
+export function fakeKms(): { api: KmsApi; keyIds: string[]; wrappedFor: (college: string) => Promise<string> } {
+  const inside = new LocalKeyProvider(Buffer.alloc(32, 7));
+  const keyIds: string[] = [];
+  return {
+    keyIds,
+    api: {
+      async generateDataKey({ keyId, context }) {
+        keyIds.push(keyId);
+        const k = await inside.generateDataKey(context as KeyContext);
+        return { plaintext: k.plaintext, ciphertext: k.wrapped };
+      },
+      async decrypt({ keyId, ciphertext, context }) {
+        keyIds.push(keyId);
+        return inside.decryptDataKey(Buffer.from(ciphertext), context as KeyContext);
+      },
+    },
+    wrappedFor: async (college) => (await inside.generateDataKey({ college, purpose: "blind-index" })).wrapped.toString("base64"),
+  };
 }
 
 // The enquiry needs three more settings than sign-in: which environment this is, and the Data Protection Officer's contact.

@@ -113,6 +113,7 @@ describe("create a lead", () => {
   it("says so when the server has no contact key, and sends nothing", async () => {
     vi.stubEnv("BLIND_INDEX_KEY_WRAPPED", "");
     vi.stubEnv("APP_ENV", "production");
+    vi.stubEnv("AWS_REGION", "");
     const f = fakeFetch({});
     vi.stubGlobal("fetch", f.fetch);
     expect(location(await POST(post(adult)))).toBe("https://app.test/staff/leads/new?error=crypto");

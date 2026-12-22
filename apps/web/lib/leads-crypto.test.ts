@@ -1,7 +1,20 @@
+import { kmsApi } from "@newage/core/aws";
 import { BlindIndexer, LocalKeyProvider, protectContact } from "@newage/core/crypto";
-import { describe, expect, it } from "vitest";
-import { cryptoConfig, localContactRoot } from "./config";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ConfigError, cryptoConfig, localContactRoot } from "./config";
 import { contactCrypto } from "./leads-crypto";
+import { fakeKms } from "./test-support";
+
+vi.mock("@newage/core/aws", async (original) => {
+  const real = await original<typeof import("@newage/core/aws")>();
+  return { ...real, kmsApi: vi.fn(real.kmsApi) };
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 const SECRET = "leads-test-session-secret-0123456789";
 const root = localContactRoot(SECRET);
@@ -23,9 +36,29 @@ describe("contactCrypto", () => {
     expect(contactCrypto(c)).toBe(contactCrypto(c));
   });
 
-  it("refuses to start in staging or production without a KMS client, rather than use a key next to the data", async () => {
-    const c = await cfg({ APP_ENV: "production" });
-    expect(() => contactCrypto(c)).toThrow(/KMS client/);
+  it.each(["staging", "production"])("takes its keys from KMS in %s, under the college's alias for that environment", async (appEnv) => {
+    const kms = fakeKms();
+    vi.mocked(kmsApi).mockResolvedValueOnce(kms.api);
+    const c = await contactCrypto(await cfg({ APP_ENV: appEnv, BLIND_INDEX_KEY_WRAPPED: await kms.wrappedFor("stjohns") }));
+    const a = await protectContact(c.env, c.bidx, "77777777-7777-4777-8777-000000000001", { phone: "98765 43210" });
+    expect(a.leads.phone_bidx).toBeTruthy();
+    expect(kms.keyIds.length).toBeGreaterThan(0);
+    expect(new Set(kms.keyIds)).toEqual(new Set([`alias/newage-stjohns-${appEnv}`]));
+  });
+
+  it("refuses in production without its AWS setting and names it in the log, rather than use a key next to the data", async () => {
+    vi.stubEnv("AWS_REGION", "");
+    const lines: string[] = [];
+    vi.spyOn(process.stdout, "write").mockImplementation((line) => (lines.push(String(line)), true));
+    const refused = contactCrypto(await cfg({ APP_ENV: "production", BLIND_INDEX_KEY_WRAPPED: await wrappedFor("stjohns") }));
+    await expect(refused).rejects.toThrow(ConfigError);
+    await expect(refused).rejects.toThrow("Missing configuration: AWS_REGION");
+    expect(lines.map((l) => JSON.parse(l))).toContainEqual(expect.objectContaining({ event: "aws.config_invalid", errorCode: "AWS_REGION", level: "error" }));
+  });
+
+  it("never asks for a KMS client in dev or test", async () => {
+    await contactCrypto(await cfg({ APP_ENV: "dev" }));
+    expect(kmsApi).not.toHaveBeenCalled();
   });
 
   it("fails on a wrapped key that is not this college's", async () => {

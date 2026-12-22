@@ -113,8 +113,9 @@ describe("POST /api/v1/enquiry/verify", () => {
     expect(f.calls).toEqual([]);
   });
 
-  it("will not store a contact when it has no keys for this environment (staging and production until KMS is wired)", async () => {
+  it("will not store a contact when it has no keys for this environment (production without its AWS settings)", async () => {
     vi.stubEnv("APP_ENV", "production");
+    vi.stubEnv("AWS_REGION", "");
     vi.stubEnv("COLLEGE_SLUG", "demo");
     vi.stubEnv("BLIND_INDEX_KEY_WRAPPED", Buffer.alloc(60, 1).toString("base64"));
     const f = fakeFetch({ ...goodCode, svc_adult_enquiry: { json: created }, "/auth/v1/logout": { status: 204, json: {} } });
