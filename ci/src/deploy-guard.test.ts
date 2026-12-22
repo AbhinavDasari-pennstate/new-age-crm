@@ -107,6 +107,15 @@ describe("main", () => {
     expect(await main(env, respond(passed, 200, [{ ...green, conclusion: "failure" }]))).toBe(1);
     expect(await main(env, respond(passed, 200, [{ status: "in_progress", conclusion: null, run_attempt: 2 }]))).toBe(1);
   });
+  // Run 50594717471, attempt 2: the rerun's ci-pass job did not exist yet, so the only ci-pass check was the old green one.
+  it("exits 1 during a rerun, whatever the old ci-pass check still says", async () => {
+    const stale = { name: "ci-pass", status: "completed", conclusion: "success", app: { slug: "github-actions" } };
+    const github = (async (u: string) => {
+      const answer = u.includes("/check-runs") ? { check_runs: [stale] } : isRuns(u) ? { workflow_runs: [{ status: "in_progress", conclusion: null, run_attempt: 2 }] } : passed;
+      return new Response(JSON.stringify(answer));
+    }) as unknown as typeof fetch;
+    expect(await main(env, github)).toBe(1);
+  });
   it("exits 1 when the CI runs cannot be read: no answer is not green", async () => {
     const answering = (runs: () => Response): typeof fetch => (async (u: string) => (isRuns(u) ? runs() : new Response(JSON.stringify(passed)))) as unknown as typeof fetch;
     for (const runs of [
