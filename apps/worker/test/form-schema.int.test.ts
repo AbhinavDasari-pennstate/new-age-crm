@@ -49,7 +49,7 @@ beforeAll(async () => {
   });
   expect(out.status).toBe("created");
   applicant = userToken(user.id);
-  expect((await ask(applicant, "give_application_consent", { p_lead: leadId, p_notice: published.en })).status).toBe("given");
+  expect((await ask(applicant, "give_application_consent", { p_lead_id: leadId, p_notice_id: published.en })).status).toBe("given");
   const started = await ask(applicant, "start_application", { p_lead_id: leadId, p_intake_id: intakeId, p_programme_ids: [programmeId] });
   applicationId = started.id as string;
   expect(applicationId).toBeTruthy();
