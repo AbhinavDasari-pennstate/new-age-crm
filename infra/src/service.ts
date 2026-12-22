@@ -79,6 +79,9 @@ export class CollegeService extends Construct {
       AWS_REGION: REGION,
       NEWAGE_ENV: environment,
       COLLEGE_ID: college.id,
+      // What the contact keys, the imports and the audit shipper read. A preview has no APP_ENV to be, so it gets neither and
+      // refuses contact data.
+      ...(environment === "preview" ? {} : { APP_ENV: environment, COLLEGE_SLUG: college.id }),
       PUBLIC_DOMAIN: college.domain,
       APP_URL: `https://${college.domain}`,
       DOCUMENTS_BUCKET: storage.documents.bucketName,

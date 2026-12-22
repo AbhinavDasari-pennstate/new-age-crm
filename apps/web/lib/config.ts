@@ -121,14 +121,15 @@ export function vapidPublicKey(env: Env = process.env): string | null {
   return k && /^[A-Za-z0-9_-]{87}$/.test(k) ? k : null;
 }
 
-// Where an uploaded import sheet waits between the upload and the end of the import (blueprint 7.10). A folder in dev and test; S3
-// in staging and production, which is not wired until the AWS account exists, so an import there is refused with a clear message
-// instead of falling back to a folder next to the data.
-export type ImportStoreConfig = { dir: string };
+// Where an uploaded import sheet waits between the upload and the end of the import (blueprint 7.10). A folder in dev and test; the
+// documents bucket in staging and production, never a folder next to the data. A server that does not say it is one of the four has
+// no store.
+export type ImportStoreConfig = { dir: string } | { s3: true };
 
 export function importStoreConfig(env: Env = process.env): ImportStoreConfig {
   const appEnv = env.APP_ENV?.trim();
-  if (appEnv !== "dev" && appEnv !== "test") throw new ConfigError("The import file store is not set up for this environment yet (S3 is not wired); imports are off");
+  if (appEnv === "staging" || appEnv === "production") return { s3: true };
+  if (appEnv !== "dev" && appEnv !== "test") throw new ConfigError("APP_ENV must be dev, test, staging or production; imports are off");
   return { dir: env.IMPORT_STORE_DIR?.trim() || join(tmpdir(), "newage-imports") };
 }
 

@@ -2,6 +2,7 @@ import { ApiError, decodeClaims, isStaffSso, openSession, rpc } from "@newage/co
 import { filtersToQuery, leadsCsv, parseFilters, type ExportRow } from "@newage/core/leads";
 import { NextResponse, type NextRequest } from "next/server";
 import { baseConfig } from "../../../../lib/config";
+import { keepSearch } from "../../../../lib/lead-search";
 import { sameOrigin, to } from "../../../../lib/http";
 import { readCappedForm } from "../../../../lib/read-capped";
 import { nowSeconds, SESSION_COOKIE } from "../../../../lib/session-server";
@@ -26,7 +27,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const filters = parseFilters((k) => form.get(k)?.toString());
   try {
     const r = await rpc<{ granted: boolean; code: string; rows?: ExportRow[] }>({ baseUrl: cfg.supabaseUrl, apiKey: cfg.anonKey, token: opened.session.accessToken }, "export_leads_masked", { p_limit: 5000, p_filters: filters });
-    if (r.code === "too_many") return to(cfg.appUrl, `/staff/leads${filtersToQuery(filters, { error: "too_many" })}`);
+    if (r.code === "too_many") {
+      const back = to(cfg.appUrl, `/staff/leads${filtersToQuery(filters, { error: "too_many", searched: filters.q ? "1" : undefined })}`);
+      return keepSearch(back, cfg, opened.session.sub, filters.q);
+    }
     if (!r.granted || !r.rows) return to(cfg.appUrl, `/staff/leads?error=${r.code === "mfa_required" ? "mfa_required" : "not_permitted"}`);
     return new NextResponse(leadsCsv(r.rows), {
       headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="leads-${new Date().toISOString().slice(0, 10)}.csv"`, "Cache-Control": "no-store, private" },

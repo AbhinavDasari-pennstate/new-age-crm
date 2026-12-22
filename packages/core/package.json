@@ -8,6 +8,7 @@
     "./seed": "./src/seed.ts",
     "./rbac": "./src/rbac/index.ts",
     "./audit": "./src/audit/index.ts",
+    "./aws": "./src/aws/index.ts",
     "./aadhaar": "./src/aadhaar/index.ts",
     "./breach": "./src/breach/index.ts",
     "./auth": "./src/auth/index.ts",
@@ -45,6 +46,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-kms": "3.1195.0",
+    "@aws-sdk/client-s3": "3.1195.0",
     "@newage/schemas": "workspace:^",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/context-async-hooks": "^3.2.0",

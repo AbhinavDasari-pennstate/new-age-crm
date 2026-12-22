@@ -1,10 +1,13 @@
 import { filtersToQuery, LEAD_SORTS, parseFilters, QUICK_FILTERS, type LeadFilters } from "@newage/core/leads";
+import { cookies } from "next/headers";
 import { Button } from "../../../components/ui/button";
 import { MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
 import { Notice } from "../../../components/leads/notice";
 import { Pick, TextBox } from "../../../components/leads/field";
+import { baseConfig } from "../../../lib/config";
 import { fmtCount } from "../../../lib/count";
 import { fmtDM, fmtTime } from "../../../lib/dates";
+import { keptSearch, LEAD_SEARCH_COOKIE } from "../../../lib/lead-search";
 import { fullName, leadCounts, listAssignees, listProgrammes, listSavedViews, listStages, listTeams, overdueFollowUps, searchLeads, type LeadRow } from "../../../lib/leads-api";
 import { copy, doneNotice, errorNotice, fill, reasonName, sourceOptions, stageName } from "../../../lib/leads-copy";
 import { api, requireStaff } from "../../../lib/session-server";
@@ -25,7 +28,10 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
   const c = copy(lang);
   const q = await searchParams;
   const one = (k: string): string | undefined => (typeof q[k] === "string" ? (q[k] as string) : undefined);
-  const filters: LeadFilters = parseFilters(one);
+  // The search text is never read from the address: it comes from the short cookie the action route set, and only when the address says a
+  // search is on, so the Leads link in the menu and "Clear" show every lead.
+  const searched = one("searched") === "1" ? keptSearch((await cookies()).get(LEAD_SEARCH_COOKIE)?.value, baseConfig().sessionSecret, session.sub) : undefined;
+  const filters: LeadFilters = parseFilters((k) => (k === "q" ? searched : one(k)));
   const sort = LEAD_SORTS.find((s) => s === one("sort")) ?? "recent";
   const page = Math.max(1, Math.min(10_000, Number(one("page")) || 1));
   const who = await api<Who>(session, "whoami");
@@ -43,12 +49,16 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
     overdueFollowUps(session).catch(() => null),
   ]);
   const total = counts?.in_view ?? rows.length;
-  const here = (extra: Record<string, string | undefined> = {}, f: LeadFilters = filters): string => `/staff/leads${filtersToQuery(f, { sort: sort === "recent" ? undefined : sort, ...extra })}`;
+  const here = (extra: Record<string, string | undefined> = {}, f: LeadFilters = filters): string => `/staff/leads${filtersToQuery(f, { sort: sort === "recent" ? undefined : sort, searched: f.q ? "1" : undefined, ...extra })}`;
+  // The address says a search is on and no text came back: it is kept for ten minutes only. Say so, or this list passes for the search.
+  const ended = one("searched") === "1" && !filters.q ? c(Object.keys(filters).length > 0 ? "searchEndedFiltered" : "searchEndedAll") : null;
   const active = stages.filter((s) => s.active);
   const bulk = canBulk(roles);
   const now = new Date();
-  // The filters again as form fields (dates back to a day), for the forms that carry the view: save it, export it.
+  // The filters again as form fields (dates back to a day), for the forms that carry the view: save it, export it. A saved view never
+  // keeps the search text; the export posts it, because the file is the view the person is looking at.
   const filterFields = [...new URLSearchParams(filtersToQuery(filters))];
+  const savable = filterFields.length > 0;
   // The filters that live under "Filters" on a phone: open when one is set. The search box and the quick tabs stay in view.
   const narrowed = Object.keys(filters).some((k) => k !== "q" && k !== "quick") || sort !== "recent";
 
@@ -66,7 +76,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
     <StaffFrame session={session} roles={roles} current="/staff/leads" title={c("leadsTitle")} wide>
       <PageHeader
         title={c("leadsTitle")}
-        sub={<span className="font-sans">{`${fmtCount(total)} ${c("leadsCount")}`}</span>}
+        sub={<span className="font-sans">{`${fmtCount(total)} ${c(total === 1 ? "leadsCountOne" : "leadsCount")}`}</span>}
         hideTitleOnPhone
         actions={
           <>
@@ -80,13 +90,14 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
                 {filterFields.map(([k, v]) => (
                   <input key={k} type="hidden" name={k} value={v} />
                 ))}
+                {filters.q ? <input type="hidden" name="q" value={filters.q} /> : null}
                 <Button type="submit">{c("exportMasked")}</Button>
               </form>
             ) : null}
           </>
         }
       />
-      <Notice done={doneNotice(one("done"), lang)} error={errorNotice(one("error"), lang)} />
+      <Notice done={doneNotice(one("done"), lang)} error={errorNotice(one("error"), lang)} info={ended} />
 
       <MarginRow columnClassName="pt-2">
         <nav aria-label={c("filters")} className="flex flex-wrap gap-x-4 text-body">
@@ -103,9 +114,10 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
       </MarginRow>
 
       <MarginRow columnClassName="pt-1 pb-3">
-        <form method="get" action="/staff/leads" className="grid gap-3">
+        <form method="post" action="/staff/leads/action" className="grid gap-3">
+          <input type="hidden" name="intent" value="search" />
           <div className="flex items-end gap-2 sm:max-w-xl">
-            <TextBox label={c("fSearch")} name="q" defaultValue={filters.q ?? ""} autoFocus={one("find") === "1"} className="min-w-0 flex-1" />
+            <TextBox label={c("fSearch")} name="q" autoComplete="off" defaultValue={filters.q ?? ""} autoFocus={one("find") === "1"} className="min-w-0 flex-1" />
             <Button type="submit" variant="primary">{c("searchGo")}</Button>
           </div>
           {/* On a phone the other filters sit under "Filters" so the first lead is not pushed off the screen; from md up they are always open. */}
@@ -167,7 +179,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
         </form>
       </MarginRow>
 
-      {views.length > 0 || Object.keys(filters).length > 0 ? (
+      {views.length > 0 || savable ? (
         <MarginRow columnClassName="pb-3">
           <section aria-label={c("views")} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3 text-body">
             <h2 className="font-serif text-name font-semibold text-pri">{c("views")}</h2>
@@ -187,7 +199,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
               </span>
             ))}
           </section>
-          {Object.keys(filters).length > 0 ? (
+          {savable ? (
             <form method="post" action="/staff/leads/action" className="mt-1 flex flex-wrap items-end gap-3">
               <input type="hidden" name="intent" value="save_view" />
               {filterFields.map(([k, v]) => (
@@ -201,6 +213,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
               <Button type="submit">{c("viewSave")}</Button>
             </form>
           ) : null}
+          {savable && filters.q ? <p className="mt-1 text-note text-mut">{c("viewNoSearch")}</p> : null}
         </MarginRow>
       ) : null}
 

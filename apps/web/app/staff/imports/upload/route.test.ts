@@ -97,6 +97,7 @@ describe("POST /staff/imports/upload", () => {
 
   it("says imports are off where the file store is not set up (staging, production) and starts no run", async () => {
     vi.stubEnv("APP_ENV", "production");
+    vi.stubEnv("DOCUMENTS_BUCKET", "");
     const f = fakeFetch({});
     vi.stubGlobal("fetch", f.fetch);
     expect(location(await POST(upload(new Blob([CSV]))))).toBe("https://app.test/staff/imports?error=store");

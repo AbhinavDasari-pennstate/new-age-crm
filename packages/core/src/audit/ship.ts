@@ -1,3 +1,4 @@
+import type { HeadObjectCommandInput, ListObjectsV2CommandInput, PutObjectCommandInput } from "@aws-sdk/client-s3";
 import { createHash, randomUUID } from "node:crypto";
 import { verifyChain, type AuditRow, type ChainedRow } from "./hash";
 
@@ -9,7 +10,7 @@ import { verifyChain, type AuditRow, type ChainedRow } from "./hash";
 //   1. read the bucket's newest object (its range and last hash)
 //   2. record it in the log if the last run could not (api.audit_ship_commit is idempotent)
 //   3. ask the database for the rows after that tip; it verifies the whole chain against the tip first
-//   4. verify them again here, with the TypeScript hash, then upload one JSONL file with a retention lock
+//   4. verify them again here, with the TypeScript hash, then upload one JSONL file, which the bucket locks
 //   5. record the object in the log: an audit_shipped row, which goes out in the next file
 
 export type LockMode = "GOVERNANCE" | "COMPLIANCE";
@@ -167,32 +168,42 @@ export class MemoryObjectLockStore implements ObjectLockStore {
 
 // ---- the S3 adapter -------------------------------------------------------------------------------------------------------------
 
-// Written against the AWS SDK v3 shapes with the client and commands injected, because @aws-sdk/client-s3 is not a dependency yet
-// (adding it needs approval). It is NOT run against S3: see README, "What needs live AWS".
+// The client and commands are injected (packages/core/src/aws builds the real ones), so a fake bucket can stand in. It is NOT run
+// against S3: see README, "What needs live AWS".
 type Send = { send(command: unknown): Promise<unknown> };
-type Ctor = new (input: Record<string, unknown>) => unknown;
+// The real command classes and a test's fakes both fit; `satisfies` below checks the field names against the SDK's input types.
+type Ctor = new (input: any) => unknown; // eslint-disable-line @typescript-eslint/no-explicit-any
 export type S3Deps = { client: Send; bucket: string; PutObjectCommand: Ctor; ListObjectsV2Command: Ctor; HeadObjectCommand: Ctor };
 type ListOut = { Contents?: { Key?: string }[]; IsTruncated?: boolean; NextContinuationToken?: string };
 type HeadOut = { VersionId?: string; Metadata?: Record<string, string>; ObjectLockMode?: string; ObjectLockRetainUntilDate?: Date };
+/** How much earlier than asked the bucket's retention may end: it counts from the bucket's clock, the request from ours. */
+const CLOCK_SLACK_MS = 5 * 60_000;
 
 export function s3ObjectLockStore(d: S3Deps): ObjectLockStore {
   return {
     async put(o) {
+      // No lock headers: S3 asks for s3:PutObjectRetention to accept them, and nobody is given it (infra/src/task-roles.ts). The
+      // bucket's default retention locks the object, and the read-back proves that it did.
       const r = (await d.client.send(
         new d.PutObjectCommand({
           Bucket: d.bucket, Key: o.key, Body: o.body, ContentType: "application/x-ndjson", IfNoneMatch: "*",
-          ChecksumSHA256: Buffer.from(o.sha256, "hex").toString("base64"), ObjectLockMode: o.mode, ObjectLockRetainUntilDate: o.retainUntil,
+          ChecksumSHA256: Buffer.from(o.sha256, "hex").toString("base64"),
           Metadata: { "from-id": String(o.fromId), "to-id": String(o.toId), "last-hash": o.lastHash, sha256: o.sha256 },
-        }),
+        } satisfies PutObjectCommandInput),
       )) as { VersionId?: string };
       if (!r.VersionId) throw new Error("the bucket is not versioned: Object Lock needs versioning");
-      return plain({ ...o, versionId: r.VersionId });
+      const h = (await d.client.send(new d.HeadObjectCommand({ Bucket: d.bucket, Key: o.key } satisfies HeadObjectCommandInput))) as HeadOut;
+      const until = h.ObjectLockRetainUntilDate ? new Date(h.ObjectLockRetainUntilDate) : null;
+      if (h.VersionId !== r.VersionId || h.ObjectLockMode !== o.mode || !until || until.getTime() < o.retainUntil.getTime() - CLOCK_SLACK_MS) {
+        throw new Error(`object ${o.key} is not locked in ${o.mode} mode until ${o.retainUntil.toISOString()}`);
+      }
+      return plain({ ...o, versionId: r.VersionId, retainUntil: until });
     },
     async latest() {
       let newest: string | undefined;
       let token: string | undefined;
       do {
-        const page = (await d.client.send(new d.ListObjectsV2Command({ Bucket: d.bucket, Prefix: "audit/", ContinuationToken: token }))) as ListOut;
+        const page = (await d.client.send(new d.ListObjectsV2Command({ Bucket: d.bucket, Prefix: "audit/", ContinuationToken: token } satisfies ListObjectsV2CommandInput))) as ListOut;
         for (const c of page.Contents ?? []) if (c.Key && SHIPPED_KEY.test(c.Key) && (newest === undefined || c.Key > newest)) newest = c.Key;
         token = page.IsTruncated ? page.NextContinuationToken : undefined;
       } while (token);

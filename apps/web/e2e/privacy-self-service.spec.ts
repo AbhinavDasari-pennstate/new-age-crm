@@ -274,7 +274,9 @@ test("demo: a parent withdraws WhatsApp marketing, the DPO takes an erasure, the
   await page.goto("/staff/leads");
   await expect(page.getByRole("link", { name: /Asha Rao/ })).toBeVisible();
   await expect(page.getByText("Priya Nair")).toHaveCount(0);
-  await page.goto(`/staff/leads?q=Priya`);
+  await page.getByLabel("Name, reference or phone").fill("Priya");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page).toHaveURL(/\/staff\/leads\?searched=1$/);
   await expect(page.getByText("Priya Nair")).toHaveCount(0);
   const gone = await page.goto(`/staff/leads/${lead?.id}`);
   await expect(page.getByText("Priya Nair")).toHaveCount(0);
