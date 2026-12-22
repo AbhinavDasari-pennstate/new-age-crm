@@ -21,7 +21,7 @@ export async function upload(type: DocumentType, bytes: Uint8Array): Promise<{ i
   const { document_id: id, key } = started.json as { document_id: string; key: string };
   const uploadId = await store.begin(key, PDF);
   expect((await call(applicant, "document_upload_opened", { p_document_id: id, p_upload_id: uploadId })).json).toBe(true);
-  expect(await store.receive(await store.partLink(key, uploadId, 1, bytes.length), bytes)).toEqual({ status: 200 });
+  expect(await store.receive(await store.partLink(key, uploadId, 1, bytes.length), async () => bytes)).toEqual({ status: 200 });
   expect(await store.complete(key, uploadId, bytes.length)).toBe("done");
   expect((await call(applicant, "finish_document", { p_document_id: id })).json).toEqual({ status: "finished" });
   return { id, uuid: key.replace("quarantine/", "") };
