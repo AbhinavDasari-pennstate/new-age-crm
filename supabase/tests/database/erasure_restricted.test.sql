@@ -9,7 +9,7 @@
 -- The restriction here is set by a bare update, with the contact index and owner left in place, so the test proves the policies and
 -- helpers do the hiding, not the clearing of columns that the approval also does.
 begin;
-select plan(81);
+select plan(84);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -156,7 +156,11 @@ insert into probes (label, sub, aal, stmt) values
   ('save_application_fields', '55555555-5555-4555-8555-000000000001', 'aal1', $$select coalesce(r ->> 'code', 'ok') from (select api.save_application_fields('abababab-abab-4bab-8bab-000000000001', '{"nationality":"Indian"}') as r) x$$),
   ('get_my_application', '55555555-5555-4555-8555-000000000001', 'aal1', $$select coalesce(r ->> 'code', 'ok') from (select api.get_my_application('abababab-abab-4bab-8bab-000000000001') as r) x$$),
   ('submit_application', '55555555-5555-4555-8555-000000000001', 'aal1', $$select coalesce(r ->> 'code', 'ok') from (select api.submit_application('abababab-abab-4bab-8bab-000000000001') as r) x$$),
-  ('my_applications', '55555555-5555-4555-8555-000000000001', 'aal1', $$select jsonb_array_length(api.my_applications())::text$$);
+  ('my_applications', '55555555-5555-4555-8555-000000000001', 'aal1', $$select jsonb_array_length(api.my_applications())::text$$),
+  -- R2-M2: the staff list of applications, its counts and the accessibility flag on the lead record.
+  ('list_applications', '44444444-4444-4444-8444-000000000001', 'aal2', $$select count(*)::text from jsonb_array_elements(api.list_applications() -> 'rows') r where r ->> 'id' = 'abababab-abab-4bab-8bab-000000000001'$$),
+  ('application_counts', '44444444-4444-4444-8444-000000000001', 'aal2', $$select coalesce(api.application_counts() -> 'counts' ->> 'draft', '0')$$),
+  ('accessibility_support', '44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.accessibility_support('77777777-7777-4777-8777-000000000001'))->>'granted'$$);
 
 -- The same call on a profile of the same shape that is never restricted, so a probe that answers "nothing" because it is built wrong
 -- cannot pass: the control L2 must show up in the probes that name a profile. (Probes that count what the caller may see in all are
@@ -241,6 +245,9 @@ select is((select before_seen || ' then ' || after_seen from probes where label 
 select is((select before_seen || ' then ' || after_seen from probes where label = 'get_my_application'), 'ok then no_access', 'get_my_application: answers the owner before, and not after');
 select is((select before_seen || ' then ' || after_seen from probes where label = 'submit_application'), 'incomplete then no_access', 'submit_application: answers the owner before, and not after');
 select is((select before_seen || ' then ' || after_seen from probes where label = 'my_applications'), '1 then 0', 'my_applications: answers the owner before, and not after');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'list_applications'), '1 then 0', 'list_applications: not in the director''s list after');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'application_counts'), '1 then 0', 'application_counts: nor counted');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'accessibility_support'), 'true then false', 'accessibility_support: the owner gets the flag before, and not after');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select count(*)::text from api.list_leads(100, 0) t where t.id = '77777777-7777-4777-8777-000000000002'$$), '1', 'the control is still in the list');
 
 -- ---- C. writes ----------------------------------------------------------------------------------------------------------------
@@ -339,6 +346,7 @@ insert into classified (fn, how) values
   ('list_application_forms', 'no profile'), ('get_application_form', 'no profile'), ('save_application_form', 'no profile'), ('publish_application_form', 'no profile'),
   ('application_options', 'exercised'), ('start_application', 'exercised'), ('set_programme_choices', 'exercised'), ('get_my_application', 'exercised'),
   ('save_application_fields', 'exercised'), ('submit_application', 'exercised'), ('my_applications', 'exercised'),
+  ('list_applications', 'exercised'), ('application_counts', 'exercised'), ('accessibility_support', 'exercised'),
   -- Functions about staff, setup, sign-in, the audit log, public pages and the service jobs: they read no profile.
   ('audit_ship_batch', 'no profile'), ('audit_ship_commit', 'no profile'), ('claim_staff_access', 'no profile'), ('decide_membership_grant', 'no profile'),
   ('delete_assignment_rule', 'no profile'), ('delete_saved_view', 'no profile'), ('grant_membership', 'no profile'), ('invite_staff', 'no profile'),

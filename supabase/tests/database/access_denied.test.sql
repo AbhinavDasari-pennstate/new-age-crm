@@ -192,8 +192,8 @@ select is_empty(
 );
 select is_empty(
   $$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname = 'api' and p.prosrc ~ 'privileged_read' and p.proname not in ('get_lead_sensitive', 'export_leads_masked', 'record_privileged_read', 'privacy_export', 'get_applicant_sensitive', 'get_my_application') $$,
-  'only the six known api functions write privileged_read rows (R1-M12 added the person''s own export, R2-M1 the applicant''s sensitive record, R2-M2 the person''s own application)'
+     where n.nspname = 'api' and p.prosrc ~ 'privileged_read' and p.proname not in ('get_lead_sensitive', 'export_leads_masked', 'record_privileged_read', 'privacy_export', 'get_applicant_sensitive', 'get_my_application', 'list_applications', 'application_counts', 'accessibility_support') $$,
+  'only the nine known api functions write privileged_read rows (R1-M12 added the person''s own export, R2-M1 the applicant''s sensitive record, R2-M2 the person''s own application, the category filter of the staff list and its counts, and the accessibility flag)'
 );
 select is_empty(
   $$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
