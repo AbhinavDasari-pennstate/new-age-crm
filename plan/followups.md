@@ -244,3 +244,14 @@ No way past the database rules or sign-in was found. Three findings. The review 
 2. **The messaging runtime has no KMS path.** `packages/core/src/messaging/runtime.ts` refuses a provider on staging and production before it builds a key provider, so nothing is wrong today. Whoever adds the first real provider takes the keys from `kmsApi` (`@newage/core/aws`).
 3. **Worker log event names with a hyphen are thrown away.** `privacy-purge.*`, `overview-refresh.*` and `audit-alerts.failed` do not pass the logger's event name rule and are written as `log.invalid_event`, so those failures cannot be told apart in the log, and the runbook line that says to look for `audit-alerts.failed` finds nothing.
 4. **A KMS outage during an import check gives the wrong notice.** `apps/web/app/staff/imports/action/route.ts` answers every `ConfigError` with "Imports are not switched on", and a KMS refusal is one since R1 gate prep 3. The sheet is kept and a second try works, so only the sentence is wrong: give a key failure there the notice about the keys that Add lead has.
+
+## From R2-M4 build
+
+1. **A signer for S3 links.** Documents stay off on staging and production until something signs the 60 second links (`LinkSigner` in `packages/core/src/documents/s3-store.ts`). `@aws-sdk/s3-request-presigner` is not approved yet. Its client must be built with `requestChecksumCalculation: "WHEN_REQUIRED"`: by default the SDK puts a CRC32 checksum on an upload part, which a signed link would then hold the browser to.
+2. **A malware scanner.** GuardDuty Malware Protection for S3 if Mumbai has it, else ClamAV (`MalwareScanner` in `packages/core/src/documents/scanner.ts`). GuardDuty also needs the plan on `quarantine/` and `s3:GetObjectTagging` for the worker, and the tag's values checked against the AWS documents. Then `documentsRuntime` returns the pair outside dev and test.
+3. **Alarms.** `documents.scan_late` and `documents.scan_failed` reach the log only; `infra` makes an alarm of `audit.alert` alone.
+4. **An Aadhaar card sent as a photo or a scan gets through.** The check reads the text of a PDF; pictures wait for OCR in R3, as the roadmap says.
+5. **The person's data export does not list their documents** (`app.privacy_export`).
+6. **A failed DigiLocker fetch leaves no log line**, so an outage shows only on the applicant's screen.
+7. **Two applications ask for the same file twice.** A document belongs to one application.
+8. **Two lists of documents for one programme.** Programmes and Intakes has a free-text "Documents required" box for the public page; Setup, Documents holds the list applicants are asked for. They can disagree. Decide whether the public page should read the second one.

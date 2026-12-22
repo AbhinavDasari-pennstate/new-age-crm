@@ -192,3 +192,19 @@ Open for later milestones:
 - read less than blueprint 4.4 today, to widen with the milestone that needs it: MOF, SCR and ACC read no R1 lead row; ACC has no seat allocations, ERP handovers, applicant name or need-based income; the DPO has no reveal on R2 fields; TL and CNS have no offer letter; nobody has a reader for religion and minority status;
 - when the Users page offers SCR and ACC, their queue must be application statuses: a lead stage in the queue would let them read enquiries.
 
+## R2-M4 Documents and DigiLocker fetch (branch `r2-m4`)
+
+Built: the applicant's Documents page with uploads that survive a lost connection, the scan and check behind it, opening a file through a 60 second link, the DigiLocker fetch, and the Setup page that says what each programme asks for. How it works, the settings and what to do when a file is stuck are in the README section of the same name. Purging a lead now deletes its stored files (an open point of R2-M1).
+
+Acceptance, each with its check: the EICAR file never reaches `documents/` (`malware.int.test.ts`); a link ends at 60 seconds (`signed-url.int.test.ts`); an upload survives going offline (`resumable-upload.spec.ts`); a DigiLocker document is stored with `source = digilocker` and shows "Issuer verified" (`documents_scan.test.sql` and `digilocker-documents.spec.ts`); a PDF whose text holds an Aadhaar number is turned away (`packages/core/src/documents/check.test.ts`, `scan-run.test.ts`).
+
+Only against stand-ins: S3, the scanner and DigiLocker. Staging and production accept no file until a link signer and a scanner are chosen (`plan/followups.md`, "From R2-M4 build").
+
+Decisions for the reviewer, each the safer reading where the blueprint is silent:
+- a DigiLocker document still waits for a scrutiny officer; "Issuer verified" says where it came from;
+- the name, and the date of birth where given, must match the application, or the file is not stored;
+- fetching documents has its own approval reference, apart from the parent path's;
+- only the profile's owner uploads (the adult applicant or the verified parent), never staff;
+- a PDF locked with a password is turned away;
+- uploads close when the application is withdrawn, rejected, confirmed or handed over, and a verified document cannot be replaced;
+- 10 MB a file and 40 uploads an application a day.

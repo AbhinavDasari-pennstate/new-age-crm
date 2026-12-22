@@ -335,6 +335,50 @@ Leaders see the funnel and where enquiries wait at `/staff/overview` (Enquiries,
 
 **Tests.** pgTAP: `kpi_scope`, `matview_location`, `bottleneck`, `pilot_metrics` (and `erasure_restricted` classifies each new function). Vitest: `apps/web/lib/overview-api.test.ts`, `overview-copy.test.ts`, `apps/worker/src/overview-refresh.test.ts`. Playwright: `bottleneck.spec.ts`, `overview.spec.ts` on the fake backend (`apps/web/e2e/support/fake-overview.ts`, which mirrors the function contracts; the real rules are proved in pgTAP). PostgREST integration: `apps/worker/test/pilot-metrics.int.test.ts`, run alone by `pnpm test:int:pilot` after everything else in the `postgrest-probe` job.
 
+## Documents and DigiLocker fetch (R2-M4)
+
+**What is built.** An applicant, or the verified parent of one under 18, sends the files each application asks for at `/account/documents`, or fetches four of them from DigiLocker. No file can be used before a malware scan and our own check both say it is clean. Staff open a file with `api.open_document`; the screen for that is R2-M5.
+
+```
+browser                      web server            file store         database             worker (every 10 s)
+choose, shrink a photo
+POST documents/start   -->   start a row and an upload  ---------->  pending, quarantine/<uuid>
+PUT parts (60 s links) ------------------------->  parts
+POST documents/finish  -->   put the parts together ------------->   uploaded
+                                                   read  <--------------------------------  scan, then our checks
+                                                   documents/<uuid>  <--------------------  only when clean
+                                                                     clean, sha256  <-----
+POST documents/open    -->   the row rule and an audit row, then a 60 s link
+```
+
+**Rules that hold everywhere**
+- `app.documents` ties the key to the scan: the key starts with `documents/` exactly when `scan_status` is `clean`, and `open_document` gives nothing else.
+- Keys are random. A file's own name is never sent to the server. The `sha256` on a clean row is worked out by the worker from the bytes it checked.
+- A PDF is turned away when its text holds a valid Aadhaar number, when it is locked with a password (nobody can check it, and a downloaded e-Aadhaar is one) or when it cannot be read. Aadhaar is not in the list of document types.
+- A DigiLocker file takes the same way: quarantine, scan, check. The name on it, and the date of birth where DigiLocker gives one, must be the applicant's, or nothing is stored. The page then says "Issuer verified"; a scrutiny officer still decides.
+- A file goes when its row goes (a purge, an erasure, a replacement, a refusal): a trigger on `app.documents` fills `app.file_deletions`, and the worker empties it.
+- 10 MB a file, PDF or JPEG (a photo is made a JPEG in the browser), 40 uploads an application a day.
+
+| What | Where |
+|---|---|
+| Tables, rules and functions | `supabase/migrations/20261223200000` to `20261223200400` |
+| File check, PDF text, store, scanner, DigiLocker calls | `packages/core/src/documents` (browsers import `@newage/core/documents-client`) |
+| Scan and deletion pass | `apps/worker/src/index.ts`, `packages/core/src/documents/scan-run.ts` |
+| Applicant page and its routes | `apps/web/app/account/documents`, `apps/web/app/api/v1/documents`, `apps/web/lib/digilocker-documents.ts` |
+| What each programme asks for, and the DigiLocker approval | `/staff/setup/documents` (setup permission and second factor) |
+
+**Settings.** `DOCUMENT_STORE_DIR` (optional, dev and test only): the folder that stands in for S3; the web server and the worker must share it. `DIGILOCKER_BASE_URL` and `DIGILOCKER_CLIENT_ID` are the ones the parent path uses; the fetch button also needs the approval reference recorded in Setup.
+
+**Off on staging and production.** `documentsRuntime` answers null there, so the page lists the documents and says files cannot be sent yet. Two things are missing: a signer for the 60 second S3 links, and a malware scanner. The store itself is written on the one AWS client (`packages/core/src/documents/s3-store.ts`, `documentS3` in `packages/core/src/aws`), and the task roles have the rights it uses.
+
+**If documents stay on "we are checking the file".** The worker does the check, so first see that it runs. In its log, `documents.scan_failed` means a whole pass could not run (the database could not be reached) and `documents.scan_late` that a file has waited over an hour, because the scanner or the file store does not answer. Nothing is let through meanwhile: the file waits and is tried again every ten seconds.
+
+**Try it.** With the local stack, the web app and the worker running and `APP_ENV=dev`: ask for a Class 12 marksheet at `/staff/setup/documents`, sign in as the applicant, send a PDF, and see "Received" within ten seconds or so. A PDF whose text holds an Aadhaar number is turned away with the reason.
+
+**Tests.** pgTAP: `documents_write`, `documents_scan`, `purge` and the generated matrix. Vitest: `packages/core/src/documents`, `apps/web/lib/documents.test.ts` and the route tests. Playwright: `documents`, `resumable-upload` (goes offline in the middle and carries on), `digilocker-documents`, `documents-setup`. Through PostgREST (`pnpm test:flows`): `malware.int.test.ts` (the EICAR test file never reaches `documents/`), `signed-url.int.test.ts` (a link ends at 60 seconds).
+
+**Not verified yet.** Real S3, a real scanner and the real DigiLocker (its two calls are our own contract; no partner approval exists); a real phone on a slow network, Safari and HEIC photos; the Hindi copy by a native reader.
+
 ## Logs, errors and analytics (R1-M2)
 
 Everything a service writes about itself carries ids, never personal data, and stays in ap-south-1 for 365 days. The setup steps, the checks and what is not verified yet are in `infra/runbooks/observability.md`.
