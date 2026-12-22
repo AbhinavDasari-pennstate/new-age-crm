@@ -51,6 +51,8 @@ describe("how a number is placed on the page", () => {
   it.each<[string, string]>([
     ["digit by digit", `BT /F1 12 Tf ${[...NUMBER].map((d) => `8 0 Td (${d}) Tj`).join(" ")} ET`],
     ["digit by digit, each in its own text object", [...NUMBER].map((d, i) => `BT /F1 12 Tf ${10 + i * 9} 700 Td (${d}) Tj ET`).join("\n")],
+    ["digit by digit right after a serial number", at(["Sl 1", ...NUMBER])],
+    ["digit by digit between other single digits", at(["7", ...NUMBER, "3"])],
     ["across two show operators", `BT /F1 12 Tf (${NUMBER.slice(0, 7)}) Tj 50 0 Td (${NUMBER.slice(7)}) Tj ET`],
     ["in three groups placed one by one", at(GROUPS)],
     ["after a label that ends in a digit", at(["Sl 1", ...GROUPS])],

@@ -369,6 +369,25 @@ function glyph(name: string): string | undefined {
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
+/**
+ * A number typed one digit to a box can sit right beside another digit (a serial number, a tick), which makes the joined
+ * reading too long and leaves the spaced one all gaps. So each twelve in a short run of single digits is read by itself.
+ * Only a short run: every twelve of a long grid of digits would pass the checksum somewhere.
+ */
+function boxed(run: Show[]): string[] {
+  const found: string[] = [];
+  let digits: string[] = [];
+  for (const [text] of [...run, ["", null] as Show]) {
+    if (/^ *\p{Nd} *$/u.test(text)) {
+      digits.push(text.trim());
+      continue;
+    }
+    if (digits.length >= 12 && digits.length <= 16) for (let i = 0; i + 12 <= digits.length; i++) found.push(digits.slice(i, i + 12).join(""));
+    digits = [];
+  }
+  return found;
+}
+
 type CMap = { map: Map<number, string>; oneByte: boolean };
 type Font = { wide: boolean; map: Map<number, string> | null; names: Map<number, string> };
 
@@ -798,7 +817,7 @@ function reader(bytes: Uint8Array): PdfText {
   if (runs.some((r) => r.some((show) => show[1] !== null))) views.push((show) => show[1] ?? show[0]);
   const out: string[] = [];
   for (const view of views) for (const glue of ["", " "]) out.push(runs.map((r) => r.map(view).join(glue)).join("\n"));
-  out.push(strings.join("\n;\n"));
+  out.push(...runs.flatMap(boxed), strings.join("\n;\n"));
   return { status: "ok", text: out.join("\n;\n") };
 }
 
