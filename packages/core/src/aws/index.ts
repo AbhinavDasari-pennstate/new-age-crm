@@ -1,6 +1,7 @@
 import { s3ObjectLockStore, type ObjectLockStore } from "../audit/ship";
 import { awsKmsApi, type KmsApi } from "../crypto/keys";
-import type { DocumentS3 } from "../documents/s3-store";
+import type { DocumentS3, LinkSigner } from "../documents/s3-store";
+import { LINK_SECONDS } from "../documents/types";
 import type { S3Like } from "../imports/store";
 
 // Server only: the one place the AWS SDK clients are built, for the web app and the worker. The SDK is loaded when a client is first
@@ -34,9 +35,9 @@ export async function kmsApi(env: Env): Promise<KmsApi> {
 }
 
 /** The documents bucket and its client. A missing setting is refused now; the SDK loads at the first call. */
-function documentsBucket(env: Env) {
+function documentsBucket(env: Env, config: { requestChecksumCalculation?: "WHEN_REQUIRED" } = {}) {
   const { AWS_REGION: region, DOCUMENTS_BUCKET: Bucket } = awsSettings(env, "AWS_REGION", "DOCUMENTS_BUCKET");
-  const load = () => import("@aws-sdk/client-s3").then((sdk) => ({ sdk, client: new sdk.S3Client({ region }) }));
+  const load = () => import("@aws-sdk/client-s3").then((sdk) => ({ sdk, client: new sdk.S3Client({ region, ...config }) }));
   let loaded: ReturnType<typeof load> | undefined;
   return { Bucket, s3: () => (loaded ??= load()) };
 }
@@ -91,6 +92,23 @@ export function documentS3(env: Env): DocumentS3 {
     async abortUpload(Key, UploadId) {
       const { sdk, client } = await s3();
       await client.send(new sdk.AbortMultipartUploadCommand({ Bucket, Key, UploadId })).catch(over);
+    },
+  };
+}
+
+/** The links a browser uses on the documents bucket, signed here, each good for LINK_SECONDS. */
+export function documentLinks(env: Env): LinkSigner {
+  // By default the SDK puts a CRC32 checksum on an UploadPart, and a signed link would hold the browser to a checksum it never sends.
+  const { Bucket, s3 } = documentsBucket(env, { requestChecksumCalculation: "WHEN_REQUIRED" });
+  const load = () => Promise.all([s3(), import("@aws-sdk/s3-request-presigner")]);
+  return {
+    async putPart(Key, UploadId, PartNumber, ContentLength) {
+      const [{ sdk, client }, { getSignedUrl }] = await load();
+      return getSignedUrl(client, new sdk.UploadPartCommand({ Bucket, Key, UploadId, PartNumber, ContentLength }), { expiresIn: LINK_SECONDS });
+    },
+    async get(Key, ResponseContentType) {
+      const [{ sdk, client }, { getSignedUrl }] = await load();
+      return getSignedUrl(client, new sdk.GetObjectCommand({ Bucket, Key, ResponseContentType }), { expiresIn: LINK_SECONDS });
     },
   };
 }

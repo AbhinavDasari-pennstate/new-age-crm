@@ -1,8 +1,8 @@
 import type { S3Like } from "../imports/store";
 import { checkPart, type DocumentStore, uuidOf } from "./store";
 
-// The document store over S3, on the one client in packages/core/src/aws. It is not in use yet, for want of two things: a signer
-// for the 60 second links, and a scanner (runtime.ts). Not run against real S3.
+// The document store over S3, on the client and the link signer in packages/core/src/aws. It is not in use yet, for want of one
+// thing: a malware scanner (runtime.ts). Not run against real S3.
 
 /** What the store needs beyond the four calls the imports use. */
 export interface DocumentS3 extends S3Like {

@@ -198,7 +198,7 @@ Built: the applicant's Documents page with uploads that survive a lost connectio
 
 Acceptance, each with its check: the EICAR file never reaches `documents/` (`malware.int.test.ts`); a link ends at 60 seconds (`signed-url.int.test.ts`); an upload survives going offline (`resumable-upload.spec.ts`); a DigiLocker document is stored with `source = digilocker` and shows "Issuer verified" (`documents_scan.test.sql` and `digilocker-documents.spec.ts`); a PDF whose text holds an Aadhaar number is turned away (`packages/core/src/documents/check.test.ts`, `scan-run.test.ts`).
 
-Only against stand-ins: S3, the scanner and DigiLocker. Staging and production accept no file until a link signer and a scanner are chosen (`plan/followups.md`, "From R2-M4 build").
+Only against stand-ins: S3, the scanner and DigiLocker. The S3 link signer is written and has not run against AWS. Staging and production accept no file until a malware scanner is chosen (`plan/followups.md`, "From R2-M4 build").
 
 Decisions for the reviewer, each the safer reading where the blueprint is silent:
 - a DigiLocker document still waits for a scrutiny officer; "Issuer verified" says where it came from;

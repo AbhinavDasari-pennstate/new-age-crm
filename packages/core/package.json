@@ -48,6 +48,7 @@
   "dependencies": {
     "@aws-sdk/client-kms": "3.1195.0",
     "@aws-sdk/client-s3": "3.1195.0",
+    "@aws-sdk/s3-request-presigner": "3.1195.0",
     "@newage/schemas": "workspace:^",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/context-async-hooks": "^3.2.0",

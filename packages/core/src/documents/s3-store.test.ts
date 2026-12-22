@@ -2,7 +2,7 @@ import { AbortMultipartUploadCommand, CompleteMultipartUploadCommand, CreateMult
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { documentS3 } from "../aws";
+import { documentLinks, documentS3 } from "../aws";
 import { type LinkSigner, s3DocumentStore } from "./s3-store";
 
 // The document store over S3, against a fake `send` that is given the real SDK commands, and once over real HTTP against a
@@ -138,6 +138,21 @@ describe("the document store over S3", () => {
     await expect(store.complete(DONE, "u1", 1)).rejects.toThrow("invalid document key");
     await expect(store.readLink(KEY, "image/jpeg")).rejects.toThrow("invalid document key");
     expect(sent).toEqual([]);
+  });
+});
+
+describe("with the real link signer", () => {
+  it("makes no link for a file with no clean scan, and a 60 second one for a released file", async () => {
+    vi.stubEnv("AWS_ACCESS_KEY_ID", "made-up-id");
+    vi.stubEnv("AWS_SECRET_ACCESS_KEY", "made-up-secret");
+    const signer = documentLinks(ENV);
+    const get = vi.spyOn(signer, "get");
+    const store = s3DocumentStore(documentS3(ENV), signer);
+    await expect(store.readLink(KEY, "image/jpeg")).rejects.toThrow("invalid document key");
+    expect(get).not.toHaveBeenCalled();
+    const link = new URL(await store.readLink(DONE, "image/jpeg"));
+    expect(link.pathname).toBe(`/${DONE}`);
+    expect(link.searchParams.get("X-Amz-Expires")).toBe("60");
   });
 });
 

@@ -152,7 +152,7 @@ Keep `CiphertextBlob` (base64) as the secret and discard `Plaintext`. Rotating t
 | `apps/worker/test/api-403.int.test.ts` | through PostgREST in the `postgrest-probe` job: a 403, a 401, a refused reveal each write one `access_denied` row; a P3 read and an export one `privileged_read` row |
 | `infra/test/live/audit-ship.int.test.ts` | by hand, needs AWS: the real bucket holds a locked object that cannot be deleted or overwritten |
 
-**Needs a live AWS account and is not exercised by any test here:** the KMS adapter (`awsKmsApi`) and the S3 adapter (`s3ObjectLockStore`), both built on the SDK clients (`@aws-sdk/client-kms` and `@aws-sdk/client-s3`) and tested only with a fake `send`, the live Object Lock test, and the worker's daily shipment against a real bucket.
+**Needs a live AWS account and is not exercised by any test here:** the KMS adapter (`awsKmsApi`) and the S3 adapter (`s3ObjectLockStore`), both built on the SDK clients (`@aws-sdk/client-kms` and `@aws-sdk/client-s3`) and tested only with a fake `send`, the document store and its 60 second links (tested with a fake `send`, a local server and made-up credentials), the live Object Lock test, and the worker's daily shipment against a real bucket.
 
 ## Sign-in (R1-M5)
 
@@ -369,7 +369,7 @@ POST documents/open    -->   the row rule and an audit row, then a 60 s link
 
 **Settings.** `DOCUMENT_STORE_DIR` (optional, dev and test only): the folder that stands in for S3; the web server and the worker must share it. `DIGILOCKER_BASE_URL` and `DIGILOCKER_CLIENT_ID` are the ones the parent path uses; the fetch button also needs the approval reference recorded in Setup.
 
-**Off on staging and production.** `documentsRuntime` answers null there, so the page lists the documents and says files cannot be sent yet. Two things are missing: a signer for the 60 second S3 links, and a malware scanner. The store itself is written on the one AWS client (`packages/core/src/documents/s3-store.ts`, `documentS3` in `packages/core/src/aws`), and the task roles have the rights it uses.
+**Off on staging and production.** `documentsRuntime` answers null there, so the page lists the documents and says files cannot be sent yet. One thing is missing: a malware scanner. The store and the signer of its 60 second S3 links are written (`packages/core/src/documents/s3-store.ts`, `documentS3` and `documentLinks` in `packages/core/src/aws`), and the task roles have the rights they use. Neither has run against AWS.
 
 **If documents stay on "we are checking the file".** The worker does the check, so first see that it runs. In its log, `documents.scan_failed` means a whole pass could not run (the database could not be reached) and `documents.scan_late` that a file has waited over an hour, because the scanner or the file store does not answer. Nothing is let through meanwhile: the file waits and is tried again every ten seconds.
 
