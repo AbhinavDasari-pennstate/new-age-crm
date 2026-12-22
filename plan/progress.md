@@ -176,3 +176,19 @@ Built: the app installs (`apps/web/app/manifest.ts`, icons drawn by `next/og`), 
 Acceptance, each with its check: `cache-after-logout.spec.ts` (staff and applicant: only `/offline` is left, IndexedDB empty); the lint rule against Serwist `defaultCache` with its bad fixture in `pnpm selftest`; the applicant bundle at 141 KB of 170 KB (`pnpm budget:bundle`); `apps/web/lib/i18n-missing-keys.test.ts` (no sentence without its Hindi, no English left in JSX); `a11y-every-page.spec.ts` (axe on all 52 pages in light and dark, with a unit test that fails when a page is left off the list). The device checklist (`infra/runbooks/device-checklist.md`) is written and unsigned: it needs a real phone.
 
 Performance at 50,000 leads (`supabase/perf/`: a seed, a timer that gives each call ten seconds, and the before and after table). Before, 64 of 167 role and call pairs missed the 200 ms budget and My Day did not finish. After `20261220300100_perf_50k.sql`, every pair is under budget. The causes were permission checks run once per row; the fix computes the caller's grants, or the set of leads the caller may edit, once per statement. No result, scope or refusal changed: the three rewritten SELECT policies are compared against the original checks in `lead_grants.test.sql`.
+
+## R2-M1 R2 data model, roles and protection (branch `r2-m1`)
+
+Built: the roles SCR, MOF and ACC with the grants of blueprint 4.3; nineteen R2 tables with forced row level security, audit triggers and select policies (no table has a write rule yet: each later milestone adds its own with its function); the grant check covers the new P2 and P3 tables; `api.get_applicant_sensitive`, audited per record. `concessions` is R4-B. No screens. Tests: `rls_matrix_r2.test.sql` (generated, replaces `rls_matrix_r1`, every R1 and R2 role on every table), `category_masking.test.sql`, `p3_read_audit.test.sql`.
+
+Open for later milestones:
+- erasure restriction, lead merge and the person's data export do not yet cover the R2 tables (nothing writes them);
+- `payments` rows cascade with a purged lead (the payments milestone decides what finance must keep);
+- the adult-linked parent's view of state, fees and offer letter needs the offers and payments work;
+- encrypted columns have no reader; the per-row policy helpers will need the set-wise form of R1-M16 before volume;
+- purge clock: `app.last_processing` reads only the lead's own dates, so once an application or payment can be written, a purge could delete it inside the one-year floor of C-6. Owner: R2-M2, the first milestone that writes an application;
+- purging a lead must also delete its stored document files;
+- guardian income: the first function that reads `guardians` must leave the income out for contact-only readers, and audit the read;
+- read less than blueprint 4.4 today, to widen with the milestone that needs it: MOF, SCR and ACC read no R1 lead row; ACC has no seat allocations, ERP handovers, applicant name or need-based income; the DPO has no reveal on R2 fields; TL and CNS have no offer letter; nobody has a reader for religion and minority status;
+- when the Users page offers SCR and ACC, their queue must be application statuses: a lead stage in the queue would let them read enquiries.
+

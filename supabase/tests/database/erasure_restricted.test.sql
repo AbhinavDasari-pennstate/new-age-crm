@@ -278,6 +278,8 @@ insert into classified (fn, how) values
   ('overview', 'elsewhere'), ('overview_drill', 'elsewhere'), ('pilot_metrics', 'elsewhere'), ('svc_refresh_overview', 'elsewhere'),
   -- Read leads only through app.leads under its policies (the same base as my_day above), which hide a restricted profile; they return counts or other people's rows.
   ('my_day_summary', 'policy'), ('team_strip', 'policy'), ('nba_dismissal_counts', 'policy'),
+  -- The applicant's sensitive record (R2-M1): p3_read_audit.test.sql reads a restricted profile's and is refused.
+  ('get_applicant_sensitive', 'elsewhere'),
   -- Match contact indexes, which an approval clears (as the enquiry path does).
   ('existing_contacts', 'by index'), ('svc_apply_inbound_message', 'by index'), ('queue_reply', 'by index'),
   -- The turning-18 handover works on an open case, and an approved erasure deletes the case (erasure_handover.test.sql); the checks are on the case.

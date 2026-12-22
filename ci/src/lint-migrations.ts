@@ -12,6 +12,8 @@ const EXPOSED_SCHEMAS = ["public", "api", "graphql_public"];
 const PROTECTED_TABLES = [
   "leads", "lead_contact", "lead_sensitive", "applicants", "applicant_sensitive",
   "guardians", "academic_records", "documents", "interactions", "payments",
+  "applications", "application_status_history", "offers", "refunds",
+  "merit_list_entries", "waitlist_entries", "seat_allocations",
 ];
 
 type Statement = { text: string; line: number };

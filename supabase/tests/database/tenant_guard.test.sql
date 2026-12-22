@@ -2,7 +2,7 @@
 -- role, even when everything else about it matches the caller: same owner, same team, same programme,
 -- linked to the caller's own account. The tenant comes from the settings row, never from the token.
 begin;
-select plan(16);
+select plan(19);
 
 -- Rows of every table that carries a tenant_id, as seen by one caller, that are not in the home tenant.
 -- Returns 'none' or a list such as 'leads:1,lead_contact:1'.
@@ -74,6 +74,9 @@ insert into auth.users (id, email) values
   ('44444444-4444-4444-8444-000000000006', 'cns@guard.invalid'),
   ('44444444-4444-4444-8444-000000000007', 'tc@guard.invalid'),
   ('44444444-4444-4444-8444-000000000008', 'other-dir@guard.invalid'),
+  ('44444444-4444-4444-8444-000000000009', 'scr@guard.invalid'),
+  ('44444444-4444-4444-8444-000000000010', 'mof@guard.invalid'),
+  ('44444444-4444-4444-8444-000000000011', 'acc@guard.invalid'),
   ('55555555-5555-4555-8555-000000000001', 'apl@guard.invalid'),
   ('55555555-5555-4555-8555-000000000002', 'other-apl@guard.invalid');
 insert into app.tenants (id, name) values
@@ -106,7 +109,10 @@ insert into app.staff_users (id, tenant_id, name) values
   ('44444444-4444-4444-8444-000000000005', '11111111-1111-4111-8111-000000000001', 'Tl'),
   ('44444444-4444-4444-8444-000000000006', '11111111-1111-4111-8111-000000000001', 'Cns'),
   ('44444444-4444-4444-8444-000000000007', '11111111-1111-4111-8111-000000000001', 'Tc'),
-  ('44444444-4444-4444-8444-000000000008', '11111111-1111-4111-8111-000000000002', 'Other Dir');
+  ('44444444-4444-4444-8444-000000000008', '11111111-1111-4111-8111-000000000002', 'Other Dir'),
+  ('44444444-4444-4444-8444-000000000009', '11111111-1111-4111-8111-000000000001', 'Scr'),
+  ('44444444-4444-4444-8444-000000000010', '11111111-1111-4111-8111-000000000001', 'Mof'),
+  ('44444444-4444-4444-8444-000000000011', '11111111-1111-4111-8111-000000000001', 'Acc');
 insert into app.memberships (tenant_id, staff_user_id, role_id, team_id, programme_ids, queue_stages)
 select '11111111-1111-4111-8111-000000000001', v.sid::uuid, (select id from app.roles where code = v.role), v.team::uuid, v.progs, v.stages
 from (values
@@ -116,7 +122,10 @@ from (values
   ('44444444-4444-4444-8444-000000000004', 'LDR', null, '{}', '{}'),
   ('44444444-4444-4444-8444-000000000005', 'TL', '22222222-2222-4222-8222-000000000001', '{}', '{}'),
   ('44444444-4444-4444-8444-000000000006', 'CNS', '22222222-2222-4222-8222-000000000001', '{}', '{}'),
-  ('44444444-4444-4444-8444-000000000007', 'TC', '22222222-2222-4222-8222-000000000001', array['33333333-3333-4333-8333-000000000001']::uuid[], array['new'])
+  ('44444444-4444-4444-8444-000000000007', 'TC', '22222222-2222-4222-8222-000000000001', array['33333333-3333-4333-8333-000000000001']::uuid[], array['new']),
+  ('44444444-4444-4444-8444-000000000009', 'SCR', null, array['33333333-3333-4333-8333-000000000001']::uuid[], array['under_scrutiny']),
+  ('44444444-4444-4444-8444-000000000010', 'MOF', null, array['33333333-3333-4333-8333-000000000001']::uuid[], '{}'),
+  ('44444444-4444-4444-8444-000000000011', 'ACC', null, array['33333333-3333-4333-8333-000000000001']::uuid[], array['under_scrutiny'])
 ) as v(sid, role, team, progs, stages);
 insert into app.memberships (tenant_id, staff_user_id, role_id)
   values ('11111111-1111-4111-8111-000000000002', '44444444-4444-4444-8444-000000000008', (select id from app.roles where code = 'DIR'));
@@ -219,12 +228,47 @@ insert into app.breach_affected (tenant_id, breach_id, lead_id) values
   ('11111111-1111-4111-8111-000000000001', 'c1111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001'),
   ('11111111-1111-4111-8111-000000000002', 'c1111111-1111-4111-8111-000000000002', '77777777-7777-4777-8777-000000000002');
 
+-- R2-M1: one row of each college in every R2 table. The other college's application wants the home programme, is in the
+-- status the home scrutiny officer works, and belongs to the lead the home applicant is linked to.
+do $r2$
+declare
+  v_n integer;
+  v_t uuid; v_lead uuid; v_prog uuid := '33333333-3333-4333-8333-000000000001'; v_intake uuid;
+  v_fs uuid; v_cell uuid; v_app uuid; v_pay uuid; v_list uuid;
+begin
+  for v_n in 1..2 loop
+    v_t := ('11111111-1111-4111-8111-00000000000' || v_n)::uuid;
+    v_lead := ('77777777-7777-4777-8777-00000000000' || v_n)::uuid;
+    v_intake := ('eeeeeeee-eeee-4eee-8eee-00000000000' || v_n)::uuid;
+    insert into app.fee_schedules (tenant_id, name) values (v_t, 'Fees') returning id into v_fs;
+    insert into app.fee_items (tenant_id, fee_schedule_id, kind, amount_paise) values (v_t, v_fs, 'application_fee', 1);
+    insert into app.refund_policies (tenant_id, academic_year) values (v_t, '2027-28');
+    insert into app.seat_matrix (tenant_id, programme_id, intake_id, category, sanctioned) values (v_t, v_prog, v_intake, 'gen', 1) returning id into v_cell;
+    insert into app.applicants (lead_id, tenant_id) values (v_lead, v_t);
+    insert into app.applicant_sensitive (lead_id, tenant_id) values (v_lead, v_t);
+    insert into app.guardians (tenant_id, lead_id, relation) values (v_t, v_lead, 'father');
+    insert into app.academic_records (tenant_id, lead_id) values (v_t, v_lead);
+    insert into app.applications (tenant_id, lead_id, intake_id, programme_ids, status) values (v_t, v_lead, v_intake, array[v_prog], 'under_scrutiny') returning id into v_app;
+    insert into app.application_status_history (tenant_id, application_id, to_status) values (v_t, v_app, 'under_scrutiny');
+    insert into app.documents (tenant_id, application_id, doc_type, s3_key) values (v_t, v_app, 'class_10', 'guard');
+    insert into app.offers (tenant_id, application_id, programme_id) values (v_t, v_app, v_prog);
+    insert into app.payments (tenant_id, application_id, payer, purpose, amount_paise) values (v_t, v_app, 'applicant', 'application_fee', 1) returning id into v_pay;
+    insert into app.refunds (tenant_id, application_id, payment_id, reason, amount_paise) values (v_t, v_app, v_pay, 'guard', 1);
+    insert into app.merit_lists (tenant_id, programme_id, intake_id, round, category) values (v_t, v_prog, v_intake, 1, 'gen') returning id into v_list;
+    insert into app.merit_list_entries (tenant_id, merit_list_id, application_id, rank_overall, score) values (v_t, v_list, v_app, 1, 1);
+    insert into app.waitlist_entries (tenant_id, programme_id, intake_id, round, category, application_id, position) values (v_t, v_prog, v_intake, 1, 'gen', v_app, 1);
+    insert into app.seat_allocations (tenant_id, seat_matrix_id, application_id, lead_id, intake_id, status) values (v_t, v_cell, v_app, v_lead, v_intake, 'held');
+    insert into app.erp_handovers (tenant_id, batch_id) values (v_t, 'guard');
+  end loop;
+end
+$r2$;
+
 -- The check is not vacuous: there are tenant tables, and a new one added later fails here until the fixture covers it.
 select ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r') >= 12, 'at least 12 app tables carry a tenant_id');
 select is(
   (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r'
-   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'parent_starts', 'handover_cases', 'handover_notices', 'consent_supersessions', 'templates', 'conversations', 'message_sends', 'inbound_events', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views', 'import_runs', 'nba_rule_sets', 'nba_dismissals', 'push_subscriptions', 'privacy_requests', 'retention_policies', 'privacy_notices', 'processing_agreements', 'breach_register', 'breach_notifications', 'breach_affected')),
+   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'parent_starts', 'handover_cases', 'handover_notices', 'consent_supersessions', 'templates', 'conversations', 'message_sends', 'inbound_events', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views', 'import_runs', 'nba_rule_sets', 'nba_dismissals', 'push_subscriptions', 'privacy_requests', 'retention_policies', 'privacy_notices', 'processing_agreements', 'breach_register', 'breach_notifications', 'breach_affected', 'fee_schedules', 'fee_items', 'refund_policies', 'seat_matrix', 'applicants', 'applicant_sensitive', 'guardians', 'academic_records', 'applications', 'application_status_history', 'documents', 'offers', 'payments', 'refunds', 'merit_lists', 'merit_list_entries', 'waitlist_entries', 'seat_allocations', 'erp_handovers')),
   null, 'every tenant table is covered by the fixture above'
 );
 
@@ -240,6 +284,9 @@ select is(pg_temp.leaks('44444444-4444-4444-8444-000000000004'), 'none', 'LDR se
 select is(pg_temp.leaks('44444444-4444-4444-8444-000000000005'), 'none', 'TL sees no row of another tenant');
 select is(pg_temp.leaks('44444444-4444-4444-8444-000000000006'), 'none', 'CNS sees no row of another tenant, even one they own');
 select is(pg_temp.leaks('44444444-4444-4444-8444-000000000007'), 'none', 'TC sees no row of another tenant');
+select is(pg_temp.leaks('44444444-4444-4444-8444-000000000009'), 'none', 'SCR sees no row of another tenant');
+select is(pg_temp.leaks('44444444-4444-4444-8444-000000000010'), 'none', 'MOF sees no row of another tenant');
+select is(pg_temp.leaks('44444444-4444-4444-8444-000000000011'), 'none', 'ACC sees no row of another tenant');
 select is(pg_temp.leaks('55555555-5555-4555-8555-000000000001'), 'none', 'an applicant sees no row of another tenant, even one linked to them');
 
 -- A token that names another tenant changes nothing: the tenant is the settings row.

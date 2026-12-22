@@ -27,6 +27,7 @@ export const ID = {
   staff: {
     DIR: uuid("4", 1), LDR: uuid("4", 2), ADM: uuid("4", 3), DPO: uuid("4", 4), TL_A: uuid("4", 5), TL_B: uuid("4", 6),
     CNS_A: uuid("4", 7), CNS_B: uuid("4", 8), TC: uuid("4", 9), STAFF_X: uuid("4", 10), SPARE_STAFF: uuid("4", 11), STAFF_DISPOSABLE: uuid("4", 12), STAFF_BARE: uuid("4", 13),
+    SCR: uuid("4", 14), MOF: uuid("4", 15), ACC: uuid("4", 16),
   },
   holder: { APL: uuid("5", 1), GRD: uuid("5", 2), PAR_ADULT: uuid("5", 3), HOLDER_X: uuid("5", 4), SPARE_HOLDER: uuid("5", 5), NOBODY: uuid("6", 1) },
   lead: { L1: uuid("7", 1), L2: uuid("7", 2), L3: uuid("7", 3), L4: uuid("7", 4), L5: uuid("7", 5), L6: uuid("7", 6), LX: uuid("7", 7) },
@@ -58,6 +59,24 @@ export const ID = {
   breach: { b1: uuid("b", 153), bX: uuid("b", 154) },
   breachNote: { n1: uuid("b", 155), nX: uuid("b", 156) },
   breachAffected: { a1: uuid("b", 157), aX: uuid("b", 158) },
+  // R2-M1: the applications and what hangs off them.
+  application: { a1: uuid("b", 201), a3: uuid("b", 203), a4: uuid("b", 204), aX: uuid("b", 205) },
+  history: { h1: uuid("b", 211), h3: uuid("b", 213), h4: uuid("b", 214), hX: uuid("b", 215) },
+  document: { d1: uuid("b", 221), d1c: uuid("b", 222), d3: uuid("b", 223), d4i: uuid("b", 224), dX: uuid("b", 225) },
+  offer: { o1: uuid("b", 231), o3: uuid("b", 233), o4: uuid("b", 234), oX: uuid("b", 235) },
+  payment: { p1: uuid("b", 241), p3: uuid("b", 243), p4: uuid("b", 244), pX: uuid("b", 245) },
+  refund: { r1: uuid("b", 251), r3: uuid("b", 253), rX: uuid("b", 255) },
+  meritList: { ml1: uuid("b", 261), ml2: uuid("b", 262), mlX: uuid("b", 263) },
+  meritEntry: { e1: uuid("b", 271), e3: uuid("b", 273), eX: uuid("b", 275) },
+  waitlist: { w1: uuid("b", 281), w3: uuid("b", 283), wX: uuid("b", 285) },
+  seatCell: { sm1: uuid("b", 291), sm2: uuid("b", 292), smX: uuid("b", 293) },
+  seatAllocation: { sa3: uuid("b", 301), sa4: uuid("b", 302), saX: uuid("b", 303) },
+  guardian: { g1: uuid("b", 311), g2: uuid("b", 312), g3: uuid("b", 313), g4: uuid("b", 314), gX: uuid("b", 315) },
+  academic: { ar1: uuid("b", 321), ar2: uuid("b", 322), ar3: uuid("b", 323), ar4: uuid("b", 324), arX: uuid("b", 325) },
+  feeSchedule: { f1: uuid("b", 331), fX: uuid("b", 332) },
+  feeItem: { fi1: uuid("b", 333), fiX: uuid("b", 334) },
+  refundPolicy: { rp1: uuid("b", 335), rpX: uuid("b", 336) },
+  handoverBatch: { eh1: uuid("b", 341), ehX: uuid("b", 342) },
 };
 
 // A valid Next best action rule set and its settings (the database refuses one without every rule once), as SQL literals.
@@ -78,7 +97,7 @@ export const NOTICE_BODY = JSON.stringify({
 });
 export const NOTICE_BODY_SQL = `'${NOTICE_BODY.replace(/'/g, "''")}'::jsonb`;
 
-export type StaffKey = "DIR" | "LDR" | "ADM" | "DPO" | "TL_A" | "TL_B" | "CNS_A" | "CNS_B" | "TC" | "STAFF_X" | "STAFF_DISPOSABLE" | "STAFF_BARE";
+export type StaffKey = "DIR" | "LDR" | "ADM" | "DPO" | "TL_A" | "TL_B" | "CNS_A" | "CNS_B" | "TC" | "SCR" | "MOF" | "ACC" | "STAFF_X" | "STAFF_DISPOSABLE" | "STAFF_BARE";
 export type Membership = { label: string; id: string; staff: StaffKey; role: string; tenant: TenantKey; teamId: string | null; programmeIds: string[]; queueStages: string[] };
 
 export const MEMBERSHIPS: Membership[] = [
@@ -93,11 +112,15 @@ export const MEMBERSHIPS: Membership[] = [
   { label: "m:TC", id: uuid("8", 9), staff: "TC", role: "TC", tenant: "T1", teamId: ID.teamA, programmeIds: [ID.p1], queueStages: ["new"] },
   { label: "m:STAFF_X", id: uuid("8", 10), staff: "STAFF_X", role: "DIR", tenant: "T2", teamId: null, programmeIds: [], queueStages: [] },
   { label: "m:STAFF_DISPOSABLE", id: uuid("8", 11), staff: "STAFF_DISPOSABLE", role: "CNS", tenant: "T1", teamId: ID.teamA, programmeIds: [], queueStages: [] },
+  // R2: the scrutiny and accounts officers work a queue (an application status) in P1; the merit and offers officer holds P2.
+  { label: "m:SCR", id: uuid("8", 12), staff: "SCR", role: "SCR", tenant: "T1", teamId: null, programmeIds: [ID.p1], queueStages: ["under_scrutiny"] },
+  { label: "m:MOF", id: uuid("8", 13), staff: "MOF", role: "MOF", tenant: "T1", teamId: null, programmeIds: [ID.p2], queueStages: [] },
+  { label: "m:ACC", id: uuid("8", 14), staff: "ACC", role: "ACC", tenant: "T1", teamId: null, programmeIds: [ID.p1], queueStages: ["under_scrutiny"] },
 ];
 
 const STAFF_NAMES: Record<StaffKey, string> = {
   DIR: "Dir Test", LDR: "Ldr Test", ADM: "Adm Test", DPO: "Dpo Test", TL_A: "Tl A Test", TL_B: "Tl B Test",
-  CNS_A: "Cns A Test", CNS_B: "Cns B Test", TC: "Tc Test", STAFF_X: "Staff X Test", STAFF_DISPOSABLE: "Disposable Staff", STAFF_BARE: "Staff Without Role",
+  CNS_A: "Cns A Test", CNS_B: "Cns B Test", TC: "Tc Test", SCR: "Scr Test", MOF: "Mof Test", ACC: "Acc Test", STAFF_X: "Staff X Test", STAFF_DISPOSABLE: "Disposable Staff", STAFF_BARE: "Staff Without Role",
 };
 const STAFF_TENANT = (k: StaffKey): TenantKey => (k === "STAFF_X" ? "T2" : "T1");
 
@@ -407,10 +430,97 @@ export function fixtureRows(): Record<string, Row[]> {
     label, id, tenant, cols: { id, tenant_id: t(tenant), breach_id: breachId, lead_id: ID.lead[lead] },
   });
   rows.breach_affected = [affected("a1", ID.breachAffected.a1, "T1", ID.breach.b1, "L1"), affected("aX", ID.breachAffected.aX, "T2", ID.breach.bX, "LX")];
+  r2Rows(rows, t);
   return rows;
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions"];
+// R2-M1. A1: L1, P1, under scrutiny (the applicant's own). A3: L3, P2, under scrutiny. A4: L4 (a child), P1 then P2, submitted.
+// L2 has no application, so only a role that reads the lead itself reads L2's applicant rows. AX is the other college's.
+function r2Rows(rows: Record<string, Row[]>, t: (k: TenantKey) => string): void {
+  const row = (label: string, id: string, tenant: TenantKey, cols: Record<string, Val>): Row => ({ label, id, tenant, cols: { id, tenant_id: t(tenant), ...cols } });
+  const byLead = (lead: LeadKey, cols: Record<string, Val>): Row => {
+    const tenant = LEADS.find((l) => l.key === lead)?.tenant ?? "T1";
+    return { label: lead, id: ID.lead[lead], tenant, cols: { lead_id: ID.lead[lead], tenant_id: t(tenant), ...cols } };
+  };
+  const bytes = raw("decode('0102', 'hex')");
+  rows.fee_schedules = [row("F1", ID.feeSchedule.f1, "T1", { name: "2027-28" }), row("FX", ID.feeSchedule.fX, "T2", { name: "2027-28" })];
+  rows.fee_items = [
+    row("FI1", ID.feeItem.fi1, "T1", { fee_schedule_id: ID.feeSchedule.f1, kind: "application_fee", amount_paise: 100000 }),
+    row("FIX", ID.feeItem.fiX, "T2", { fee_schedule_id: ID.feeSchedule.fX, kind: "application_fee", amount_paise: 100000 }),
+  ];
+  rows.refund_policies = [row("RP1", ID.refundPolicy.rp1, "T1", { academic_year: "2027-28" }), row("RPX", ID.refundPolicy.rpX, "T2", { academic_year: "2027-28" })];
+  const cell = (label: string, id: string, tenant: TenantKey, programme: string, category: string) =>
+    row(label, id, tenant, { programme_id: programme, intake_id: tenant === "T1" ? ID.intake1 : ID.intakeX, category, sanctioned: 10 });
+  rows.seat_matrix = [cell("SM1", ID.seatCell.sm1, "T1", ID.p1, "gen"), cell("SM2", ID.seatCell.sm2, "T1", ID.p2, "sc"), cell("SMX", ID.seatCell.smX, "T2", ID.pX, "gen")];
+  const people: LeadKey[] = ["L1", "L2", "L3", "L4", "L6", "LX"];
+  rows.applicants = people.map((l) => byLead(l, { legal_name: `Legal ${l}` }));
+  rows.applicant_sensitive = people.map((l) => byLead(l, { category: "sc", religion: "fixture-religion", family_income_enc: bytes, passport_no_enc: bytes }));
+  const guardian = (label: string, id: string, lead: LeadKey) =>
+    row(label, id, LEADS.find((l) => l.key === lead)?.tenant ?? "T1", { lead_id: ID.lead[lead], relation: "father", name: "Fixture Father", annual_income_enc: bytes });
+  rows.guardians = [guardian("G1", ID.guardian.g1, "L1"), guardian("G2", ID.guardian.g2, "L2"), guardian("G3", ID.guardian.g3, "L3"), guardian("G4", ID.guardian.g4, "L4"), guardian("GX", ID.guardian.gX, "LX")];
+  const marks = (label: string, id: string, lead: LeadKey) => row(label, id, LEADS.find((l) => l.key === lead)?.tenant ?? "T1", { lead_id: ID.lead[lead], board: "CBSE", percentage: 91 });
+  rows.academic_records = [marks("AR1", ID.academic.ar1, "L1"), marks("AR2", ID.academic.ar2, "L2"), marks("AR3", ID.academic.ar3, "L3"), marks("AR4", ID.academic.ar4, "L4"), marks("ARX", ID.academic.arX, "LX")];
+  const application = (label: string, id: string, lead: LeadKey, programmes: string[], status: string) => {
+    const tenant = LEADS.find((l) => l.key === lead)?.tenant ?? "T1";
+    return row(label, id, tenant, { lead_id: ID.lead[lead], intake_id: tenant === "T1" ? ID.intake1 : ID.intakeX, programme_ids: arr(programmes), status });
+  };
+  rows.applications = [
+    application("A1", ID.application.a1, "L1", [ID.p1], "under_scrutiny"),
+    application("A3", ID.application.a3, "L3", [ID.p2], "under_scrutiny"),
+    application("A4", ID.application.a4, "L4", [ID.p1, ID.p2], "submitted"),
+    application("AX", ID.application.aX, "LX", [ID.pX], "submitted"),
+  ];
+  const history = (label: string, id: string, tenant: TenantKey, app: string) => row(label, id, tenant, { application_id: app, to_status: "submitted" });
+  rows.application_status_history = [
+    history("H1", ID.history.h1, "T1", ID.application.a1), history("H3", ID.history.h3, "T1", ID.application.a3),
+    history("H4", ID.history.h4, "T1", ID.application.a4), history("HX", ID.history.hX, "T2", ID.application.aX),
+  ];
+  const document = (label: string, id: string, tenant: TenantKey, app: string, type: string) => row(label, id, tenant, { application_id: app, doc_type: type, s3_key: `fixture/${label}` });
+  rows.documents = [
+    document("D1", ID.document.d1, "T1", ID.application.a1, "class_10"), document("D1C", ID.document.d1c, "T1", ID.application.a1, "category_certificate"),
+    document("D3", ID.document.d3, "T1", ID.application.a3, "class_12"), document("D4I", ID.document.d4i, "T1", ID.application.a4, "income_certificate"),
+    document("DX", ID.document.dX, "T2", ID.application.aX, "class_10"),
+  ];
+  const offer = (label: string, id: string, tenant: TenantKey, app: string, programme: string) => row(label, id, tenant, { application_id: app, programme_id: programme, category_seat: "sc" });
+  rows.offers = [
+    offer("O1", ID.offer.o1, "T1", ID.application.a1, ID.p1), offer("O3", ID.offer.o3, "T1", ID.application.a3, ID.p2),
+    offer("O4", ID.offer.o4, "T1", ID.application.a4, ID.p2), offer("OX", ID.offer.oX, "T2", ID.application.aX, ID.pX),
+  ];
+  const payment = (label: string, id: string, tenant: TenantKey, app: string) => row(label, id, tenant, { application_id: app, payer: "applicant", purpose: "application_fee", amount_paise: 100000 });
+  rows.payments = [
+    payment("P1", ID.payment.p1, "T1", ID.application.a1), payment("P3", ID.payment.p3, "T1", ID.application.a3),
+    payment("P4", ID.payment.p4, "T1", ID.application.a4), payment("PX", ID.payment.pX, "T2", ID.application.aX),
+  ];
+  const refund = (label: string, id: string, tenant: TenantKey, app: string, paymentId: string) => row(label, id, tenant, { application_id: app, payment_id: paymentId, reason: "fixture", amount_paise: 100 });
+  rows.refunds = [
+    refund("R1", ID.refund.r1, "T1", ID.application.a1, ID.payment.p1), refund("R3", ID.refund.r3, "T1", ID.application.a3, ID.payment.p3),
+    refund("RX", ID.refund.rX, "T2", ID.application.aX, ID.payment.pX),
+  ];
+  const meritList = (label: string, id: string, tenant: TenantKey, programme: string) =>
+    row(label, id, tenant, { programme_id: programme, intake_id: tenant === "T1" ? ID.intake1 : ID.intakeX, round: 1, category: "gen" });
+  rows.merit_lists = [meritList("ML1", ID.meritList.ml1, "T1", ID.p1), meritList("ML2", ID.meritList.ml2, "T1", ID.p2), meritList("MLX", ID.meritList.mlX, "T2", ID.pX)];
+  const entry = (label: string, id: string, tenant: TenantKey, list: string, app: string) => row(label, id, tenant, { merit_list_id: list, application_id: app, rank_overall: 1, score: 91 });
+  rows.merit_list_entries = [
+    entry("E1", ID.meritEntry.e1, "T1", ID.meritList.ml1, ID.application.a1), entry("E3", ID.meritEntry.e3, "T1", ID.meritList.ml2, ID.application.a3),
+    entry("EX", ID.meritEntry.eX, "T2", ID.meritList.mlX, ID.application.aX),
+  ];
+  const waiting = (label: string, id: string, tenant: TenantKey, programme: string, app: string) =>
+    row(label, id, tenant, { programme_id: programme, intake_id: tenant === "T1" ? ID.intake1 : ID.intakeX, round: 1, category: "gen", application_id: app, position: 1 });
+  rows.waitlist_entries = [
+    waiting("W1", ID.waitlist.w1, "T1", ID.p1, ID.application.a1), waiting("W3", ID.waitlist.w3, "T1", ID.p2, ID.application.a3),
+    waiting("WX", ID.waitlist.wX, "T2", ID.pX, ID.application.aX),
+  ];
+  const seat = (label: string, id: string, tenant: TenantKey, matrixCell: string, app: string, lead: LeadKey, status: string) =>
+    row(label, id, tenant, { seat_matrix_id: matrixCell, application_id: app, lead_id: ID.lead[lead], intake_id: tenant === "T1" ? ID.intake1 : ID.intakeX, status });
+  rows.seat_allocations = [
+    seat("SA3", ID.seatAllocation.sa3, "T1", ID.seatCell.sm2, ID.application.a3, "L3", "held"),
+    seat("SA4", ID.seatAllocation.sa4, "T1", ID.seatCell.sm1, ID.application.a4, "L4", "allocated"),
+    seat("SAX", ID.seatAllocation.saX, "T2", ID.seatCell.smX, ID.application.aX, "LX", "held"),
+  ];
+  rows.erp_handovers = [row("EH1", ID.handoverBatch.eh1, "T1", { batch_id: "B1" }), row("EHX", ID.handoverBatch.ehX, "T2", { batch_id: "B1" })];
+}
+
+export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions", "fee_schedules", "fee_items", "refund_policies", "seat_matrix", "applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "documents", "offers", "payments", "refunds", "merit_lists", "merit_list_entries", "waitlist_entries", "seat_allocations", "erp_handovers"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";
@@ -424,7 +534,7 @@ const lit = (v: Val): string => {
 export function namedIds(): [string, string][] {
   const out: [string, string][] = [];
   for (const rs of Object.values(fixtureRows())) for (const r of rs) out.push([r.id, r.label]);
-  // lead_contact and lead_sensitive reuse the lead id, which already carries the label.
+  // lead_contact, lead_sensitive, applicants and applicant_sensitive reuse the lead id, which already carries the label.
   const seen = new Set<string>();
   return out.filter(([id]) => (seen.has(id) ? false : (seen.add(id), true)));
 }

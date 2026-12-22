@@ -40,7 +40,8 @@ select is_empty(
     where c.relkind in ('r', 'p', 'v', 'm', 'f')
       and c.relname in (
         'leads', 'lead_contact', 'lead_sensitive', 'applicants', 'applicant_sensitive',
-        'guardians', 'academic_records', 'documents', 'interactions', 'payments'
+        'guardians', 'academic_records', 'documents', 'interactions', 'payments',
+        'applications', 'application_status_history', 'offers', 'refunds', 'merit_list_entries', 'waitlist_entries', 'seat_allocations'
       )
       and has_table_privilege(r.rolname, c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER')
   $$,

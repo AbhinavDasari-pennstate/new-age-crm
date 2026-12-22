@@ -61,8 +61,8 @@ const mutate = (from: string, to: string) => {
 };
 
 describe("loadModel on rbac.yaml", () => {
-  it("has the nine R1 roles and every permission of blueprint 4.3", () => {
-    expect(model.roles.map((r) => r.code)).toEqual(["DIR", "LDR", "ADM", "DPO", "TL", "CNS", "TC", "APL", "GRD"]);
+  it("has the R1 and R2 roles and every permission of blueprint 4.3", () => {
+    expect(model.roles.map((r) => r.code)).toEqual(["DIR", "LDR", "ADM", "DPO", "TL", "CNS", "TC", "SCR", "MOF", "ACC", "APL", "GRD"]);
     // The 56 of blueprint 4.3, and the two of the identity check at turning 18 (R1-M7): record it, approve it.
     expect(model.permissions).toHaveLength(58);
   });
@@ -95,7 +95,7 @@ describe("loadModel on rbac.yaml", () => {
     expect(grant("lead.create", "LDR")).toBeUndefined();
   });
 
-  it("matches every R1 cell of the matrix in plan/blueprint.md section 4.3", () => {
+  it("matches every R1 and R2 cell of the matrix in plan/blueprint.md section 4.3, and grants nothing a cell leaves empty", () => {
     const lines = blueprint.split("\n");
     const start = lines.findIndex((l) => l.startsWith("| Permission | DIR |"));
     expect(start).toBeGreaterThan(0);
@@ -113,8 +113,7 @@ describe("loadModel on rbac.yaml", () => {
         if (!model.roles.some((r) => r.code === roleCode)) return;
         const cell = cells[idx + 1] as string;
         const have = perm?.grants[roleCode];
-        const want = cell === "." ? undefined : `${have?.scope}${have?.qualifier ?? ""}`;
-        expect(want, `${perm?.code} ${roleCode}`).toBe(cell === "." ? undefined : cell);
+        expect(have ? `${have.scope}${have.qualifier ?? ""}` : ".", `${perm?.code} ${roleCode}`).toBe(cell);
       });
       rows++;
     }
@@ -132,8 +131,8 @@ describe("loadModel on rbac.yaml", () => {
         }
       }
     }
-    // The 28 tables of the base, plus the parent starts and the three tables of the turning-18 handover (R1-M7), the four of My Day, imports and push (R1-M9), the four of messaging (R1-M10) and the three of privacy (R1-M12).
-    expect(model.tables).toHaveLength(47);
+    // The 28 tables of the base, plus the parent starts and the three tables of the turning-18 handover (R1-M7), the four of My Day, imports and push (R1-M9), the four of messaging (R1-M10) and the three of privacy (R1-M12). R2-M1 adds nineteen.
+    expect(model.tables).toHaveLength(66);
   });
 
   it("lists only nav items whose permission the role holds", () => {
@@ -206,6 +205,17 @@ describe("loadModel validation", () => {
   });
   it("rejects a perm rule on a table without a scope builder", () => {
     bad(mutate("    scope: lead\n", ""), /leads\.select: perm: needs a table scope/);
+  });
+  it("reads the rows that ask for one more permission, and checks the permission and the scope", () => {
+    const sensitive = "    scope: lead\n    sensitive:\n      column: kind\n      values: [certificate]\n      permission: lead.read\n";
+    expect((loadModel(mutate("    scope: lead\n", sensitive)) as Model).tables[0]?.sensitive).toEqual({ column: "kind", values: ["certificate"], permission: "lead.read" });
+    expect(loadModel(base).tables[0]?.sensitive).toBeNull();
+    bad(mutate("    scope: lead\n", sensitive.replace("lead.read", "lead.nope")), /leads\.sensitive: unknown permission lead\.nope/);
+    bad(mutate("    scope: lead\n", sensitive.replace("    scope: lead\n", "")), /leads\.sensitive: needs a table scope/);
+  });
+  it("accepts the scopes of rows that belong to an application or an applicant, and no other", () => {
+    for (const scope of ["application", "application_child", "applicant"]) expect(loadModel(mutate("scope: lead\n", `scope: ${scope}\n`)).tables[0]?.scope).toBe(scope);
+    bad(mutate("scope: lead\n", "scope: offer\n"), /leads: scope must be lead, lead_child, application, application_child or applicant/);
   });
   it("rejects a missing operation", () => {
     bad(mutate("    delete: none\n", ""), /leads: missing delete rule/);
