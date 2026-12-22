@@ -16,7 +16,9 @@ import { sealValue } from "./signed";
 // application it is and whether the name and date of birth are the right person's; nothing is kept until it has said yes.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isType = (v: unknown): v is DigiLockerType => (DIGILOCKER_TYPES as readonly unknown[]).includes(v);
-const page = (lang: Lang, q: { dl?: FetchOutcome; doc?: DigiLockerType } = {}): string => withQuery("/account/documents", { ...q, lang });
+const page = (lang: Lang): string => withQuery("/account/documents", { lang });
+/** Back at the application it was for: a parent has one for each child. The page says nothing for one that is not theirs. */
+const said = (lang: Lang, dl: FetchOutcome, doc: DigiLockerType, app: string): string => `${withQuery("/account/documents", { dl, doc, app, lang })}#application-${app}`;
 
 /** What the sealed cookie of a document fetch holds; every field is checked again on the way back. */
 export type DocumentTrip = { state?: unknown; sub?: unknown; application?: unknown; type?: unknown };
@@ -33,7 +35,7 @@ export async function startDocumentFetch(req: NextRequest, cfg: EnquiryConfig, f
   const application = String(form.get("application_id") ?? "");
   const type = String(form.get("doc_type") ?? "");
   if (!UUID.test(application) || !isType(type)) return to(cfg.appUrl, page(lang));
-  const back = (dl: FetchOutcome) => to(cfg.appUrl, page(lang, { dl, doc: type }));
+  const back = (dl: FetchOutcome) => to(cfg.appUrl, said(lang, dl, type, application));
   const mine = await api(session, "my_documents").then(parseMyDocuments, () => null);
   if (!mine) return back("failed");
   const app = mine.applications.find((a) => a.id === application);
@@ -61,7 +63,7 @@ export async function finishDocumentFetch(req: NextRequest, cfg: EnquiryConfig, 
   const { application, type } = trip;
   // Someone else's way back, or a trip nobody started: nothing is asked and nothing is said.
   if (!session || trip.sub !== session.sub || trip.state !== url.searchParams.get("state") || typeof application !== "string" || !isType(type)) return done(page(lang));
-  const back = (dl: FetchOutcome) => done(page(lang, { dl, doc: type }));
+  const back = (dl: FetchOutcome) => done(said(lang, dl, type, application));
   const gateway = digiLockerDocuments(cfg);
   try {
     const runtime = documentsRuntime(process.env);

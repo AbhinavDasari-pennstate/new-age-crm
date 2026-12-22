@@ -152,6 +152,7 @@ async function everyStatus(): Promise<void> {
       { type: "oci_card", uploadedAt: "2026-11-02T08:00:00Z" },
       { type: "oci_card", scanStatus: "refused", scanNote: "missing" },
       { type: "class_10", applicationId: "00000000-0000-4000-8000-0000000000e2", scanStatus: "pending", uploadedAt: AGO(12) },
+      { type: "class_12", applicationId: "00000000-0000-4000-8000-0000000000e2", verification: "rejected", rejectionReason: "Page 2 is missing" },
     ],
   });
 }
@@ -201,6 +202,9 @@ test("every status says what happened in its own words, with the actions that fi
   await expect(closed).toContainText("Documents can no longer be changed for this application. Ask the admissions office.");
   await expect(closed.locator('input[type="file"]')).toHaveCount(0);
   await expect(closed.getByTestId("document-class_10").getByTestId("status")).toHaveText("Checking the file is taking longer than usual. You can close this page and come back.");
+  // Nothing can be sent there, so it does not ask for anything.
+  await expect(closed.getByTestId("document-class_12").getByTestId("status")).toHaveText("The college sent this back: Page 2 is missing");
+  await expect(page.getByText("Send a PDF or a clear photo of each document, up to 10 MB.")).toBeVisible();
   await expect(page.getByRole("region", { name: "Your application" })).toContainText("The college has not listed the documents it needs yet.");
 
   // The file control is reached and worked from the keyboard, with a ring that shows where it is.
@@ -334,6 +338,9 @@ test("where there is no file store yet, the list still shows and nothing can be 
     await expect(page.getByText("Documents cannot be sent here yet. Ask the admissions office.")).toBeVisible();
     await expect(page.getByRole("link", { name: "admissions@newage.test" }).first()).toBeVisible();
     await expect(status(page, "class_12").first()).toHaveText("Checked by the college.");
+    // It never asks for what it cannot take.
+    await expect(status(page, "migration")).toHaveText("We found a virus in this file, so we did not keep it.");
+    await expect(page.getByText(/Send a PDF|Do not send your Aadhaar|send (it|this) again/i)).toHaveCount(0);
     await expect(page.locator('input[type="file"]')).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Open: / })).toHaveCount(0);
     expect((await page.request.get(`${url}/api/v1/files?op=get`)).status()).toBe(404);

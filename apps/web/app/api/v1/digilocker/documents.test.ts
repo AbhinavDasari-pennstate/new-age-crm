@@ -77,7 +77,7 @@ describe("starting a fetch from DigiLocker", () => {
     for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
     net({ my_documents: mine(over) });
     const res = await post(asked);
-    expect(where(res)).toBe(`https://app.test/account/documents?dl=${outcome}&doc=class_12`);
+    expect(where(res)).toBe(`https://app.test/account/documents?dl=${outcome}&doc=class_12&app=${APPLICATION}#application-${APPLICATION}`);
     expect(res.headers.get("set-cookie")).toBeNull();
   });
 
@@ -94,7 +94,7 @@ describe("starting a fetch from DigiLocker", () => {
 
   it("says it did not work when the list cannot be read", async () => {
     net({ my_documents: { status: 500 } });
-    expect(where(await post(asked))).toBe("https://app.test/account/documents?dl=failed&doc=class_12");
+    expect(where(await post(asked))).toBe(`https://app.test/account/documents?dl=failed&doc=class_12&app=${APPLICATION}#application-${APPLICATION}`);
   });
 
   it("is refused from another site, and needs a signed-in applicant", async () => {
@@ -124,7 +124,7 @@ const gateway = (documents: object[] = [marksheet], file: { text?: string; statu
   "https://dl.test/document": file,
 });
 const stored = { svc_digilocker_document: { json: { status: "started", document_id: DOC, key: KEY } }, finish_document: { json: { status: "finished" } } };
-const outcome = (dl: string) => `https://app.test/account/documents?dl=${dl}&doc=class_12`;
+const outcome = (dl: string) => `https://app.test/account/documents?dl=${dl}&doc=class_12&app=${APPLICATION}#application-${APPLICATION}`;
 const cleared = (res: Response) => expect(res.headers.get("set-cookie")).toMatch(new RegExp(`${DIGILOCKER_COOKIE}=;.*Max-Age=0`, "i"));
 const file = () => documentsRuntime(process.env)!.store.get(KEY);
 
@@ -224,6 +224,6 @@ describe("coming back from DigiLocker with a document", () => {
 
   it("keeps the language", async () => {
     net(gateway([]));
-    expect(where(await back("code=dl-ok&state=s1", `${session()}; ${trip({ lang: "hi" })}`))).toBe(`${outcome("none")}&lang=hi`);
+    expect(where(await back("code=dl-ok&state=s1", `${session()}; ${trip({ lang: "hi" })}`))).toBe(outcome("none").replace("#", "&lang=hi#"));
   });
 });

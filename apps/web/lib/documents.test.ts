@@ -123,7 +123,7 @@ describe("a DigiLocker fetch that was never finished", () => {
 
   it("that did finish and was turned away gets the same sentence as an upload", () => {
     const refused = only([file({ source: "digilocker", issuer: "CBSE", scanStatus: "refused", scanNote: "aadhaar" })]);
-    expect(statusLine(refused.status, "en").text).toBe(copy("en").refused.aadhaar);
+    expect(statusLine(refused.status, true, "en").text).toBe(copy("en").refused.aadhaar.join(" "));
   });
 });
 
@@ -183,7 +183,7 @@ describe("the line after coming back from DigiLocker", () => {
 });
 
 describe("the words for each status", () => {
-  const line = (documents: DocFile[], lang: "en" | "hi" = "en") => statusLine(only(documents).status, lang);
+  const line = (documents: DocFile[], lang: "en" | "hi" = "en") => statusLine(only(documents).status, true, lang);
 
   it("say what happened and what to do, in English", () => {
     expect(line([])).toEqual({ tone: "muted", text: "Not sent yet." });
@@ -196,6 +196,22 @@ describe("the words for each status", () => {
     expect(line([file({ verification: "rejected" })]).text).toBe("Please send this again.");
     expect(line([file({ source: "digilocker", issuer: "CBSE" })]).text).toBe("Issuer verified: CBSE (from DigiLocker).");
     expect(line([file({ scanStatus: "infected" })]).text).toContain("virus");
+  });
+
+  it.each<[Partial<DocFile>, string]>([
+    [{ scanStatus: "pending", uploadedAt: null }, "Not finished."],
+    [{ scanStatus: "infected" }, "We found a virus in this file, so we did not keep it."],
+    [{ scanStatus: "error" }, "We could not check this file."],
+    [{ scanStatus: "refused", scanNote: "aadhaar" }, "We found a number that looks like an Aadhaar number, so we did not keep the file."],
+    [{ scanStatus: "refused", scanNote: "locked" }, "This PDF has a password, so we did not keep it."],
+    [{ scanStatus: "refused", scanNote: "unreadable" }, "This file could not be read as a PDF or a photo."],
+    [{ scanStatus: "refused", scanNote: "missing" }, "The file did not arrive whole."],
+    [{ verification: "rejected", rejectionReason: "Blurred" }, "The college sent this back: Blurred"],
+    [{ verification: "rejected" }, "The college sent this back."],
+  ])("keep the reason and ask for nothing where nothing can be sent: %o", (over, text) => {
+    const { status } = only([file(over)]);
+    expect(statusLine(status, false, "en")).toEqual({ ...statusLine(status, true, "en"), text });
+    expect(statusLine(status, false, "hi").text).not.toMatch(/भेजें|चुनें/);
   });
 
   it("have one sentence for each reason a file is turned away", () => {

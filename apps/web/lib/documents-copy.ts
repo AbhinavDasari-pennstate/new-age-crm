@@ -6,6 +6,9 @@ import type { Lang } from "./messages";
 // Every word of the Documents page, in both languages. Used by the page on the server and by the upload control in the
 // browser, so it imports nothing that runs only on one of them.
 
+/** What happened, and what to do about it. Only the first is said where nothing can be sent. */
+type Two = [why: string, then: string];
+
 export type DocumentsCopy = {
   title: string; link: string; back: string; lede: string; aadhaar: string; none: string; loadFailed: string; noList: string; closed: string; off: string; openFailed: string;
   application: (n: string | null) => string;
@@ -13,11 +16,13 @@ export type DocumentsCopy = {
   group: { if_applies: string; nri_foreign: string };
   names: Record<DocumentType, string>;
   status: {
-    none: string; checking: string; late: string; unfinished: string; infected: string; error: string; received: string; verified: string; earlier: string;
+    none: string; checking: string; late: string; unfinished: Two; infected: Two; error: Two; received: string; verified: string; earlier: string;
     rejected: (reason: string | null) => string;
+    /** The same, where nothing can be sent. */
+    sentBack: (reason: string | null) => string;
     digilocker: (issuer: string | null) => string;
   };
-  refused: { aadhaar: string; locked: string; unreadable: string; incomplete: string };
+  refused: { aadhaar: Two; locked: Two; unreadable: Two; incomplete: Two };
   send: {
     choose: string; again: string; open: string; retry: string; signIn: string; preparing: string; sending: string;
     sent: (percent: number) => string; paused: (percent: number) => string; retrying: (percent: number) => string;
@@ -52,20 +57,21 @@ const COPY: Record<Lang, DocumentsCopy> = {
       none: "Not sent yet.",
       checking: "Checking the file. This usually takes a minute.",
       late: "Checking the file is taking longer than usual. You can close this page and come back.",
-      unfinished: "Not finished. Choose the same file again and we carry on where it stopped.",
-      infected: "We found a virus in this file, so we did not keep it. Send a clean copy, from another device if you can.",
-      error: "We could not check this file. Send it again, or send a photo of it.",
+      unfinished: ["Not finished.", "Choose the same file again and we carry on where it stopped."],
+      infected: ["We found a virus in this file, so we did not keep it.", "Send a clean copy, from another device if you can."],
+      error: ["We could not check this file.", "Send it again, or send a photo of it."],
       received: "Received. The college will look at it.",
       verified: "Checked by the college.",
       earlier: "The college has the earlier file.",
       rejected: (reason) => (reason ? `Please send this again: ${reason}` : "Please send this again."),
+      sentBack: (reason) => (reason ? `The college sent this back: ${reason}` : "The college sent this back."),
       digilocker: (issuer) => (issuer ? `Issuer verified: ${issuer} (from DigiLocker).` : "Issuer verified (from DigiLocker)."),
     },
     refused: {
-      aadhaar: "We found a number that looks like an Aadhaar number, so we did not keep the file. Cover or remove the number and send it again. If there is no Aadhaar number in it, send a photo of the page instead.",
-      locked: "This PDF has a password, so we did not keep it. Save it without a password and send it again, or send a photo.",
-      unreadable: "This file could not be read as a PDF or a photo. Send a different PDF, or a clear photo.",
-      incomplete: "The file did not arrive whole. Send it again.",
+      aadhaar: ["We found a number that looks like an Aadhaar number, so we did not keep the file.", "Cover or remove the number and send it again. If there is no Aadhaar number in it, send a photo of the page instead."],
+      locked: ["This PDF has a password, so we did not keep it.", "Save it without a password and send it again, or send a photo."],
+      unreadable: ["This file could not be read as a PDF or a photo.", "Send a different PDF, or a clear photo."],
+      incomplete: ["The file did not arrive whole.", "Send it again."],
     },
     send: {
       choose: "Choose a file",
@@ -131,20 +137,21 @@ const COPY: Record<Lang, DocumentsCopy> = {
       none: "अभी नहीं भेजा गया।",
       checking: "फ़ाइल जाँची जा रही है। इसमें आम तौर पर एक मिनट लगता है।",
       late: "फ़ाइल की जाँच में सामान्य से ज़्यादा समय लग रहा है। आप यह पेज बंद करके बाद में आ सकते हैं।",
-      unfinished: "भेजना पूरा नहीं हुआ। वही फ़ाइल दोबारा चुनें, हम वहीं से आगे बढ़ेंगे जहाँ रुके थे।",
-      infected: "इस फ़ाइल में वायरस मिला, इसलिए हमने इसे नहीं रखा। साफ़ कॉपी भेजें, हो सके तो किसी दूसरे फ़ोन या कंप्यूटर से।",
-      error: "हम इस फ़ाइल को जाँच नहीं सके। इसे दोबारा भेजें, या इसकी फ़ोटो भेजें।",
+      unfinished: ["भेजना पूरा नहीं हुआ।", "वही फ़ाइल दोबारा चुनें, हम वहीं से आगे बढ़ेंगे जहाँ रुके थे।"],
+      infected: ["इस फ़ाइल में वायरस मिला, इसलिए हमने इसे नहीं रखा।", "साफ़ कॉपी भेजें, हो सके तो किसी दूसरे फ़ोन या कंप्यूटर से।"],
+      error: ["हम इस फ़ाइल को जाँच नहीं सके।", "इसे दोबारा भेजें, या इसकी फ़ोटो भेजें।"],
       received: "मिल गई। कॉलेज इसे देखेगा।",
       verified: "कॉलेज ने जाँच लिया है।",
       earlier: "कॉलेज के पास पहले वाली फ़ाइल है।",
       rejected: (reason) => (reason ? `इसे दोबारा भेजें: ${reason}` : "इसे दोबारा भेजें।"),
+      sentBack: (reason) => (reason ? `कॉलेज ने इसे लौटा दिया: ${reason}` : "कॉलेज ने इसे लौटा दिया।"),
       digilocker: (issuer) => (issuer ? `जारी करने वाले से सत्यापित: ${issuer} (DigiLocker से)।` : "जारी करने वाले से सत्यापित (DigiLocker से)।"),
     },
     refused: {
-      aadhaar: "इसमें आधार नंबर जैसा एक नंबर मिला, इसलिए हमने फ़ाइल नहीं रखी। वह नंबर ढककर या हटाकर दोबारा भेजें। अगर इसमें आधार नंबर नहीं है, तो पन्ने की फ़ोटो भेजें।",
-      locked: "इस PDF पर पासवर्ड है, इसलिए हमने इसे नहीं रखा। बिना पासवर्ड के सहेजकर दोबारा भेजें, या फ़ोटो भेजें।",
-      unreadable: "यह फ़ाइल PDF या फ़ोटो की तरह पढ़ी नहीं जा सकी। कोई दूसरी PDF या साफ़ फ़ोटो भेजें।",
-      incomplete: "फ़ाइल पूरी नहीं पहुँची। इसे दोबारा भेजें।",
+      aadhaar: ["इसमें आधार नंबर जैसा एक नंबर मिला, इसलिए हमने फ़ाइल नहीं रखी।", "वह नंबर ढककर या हटाकर दोबारा भेजें। अगर इसमें आधार नंबर नहीं है, तो पन्ने की फ़ोटो भेजें।"],
+      locked: ["इस PDF पर पासवर्ड है, इसलिए हमने इसे नहीं रखा।", "बिना पासवर्ड के सहेजकर दोबारा भेजें, या फ़ोटो भेजें।"],
+      unreadable: ["यह फ़ाइल PDF या फ़ोटो की तरह पढ़ी नहीं जा सकी।", "कोई दूसरी PDF या साफ़ फ़ोटो भेजें।"],
+      incomplete: ["फ़ाइल पूरी नहीं पहुँची।", "इसे दोबारा भेजें।"],
     },
     send: {
       choose: "फ़ाइल चुनें",
@@ -204,29 +211,30 @@ export function fetchLine(outcome: string | undefined, type: string | undefined,
 }
 
 /** The one sentence a row says, and the colour that goes with it. */
-export function statusLine(s: RowStatus, lang: Lang): { tone: StatusTone; text: string } {
+export function statusLine(s: RowStatus, canSend: boolean, lang: Lang): { tone: StatusTone; text: string } {
   const c = copy(lang);
+  const two = ([why, then]: Two): string => (canSend ? `${why} ${then}` : why);
   switch (s.kind) {
     case "none":
       return { tone: "muted", text: c.status.none };
     case "checking":
       return { tone: s.late ? "warn" : "plain", text: s.late ? c.status.late : c.status.checking };
     case "unfinished":
-      return { tone: "warn", text: c.status.unfinished };
+      return { tone: "warn", text: two(c.status.unfinished) };
     case "refused": {
       const by = { aadhaar: c.refused.aadhaar, locked: c.refused.locked, wrong_type: c.refused.unreadable, unreadable: c.refused.unreadable, changed: c.refused.incomplete, missing: c.refused.incomplete, unscannable: c.status.error };
-      return { tone: "hot", text: s.note ? by[s.note] : c.status.error };
+      return { tone: "hot", text: two(s.note ? by[s.note] : c.status.error) };
     }
     case "infected":
-      return { tone: "hot", text: c.status.infected };
+      return { tone: "hot", text: two(c.status.infected) };
     case "error":
-      return { tone: "hot", text: c.status.error };
+      return { tone: "hot", text: two(c.status.error) };
     case "received":
       return { tone: "ok", text: c.status.received };
     case "verified":
       return { tone: "ok", text: c.status.verified };
     case "rejected":
-      return { tone: "hot", text: c.status.rejected(s.reason) };
+      return { tone: "hot", text: (canSend ? c.status.rejected : c.status.sentBack)(s.reason) };
     case "digilocker":
       return { tone: "ok", text: c.status.digilocker(s.issuer) };
   }

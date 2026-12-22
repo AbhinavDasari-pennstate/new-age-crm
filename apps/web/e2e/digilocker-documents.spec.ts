@@ -39,9 +39,11 @@ test("a marksheet is fetched, checked like any file, and then says who issued it
   await shot(page, info, "digilocker-both-buttons");
 
   await fetchButton(page, "class_12").click();
-  await expect(page).toHaveURL(/\/account\/documents\?dl=ok&doc=class_12$/);
+  await expect(page).toHaveURL(`${APP}/account/documents?dl=ok&doc=class_12&app=${APPLICATION}#application-${APPLICATION}`);
   await expect(page.getByText("Class 12 marksheet: fetched from DigiLocker. We are checking the file.")).toBeVisible();
   await expect(status(page, "class_12")).toHaveText(CHECKING);
+  // Nothing to fetch while this one is looked at, or once its issuer is the one who says so.
+  await expect(fetchButton(page, "class_12")).toHaveCount(0);
   await expectAccessible(page);
   await shot(page, info, "digilocker-back");
 
@@ -49,6 +51,7 @@ test("a marksheet is fetched, checked like any file, and then says who issued it
   await expect(status(page, "class_12")).toHaveText("Issuer verified: CBSE (from DigiLocker).", { timeout: 15_000 });
   // The line that said it was being checked goes once it is not.
   await expect(page.getByText(/We are checking the file/)).toHaveCount(0);
+  await expect(fetchButton(page, "class_12")).toHaveCount(0);
   const [doc] = (await documentsState()).documents;
   expect([doc!.source, doc!.issuer, doc!.type, doc!.verification, doc!.uploadedAt !== null]).toEqual(["digilocker", "CBSE", "class_12", "pending", true]);
   expect(Buffer.from((await store().store.get(doc!.key))!).equals(marksheet)).toBe(true);
@@ -98,10 +101,11 @@ test("no button where the college has no approval, and nothing said for words th
   await ready(page, { digilocker: false });
   await expect(status(page, "class_12")).toHaveText("Not sent yet.");
   await expect(page.getByRole("button", { name: /DigiLocker/ })).toHaveCount(0);
-  for (const query of ["dl=ok&doc=aadhaar", "dl=ok&doc=passport", "dl=hello&doc=class_12", "dl=ok"]) {
+  const app = `app=${APPLICATION}`;
+  for (const query of [`dl=ok&doc=aadhaar&${app}`, `dl=ok&doc=passport&${app}`, `dl=hello&doc=class_12&${app}`, `dl=ok&${app}`, "dl=none&doc=class_12", "dl=none&doc=class_12&app=00000000-0000-4000-8000-0000000000d2"]) {
     await page.goto(`/account/documents?${query}`);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByText(/fetched from DigiLocker/)).toHaveCount(0);
+    await expect(page.getByText(/fetched from DigiLocker|in your DigiLocker/)).toHaveCount(0);
   }
 });
 
@@ -118,7 +122,7 @@ test("a callback nobody started stores nothing", async ({ page }) => {
   expect((await documentsState()).documents).toEqual([]);
 });
 
-test("a parent fetches for one of two children", async ({ page }) => {
+test("a parent fetches for one of two children, and is told about that one", async ({ page }, info) => {
   await openParentPath();
   await readyParent(page);
   await consent(page);
@@ -135,11 +139,20 @@ test("a parent fetches for one of two children", async ({ page }) => {
   });
   await digilockerPerson("Arjun Rao", "1980-01-01");
   await page.goto("/account/documents");
+  const maya = page.getByRole("region", { name: "Maya: application NA-APP-2027-020" });
+  const arjun = page.getByRole("region", { name: "Arjun: application NA-APP-2027-021" });
+  // Arjun's DigiLocker, for Maya's application.
+  await page.getByRole("button", { name: "Fetch from DigiLocker: Class 12 marksheet (Maya)" }).click();
+  await expect(maya.getByRole("alert")).toContainText("the name on it in DigiLocker is not the name on this application");
+  await expect(arjun.getByRole("alert")).toHaveCount(0);
+  await expectAccessible(page);
+  await shot(page, info, "digilocker-two-children");
   await page.getByRole("button", { name: "Fetch from DigiLocker: Class 12 marksheet (Arjun)" }).click();
-  await expect(page).toHaveURL(/dl=ok&doc=class_12$/);
+  await expect(arjun.getByText("Class 12 marksheet: fetched from DigiLocker. We are checking the file.")).toBeInViewport();
+  await expect(maya.getByText(/fetched from DigiLocker/)).toHaveCount(0);
   expect((await documentsState()).documents.map((d) => [d.applicationId, d.source])).toEqual([["00000000-0000-4000-8000-0000000000c1", "digilocker"]]);
-  await expect(page.getByRole("region", { name: "Arjun: application NA-APP-2027-021" }).getByTestId("status")).toHaveText(CHECKING);
-  await expect(page.getByRole("region", { name: "Maya: application NA-APP-2027-020" }).getByTestId("status")).toHaveText("Not sent yet.");
+  await expect(arjun.getByTestId("status")).toHaveText(CHECKING);
+  await expect(maya.getByTestId("status")).toHaveText("Not sent yet.");
   await expectAccessible(page);
 });
 
