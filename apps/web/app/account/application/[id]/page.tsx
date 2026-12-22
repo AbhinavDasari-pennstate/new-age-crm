@@ -6,7 +6,7 @@ import { Button } from "../../../../components/ui/button";
 import { MarginNote, MarginRow } from "../../../../components/ui/margin";
 import { StatusText } from "../../../../components/ui/status-text";
 import { at, fieldError, wholeError } from "../../../../lib/apply-copy";
-import { shownKeys } from "../../../../lib/apply-fields";
+import { drawn, shownKeys } from "../../../../lib/apply-fields";
 import { accountHref, applicant, applicationNotice, ApplyFrame, isParent, NothingFound, readOptions, readView } from "../../../../lib/apply-page";
 import { openValues } from "../../../../lib/apply-save";
 import type { AppView } from "../../../../lib/apply-view";
@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 // One section of a draft per page; a sent application, or a draft that can no longer be changed, reads back without boxes.
 type Search = Promise<{ s?: string; bad?: string; took?: string; error?: string; done?: string; lang?: string }>;
 
-const link = "inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4";
+const link = "inline-flex min-h-11 min-w-11 items-center font-semibold text-pri underline underline-offset-4";
 const FIELD_CODES = ["bad_value", "too_long", "aadhaar", "subject_name", "too_many", "locked", "unknown_field", "failed"];
 const TYPES = ["", "phone", "email", "year", "percent", "amount", "number"] as const;
 
@@ -151,7 +151,6 @@ export default async function ApplicationPage({ params, searchParams }: { params
     view.sections.flatMap((s) => s.fields),
     (k) => String(values[k] ?? ""),
   );
-  const here = new Set(whole.fields.map((f) => f.key));
   const bad = new Map((q.bad ?? "").split(",").map((p) => p.split(".") as [string, string]));
   const took = new Set((q.took ?? "").split(","));
   const lacking = new Set(view.missing.map((m) => m.section));
@@ -167,25 +166,19 @@ export default async function ApplicationPage({ params, searchParams }: { params
           {say}
           <div className="mt-3">
             <Autosave application={view.application.id} copy={copyFor(lang)} signInHref={withLang("/sign-in", lang)}>
-              {whole.fields.map((f) => {
-                // A condition on a field of another page is settled here; one on a field of this page is followed as it is typed.
-                const settled = f.show_if.length === 0 || f.show_if.some((c) => !here.has(c.field) && shown.has(c.field) && values[c.field] === c.value);
-                const onPage = f.show_if.filter((c) => here.has(c.field));
-                if (!settled && onPage.length === 0) return null;
-                return (
-                  <Field
-                    key={f.key}
-                    field={f}
-                    lang={lang}
-                    value={values[f.key]}
-                    bad={bad.get(f.key)}
-                    took={took.has(f.key)}
-                    unreadable={unreadable.has(f.key)}
-                    when={settled ? null : onPage}
-                    hidden={!settled && !shown.has(f.key)}
-                  />
-                );
-              })}
+              {drawn(whole.fields, shown, (k) => values[k]).map(({ field: f, when, hidden }) => (
+                <Field
+                  key={f.key}
+                  field={f}
+                  lang={lang}
+                  value={values[f.key]}
+                  bad={bad.get(f.key)}
+                  took={took.has(f.key)}
+                  unreadable={unreadable.has(f.key)}
+                  when={when}
+                  hidden={hidden}
+                />
+              ))}
             </Autosave>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1">

@@ -49,7 +49,7 @@ export default async function Apply({ searchParams }: { searchParams: Search }) 
           <>
             <p className="my-2 text-lead">{at(lang, unavailable ? "unavailable" : "notOpen")}</p>
             <AdmissionsLinks contact={admissionsContact()} />
-            <a className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4" href={accountHref(lang)}>
+            <a className="inline-flex min-h-11 min-w-11 items-center font-semibold text-pri underline underline-offset-4" href={accountHref(lang)}>
               {at(lang, "account")}
             </a>
           </>

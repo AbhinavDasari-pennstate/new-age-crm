@@ -17,3 +17,18 @@ export function shownKeys(fields: { key: string; show_if: Condition[] }[], value
   }
   return shown;
 }
+
+/**
+ * What one page draws of its fields. A condition on a field with no box on this page (another page, or a locked answer that
+ * is only read) is settled now; one on a box of this page is followed as it is typed.
+ */
+export function drawn<F extends { key: string; locked?: boolean; show_if: Condition[] }>(page: F[], shown: Set<string>, value: (key: string) => unknown): { field: F; when: Condition[] | null; hidden: boolean }[] {
+  const boxed = new Set(page.filter((f) => !f.locked).map((f) => f.key));
+  return page.flatMap((field) => {
+    if (field.locked) return shown.has(field.key) ? [{ field, when: null, hidden: false }] : [];
+    const settled = field.show_if.length === 0 || field.show_if.some((c) => !boxed.has(c.field) && shown.has(c.field) && value(c.field) === c.value);
+    const when = field.show_if.filter((c) => boxed.has(c.field));
+    if (!settled && when.length === 0) return [];
+    return [{ field, when: settled ? null : when, hidden: !settled && !shown.has(field.key) }];
+  });
+}

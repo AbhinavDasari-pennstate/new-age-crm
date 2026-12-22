@@ -24,7 +24,7 @@ export default async function Check({ params, searchParams }: { params: Promise<
   const error = wholeError(lang, q.error);
   const left = view.missing.length;
   const back = (
-    <a className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4" href={href(path)}>
+    <a className="inline-flex min-h-11 min-w-11 items-center font-semibold text-pri underline underline-offset-4" href={href(path)}>
       {at(lang, "back")}
     </a>
   );
@@ -51,7 +51,7 @@ export default async function Check({ params, searchParams }: { params: Promise<
                 if (!section || !field) return null;
                 return (
                   <li key={m.key}>
-                    <a className="inline-block min-h-11 py-2 text-lead text-pri underline underline-offset-4" href={href(`${path}?s=${section.id}`, `#f-${field.key}`)}>
+                    <a className="inline-block min-h-11 min-w-11 py-2 text-lead text-pri underline underline-offset-4" href={href(`${path}?s=${section.id}`, `#f-${field.key}`)}>
                       {labelOf(field, lang)}
                     </a>
                   </li>

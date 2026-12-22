@@ -139,6 +139,25 @@ test("what is missing is listed with a link to the exact field, the third condit
   await expect(page.getByText("1 of 2")).toBeVisible();
 });
 
+// The box that was refused is gone once its question no longer applies: it must not hold the page back.
+test("a refused answer in a field that a later choice hides does not stop the section from being left", async ({ page }) => {
+  await adultAccount(page);
+  await startApplication(page);
+  await listening(page);
+  await page.getByText("All sections").click();
+  await page.getByRole("button", { name: "Category and support" }).click();
+  await heading(page, "Category and support");
+  await listening(page);
+  await page.getByLabel("Do you need accessibility support?").selectOption("yes");
+  await page.getByLabel("Percentage of disability").fill("lots");
+  await page.getByLabel("Type of disability").focus();
+  await expect(page.getByLabel("Percentage of disability")).toHaveAttribute("aria-invalid", "true");
+  await page.getByLabel("Do you need accessibility support?").selectOption("no");
+  await expect(page.getByLabel("Percentage of disability")).toBeHidden();
+  await next(page);
+  await heading(page, "Your choices of the college");
+});
+
 test("closed applications read back without boxes, and a withdrawn consent asks again before anything can be typed", async ({ page }, info) => {
   test.setTimeout(90_000);
   await adultAccount(page);

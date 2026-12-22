@@ -219,7 +219,8 @@ export function Autosave({ application, copy, signInHref, children }: { applicat
       void refreshing
         .then(() => saver.drain())
         .then((ok) => {
-          const first = [...refused][0];
+          // A refused box that a later choice has hidden is no longer asked: it does not hold the page.
+          const first = [...refused].find((k) => !boxOf(k)?.hidden);
           if (first !== undefined) {
             const box = boxOf(first);
             if (box) {
@@ -275,7 +276,7 @@ export function Autosave({ application, copy, signInHref, children }: { applicat
       </p>
       {status.state === "session" ? (
         <p className="mb-2">
-          <a className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4" href={signInHref} target="_blank" rel="noopener">
+          <a className="inline-flex min-h-11 min-w-11 items-center font-semibold text-pri underline underline-offset-4" href={signInHref} target="_blank" rel="noopener">
             {copy.signInAgain}
           </a>
         </p>

@@ -53,7 +53,7 @@ export function ApplicationBlock({ lang, leadId, data, admissions }: { lang: Lan
               <a href={resume(a, lang)}>{at(lang, "resume")}</a>
             </Button>
           ) : (
-            <a className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4" href={to(`/account/application/${a.id}`, lang)}>
+            <a className="inline-flex min-h-11 min-w-11 items-center font-semibold text-pri underline underline-offset-4" href={to(`/account/application/${a.id}`, lang)}>
               {at(lang, "read")}
             </a>
           )}
