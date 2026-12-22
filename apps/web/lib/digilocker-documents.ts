@@ -1,4 +1,4 @@
-import { ApiError, openSession, rpc, type SessionData } from "@newage/core/auth";
+import { openSession, rpc, type SessionData } from "@newage/core/auth";
 import { DIGILOCKER_TYPES, documentsRuntime, type DigiLockerType } from "@newage/core/documents";
 import { DigiLockerError } from "@newage/core/parent";
 import { createHash, randomBytes } from "node:crypto";
@@ -80,8 +80,7 @@ export async function finishDocumentFetch(req: NextRequest, cfg: EnquiryConfig, 
     const finished = await api<{ status: string }>(session, "finish_document", { p_document_id: row.document_id });
     return back(finished.status === "finished" ? "ok" : "failed");
   } catch (e) {
-    if (e instanceof DigiLockerError) return back(e.code === "declined" ? "declined" : "unavailable");
-    if (!(e instanceof ApiError)) console.error("digilocker document fetch failed", e instanceof Error ? e.name : "unknown");
-    return back("failed");
+    // Nothing is logged: this code holds a name and a date of birth.
+    return back(e instanceof DigiLockerError ? (e.code === "declined" ? "declined" : "unavailable") : "failed");
   }
 }
