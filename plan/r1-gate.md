@@ -71,26 +71,31 @@ Numbers refer to [follow-ups](followups.md). Later fixes take precedence. Condit
 - R1-M15 build 3. Make working days configurable if the pilot week differs from Monday to Saturday.
 - R1-M16 build 7. Reject nested programme arrays in the adult enquiry function.
 
+## Decided by Abhinav (2026-12-22)
+
+Items that need code are built in R1 gate prep 3.
+
+- R1-M3 review 2. The [implemented rule](../supabase/tests/database/memberships.test.sql) stays: no one gives themselves a role, and the director role needs a second approver.
+- R1-M6 build 11. Sign-in contacts stay in Supabase Auth for now. There are no real users yet, so nothing is disclosed yet. The plaintext exception goes into the privacy notice before the first real user.
+- R1-M12 build 4. The sign-in record is deleted at purge, only after checking that no other active profile uses it.
+- R1-M8 build 1. As in the original prototype: a lead no rule takes stays unassigned and shows in the Overview alert and under the Unassigned filter in Leads. This is built. At college setup, add a last rule with no programme to catch the rest.
+- R1-M2 build 10. Abhinav and the college DPO are on the alert topic, with a named rotating responder.
+- R1-M2 build 15. After an unhandled rejection the worker logs safely and exits so ECS restarts it.
+- R1-M12 build 6. The two DPO counts: starts still incomplete after seven days, and profiles currently frozen by verified DOB.
+- R1-M7 build 1. The pilot starts with adults only unless the college has approved verification in writing.
+- R1-M7 build 2. Handover notices wait for written clearance and college-approved service templates.
+- R1-M10 build 3 and R1-M11 build 4. STOP opts that number out of marketing and keeps the link.
+- R1-M10 build 12. A WhatsApp sign-in code after SMS fails needs channel consent unless the lawyer clears the fallback.
+- R1-M11 build 2. One unread count per thread for the pilot, shared with the team lead.
+- R1-M11 build 6. A team lead who is also an administrator sees Inbox on the phone bar. Identity checks stay on Home.
+- R1-M12 merge of main 1 and R1-M11 build 7. Freeze and restriction stay separate. Unshared threads are cleared at frozen deletion and later contact starts a new hold.
+- R1-M15 build 8. Deployment requires a green ci-pass for that commit, enforced in the deploy guard.
+- R1-M16 build 9. Reminders are off on shared devices and need a fresh opt-in.
+- R1 security review 2 and 3. The Leads search text moves out of the page address and out of saved views. A search can then no longer be bookmarked.
+
 ## Needs Abhinav's decision
 
-- R1-M3 review 2. Confirm the [implemented rule](../supabase/tests/database/memberships.test.sql)? Keep self-grants blocked and require a second approver for director grants.
-- R1-M4 build 6. Approve the KMS and S3 clients? Approve both for contacts, audits and imports (M6 4, M8 4, M9 5, M12 8, M2 6).
-- R1-M6 build 11. Keep sign-in contacts in Supabase Auth? Keep them for the pilot and disclose the plaintext exception.
-- R1-M12 build 4. Remove erased users from Auth? Delete the sign-in record at purge only after checking for other active profiles.
-- R1-M8 build 1. Where should unmatched leads go? Require a catch-all before launch and keep unmatched leads visible to the director.
-- R1-M2 build 10. Who takes alerts? Keep Abhinav and the college DPO on the topic and name a rotating responder.
-- R1-M2 build 15. What should a worker do after an unhandled rejection? Log safely and exit so ECS restarts it.
-- R1-M12 build 6. How should the two blank DPO counts work? Count starts still incomplete after seven days and profiles currently frozen by verified DOB.
-- R1-M7 build 1. Which route should the pilot use? Start with adults only unless the college has approved verification in writing.
-- R1-M7 build 2. May handover notices use account contacts without a consent row? Require written clearance and college-approved service templates first.
-- R1-M10 build 3 and R1-M11 build 4. Should STOP opt out the number? Honour STOP for marketing on that number and keep the link.
-- R1-M10 build 12. Allow a WhatsApp sign-in code after SMS fails? Require channel consent unless the lawyer clears the fallback.
-- R1-M11 build 2. Who owns unread counts? Keep one count per thread for the pilot, shared with the team lead.
-- R1-M11 build 6. Should a team lead who is also an administrator see Inbox on the phone bar? Show Inbox and keep Identity checks on Home.
-- R1-M12 merge of main 1 and R1-M11 build 7. Merge freeze and restriction? Keep them separate, clear unshared threads at frozen deletion and start a new hold on later contact.
-- R1-M15 build 8. Should deployment require a green ci-pass for that commit? Enforce it in the deploy guard.
-- R1-M16 build 9. Should reminders survive session expiry? Turn them off on shared devices and require a fresh opt-in.
-- R1 security review 2 and 3. Move the Leads search text out of the page address and out of saved views? Yes. A search can then no longer be bookmarked.
+- R1-M4 build 6. Approve the KMS and S3 clients? A developer machine uses a local key and does not need them. The first deploy does: staging and production refuse enquiries and contact reads without the KMS client (M6 4, M8 4, M9 5, M12 8, M2 6).
 
 ## Waits on an outside party
 
