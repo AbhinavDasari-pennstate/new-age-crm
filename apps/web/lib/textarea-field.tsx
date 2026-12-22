@@ -2,7 +2,7 @@ import { useId, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { cn } from "./cn";
 
 // A native textarea with the look of Input (the shared components have no textarea yet).
-export function TextareaField({ label, hint, error, className, ...rest }: { label: string; hint?: string; error?: ReactNode } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "id">) {
+export function TextareaField({ label, hint, error, className, ...rest }: { label: string; hint?: ReactNode; error?: ReactNode } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "id">) {
   const id = useId();
   return (
     <div className={className}>

@@ -90,11 +90,10 @@ async function saveSection(form: FormData, call: Call, cfg: BaseConfig, lang: "e
     if (value === null) continue;
     inForm.add(f.key);
     if (f.locked) continue;
-    if (f.sealed !== undefined || stored.unreadable.has(f.key)) {
-      const checked = checkValue(f.key, value, new Date());
-      // An encrypted value is written again only when it changed; one that cannot be opened is not wiped by its empty box.
-      if (checked.ok && checked.value === (stored.values[f.key] ?? "")) continue;
-    }
+    // Only what changed is written: an encrypted value is not sealed again, one that cannot be opened is not wiped by its
+    // empty box, and the place to continue from stays where the person last typed.
+    const checked = checkValue(f.key, value, new Date());
+    if (checked.ok && JSON.stringify(checked.value) === JSON.stringify(stored.values[f.key] ?? (f.type === "subjects" ? [] : ""))) continue;
     picked.push([f.key, value]);
   }
   const result = picked.length > 0 ? await saveValues(call, application, picked, view.application.lead_id) : { saved: true as const, fields: {} };
@@ -119,6 +118,7 @@ async function saveSection(form: FormData, call: Call, cfg: BaseConfig, lang: "e
   const asked = view.sections.filter((s) => s.fields.some((f) => shown.has(f.key)));
   const button = String(form.get("to") ?? "");
   if (button === "check") return go(`${page}/check`);
+  if (button === "choices") return go("/account/apply", { lead: view.application.lead_id, app: application });
   if (view.sections.some((s) => s.id === button)) return go(page, { s: button });
   const at = view.sections.indexOf(section);
   if (button === "back") {
