@@ -1,5 +1,6 @@
 // The documents functions of the fake backend: just enough of api.* and api.svc_* for the pages, the routes and the real
 // scan pass to run end to end. The SQL tests prove the real ones.
+import { DOCUMENT_TYPES } from "@newage/core/documents-client";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -22,23 +23,26 @@ const WALLET: WalletDocument[] = [{ ref: "dl-class-12", type: "class_12", issuer
 let applications: FakeApplication[] = [];
 let documents: FakeDocument[] = [];
 let deletions: { id: string; key: string }[] = [];
-/** Whether the college has an approval for fetching documents, as settings.digilocker_documents_ref. */
-let digilocker = false;
+/** The college's approval for fetching documents, as settings.digilocker_documents_ref. */
+let digilockerRef: string | null = null;
+/** What Setup says each programme asks for, by programme name: the seeded applications carry names, not ids. */
+let asked = new Map<string, { type: string; for: string }[]>();
 let wallet = WALLET;
 
 export function resetDocuments(): void {
   applications = [];
   documents = [];
   deletions = [];
-  digilocker = false;
+  digilockerRef = null;
+  asked = new Map();
   wallet = WALLET;
 }
 
-export const documentsState = () => ({ applications, documents, deletions });
+export const documentsState = () => ({ applications, documents, deletions, digilockerRef });
 
 /** `owner` is the signed-in person the spec set up; a seeded application without one is theirs. */
 export function seedDocuments(seed: DocumentSeed, owner: string): void {
-  digilocker = seed.digilocker ?? digilocker;
+  if (seed.digilocker !== undefined) digilockerRef = seed.digilocker ? "e2e-approval" : null;
   wallet = seed.wallet ?? wallet;
   for (const a of seed.applications ?? []) {
     applications.push({
@@ -69,9 +73,9 @@ const drop = (d: FakeDocument) => {
 export function documentsRpc(name: string, args: Record<string, unknown>, sub: string): Answer | null {
   if (name === "my_documents") {
     return ok({
-      digilocker,
+      digilocker: digilockerRef !== null,
       applications: applications.filter((a) => a.owner === sub).map((a) => ({
-        application_id: a.id, application_number: a.number, child: a.child, programmes: a.programmes, open: a.open, required: a.required,
+        application_id: a.id, application_number: a.number, child: a.child, programmes: a.programmes, open: a.open, required: a.programmes.flatMap((p) => asked.get(p.en) ?? []).length ? a.programmes.flatMap((p) => asked.get(p.en) ?? []) : a.required,
         documents: documents.filter((d) => d.applicationId === a.id && live(d)).map((d) => ({
           id: d.id, type: d.type, source: d.source, issuer: d.issuer, scan_status: d.scanStatus, scan_note: d.scanNote, verification_status: d.verification,
           rejection_reason: d.rejectionReason, uploaded_at: d.uploadedAt, scanned_at: d.scannedAt,
@@ -119,11 +123,40 @@ export function documentsRpc(name: string, args: Record<string, unknown>, sub: s
   return null;
 }
 
+/** api.document_settings and its two writers, refusing and answering as the SQL does. */
+export function documentSettingsRpc(name: string, args: Record<string, unknown>, who: { roles: string[]; aal?: string; isStaff: boolean }, programmes: { id: string; name: string }[]): Answer | null {
+  if (name !== "document_settings" && name !== "set_digilocker_documents" && name !== "set_required_documents") return null;
+  const may = who.isStaff && who.aal === "aal2" && who.roles.includes("ADM");
+  const invalid = (message: string): Answer => ({ status: 400, body: { code: "22023", message } });
+  if (name === "document_settings") {
+    if (!may) return { status: 403, body: { code: "42501", message: "setup.manage required" } };
+    const byName = [...programmes].sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    return ok({ digilocker_ref: digilockerRef, programmes: byName.map((p) => ({ id: p.id, name: p.name, required: asked.get(p.name) ?? [] })) });
+  }
+  if (!may) return ok({ status: "denied" });
+  if (name === "set_digilocker_documents") {
+    const ref = String(args.p_ref ?? "").trim() || null;
+    if ((ref?.length ?? 0) > 200) return invalid("a reference is longer than 200 characters");
+    digilockerRef = ref;
+    return ok({ status: "saved" });
+  }
+  const list = args.p_required;
+  const good =
+    Array.isArray(list) &&
+    list.every((e: Record<string, unknown>) => Object.keys(e).sort().join() === "for,type" && (DOCUMENT_TYPES as readonly unknown[]).includes(e.type) && ["all", "nri_foreign", "if_applies"].includes(String(e.for))) &&
+    new Set(list.map((e: { type: string }) => e.type)).size === list.length;
+  if (!good) return invalid("each entry is one known document type, once, and who it is asked of");
+  const programme = programmes.find((p) => p.id === args.p_programme_id);
+  if (!programme) return ok({ status: "not_found" });
+  asked.set(programme.name, list as { type: string; for: string }[]);
+  return ok({ status: "saved" });
+}
+
 const tokens = (name: string) => name.toLowerCase().split(/[\s.,'"_-]+/).filter(Boolean);
 
 /** api.svc_digilocker_document: whose application, and then whose document. */
 function digilockerDocument(args: Record<string, unknown>): { status: string; document_id?: string; key?: string } {
-  if (!digilocker) return { status: "method_unavailable" };
+  if (digilockerRef === null) return { status: "method_unavailable" };
   const a = mine(String(args.p_user_id), String(args.p_application_id));
   if (!a) return { status: "denied" };
   if (!a.open) return { status: "closed" };

@@ -6,7 +6,7 @@ export const routes = {
   applicant: ["/enquire", "/enquire/verify", "/account", "/account/documents", "/account/privacy", "/privacy/withdraw"],
   family: ["/parent/start", "/parent/verify", "/parent/identify", "/parent/consent", "/parent/child", "/claim", "/claim/verify", "/claim/identify", "/staff/claims"],
   ravi: ["/staff/leads", "/staff/leads/[id]", "/staff/leads/new", "/staff/follow-ups", "/staff/my-day", "/staff/inbox", "/staff/inbox/[id]"],
-  admin: ["/staff", "/staff/users", "/staff/duplicates", "/staff/imports", "/staff/setup", "/staff/setup/next-best-action",
+  admin: ["/staff", "/staff/users", "/staff/duplicates", "/staff/imports", "/staff/setup", "/staff/setup/documents", "/staff/setup/next-best-action",
     "/staff/setup/onboarding", "/staff/setup/parent-path", "/staff/setup/stages", "/staff/setup/templates"],
   director: ["/staff/overview", "/staff/overview/list", "/staff/overview/pilot", "/staff/privacy/approvals"],
   dpo: ["/staff/audit", "/staff/breach", "/staff/breach/[id]", "/staff/privacy", "/staff/privacy/new", "/staff/privacy/retention", "/staff/privacy/[id]"],

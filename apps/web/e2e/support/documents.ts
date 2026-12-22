@@ -13,7 +13,7 @@ export const store = () => documentsRuntime({ APP_ENV: "test", DOCUMENT_STORE_DI
 export async function seed(data: DocumentSeed): Promise<void> {
   await fetch(`${FAKE}/__test/documents-seed`, { method: "POST", body: JSON.stringify(data) });
 }
-export const documentsState = async (): Promise<{ applications: FakeApplication[]; documents: FakeDocument[] }> => (await fetch(`${FAKE}/__test/documents-state`)).json() as never;
+export const documentsState = async (): Promise<{ applications: FakeApplication[]; documents: FakeDocument[]; digilockerRef: string | null }> => (await fetch(`${FAKE}/__test/documents-state`)).json() as never;
 
 /** An adult who has enquired and so is signed in. */
 export async function applicant(page: Page): Promise<void> {

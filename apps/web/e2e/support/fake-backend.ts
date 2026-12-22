@@ -16,7 +16,7 @@ import { complianceRpc, freshCompliance, type ComplianceState } from "./fake-com
 import { freshPrivacy, privacyRpc, privacyService, type PrivacyState } from "./fake-privacy";
 import { mydayRpc, seedMyDay } from "./fake-myday";
 import { emptyOverview, overviewRpc, seedOverview } from "./fake-overview";
-import { digilockerGateway, documentsRpc, documentsService, documentsState, resetDocuments, seedDocuments, type DocumentSeed } from "./fake-documents";
+import { digilockerGateway, documentSettingsRpc, documentsRpc, documentsService, documentsState, resetDocuments, seedDocuments, type DocumentSeed } from "./fake-documents";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
 const ACCOUNTS: Record<string, Account> = {
@@ -237,7 +237,7 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   if (bearer === ANON_KEY || !bearer) return fail(res, 401, "42501", "permission denied");
   const c = claimsOf(auth);
   const holder = { sub: c.sub, roles: Object.values(ACCOUNTS).find((a) => a.id === c.sub)?.roles ?? [], aal: c.aal, isStaff: Object.values(ACCOUNTS).some((a) => a.id === c.sub && a.staff) };
-  const docs = documentsRpc(name, args, c.sub ?? "");
+  const docs = documentsRpc(name, args, c.sub ?? "") ?? documentSettingsRpc(name, args, holder, st.programmes);
   if (docs) return json(res, docs.status, docs.body);
   const mine = accountParentRpc(st, name, args, holder);
   if (mine) return json(res, mine.status, mine.body);
