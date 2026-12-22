@@ -120,6 +120,8 @@ test("signed out in the middle: the page says to sign in again and choose the sa
   await choose(page, "class_10", { name: "marks.pdf", mimeType: "application/pdf", buffer: fixture("chromium-marksheet.pdf") });
   await expect(status(page, "class_10")).toHaveText("You have been signed out. Sign in again and choose the same file.");
   await expect(row(page, "class_10").getByRole("link", { name: "Sign in" })).toBeVisible();
+  // Two short words: in a narrower font than this machine's the link must still be wide enough to tap.
+  await page.addStyleTag({ content: "main a { letter-spacing: -1px; }" });
   await expectAccessible(page);
 });
 

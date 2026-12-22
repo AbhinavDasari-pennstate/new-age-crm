@@ -109,7 +109,7 @@ export function UploadControl({ lang, applicationId, docType, label, canSend, ag
       {(local ? again : hasEarlier) && earlier ? <p className="text-body text-mut">{earlier}</p> : null}
       {local?.kind === "problem" && local.problem === "signed_out" ? (
         <p>
-          <a className="inline-flex min-h-11 items-center text-pri underline underline-offset-4" href={lang === "hi" ? "/sign-in?lang=hi" : "/sign-in"}>{c.send.signIn}</a>
+          <a className="inline-flex min-h-11 min-w-11 items-center text-pri underline underline-offset-4" href={lang === "hi" ? "/sign-in?lang=hi" : "/sign-in"}>{c.send.signIn}</a>
         </p>
       ) : null}
       <div className="mt-1.5 flex flex-wrap items-center gap-2">
