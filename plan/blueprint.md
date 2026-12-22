@@ -483,7 +483,7 @@ A user can hold several roles (a professor may be FAC and CHR); permissions are 
 | ai.propose_actions | Y | . | . | Y | Y | Y | Y | Y | Y | Y | Y | Y | . | Y | Y | Y | . | . | . |
 | ai.settings | . | . | Y | Y | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . |
 
-Notes: `*` CNS and NRI see self-declared category and a "needs accessibility support" flag only, not certificates, income or disability details. `Q*` ACC sees family income only for need-based concession cases. `†` FAC sees only the documents the rubric names (statement, portfolio, marks), never category or income certificates. `‡` CP sees document checklist status, not files. `§` GRD acts on behalf only if `consent_giver` or `can_pay` on the link allows it; for a minor the guardian is the consent giver (C-2). `¶` Refund approval above a tenant-set amount needs DIR as second approver. `#` drill shows rows with masked contact. `°` TC gets the full phone only, email stays masked (matches 4.4). GRD columns mean the parent account holder of a minor; a parent linked by an adult applicant gets the adult-linked parent view defined under 4.4, nothing more. MKM and ACC have no reveal: MKM's sends go through the system, ACC works from payment records.
+Notes: `*` NRI sees self-declared category and a "needs accessibility support" flag only; CNS sees that flag only and never the category (decided by Abhinav, 2026-12-22); neither sees certificates, income or disability details. `Q*` ACC sees family income only for need-based concession cases. `†` FAC sees only the documents the rubric names (statement, portfolio, marks), never category or income certificates. `‡` CP sees document checklist status, not files. `§` GRD acts on behalf only if `consent_giver` or `can_pay` on the link allows it; for a minor the guardian is the consent giver (C-2). `¶` Refund approval above a tenant-set amount needs DIR as second approver. `#` drill shows rows with masked contact. `°` TC gets the full phone only, email stays masked (matches 4.4). GRD columns mean the parent account holder of a minor; a parent linked by an adult applicant gets the adult-linked parent view defined under 4.4, nothing more. MKM and ACC have no reveal: MKM's sends go through the system, ACC works from payment records.
 
 Separation of duties built in: ADM configures but cannot see full contact data or export with PII; DPO creates erasures and DIR approves them as second approver (audit M10); ACC awards concessions that others recommend; rejections need a second approval.
 
@@ -498,7 +498,7 @@ Separation of duties built in: ADM configures but cannot see full contact data o
 | Email | F | . | R | R | M | F | F | M | F | F | . | . | F | F | F | F | . |
 | Date of birth | F | . | M | R | . | M | M | . | F | M | . | . | F | . | . | F | . |
 | Address | F | . | M | R | city only | F | F | city only | F | . | . | . | F | F | city only | F | . |
-| Category (SC/ST/OBC/EWS) | F | . | . | R | . | . | F (self-declared) | . | F | . | . | . | F | . | . | F | . |
+| Category (SC/ST/OBC/EWS) | F | . | . | R | . | . | NRI: F (self-declared); CNS: . (decided by Abhinav, 2026-12-22) | . | F | . | . | . | F | . | . | F | . |
 | PwD status and details | F | . | . | R | . | . | flag only | . | F | flag only | flag only | flag only | F | . | . | F | . |
 | Family income | R | . | . | R | . | . | . | . | F | . | . | . | F | F (need cases) | . | F | . |
 | Religion, minority status | R | . | . | R | . | . | . | . | F | . | . | . | F | . | . | F | . |
