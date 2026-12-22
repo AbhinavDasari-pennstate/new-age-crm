@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { startTransition, useEffect, useId, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from "react";
+import { startTransition, useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent, type ReactNode } from "react";
 import { Button } from "../../../components/ui/button";
 import { StatusText, type StatusTone } from "../../../components/ui/status-text";
 import { copy, type DocumentsCopy } from "../../../lib/documents-copy";
@@ -31,8 +31,10 @@ export function RefreshWhileChecking({ active }: { active: boolean }) {
 const never = () => () => undefined;
 
 /** One row's status and actions. The status from the server shows until a file is chosen here; then what is happening now. */
-export function UploadControl({ lang, applicationId, docType, label, canSend, again, tone, text, earlier, hasEarlier, children }: {
-  lang: Lang; applicationId: string; docType: string; label: string; canSend: boolean; again: boolean; tone: StatusTone; text: string;
+export function UploadControl({ lang, applicationId, docType, label, canSend, again, todo, tone, text, earlier, hasEarlier, children }: {
+  lang: Lang; applicationId: string; docType: string; label: string; canSend: boolean; again: boolean;
+  /** The person still has something to do here, so the control is the loud one. */
+  todo: boolean; tone: StatusTone; text: string;
   /** The sentence that says the college still has the clean file, when there is one. */
   earlier: string | null;
   hasEarlier: boolean;
@@ -44,6 +46,7 @@ export function UploadControl({ lang, applicationId, docType, label, canSend, ag
   const router = useRouter();
   const [local, setLocal] = useState<Local>(null);
   const [kept, setKept] = useState<Ready | null>(null);
+  const words = useRef<HTMLParagraphElement>(null);
   // No control until the script runs: without it nothing could be sent.
   const ready = useSyncExternalStore(never, () => true, () => false);
   const busy = local?.kind === "preparing" || local?.kind === "sending";
@@ -56,6 +59,8 @@ export function UploadControl({ lang, applicationId, docType, label, canSend, ag
   }, [busy]);
 
   async function send(file: Ready): Promise<void> {
+    // The button that was pressed goes away, so the keyboard is left on the words that say what is happening.
+    words.current?.focus();
     setKept(file);
     setLocal({ kind: "sending", progress: { state: "sending", percent: 0 } });
     uploading += 1;
@@ -79,6 +84,7 @@ export function UploadControl({ lang, applicationId, docType, label, canSend, ag
     // The same file can be chosen again after a failure.
     e.target.value = "";
     if (!file) return;
+    words.current?.focus();
     setLocal({ kind: "preparing" });
     const made = await prepare(file);
     if (typeof made === "string") setLocal({ kind: "problem", problem: made });
@@ -96,7 +102,7 @@ export function UploadControl({ lang, applicationId, docType, label, canSend, ag
   return (
     <>
       {/* Only the words are read out; the percent beside them changes too often to be. */}
-      <p role="status" className="text-lead" data-testid="status">
+      <p ref={words} tabIndex={-1} role="status" className="mb-1.5 text-lead" data-testid="status">
         <StatusText tone={said.tone}>{said.text}</StatusText>
       </p>
       {p?.state === "sending" ? <p className="text-lead font-semibold tabular-nums" data-testid="percent">{c.send.sent(p.percent)}</p> : null}
@@ -113,7 +119,7 @@ export function UploadControl({ lang, applicationId, docType, label, canSend, ag
         {ready && canSend && !busy ? (
           <span className="contents">
             <input id={id} type="file" accept="application/pdf,image/*" className="peer sr-only" onChange={(e) => void chosen(e)} />
-            <Button variant={again || (local?.kind === "problem" && local.problem === "failed") ? "secondary" : "primary"} asChild className="cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-pri">
+            <Button variant={(local?.kind === "problem" ? local.problem !== "failed" : todo) ? "primary" : "secondary"} asChild className="cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-pri">
               <label htmlFor={id}>
                 {again ? c.send.again : c.send.choose}
                 <span className="sr-only">: {label}</span>

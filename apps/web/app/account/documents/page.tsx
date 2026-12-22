@@ -51,7 +51,8 @@ export default async function Documents({ searchParams }: { searchParams: Search
         const heading = app.child ? c.childApplication(app.child, app.number) : c.application(app.number);
         return (
           <section key={app.id} aria-label={heading}>
-            <MarginHeading>{heading}</MarginHeading>
+            {/* The number ends the heading in both languages. It is read back over the phone, so it never breaks at a hyphen. */}
+            <MarginHeading>{app.number ? <>{heading.slice(0, -app.number.length)}<span className="whitespace-nowrap">{app.number}</span></> : heading}</MarginHeading>
             <MarginRow>
               <p className="text-body text-mut">{app.programmes.map((p) => p[lang]).join(", ")}</p>
               {!app.open ? (
@@ -72,7 +73,7 @@ export default async function Documents({ searchParams }: { searchParams: Search
                     <h3 className="text-lead font-semibold">{name}</h3>
                     {row.group === "if_applies" || row.group === "nri_foreign" ? <p className="text-small text-mut">{c.group[row.group]}</p> : null}
                     <UploadControl
-                      lang={lang} applicationId={app.id} docType={row.type} label={label} canSend={sending && row.canSend} again={row.sentAt !== null || row.openId !== null}
+                      lang={lang} applicationId={app.id} docType={row.type} label={label} canSend={sending && row.canSend} again={row.sentAt !== null || row.openId !== null} todo={!["checking", "received", "verified", "digilocker"].includes(row.status.kind)}
                       tone={line.tone} text={line.text} earlier={row.openId ? c.status.earlier : null} hasEarlier={row.hasEarlier}
                     >
                       {sending && row.openId ? (
