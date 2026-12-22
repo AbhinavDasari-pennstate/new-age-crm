@@ -16,6 +16,7 @@ import { complianceRpc, freshCompliance, type ComplianceState } from "./fake-com
 import { freshPrivacy, privacyRpc, privacyService, type PrivacyState } from "./fake-privacy";
 import { mydayRpc, seedMyDay } from "./fake-myday";
 import { emptyOverview, overviewRpc, seedOverview } from "./fake-overview";
+import { documentsRpc, documentsService, documentsState, resetDocuments, seedDocuments, type DocumentSeed } from "./fake-documents";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
 const ACCOUNTS: Record<string, Account> = {
@@ -228,12 +229,16 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   if (name.startsWith("svc_")) {
     // The privacy functions the server calls with the service key and no person's token (R1-M12).
     if (bearer !== SERVICE_KEY) return fail(res, 401, "42501", "permission denied");
+    const docs = documentsService(name, args);
+    if (docs) return json(res, docs.status, docs.body);
     const svc = privacyService(privacyEnv(), name, args, Object.values(ACCOUNTS).filter((a) => a.roles.includes("DPO")).map((a) => a.id));
     if (svc) return json(res, svc.status, svc.data);
   }
   if (bearer === ANON_KEY || !bearer) return fail(res, 401, "42501", "permission denied");
   const c = claimsOf(auth);
   const holder = { sub: c.sub, roles: Object.values(ACCOUNTS).find((a) => a.id === c.sub)?.roles ?? [], aal: c.aal, isStaff: Object.values(ACCOUNTS).some((a) => a.id === c.sub && a.staff) };
+  const docs = documentsRpc(name, args, c.sub ?? "");
+  if (docs) return json(res, docs.status, docs.body);
   const mine = accountParentRpc(st, name, args, holder);
   if (mine) return json(res, mine.status, mine.body);
   if (name === "my_enquiry") return json(res, 200, handedOverEnquiry(st, c.sub) ?? myEnquiry(c.sub));
@@ -308,7 +313,7 @@ const server = createServer(async (req, res) => {
   try {
     if (path === "/__health") return json(res, 200, { ok: true });
     if (path === "/__test/advance") { skewMs += Number(url.searchParams.get("ms") ?? 0); return json(res, 200, { ok: true }); }
-    if (path === "/__test/reset") { st = fresh(); stashed = null; resetParent(); digilocker = { name: "Meera Rao", dob: "1980-01-01" }; return json(res, 200, { ok: true }); }
+    if (path === "/__test/reset") { st = fresh(); stashed = null; resetParent(); resetDocuments(); digilocker = { name: "Meera Rao", dob: "1980-01-01" }; return json(res, 200, { ok: true }); }
     // The college records its lawyer sign-off (and, optionally, a DigiLocker approval), as Setup does; with no sign-off the parent path is closed.
     if (path === "/__test/parent-path") { setPath(url.searchParams.get("signoff") || null, url.searchParams.get("digilocker") || null); return json(res, 200, { ok: true }); }
     // What the daily turning-18 job does for one child, so a spec need not wait eighteen years.
@@ -340,6 +345,9 @@ const server = createServer(async (req, res) => {
       if (x) st.leads.leads.push({ ...x, id: "00000000-0000-4000-8000-000000000008", enquiry_ref: "NA-26-000008", owner_id: null, team_id: null, duplicate_of: null, merged_at: null, programme_ids: [...x.programme_ids] });
       return json(res, 200, { ok: true });
     }
+    // Applications and their documents for a spec. They are the first enquirer's unless the seed names an owner.
+    if (path === "/__test/documents-seed") { seedDocuments(JSON.parse((await body(req)) || "{}") as DocumentSeed, st.enquiries[0]?.userId ?? ""); return json(res, 200, { ok: true }); }
+    if (path === "/__test/documents-state") return json(res, 200, documentsState());
     if (path === "/__test/inbox-seed") {
       // Profiles and threads for a spec: the text of each message is already encrypted by the spec, bound to its conversation.
       const seed = JSON.parse((await body(req)) || "{}") as { leads?: Partial<Lead>[]; conversations?: (Omit<FakeConversation, "messages" | "pending" | "last_inbound_at" | "hold"> & { hold?: boolean; last_inbound_ago?: number; messages: { direction: "inbound" | "outbound"; body_enc: string; ago: number; status?: string; actor?: string; lead_id?: string | null; picked?: boolean }[] })[] };
