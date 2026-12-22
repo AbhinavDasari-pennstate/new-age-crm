@@ -81,7 +81,7 @@ declare
 begin
   insert into app.applicants (lead_id, tenant_id) values (v_lead, v_t);
   insert into app.guardians (tenant_id, lead_id, relation) values (v_t, v_lead, 'mother');
-  insert into app.academic_records (tenant_id, lead_id) values (v_t, v_lead);
+  insert into app.academic_records (tenant_id, lead_id, kind) values (v_t, v_lead, 'class_12');
   insert into app.application_status_history (tenant_id, application_id, to_status) values (v_t, v_app, 'under_scrutiny');
   insert into app.documents (tenant_id, application_id, doc_type, s3_key) values (v_t, v_app, 'class_10', 'a');
   insert into app.offers (tenant_id, application_id, programme_id) values (v_t, v_app, v_prog);
@@ -163,10 +163,10 @@ select is(pg_temp.val(null, null, $$ select api.get_applicant_sensitive('7777777
 
 -- ---- no other reader of a P3 row -----------------------------------------------------------------------------------------------
 select is(
-  (select string_agg(n.nspname || '.' || p.proname, ',' order by 1) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  (select string_agg(n.nspname || '.' || p.proname, ',' order by n.nspname || '.' || p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('api', 'app') and p.prosrc ~* 'app\.(applicant_sensitive|guardians|documents|merit_list_entries|waitlist_entries|seat_allocations)\M'),
-  'api.get_applicant_sensitive',
-  'get_applicant_sensitive is the only function that reads a P3 table of R2: a new one must be audited and added here');
+  'api.get_applicant_sensitive,app.application_last_processing,app.clear_guardian_contact',
+  'of the functions that name a P3 table of R2, only get_applicant_sensitive returns a value of one, and it is audited: application_last_processing returns a date and clear_guardian_contact empties two columns. A new one must be audited or added here with its reason');
 
 select * from finish();
 rollback;

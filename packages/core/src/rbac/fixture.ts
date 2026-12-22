@@ -458,7 +458,7 @@ function r2Rows(rows: Record<string, Row[]>, t: (k: TenantKey) => string): void 
   const guardian = (label: string, id: string, lead: LeadKey) =>
     row(label, id, LEADS.find((l) => l.key === lead)?.tenant ?? "T1", { lead_id: ID.lead[lead], relation: "father", name: "Fixture Father", annual_income_enc: bytes });
   rows.guardians = [guardian("G1", ID.guardian.g1, "L1"), guardian("G2", ID.guardian.g2, "L2"), guardian("G3", ID.guardian.g3, "L3"), guardian("G4", ID.guardian.g4, "L4"), guardian("GX", ID.guardian.gX, "LX")];
-  const marks = (label: string, id: string, lead: LeadKey) => row(label, id, LEADS.find((l) => l.key === lead)?.tenant ?? "T1", { lead_id: ID.lead[lead], board: "CBSE", percentage: 91 });
+  const marks = (label: string, id: string, lead: LeadKey) => row(label, id, LEADS.find((l) => l.key === lead)?.tenant ?? "T1", { lead_id: ID.lead[lead], kind: "class_12", board: "CBSE", percentage: 91 });
   rows.academic_records = [marks("AR1", ID.academic.ar1, "L1"), marks("AR2", ID.academic.ar2, "L2"), marks("AR3", ID.academic.ar3, "L3"), marks("AR4", ID.academic.ar4, "L4"), marks("ARX", ID.academic.arX, "LX")];
   const application = (label: string, id: string, lead: LeadKey, programmes: string[], status: string) => {
     const tenant = LEADS.find((l) => l.key === lead)?.tenant ?? "T1";

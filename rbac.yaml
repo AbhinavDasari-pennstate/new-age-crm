@@ -412,6 +412,8 @@ permissions:
 #   via:<table>.<col> the row points at a row of <table> that the caller can select
 #   perm:<code>       the caller holds the permission with a scope that covers this row
 #   perm_wide:<code>  the caller holds the permission with scope A or Y (no row needed)
+#   owns_profile      the caller's account owns the row's profile: its link is owner, consent giver and may view, and the
+#                     profile is not removed, merged away, restricted or frozen (the row's lead, by its scope)
 #   + mfa             a staff caller also needs aal2 (account holders have no MFA)
 #   + not_self:<col>  the row's column must not be the caller's own user id (nobody changes their own grants)
 # scope: how a row becomes the row_scope that app.can() reads
@@ -788,43 +790,43 @@ tables:
     class: P2
     scope: applicant
     select: perm:application.manage or perm:documents.view + mfa
-    insert: none
-    update: none
+    insert: owns_profile
+    update: owns_profile
     delete: none
   # CNS holds pii.sensitive.view only as a limited grant and ACC only for need-based concessions (R4-B), so neither reads a row.
   applicant_sensitive:
     class: P3
     scope: applicant
     select: perm:pii.sensitive.view + mfa
-    insert: none
-    update: none
+    insert: owns_profile
+    update: owns_profile
     delete: none
   guardians:
     class: P3
     scope: applicant
     select: perm:pii.contact.full + mfa
-    insert: none
-    update: none
+    insert: owns_profile
+    update: owns_profile
     delete: none
   academic_records:
     class: P2
     scope: applicant
     select: perm:academics.view + mfa
-    insert: none
-    update: none
+    insert: owns_profile
+    update: owns_profile
     delete: none
   applications:
     class: P2
     scope: application
     select: perm:application.manage or perm:documents.view + mfa
-    insert: none
-    update: none
+    insert: owns_profile
+    update: owns_profile
     delete: none
   application_status_history:
     class: P2
     scope: application_child
     select: perm:application.manage or perm:documents.view + mfa
-    insert: none
+    insert: owns_profile
     update: none
     delete: none
   documents:

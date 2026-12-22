@@ -198,8 +198,23 @@ describe("the oracle reads the R2 rows of the blueprint", () => {
     sees("erp_handovers", { "DIR aal2": "EH1", "MOF aal2": "EH1", "DPO aal2": "EH1", "ADM aal2": "", "ACC aal2": "", "SCR aal2": "", "MOF aal1": "" });
   });
 
-  it("lets no role write an R2 table yet: each later milestone adds its own write rule", () => {
-    const names = ["applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "documents", "offers", "fee_schedules", "fee_items", "payments", "refunds", "refund_policies", "seat_matrix", "merit_lists", "merit_list_entries", "seat_allocations", "waitlist_entries", "erp_handovers"];
+  it("lets only the profile's owner write the applicant and application rows (R2-M2)", () => {
+    // APL owns L1 and GRD owns L4. PAR_ADULT is a parent linked by an adult. The applicant and sensitive templates insert L5, which nobody owns.
+    for (const name of ["guardians", "academic_records", "applications", "application_status_history"]) {
+      for (const p of principals()) expect(run(p.label, name, "insert"), `${p.label} insert ${name}`).toBe(p.label === "APL" ? "allowed" : "denied");
+    }
+    for (const name of ["applicants", "applicant_sensitive"]) for (const p of principals()) expect(run(p.label, name, "insert"), `${p.label} insert ${name}`).toBe("denied");
+    for (const name of ["applicants", "applicant_sensitive", "guardians", "academic_records", "applications"]) {
+      for (const p of principals()) expect(run(p.label, name, "update"), `${p.label} update ${name}`).toBe(p.label === "APL" || p.label === "GRD" ? "rows:1" : "rows:0");
+    }
+    for (const p of principals()) expect(run(p.label, "application_status_history", "update"), `${p.label} update history`).toBe("rows:0");
+    for (const name of ["applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history"]) {
+      for (const p of principals()) expect(run(p.label, name, "delete"), `${p.label} delete ${name}`).toBe("rows:0");
+    }
+  });
+
+  it("lets no role write the other R2 tables yet: each later milestone adds its own write rule", () => {
+    const names = ["documents", "offers", "fee_schedules", "fee_items", "payments", "refunds", "refund_policies", "seat_matrix", "merit_lists", "merit_list_entries", "seat_allocations", "waitlist_entries", "erp_handovers"];
     for (const name of names) {
       for (const p of principals()) {
         expect(run(p.label, name, "insert"), `${p.label} insert ${name}`).toBe("denied");
@@ -232,7 +247,9 @@ describe("the matrix covers the whole model", () => {
   it("asks a staff member without a second factor only about the operations that need one", () => {
     const sql = generateMatrix(model).sql;
     expect(sql).toContain("'SCR aal1: select applicants'");
-    expect(sql).not.toContain("'SCR aal1: insert applicants'");
+    // Delete stays closed to everyone. Insert has a rule since R2-M2, so it is asked at aal1 too.
+    expect(sql).not.toContain("'SCR aal1: delete applicants'");
+    expect(sql).toContain("'SCR aal1: insert applicants'");
     expect(sql).toContain("'SCR aal2: insert applicants'");
   });
 });

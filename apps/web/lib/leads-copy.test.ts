@@ -3,12 +3,6 @@ import { errorNotice, fill, text } from "./leads-copy";
 
 // R1 gate: a person who took back "Contact me about my enquiry" is not called. The database refuses with contact_withdrawn; the page says it in
 // plain words, and puts the date in a line where the Call and Reveal buttons were.
-describe("the words for a merge of a profile that has an application", () => {
-  it("has a sentence of its own, in both languages", () => {
-    for (const lang of ["en", "hi"] as const) expect(errorNotice("has_application", lang)).not.toBe(errorNotice("no_such_code", lang));
-  });
-});
-
 describe("the words for a person who withdrew the counselling contact", () => {
   it("the database's refusal has a sentence of its own, in both languages, and is not shown as a plain failure", () => {
     expect(errorNotice("contact_withdrawn", "en")).toBe("They withdrew 'Contact me about my enquiry'. Do not call or message them about it.");
@@ -25,5 +19,11 @@ describe("the words for a person who withdrew the counselling contact", () => {
       "उन्होंने 18 दिस॰ 2026 को 'मेरी पूछताछ के बारे में मुझसे संपर्क करें' वापस ले लिया। इस बारे में उन्हें कॉल या संदेश न करें। अगर वे खुद संपर्क करें, तो आप जवाब देकर उसे दर्ज कर सकते हैं।",
     );
     expect(fill(text("hi", "callsOff"), { date: "x" })).not.toMatch(/[{}]/);
+  });
+});
+
+describe("the words for a merge of a profile that has an application", () => {
+  it("has a sentence of its own, in both languages", () => {
+    for (const lang of ["en", "hi"] as const) expect(errorNotice("has_application", lang)).not.toBe(errorNotice("no_such_code", lang));
   });
 });

@@ -247,7 +247,7 @@ begin
     insert into app.applicants (lead_id, tenant_id) values (v_lead, v_t);
     insert into app.applicant_sensitive (lead_id, tenant_id) values (v_lead, v_t);
     insert into app.guardians (tenant_id, lead_id, relation) values (v_t, v_lead, 'father');
-    insert into app.academic_records (tenant_id, lead_id) values (v_t, v_lead);
+    insert into app.academic_records (tenant_id, lead_id, kind) values (v_t, v_lead, 'class_12');
     insert into app.applications (tenant_id, lead_id, intake_id, programme_ids, status) values (v_t, v_lead, v_intake, array[v_prog], 'under_scrutiny') returning id into v_app;
     insert into app.application_status_history (tenant_id, application_id, to_status) values (v_t, v_app, 'under_scrutiny');
     insert into app.documents (tenant_id, application_id, doc_type, s3_key) values (v_t, v_app, 'class_10', 'guard');

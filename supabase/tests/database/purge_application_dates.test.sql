@@ -53,7 +53,7 @@ begin
   insert into app.applicants (lead_id, tenant_id) values (v_lead, t);
   insert into app.applicant_sensitive (lead_id, tenant_id) values (v_lead, t);
   insert into app.guardians (tenant_id, lead_id, relation) values (t, v_lead, 'mother');
-  insert into app.academic_records (tenant_id, lead_id) values (t, v_lead);
+  insert into app.academic_records (tenant_id, lead_id, kind) values (t, v_lead, 'class_12');
   insert into app.applications (id, tenant_id, lead_id, intake_id) values (v_app, t, v_lead, '33333333-3333-4333-8333-000000000001');
   insert into app.application_status_history (tenant_id, application_id, to_status) values (t, v_app, 'draft');
   insert into app.documents (tenant_id, application_id, doc_type, s3_key) values (t, v_app, 'photo', 'k' || n);
