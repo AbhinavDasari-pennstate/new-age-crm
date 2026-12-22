@@ -6,7 +6,7 @@ Links show what CI checks. Read the results for the deployed commit. Pilot outco
 | Item | Evidence | Status | What is missing |
 | --- | --- | --- | --- |
 | Every R1 role and table | [pgtap](../.github/workflows/ci.yml#L43) [rls_matrix_r1.test.sql](../supabase/tests/database/rls_matrix_r1.test.sql) [tenant_guard.test.sql](../supabase/tests/database/tenant_guard.test.sql) [postgrest-probe](../.github/workflows/ci.yml#L136) [postgrest-probe.int.test.ts](../apps/worker/test/postgrest-probe.int.test.ts) | met in code | |
-| Security review by master-guardian | [follow-ups](followups.md): first pass by Codex on `a1dfd0d`, one finding fixed and two open | open in code | Settle the two open findings and record the guardian PASS for the release commit. |
+| Security review by master-guardian | [follow-ups](followups.md): first pass by Codex on `a1dfd0d`, all three findings fixed | open in code | Record the guardian PASS for the release commit. |
 | C-1 Notices, consent, rights and grievances | [pgtap](../.github/workflows/ci.yml#L43) [consents_append_only.test.sql](../supabase/tests/database/consents_append_only.test.sql) [privacy_requests.test.sql](../supabase/tests/database/privacy_requests.test.sql) [withdraw_link.test.sql](../supabase/tests/database/withdraw_link.test.sql) [send_family_withdrawal.test.sql](../supabase/tests/database/send_family_withdrawal.test.sql) [e2e](../.github/workflows/ci.yml#L93) [privacy-self-service.spec.ts](../apps/web/e2e/privacy-self-service.spec.ts) [postgrest-probe](../.github/workflows/ci.yml#L136) [withdrawal-stops.int.test.ts](../apps/worker/test/withdrawal-stops.int.test.ts) | open in code | Notify people when the DPO replies and confirm the DPO contact appears in each reply. |
 | C-2 Children and guardians | [e2e](../.github/workflows/ci.yml#L93) [age-gate.spec.ts](../apps/web/e2e/age-gate.spec.ts) [analytics-guard.spec.ts](../apps/web/e2e/analytics-guard.spec.ts) [pgtap](../.github/workflows/ci.yml#L43) [parent_start.test.sql](../supabase/tests/database/parent_start.test.sql) [is_adult.test.sql](../supabase/tests/database/is_adult.test.sql) [send_guards.test.sql](../supabase/tests/database/send_guards.test.sql) [postgrest-flows](../.github/workflows/ci.yml#L168) [turning18.int.test.ts](../apps/worker/test/turning18.int.test.ts) [postgrest-probe](../.github/workflows/ci.yml#L136) [import-dob.int.test.ts](../apps/worker/test/import-dob.int.test.ts) | open in code | Keep the parent path closed until verification is approved and wire delivery of handover notices. |
 | C-4 Keep Aadhaar out of R1 forms, imports and messages | [unit](../.github/workflows/ci.yml#L34) [aadhaar-detector.test.ts](../packages/core/src/aadhaar/aadhaar-detector.test.ts) [service.test.ts](../packages/core/src/enquiry/service.test.ts) [check.test.ts](../packages/core/src/imports/check.test.ts) [inbound.test.ts](../packages/core/src/messaging/inbound.test.ts) [webhook.test.ts](../packages/core/src/messaging/webhook.test.ts) | met in code | |
@@ -92,10 +92,7 @@ Items that need code are built in R1 gate prep 3.
 - R1-M15 build 8. Deployment requires a green ci-pass for that commit, enforced in the deploy guard.
 - R1-M16 build 9. Reminders are off on shared devices and need a fresh opt-in.
 - R1 security review 2 and 3. The Leads search text moves out of the page address and out of saved views. A search can then no longer be bookmarked.
-
-## Needs Abhinav's decision
-
-- R1-M4 build 6. Approve the KMS and S3 clients? A developer machine uses a local key and does not need them. The first deploy does: staging and production refuse enquiries and contact reads without the KMS client (M6 4, M8 4, M9 5, M12 8, M2 6).
+- R1-M4 build 6. The KMS and S3 clients are approved. A developer machine keeps its local key. Staging and production use them for contact encryption, imports and the audit archive (M6 4, M8 4, M9 5, M12 8, M2 6). Not yet run against AWS.
 
 ## Waits on an outside party
 
