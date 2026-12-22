@@ -123,7 +123,15 @@ describe("fonts", () => {
   );
 
   it("takes the low byte of two byte codes that have no map", () => {
+    // Glyph numbers whose high byte is not zero: only the low byte spells anything.
+    const low = [...SPACED].map((c) => `12${c.charCodeAt(0).toString(16)}`).join("");
+    expect(finds(page({ content: shown(low), font: type0("") }))).toBe(true);
     expect(finds(page({ content: shown(wide(SPACED)), font: type0("") }))).toBe(true);
+  });
+
+  it("reads the dashes that are not ASCII, in a page and in a string outside it", () => {
+    expect(finds(page({ content: show(GROUPS.join("\\226")) }))).toBe(true);
+    expect(finds(page({ content: "", more: [`<</V(${GROUPS.join("\\205")})>>`] }))).toBe(true);
   });
 
   it("uses plain bytes, and the low byte, when the font cannot be found", () => {
@@ -281,8 +289,24 @@ describe("hostile files", () => {
     quick(page({ content: LINE, more: [{ dict: "/Type/ObjStm/N 100000/First 0", data: "1 0 ".repeat(100_000) }] }), "unreadable");
   });
 
+  // Each of these has a page, so that only the limit under test can make it unreadable.
+  const withPage = (tail: string) => Buffer.from(`%PDF-1.7\n7 0 obj <</Type/Page>> endobj\n${tail}`, "latin1");
+
+  it("stops at a million values", () => {
+    quick(withPage(`1 0 obj [ ${"1 ".repeat(2_000_000)}] endobj`), "unreadable");
+  });
+
   it("does not parse one long tail once for every object", () => {
-    quick(Buffer.from(`%PDF-1.7\n${"1 0 obj [ ".repeat(19_000)}${"1 ".repeat(2_000_000)}`), "unreadable");
+    quick(withPage(`${"1 0 obj (".repeat(2000)}${"x".repeat(4_000_000)}`), "unreadable");
+  });
+
+  it("does not read one shared span once for every stream", () => {
+    quick(withPage(`${"1 0 obj <</Filter/A85>> stream\n".repeat(2000)}${" ".repeat(4_000_000)}endstream`), "unreadable");
+  });
+
+  it("stops at more map entries than any set of fonts has", () => {
+    const map = { dict: "/Filter/FlateDecode", data: flate(`beginbfrange ${"<0000> <ffff> <0041> ".repeat(8)}endbfrange`) };
+    quick(page({ content: show("a"), font: "<</Type/Font/ToUnicode 6 0 R>>", more: [map] }), "unreadable");
   });
 
   it.each(["1 0 obj <<>> (", "1 0 obj <<>> %", "1 0 obj 5 (", "1 0 obj 5 %", "1 0 obj 5 <"])("does not look ahead over the rest of the file from every '%s'", (unit) => {
@@ -299,9 +323,6 @@ describe("hostile files", () => {
     quick(page({ content, font: named }), "ok");
   });
 
-  it("does not read one shared span once for every stream", () => {
-    quick(Buffer.from(`%PDF-1.7\n${"1 0 obj <<>> stream\n".repeat(19_000)}${" ".repeat(4_000_000)}endstream`), "unreadable");
-  });
 
   it("stops a flood of empty strings, shown or left waiting", () => {
     quick(page(stream("/FlateDecode", flate(`BT ${"()Tj ".repeat(2_000_000)} ET`))), "unreadable");
