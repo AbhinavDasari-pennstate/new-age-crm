@@ -181,14 +181,34 @@ Performance at 50,000 leads (`supabase/perf/`: a seed, a timer that gives each c
 
 Built: the roles SCR, MOF and ACC with the grants of blueprint 4.3; nineteen R2 tables with forced row level security, audit triggers and select policies (no table has a write rule yet: each later milestone adds its own with its function); the grant check covers the new P2 and P3 tables; `api.get_applicant_sensitive`, audited per record. `concessions` is R4-B. No screens. Tests: `rls_matrix_r2.test.sql` (generated, replaces `rls_matrix_r1`, every R1 and R2 role on every table), `category_masking.test.sql`, `p3_read_audit.test.sql`.
 
-Open for later milestones:
-- erasure restriction, lead merge and the person's data export do not yet cover the R2 tables (nothing writes them);
-- `payments` rows cascade with a purged lead (the payments milestone decides what finance must keep);
-- the adult-linked parent's view of state, fees and offer letter needs the offers and payments work;
-- encrypted columns have no reader; the per-row policy helpers will need the set-wise form of R1-M16 before volume;
-- purge clock: `app.last_processing` reads only the lead's own dates, so once an application or payment can be written, a purge could delete it inside the one-year floor of C-6. Owner: R2-M2, the first milestone that writes an application;
-- purging a lead must also delete its stored document files;
-- guardian income: the first function that reads `guardians` must leave the income out for contact-only readers, and audit the read;
-- read less than blueprint 4.4 today, to widen with the milestone that needs it: MOF, SCR and ACC read no R1 lead row; ACC has no seat allocations, ERP handovers, applicant name or need-based income; the DPO has no reveal on R2 fields; TL and CNS have no offer letter; nobody has a reader for religion and minority status;
-- when the Users page offers SCR and ACC, their queue must be application statuses: a lead stage in the queue would let them read enquiries.
+Open for later milestones (R2-M2 closed the purge clock, the guardian contact on restriction and the merge guard):
+- the person's data export does not yet cover the R2 tables (R2-M3);
+- `payments` rows cascade with a purged lead; what finance must keep is decided with payments (R2-M6);
+- the adult-linked parent's view of state, fees and offer letter (R2-M3, the offer letter with R2-M10);
+- staff have no reader for the encrypted columns, and the per-row policy helpers need the set-wise form before volume (R2-M5; the staff list already works set-wise);
+- purging a lead must also delete its stored document files (R2-M4);
+- guardian income: the first staff function that reads `guardians` must leave the income out for contact-only readers, and audit the read (R2-M5);
+- read less than blueprint 4.4 today: MOF, SCR and ACC read no R1 lead row (R2-M5); ACC has no seat allocations, ERP handovers, applicant name or need-based income (R2-M6); the DPO has no reveal on R2 fields (R2-M3); TL and CNS have no offer letter (R2-M10); nobody on the staff reads religion and minority status (R2-M5);
+- when the Users page offers SCR and ACC, their queue must be application statuses: a lead stage in the queue would let them read enquiries (R2-M5).
 
+## R2-M2 Form builder and application form (branch `r2-m2`)
+
+Built: the application sections of the notice and consent to application processing; the form builder in Setup (one draft and frozen published versions per programme, one condition per field); the applicant's and verified parent's pages (up to three programmes, one section per page, every change saved, check and send, the application number); the purge clock counts applications, a restriction clears guardian contact and a lead with an application cannot be merged into another; the staff Applications page (counts by status, filters, search, lead link) for DIR, TL, CNS, SCR and MOF; "Needs accessibility support" on the lead record. See the README section "Application forms and applications".
+
+Tests: pgTAP `application_notice`, `application_forms`, `application_save`, `submit_transition`, `purge_application_dates`, `applications_list`, additions to `p3_read_audit`, `erasure_restricted` and the generated matrix; `form-schema.int.test.ts`; Playwright `form-builder`, `application-form`, `autosave`, `applications-list`, `a11y-every-page`. Full local check before the last commit: pgTAP 78 files 10,394 ok; unit 1,775 passed, 15 skipped.
+
+Decisions taken (the safer reading where the blueprint left a choice):
+- a counsellor never sees an applicant's category (Abhinav, 2026-12-22); a counsellor reads the accessibility flag of their own lead and no disability detail;
+- the category filter is for DIR, SCR and MOF only, is refused and logged for anyone else, and each call with it writes a `privileged_read` row (one for the list, one for the counts);
+- at most three programmes; their forms are joined; the number is issued at submit; person-level answers lock after the first submit;
+- a value in the APAAR box that passes the Aadhaar check digit is refused (about 1 in 12 real APAAR ids will be);
+- a profile with an application cannot be merged into another (merge the other way round); one open draft per intake; withdrawn consent keeps the draft and closes it to changes; staff do not fill or send on a person's behalf;
+- an age nobody gave counts as under 18, as everywhere else; scrutiny and merit officers land on the Applications page after sign-in; the phone bars of the director, team lead and counsellor are unchanged and Staff home has the button.
+
+Not built, and why: the board view, assigning a scrutiny officer (R2-M5), bulk move to review (R3), export (R2-M11, R2-M12), median days to a decision (needs decisions, R2-M10) and the application record of blueprint 7.12 (no milestone owns it).
+
+The next milestones inherit:
+- the notice wording for applications is a draft until a lawyer reads it, and the forms need the pilot college's content;
+- R2-M5: Users and Roles does not offer the scrutiny or merit and offers officer, because it cannot set their programmes or queue (with neither, their list is empty); for now those memberships are written in the database. Offer them together with those fields, and keep lead stages out of a queue (the note under R2-M1);
+- R2-M5: the header search box is for leads and is shown to SCR and MOF, who have no Leads page in their menu;
+- the form pages: without JavaScript a refused value is not shown back, only the reason; a tab closed while offline loses what was not sent (the page says so); two saves of one field sent as the page closes could land in the wrong order (rare, not closed).
