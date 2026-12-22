@@ -73,7 +73,7 @@ const COPY: Record<Lang, Copy> = {
     change: "बदलें",
     save: "सहेजें",
     cancel: "रद्द करें",
-    digilocker: "DigiLocker",
+    digilocker: "DigiLocker से दस्तावेज़",
     state: "अभी की स्थिति",
     off: "बंद। आवेदक अपनी फ़ाइलें खुद भेजते हैं।",
     on: (names) => `चालू। आवेदक इन्हें DigiLocker से ला सकते हैं: ${names}।`,
