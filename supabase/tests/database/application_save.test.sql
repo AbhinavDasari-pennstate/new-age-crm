@@ -137,12 +137,12 @@ select is((select count(*) from app.applications), 1::bigint, 'and is not double
 select is(pg_temp.save('{"legal_name":"A","nationality":"Indian"}') ->> 'code', 'unknown_field', 'a field this form does not ask');
 select is((select count(*) from app.applicants), 0::bigint, 'the known field beside it was not stored');
 select is(
-  (select string_agg(pg_temp.save(jsonb_build_object(k, 'x', 'legal_name', 'A')) ->> 'code', ',') from unnest(array['status', 'application_number', 'submitted_at', 'form_ids', 'lead_id']) k),
-  'unknown_field,unknown_field,unknown_field,unknown_field,unknown_field', 'the application''s own columns are no fields');
+  (select string_agg(pg_temp.save(jsonb_build_object(k, 'x', 'legal_name', 'A')) ->> 'code', ',') from unnest(array['status', 'application_number', 'submitted_at', 'form_ids', 'lead_id', 'sent_keys']) k),
+  'unknown_field,unknown_field,unknown_field,unknown_field,unknown_field,unknown_field', 'the application''s own columns are no fields');
 select is(pg_temp.save('{"father_phone":"9876543210"}') ->> 'code', 'unknown_field', 'a sealed field sent plain');
 select is(pg_temp.save('{}', '{"legal_name":"\\x00"}') ->> 'code', 'unknown_field', 'a plain field sent sealed');
 select is((select concat_ws(' ', status, coalesce(application_number, '-'), (submitted_at is null)::text) from app.applications), 'draft - true', 'the application is as it was');
-select is(pg_temp.denied(1), 15::bigint, 'each refused call is audited: the consent, the choices and the unknown keys');
+select is(pg_temp.denied(1), 16::bigint, 'each refused call is audited: the consent, the choices and the unknown keys');
 
 -- ---- values by type -------------------------------------------------------------------------------------------------------------
 select is(pg_temp.save('{"legal_name":"  Asha Rao ","gender":"robot"}') -> 'fields' -> 'gender', '{"ok": false, "code": "bad_value"}'::jsonb, 'a bad value refuses its field');

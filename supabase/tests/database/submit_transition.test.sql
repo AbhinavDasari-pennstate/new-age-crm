@@ -2,7 +2,7 @@
 -- reason, and then the one checked transition, draft to submitted: one number, one history row, hidden answers removed, the
 -- form versions kept. After it, what the person's later drafts may and may not change, and who may not submit at all.
 begin;
-select plan(36);
+select plan(49);
 
 -- Runs one statement as an account holder (or anon) and returns its one value.
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text
@@ -117,6 +117,11 @@ create function pg_temp.state() returns text language sql as $$
   from app.applications a where a.id = pg_temp.app() $$;
 
 select pg_temp.consent(n) from generate_series(1, 7) n;
+insert into app.programmes (id, tenant_id, name, name_hi, level, slug, summary, listed)
+values (pg_temp.prog(5), '11111111-1111-4111-8111-000000000001', 'P5', 'x', 'UG', 'p5', '{"en":"s","hi":"x"}', true);
+insert into app.application_forms (tenant_id, programme_id, version, status, definition, published_at)
+values ('11111111-1111-4111-8111-000000000001', pg_temp.prog(5), 1, 'published', jsonb_build_object('sections', jsonb_build_array(pg_temp.sec('guardian',
+  pg_temp.f('quota'), pg_temp.f('guardian_occupation', false, pg_temp.when_('quota', 'nri'))))), now());
 select is(pg_temp.start(1, 1, 1, 1) ->> 'started', 'true', 'a draft');
 
 -- ---- every refusal ---------------------------------------------------------------------------------------------------------------
@@ -156,6 +161,9 @@ select is(
 select is(
   (select concat_ws('|', coalesce(category_certificate_no_enc::text, '-'), coalesce(pwd_type_enc::text, '-'), passport_no_enc::text, category) from app.applicant_sensitive),
   '-|-|\x03|gen', 'answers to questions that no longer show are removed; the one that shows stays');
+select is((select sent_keys::text from app.applications where id = pg_temp.app()),
+  '{accessibility_support,category,class12_percentage,father_name,gender,legal_name,passport_no}',
+  'the application keeps which facts of the person it was sent with');
 select is(pg_temp.submit(), jsonb_build_object('submitted', false, 'code', 'already_submitted', 'application_number', (select j ->> 'application_number' from sent)),
   'a second submit answers with the same number');
 select is(pg_temp.state(), 'submitted|' || (select j ->> 'application_number' from sent) || '|false|1|1', 'and writes nothing');
@@ -172,16 +180,34 @@ select is(
   'what the person already sent is locked; an empty fact, the quota and the college''s questions are not');
 select is(pg_temp.save2('{"father_name":""}') -> 'fields' -> 'father_name' ->> 'code', 'locked', 'nor can it be cleared');
 select is((select legal_name || ' ' || nationality from app.applicants), 'Asha Indian', 'as stored');
+-- An empty fact is typed bit by bit: it stays open until an application is sent with it.
+select is(pg_temp.save2('{"domicile_state":"Ker"}') -> 'fields' -> 'domicile_state', '{"ok": true}'::jsonb, 'an empty fact is filled');
+select is(pg_temp.save2('{"domicile_state":"Kerala"}') -> 'fields' -> 'domicile_state', '{"ok": true}'::jsonb, 'and changed again');
+select is((select domicile_state from app.applicants), 'Kerala', 'both were stored');
 select is(
   (select concat_ws('|', pg_temp.field(r, 'legal_name') ->> 'locked', pg_temp.field(r, 'domicile_state') ->> 'locked', pg_temp.field(r, 'q_essay000') ->> 'locked')
    from (select pg_temp.val(pg_temp.holder(1), format('select api.get_my_application(%L)::text', pg_temp.app_of(1, 4)))::jsonb as r) x),
   'true|false|false', 'the reader says which are locked');
-select is(pg_temp.val(pg_temp.holder(1), format('select (api.set_programme_choices(%L, %L::uuid[]))->>''code''', pg_temp.app_of(1, 4), array[pg_temp.prog(1)])), 'ok', 'one programme now');
+select is(pg_temp.val(pg_temp.holder(1), format('select (api.set_programme_choices(%L, %L::uuid[]))->>''code''', pg_temp.app_of(1, 4), array[pg_temp.prog(1), pg_temp.prog(5)])), 'ok', 'other programmes now');
+-- A fact this draft alone filled, whose question no longer shows when it is sent.
+select pg_temp.save2('{"quota":"nri"}');
+select pg_temp.save2('{"guardian_occupation":"Teacher"}');
+select pg_temp.save2('{"quota":"general"}');
 select is(pg_temp.submit(1, pg_temp.app_of(1, 4)) ->> 'code', 'ok', 'the second one is sent');
 select is((select concat_ws('|', form_answers ? 'q_whyus000', form_answers ->> 'q_essay000') from app.applications where id = pg_temp.app_of(1, 4)), 'f|Again',
   'an answer to a question its forms no longer ask is removed');
 select is((select passport_no_enc::text from app.applicant_sensitive), '\x03', 'a fact of the person that another application was sent with stays, though this form hides it');
+select is((select concat_ws('|', coalesce(occupation, '-')) from app.guardians where relation = 'guardian'), '-', 'a hidden answer no application was ever sent with is removed');
 select is((select count(distinct application_number) from app.applications where status = 'submitted'), 2::bigint, 'two numbers');
+
+-- A third draft: what the second was sent with is locked now, until that application is deleted.
+insert into app.intakes (id, tenant_id, academic_year, opens_on) values (pg_temp.intake(5), '11111111-1111-4111-8111-000000000001', '2030-31', current_date - 1);
+select pg_temp.start(1, 1, 5, 1);
+create function pg_temp.save3(p_values jsonb) returns jsonb language sql as $$
+  select pg_temp.val(pg_temp.holder(1), format('select api.save_application_fields(%L, %L)::text', pg_temp.app_of(1, 5), p_values))::jsonb $$;
+select is(pg_temp.save3('{"domicile_state":"Goa"}') -> 'fields' -> 'domicile_state' ->> 'code', 'locked', 'the fact the second was sent with is locked');
+update app.applications set deleted_at = now() where id = pg_temp.app_of(1, 4);
+select is(pg_temp.save3('{"domicile_state":"Goa"}') -> 'fields' -> 'domicile_state' ->> 'ok', 'true', 'and free when that application is deleted');
 
 -- A newer form does not change what was sent.
 insert into app.application_forms (tenant_id, programme_id, version, status, definition, published_at)
@@ -209,6 +235,46 @@ select is(
   (select concat_ws('|', pg_temp.field(r, 'nationality') ->> 'value', r -> 'application' ->> 'status')
    from (select pg_temp.val(pg_temp.holder(8), format('select api.get_my_application(%L)::text', pg_temp.app_of(7)))::jsonb as r) x),
   'Indian|draft', 'and the student goes on with the parent''s draft');
+
+-- ---- an option that a newer form dropped -----------------------------------------------------------------------------------------
+insert into app.programmes (id, tenant_id, name, name_hi, level, slug, summary, listed)
+select pg_temp.prog(n), '11111111-1111-4111-8111-000000000001', 'P' || n, 'x', 'UG', 'p' || n, '{"en":"s","hi":"x"}', true from generate_series(6, 6) n;
+create function pg_temp.pick(p_key text, p_required boolean, variadic p text[]) returns jsonb language sql as $$
+  select pg_temp.f(p_key, p_required, jsonb_build_object('type', 'choice', 'options', (select jsonb_agg(jsonb_build_object('value', v, 'en', v, 'hi', v)) from unnest(p) v))) $$;
+create function pg_temp.publish_form(p_prog integer, p_version integer, variadic p jsonb[]) returns void language sql as $$
+  insert into app.application_forms (tenant_id, programme_id, version, status, definition, published_at)
+  values ('11111111-1111-4111-8111-000000000001', pg_temp.prog(p_prog), p_version, 'published',
+    jsonb_build_object('sections', jsonb_build_array(pg_temp.sec('s', variadic p))), now()) $$;
+select pg_temp.publish_form(3, 1, pg_temp.pick('q_must0001', true, 'A', 'B'), pg_temp.pick('q_may00001', false, 'A', 'B'), pg_temp.f('quota'));
+select pg_temp.start(2, 2, 1, 3);
+select pg_temp.val(pg_temp.holder(2), format('select api.save_application_fields(%L, %L)::text', pg_temp.app_of(2), '{"q_must0001":"A","q_may00001":"A"}'));
+select pg_temp.publish_form(3, 2, pg_temp.pick('q_must0001', true, 'B', 'C'), pg_temp.pick('q_may00001', false, 'B', 'C'), pg_temp.f('quota'));
+select is(
+  (select concat_ws('|', (pg_temp.field(r, 'q_must0001') ? 'value')::text, r -> 'missing' -> 0 ->> 'key')
+   from (select pg_temp.val(pg_temp.holder(2), format('select api.get_my_application(%L)::text', pg_temp.app_of(2)))::jsonb as r) x),
+  'false|q_must0001', 'an answer that is no option any more counts as empty');
+select is(pg_temp.submit(2, pg_temp.app_of(2)) -> 'missing', '[{"section":"s","key":"q_must0001"}]'::jsonb, 'so a required one stops the submit');
+select pg_temp.val(pg_temp.holder(2), format('select api.save_application_fields(%L, %L)::text', pg_temp.app_of(2), '{"q_must0001":"C"}'));
+select is(pg_temp.submit(2, pg_temp.app_of(2)) ->> 'code', 'ok', 'an option of the newest form sends it');
+select is((select form_answers::text from app.applications where id = pg_temp.app_of(2)), '{"q_must0001": "C"}', 'and the dropped answer of the other question is not sent');
+
+-- ---- a form published while the application is being checked ------------------------------------------------------------------
+select pg_temp.publish_form(6, 1, pg_temp.f('quota'));
+select pg_temp.start(3, 3, 1, 6);
+alter function app.application_state(uuid) rename to application_state_checked;
+create function app.application_state(p_application_id uuid) returns jsonb language plpgsql security definer set search_path = '' as $fn$
+declare v jsonb := app.application_state_checked(p_application_id);
+begin
+  insert into app.application_forms (tenant_id, programme_id, version, status, definition, published_at)
+  values ('11111111-1111-4111-8111-000000000001', '33333333-3333-4333-8333-000000000006', 2, 'published',
+    '{"sections":[{"id":"s","title":{"en":"S","hi":"x"},"fields":[{"key":"nationality","required":true,"label":{"en":"N","hi":"x"}}]}]}', now())
+  on conflict do nothing;
+  return v;
+end
+$fn$;
+grant execute on function app.application_state(uuid) to app_owner;
+select is(pg_temp.submit(3, pg_temp.app_of(3)) -> 'missing', '[{"section":"s","key":"nationality"}]'::jsonb, 'the version that is kept is the one that was checked');
+select is((select concat_ws('|', status, cardinality(form_ids)) from app.applications where id = pg_temp.app_of(3)), 'draft|0', 'and nothing was sent');
 
 select * from finish();
 rollback;

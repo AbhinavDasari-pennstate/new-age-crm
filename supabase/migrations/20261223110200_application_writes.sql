@@ -3,6 +3,10 @@
 -- (app.application_state) are what both reading and submitting use. Only the profile's owner (app.owns_profile) reads or
 -- writes, through the api functions below.
 
+-- The facts of the person this application was sent with, by field key: the fixed fields, other than the application's own,
+-- that showed and had a value. A later draft cannot change them (app.sent_keys).
+alter table app.applications add column sent_keys text[] not null default '{}';
+
 -- ---- Aadhaar ----------------------------------------------------------------------------------------------------------------
 
 -- The Verhoeff checksum, check digit last: the tables of packages/core/src/aadhaar/aadhaar.ts.
@@ -211,57 +215,41 @@ $$;
 -- it and whether that form requires it. A section left with no field is dropped.
 create function app.application_form(p_application_id uuid)
 returns jsonb
-language plpgsql
+language sql
 stable
 set search_path = ''
 as $$
-declare
-  v_form record;
-  v_section jsonb;
-  v_field jsonb;
-  v_key text;
-  v_id text;
-  v_ids text[] := '{}';
-  v_sections jsonb := '[]';
-  v_fields text[];
-  v_defs jsonb := '{}';
-  v_uses jsonb := '{}';
-  v_fixed record;
-begin
-  for v_form in
-    select f.definition, c.n from unnest(app.application_form_ids(p_application_id)) with ordinality c(id, n)
-    join app.application_forms f on f.id = c.id order by c.n
-  loop
-    for v_section in select s from jsonb_array_elements(v_form.definition -> 'sections') with ordinality u(s, o) order by o loop
-      v_fields := '{}';
-      for v_field in select f from jsonb_array_elements(v_section -> 'fields') with ordinality u(f, o) order by o loop
-        v_key := v_field ->> 'key';
-        if not v_defs ? v_key then
-          select * into v_fixed from app.form_fields() x where x.key = v_key;
-          if found then
-            v_field := v_field || jsonb_strip_nulls(jsonb_build_object('type', v_fixed.type, 'sealed', v_fixed.sealed,
-              'options', (select jsonb_agg(jsonb_build_object('value', o.v) order by o.n) from unnest(v_fixed.options) with ordinality o(v, n))));
-          else
-            v_field := v_field || '{"sealed": false}'::jsonb;
-          end if;
-          v_defs := v_defs || jsonb_build_object(v_key, v_field - array['required', 'show_if']);
-          v_uses := v_uses || jsonb_build_object(v_key, '[]'::jsonb);
-          v_fields := v_fields || v_key;
-        end if;
-        v_uses := jsonb_set(v_uses, array[v_key], (v_uses -> v_key) || jsonb_build_array(jsonb_build_object('when', v_field -> 'show_if', 'required', v_field -> 'required')));
-      end loop;
-      if cardinality(v_fields) > 0 then
-        v_id := v_section ->> 'id';
-        if v_id = any (v_ids) then
-          v_id := v_id || '_' || v_form.n;
-        end if;
-        v_ids := v_ids || v_id;
-        v_sections := v_sections || jsonb_build_array(jsonb_build_object('id', v_id, 'title', v_section -> 'title', 'keys', to_jsonb(v_fields)));
-      end if;
-    end loop;
-  end loop;
-  return jsonb_build_object('sections', v_sections, 'fields', v_defs, 'uses', v_uses);
-end
+  -- One query, not a loop that grows a document field by field: a form of a few hundred fields is read on every save.
+  with asked as (
+    select c.n as form_n, s.n as section_n, f.n as field_n, s.v as section, f.v as field, f.v ->> 'key' as key
+    from unnest(app.application_form_ids(p_application_id)) with ordinality c(id, n)
+    join app.application_forms x on x.id = c.id
+    cross join lateral jsonb_array_elements(x.definition -> 'sections') with ordinality s(v, n)
+    cross join lateral jsonb_array_elements(s.v -> 'fields') with ordinality f(v, n)
+  ),
+  first_asked as (select distinct on (a.key) a.* from asked a order by a.key, a.form_n, a.section_n, a.field_n),
+  uses as (
+    select a.key, jsonb_agg(jsonb_build_object('when', a.field -> 'show_if', 'required', a.field -> 'required') order by a.form_n, a.section_n, a.field_n) as u
+    from asked a group by a.key
+  ),
+  defs as (
+    select a.key, (a.field - array['required', 'show_if']) || case when x.key is null then '{"sealed": false}'::jsonb else jsonb_strip_nulls(jsonb_build_object(
+        'type', x.type, 'sealed', x.sealed, 'options', (select jsonb_agg(jsonb_build_object('value', o.v) order by o.n) from unnest(x.options) with ordinality o(v, n)))) end as def
+    from first_asked a left join app.form_fields() x on x.key = a.key
+  ),
+  -- A section whose every field was asked earlier has no row here, so it is dropped.
+  kept as (
+    select a.form_n, a.section_n, a.section ->> 'id' as id, a.section -> 'title' as title, jsonb_agg(a.key order by a.field_n) as keys
+    from first_asked a group by a.form_n, a.section_n, a.section
+  ),
+  named as (
+    select k.*, row_number() over (partition by k.id order by k.form_n, k.section_n) as nth from kept k
+  )
+  select jsonb_build_object(
+    'sections', coalesce((select jsonb_agg(jsonb_build_object('id', case when n.nth = 1 then n.id else n.id || '_' || n.form_n end, 'title', n.title, 'keys', n.keys)
+                                           order by n.form_n, n.section_n) from named n), '[]'),
+    'fields', coalesce((select jsonb_object_agg(d.key, d.def) from defs d), '{}'),
+    'uses', coalesce((select jsonb_object_agg(u.key, u.u) from uses u), '{}'))
 $$;
 
 -- ---- what is stored ------------------------------------------------------------------------------------------------------------
@@ -301,10 +289,24 @@ as $$
   from v where v.value is not null and v.value not in ('null'::jsonb, '""'::jsonb, '[]'::jsonb)
 $$;
 
+-- The facts of the person that another of their applications was sent with.
+create function app.sent_keys(p_application_id uuid)
+returns text[]
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(array_agg(distinct k), '{}')
+  from app.applications a join app.applications o on o.lead_id = a.lead_id and o.id <> a.id
+  cross join unnest(o.sent_keys) k
+  where a.id = p_application_id and o.submitted_at is not null and o.deleted_at is null
+$$;
+
 -- The joined form with, for each field, whether it shows, whether it is required, its stored value and whether it is locked.
 -- A field with a condition shows only if the field it points at shows and holds that value; this is repeated until nothing
--- more shows, so the order of the joined sections does not matter. Locked: the person has another application that was sent,
--- and this fixed field of the person already has a value.
+-- more shows, so the order of the joined sections does not matter. A stored choice or yes or no that is not among the
+-- field's options (a newer form dropped it) counts as empty. Locked: another application of the person was sent with this
+-- fact; a fact being typed for the first time stays open.
 create function app.application_state(p_application_id uuid)
 returns jsonb
 language plpgsql
@@ -316,9 +318,13 @@ declare
   v_values jsonb := app.application_values(p_application_id);
   v_shown text[] := '{}';
   v_more text[];
-  v_sent_before boolean;
+  v_sent text[] := app.sent_keys(p_application_id);
   v_fields jsonb;
 begin
+  select v_values - coalesce(array_agg(d.key), '{}') into v_values
+  from jsonb_each(v_form -> 'fields') d
+  where (d.value ->> 'type' = 'choice' and not exists (select 1 from jsonb_array_elements(d.value -> 'options') o where o ->> 'value' = v_values ->> d.key))
+     or (d.value ->> 'type' = 'yesno' and v_values ->> d.key not in ('yes', 'no'));
   loop
     select array_agg(u.key) into v_more
     from jsonb_each(v_form -> 'uses') u
@@ -329,10 +335,6 @@ begin
     exit when v_more is null;
     v_shown := v_shown || v_more;
   end loop;
-  select exists (
-    select 1 from app.applications a join app.applications o on o.lead_id = a.lead_id and o.id <> a.id
-    where a.id = p_application_id and o.submitted_at is not null and o.deleted_at is null
-  ) into v_sent_before;
   select coalesce(jsonb_object_agg(d.key, d.value || jsonb_build_object(
     'shown', d.key = any (v_shown),
     'required', coalesce((
@@ -342,10 +344,9 @@ begin
     'show_if', case when exists (select 1 from jsonb_array_elements(v_form -> 'uses' -> d.key) x where x -> 'when' = 'null'::jsonb) then '[]'::jsonb
                     else (select jsonb_agg(x -> 'when') from jsonb_array_elements(v_form -> 'uses' -> d.key) x) end,
     'value', v_values -> d.key,
-    'locked', v_sent_before and v_values ? d.key and coalesce(f.target <> 'applications', false))), '{}')
+    'locked', d.key = any (v_sent))), '{}')
   into v_fields
-  from jsonb_each(v_form -> 'fields') d
-  left join app.form_fields() f on f.key = d.key;
+  from jsonb_each(v_form -> 'fields') d;
   return jsonb_build_object('sections', v_form -> 'sections', 'fields', v_fields);
 end
 $$;
@@ -766,7 +767,9 @@ declare
   v_state jsonb;
   v_missing jsonb;
   v_hidden jsonb;
-  v_sent_before boolean;
+  v_form_ids uuid[];
+  v_sent text[];
+  v_keys text[];
   v_number text;
   v_seq text;
 begin
@@ -777,7 +780,13 @@ begin
     v_code := 'programme_closed';
   end if;
   if v_code is null then
-    v_state := app.application_state(p_application_id);
+    -- The versions kept are the versions checked: a form published while the state was computed sends it round again
+    -- (versions only rise, so the same ids before and after mean the same forms in between).
+    loop
+      v_form_ids := app.application_form_ids(p_application_id);
+      v_state := app.application_state(p_application_id);
+      exit when v_form_ids = app.application_form_ids(p_application_id);
+    end loop;
     v_missing := app.application_missing(v_state);
     if v_missing <> '[]'::jsonb then
       v_code := 'incomplete';
@@ -791,20 +800,23 @@ begin
   end if;
 
   -- Answers to questions that do not show are removed. A fact of the person stays when another application was sent with it.
-  select exists (select 1 from app.applications o where o.lead_id = v_app.lead_id and o.id <> v_app.id and o.submitted_at is not null and o.deleted_at is null)
-    into v_sent_before;
+  v_sent := app.sent_keys(p_application_id);
   select coalesce(jsonb_object_agg(d.key, null), '{}') into v_hidden
-  from jsonb_each(v_state -> 'fields') d left join app.form_fields() f on f.key = d.key
-  where not (d.value ->> 'shown')::boolean and (f.target is null or f.target = 'applications' or not v_sent_before);
-  -- And answers to own questions these forms no longer ask.
+  from jsonb_each(v_state -> 'fields') d
+  where not (d.value ->> 'shown')::boolean and d.key <> all (v_sent);
+  -- And answers to own questions these forms no longer ask, or whose option they dropped.
   select v_hidden || coalesce(jsonb_object_agg(k, null), '{}') into v_hidden
-  from jsonb_object_keys(v_app.form_answers) k where not v_state -> 'fields' ? k;
+  from jsonb_object_keys(v_app.form_answers) k where coalesce(v_state -> 'fields' -> k -> 'value', 'null') = 'null';
+  -- The facts of the person it is sent with.
+  select coalesce(array_agg(d.key order by d.key), '{}') into v_keys
+  from jsonb_each(v_state -> 'fields') d join app.form_fields() f on f.key = d.key
+  where f.target <> 'applications' and (d.value ->> 'shown')::boolean and d.value -> 'value' <> 'null';
   perform app.write_application_fields(p_application_id, v_hidden);
 
   v_seq := nextval('app.application_number_seq')::text;
   v_number := 'NA-A' || to_char(now() at time zone 'Asia/Kolkata', 'YY') || '-' || lpad(v_seq, greatest(6, length(v_seq)), '0');
   update app.applications a set status = 'submitted', submitted_at = now(), updated_at = now(), application_number = v_number,
-    form_ids = app.application_form_ids(p_application_id) where a.id = p_application_id;
+    form_ids = v_form_ids, sent_keys = v_keys where a.id = p_application_id;
   insert into app.application_status_history (tenant_id, application_id, from_status, to_status, actor_id, created_by)
   values (v_app.tenant_id, p_application_id, 'draft', 'submitted', app.uid(), app.uid());
   return jsonb_build_object('submitted', true, 'code', 'ok', 'application_number', v_number);
@@ -812,11 +824,11 @@ end
 $$;
 
 revoke all on function app.verhoeff_valid(text), app.redact_aadhaar(text), app.contains_aadhaar(text), app.field_value(text, boolean, text[], jsonb),
-  app.application_form_ids(uuid), app.application_form(uuid), app.application_values(uuid), app.application_state(uuid), app.application_missing(jsonb),
+  app.application_form_ids(uuid), app.application_form(uuid), app.application_values(uuid), app.sent_keys(uuid), app.application_state(uuid), app.application_missing(jsonb),
   app.write_application_fields(uuid, jsonb), app.lock_profile(uuid), app.intake_open(uuid), app.programme_takes_applications(uuid),
   app.programme_choice_problem(uuid[]), app.lock_draft(uuid) from public;
 grant execute on function app.verhoeff_valid(text), app.redact_aadhaar(text), app.contains_aadhaar(text), app.field_value(text, boolean, text[], jsonb),
-  app.application_form_ids(uuid), app.application_form(uuid), app.application_values(uuid), app.application_state(uuid), app.application_missing(jsonb),
+  app.application_form_ids(uuid), app.application_form(uuid), app.application_values(uuid), app.sent_keys(uuid), app.application_state(uuid), app.application_missing(jsonb),
   app.write_application_fields(uuid, jsonb), app.lock_profile(uuid), app.intake_open(uuid), app.programme_takes_applications(uuid),
   app.programme_choice_problem(uuid[]), app.lock_draft(uuid) to app_owner;
 
