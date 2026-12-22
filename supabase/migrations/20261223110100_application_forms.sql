@@ -100,8 +100,9 @@ declare
   v_values text[];
   v_choices jsonb := '{}';
   v_total integer := 0;
-  -- The words of the college's own question that ask for what has a protected field of its own.
-  v_protected constant text := '(\y(castes?|disabilit(y|ies)|incomes?|religions?)\y|जाति|दिव्यांग|विकलांग|आमदनी|धर्म)';
+  -- The words of the college's own question that ask for what has a protected field of its own. वर्ग only at the start of a
+  -- word: it also sits inside the word for a late parent.
+  v_protected constant text := '(\y(castes?|categor(y|ies)|disabilit(y|ies)|incomes?|religions?)\y|जाति|श्रेणी|(^|[^\u0900-\u097F])वर्ग|दिव्यांग|विकलांग|आमदनी|धर्म)';
 begin
   if p_definition is null or jsonb_typeof(p_definition) <> 'object' or p_definition - 'sections' <> '{}'::jsonb
      or jsonb_typeof(p_definition -> 'sections') is distinct from 'array' then

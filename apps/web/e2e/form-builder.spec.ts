@@ -78,11 +78,11 @@ test("an administrator builds a form with a condition and an own question, reord
 
   // What has a field of its own is not asked again, and Aadhaar is never asked. What was typed stays.
   await page.getByRole("link", { name: "Add your own question: NRI details" }).click();
-  await fillOwn(page, "What is your caste?", "आपकी जाति क्या है?", "Text");
+  await fillOwn(page, "What is your category?", "आपकी श्रेणी क्या है?", "Text");
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(said(page, "Not saved.")).toBeVisible();
   const asked = page.getByLabel("Question in English");
-  await expect(asked).toHaveValue("What is your caste?");
+  await expect(asked).toHaveValue("What is your category?");
   await expect(asked).toHaveAttribute("aria-invalid", "true");
   await expect(asked).toHaveAccessibleDescription(/Category, disability, income and religion have ready fields/);
   await expectAccessible(page);

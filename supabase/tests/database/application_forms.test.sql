@@ -1,7 +1,7 @@
 -- R2-M2: the form builder in the database. The fixed list of fields, what a form definition may be (app.form_problem, also a
 -- CHECK on the table), a published form that never changes, and the staff functions (setup.manage with a second factor).
 begin;
-select plan(92);
+select plan(93);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -119,10 +119,11 @@ select is(pg_temp.pr(pg_temp.one(pg_temp.f('legal_name', jsonb_build_object('hel
 select is(pg_temp.pr(pg_temp.one(pg_temp.q('Abcdefgh', 'choice', '{"options":[{"value":"a","en":"Aadhaar","hi":"b"}]}'))), 'asks_aadhaar', 'in an option');
 select is(pg_temp.pr(pg_temp.one(pg_temp.q('Abcdefgh', 'choice', '{"options":[{"value":"aadhaar","en":"a","hi":"b"}]}'))), 'asks_aadhaar', 'or its value');
 select is(pg_temp.pr(pg_temp.def(jsonb_set(pg_temp.sec(pg_temp.f('legal_name')), '{title}', pg_temp.t('Aadhaar')))), 'asks_aadhaar', 'or a section title');
-select is((select string_agg(coalesce(pg_temp.lbl(v), 'ok'), ',') from unnest(array['Your caste', 'Any disability?', 'Family income', 'Religion', 'Incomes of the family']) v),
-  'use_own_field,use_own_field,use_own_field,use_own_field,use_own_field', 'caste, disability, income and religion have their own fields');
-select is((select string_agg(coalesce(pg_temp.lbl('x', v), 'ok'), ',') from unnest(array['आपकी जाति', 'दिव्यांग', 'विकलांग', 'आमदनी', 'धर्म']) v),
-  'use_own_field,use_own_field,use_own_field,use_own_field,use_own_field', 'in Hindi too');
+select is((select string_agg(coalesce(pg_temp.lbl(v), 'ok'), ',') from unnest(array['Your caste', 'Any disability?', 'Family income', 'Religion', 'Incomes of the family', 'Category', 'Reserved categories']) v),
+  'use_own_field,use_own_field,use_own_field,use_own_field,use_own_field,use_own_field,use_own_field', 'category, caste, disability, income and religion have their own fields');
+select is((select string_agg(coalesce(pg_temp.lbl('x', v), 'ok'), ',') from unnest(array['आपकी जाति', 'दिव्यांग', 'विकलांग', 'आमदनी', 'धर्म', 'श्रेणी', 'वर्ग', 'पिछड़ा वर्ग']) v),
+  'use_own_field,use_own_field,use_own_field,use_own_field,use_own_field,use_own_field,use_own_field,use_own_field', 'in Hindi too');
+select is(pg_temp.lbl('x', 'स्वर्गीय पिता का नाम'), null, 'the word for a late parent is not one of them');
 select is((select string_agg(coalesce(pg_temp.lbl(v), 'ok'), ',') from unnest(array['Incoming batch preference', 'Castle visit', 'Sports you play']) v), 'ok,ok,ok', 'whole words only');
 select is(pg_temp.pr(pg_temp.one(pg_temp.f('religion', jsonb_build_object('label', pg_temp.t('Religion'))))), null, 'the fixed field may say what it is');
 

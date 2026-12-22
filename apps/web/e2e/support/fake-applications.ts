@@ -16,7 +16,7 @@ type Who = { staff: boolean; roles: string[]; aal: string };
 const AADHAAR = /(aadhaar|aadhar|adhaar|adhar|uidai)/;
 const AADHAAR_HI = /आधार[\s\p{P}]*(नंबर|नम्बर|संख्या|कार्ड|नं)/u;
 const namesAadhaar = (text: unknown): boolean => typeof text === "string" && (AADHAAR.test(text.toLowerCase()) || AADHAAR_HI.test(text));
-const PROTECTED = /(\b(castes?|disabilit(y|ies)|incomes?|religions?)\b|जाति|दिव्यांग|विकलांग|आमदनी|धर्म)/;
+const PROTECTED = /(\b(castes?|categor(y|ies)|disabilit(y|ies)|incomes?|religions?)\b|जाति|श्रेणी|(^|[^\u0900-\u097F])वर्ग|दिव्यांग|विकलांग|आमदनी|धर्म)/;
 
 const textProblem = (t: Words | undefined, max: number): string | null =>
   !t ? "missing_label" : !t.en?.trim() || !t.hi?.trim() ? "missing_label" : t.en.length > max || t.hi.length > max ? "too_long" : null;
