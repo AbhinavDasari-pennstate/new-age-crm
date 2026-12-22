@@ -1,4 +1,5 @@
 import { GoTrue, OtpService, PostgrestOtpGate, TurnstileVerifier } from "@newage/core/auth";
+import { HttpDigiLockerDocuments } from "@newage/core/documents";
 import { ClaimService, HttpDigiLocker, NotConfiguredDigiLocker, ParentService, PostgrestParentWriter, PostgrestTurning18Writer, type DigiLockerVerifier } from "@newage/core/parent";
 import { EnquiryService, PostgrestEnquiryWriter, PostgrestPublicCatalogue, type ContactProtector } from "@newage/core/enquiry";
 import { contactProtector } from "./contact-crypto";
@@ -36,6 +37,13 @@ export function digiLocker(cfg: { appUrl: string }, env: Record<string, string |
   const baseUrl = env.DIGILOCKER_BASE_URL?.trim();
   const clientId = env.DIGILOCKER_CLIENT_ID?.trim();
   return baseUrl && clientId ? new HttpDigiLocker({ baseUrl, clientId, redirectUri: `${cfg.appUrl}/api/v1/digilocker/callback` }) : new NotConfiguredDigiLocker();
+}
+
+/** The same gateway, for fetching documents; null when none is set up. */
+export function digiLockerDocuments(cfg: { appUrl: string }, env: Record<string, string | undefined> = process.env): HttpDigiLockerDocuments | null {
+  const baseUrl = env.DIGILOCKER_BASE_URL?.trim();
+  const clientId = env.DIGILOCKER_CLIENT_ID?.trim();
+  return baseUrl && clientId ? new HttpDigiLockerDocuments({ baseUrl, clientId, redirectUri: `${cfg.appUrl}/api/v1/digilocker/callback` }) : null;
 }
 
 const endSession = (cfg: { supabaseUrl: string; anonKey: string }) => (accessToken: string) => new GoTrue({ baseUrl: cfg.supabaseUrl, anonKey: cfg.anonKey }).logout(accessToken);

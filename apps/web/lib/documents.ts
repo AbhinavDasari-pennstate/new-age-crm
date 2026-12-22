@@ -12,6 +12,10 @@ export type Wanted = { type: DocumentType; whom: "all" | "nri_foreign" | "if_app
 export type DocApplication = { id: string; number: string | null; child: string | null; programmes: Record<Lang, string>[]; open: boolean; required: Wanted[]; documents: DocFile[] };
 export type MyDocuments = { digilocker: boolean; applications: DocApplication[] };
 
+/** How a fetch from DigiLocker ended; the page has one line for each, and takes no other word from the address. */
+export const FETCH_OUTCOMES = ["ok", "none", "name_mismatch", "dob_mismatch", "declined", "too_many", "closed", "verified", "unavailable", "failed"] as const;
+export type FetchOutcome = (typeof FETCH_OUTCOMES)[number];
+
 const obj = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 const list = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.map(obj).filter((x) => x !== null) : []);
 const text = (v: unknown): string | null => (typeof v === "string" ? v : null);
