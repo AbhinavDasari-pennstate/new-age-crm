@@ -1,7 +1,7 @@
 -- R2-M1 acceptance: every read of a single P3 record is in the audit log (blueprint 2.2, 4.5 item 10, C-3). The one reader of a
 -- P3 row so far is api.get_applicant_sensitive; no function reads the other P3 tables yet, and the last check keeps it so.
 begin;
-select plan(19);
+select plan(21);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -64,13 +64,67 @@ from (values ('77777777-7777-4777-8777-000000000001', 'NA-27-P30001'), ('7777777
 insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view, can_pay, consent_giver) values
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000001', 'self', true, true, true, true),
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000003', '77777777-7777-4777-8777-000000000001', 'parent', false, false, true, false);
-insert into app.applications (tenant_id, lead_id, intake_id, programme_ids, status)
-select '11111111-1111-4111-8111-000000000001', u::uuid, 'eeeeeeee-eeee-4eee-8eee-000000000001', array['33333333-3333-4333-8333-000000000001']::uuid[], s
-from (values ('77777777-7777-4777-8777-000000000001', 'under_scrutiny'), ('77777777-7777-4777-8777-000000000002', 'under_scrutiny'), ('77777777-7777-4777-8777-000000000003', 'submitted')) v(u, s);
+insert into app.applications (id, tenant_id, lead_id, intake_id, programme_ids, status)
+select a::uuid, '11111111-1111-4111-8111-000000000001', u::uuid, 'eeeeeeee-eeee-4eee-8eee-000000000001', array['33333333-3333-4333-8333-000000000001']::uuid[], s
+from (values ('77777777-7777-4777-8777-000000000001', 'under_scrutiny', 'abababab-abab-4bab-8bab-000000000001'),
+  ('77777777-7777-4777-8777-000000000002', 'under_scrutiny', 'abababab-abab-4bab-8bab-000000000002'),
+  ('77777777-7777-4777-8777-000000000003', 'submitted', 'abababab-abab-4bab-8bab-000000000003')) v(u, s, a);
 insert into app.applicant_sensitive (lead_id, tenant_id, category, religion, family_income_enc, passport_no_enc, apaar_id_enc)
 select u::uuid, '11111111-1111-4111-8111-000000000001', 'sc', 'zzreligionzz', decode('0102', 'hex'), decode('0304', 'hex'), decode('0506', 'hex')
 from unnest(array['77777777-7777-4777-8777-000000000001', '77777777-7777-4777-8777-000000000002', '77777777-7777-4777-8777-000000000003']) as u;
+-- L2 has a row in every other R2 table that hangs off a lead or an application too, before it is restricted.
+do $f$
+declare
+  v_t uuid := '11111111-1111-4111-8111-000000000001'; v_prog uuid := '33333333-3333-4333-8333-000000000001';
+  v_intake uuid := 'eeeeeeee-eeee-4eee-8eee-000000000001'; v_lead uuid := '77777777-7777-4777-8777-000000000002';
+  v_app uuid := 'abababab-abab-4bab-8bab-000000000002'; v_pay uuid; v_list uuid; v_cell uuid;
+begin
+  insert into app.applicants (lead_id, tenant_id) values (v_lead, v_t);
+  insert into app.guardians (tenant_id, lead_id, relation) values (v_t, v_lead, 'mother');
+  insert into app.academic_records (tenant_id, lead_id) values (v_t, v_lead);
+  insert into app.application_status_history (tenant_id, application_id, to_status) values (v_t, v_app, 'under_scrutiny');
+  insert into app.documents (tenant_id, application_id, doc_type, s3_key) values (v_t, v_app, 'class_10', 'a');
+  insert into app.offers (tenant_id, application_id, programme_id) values (v_t, v_app, v_prog);
+  insert into app.payments (tenant_id, application_id, payer, purpose, amount_paise) values (v_t, v_app, 'applicant', 'application_fee', 1) returning id into v_pay;
+  insert into app.refunds (tenant_id, application_id, payment_id, reason, amount_paise) values (v_t, v_app, v_pay, 'test', 1);
+  insert into app.merit_lists (tenant_id, programme_id, intake_id, round, category) values (v_t, v_prog, v_intake, 1, 'sc') returning id into v_list;
+  insert into app.merit_list_entries (tenant_id, merit_list_id, application_id, rank_overall, score) values (v_t, v_list, v_app, 1, 1);
+  insert into app.waitlist_entries (tenant_id, programme_id, intake_id, round, category, application_id, position) values (v_t, v_prog, v_intake, 1, 'sc', v_app, 1);
+  insert into app.seat_matrix (tenant_id, programme_id, intake_id, category, sanctioned) values (v_t, v_prog, v_intake, 'sc', 1) returning id into v_cell;
+  insert into app.seat_allocations (tenant_id, seat_matrix_id, application_id, lead_id, intake_id, status) values (v_t, v_cell, v_app, v_lead, v_intake, 'held');
+end
+$f$;
+-- How many of L2's rows the director's policies let through, table by table, read as app_owner as every api function reads.
+-- The ids are written out: looking the application up would itself be hidden by the applications policy.
+create function pg_temp.l2_rows() returns text
+language plpgsql as $fn$
+declare t record; v_out text[] := '{}'; v_n bigint;
+begin
+  perform set_config('request.jwt.claims', jsonb_build_object('role', 'authenticated', 'sub', '44444444-4444-4444-8444-000000000001', 'aal', 'aal2')::text, true);
+  set local role app_owner;
+  for t in
+    select * from (values
+      ('applicants', 'lead_id'), ('applicant_sensitive', 'lead_id'), ('guardians', 'lead_id'), ('academic_records', 'lead_id'), ('applications', 'lead_id'),
+      ('application_status_history', 'application_id'), ('documents', 'application_id'), ('offers', 'application_id'), ('payments', 'application_id'),
+      ('refunds', 'application_id'), ('merit_list_entries', 'application_id'), ('waitlist_entries', 'application_id'), ('seat_allocations', 'application_id')
+    ) as v(name, col)
+  loop
+    execute format('select count(*) from app.%I where %I = %L', t.name, t.col,
+      case t.col when 'lead_id' then '77777777-7777-4777-8777-000000000002' else 'abababab-abab-4bab-8bab-000000000002' end) into v_n;
+    v_out := v_out || (t.name || '=' || v_n);
+  end loop;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+  return array_to_string(v_out, ' ');
+end
+$fn$;
+select is(pg_temp.l2_rows(),
+  'applicants=1 applicant_sensitive=1 guardians=1 academic_records=1 applications=1 application_status_history=1 documents=1 offers=1 payments=1 refunds=1 merit_list_entries=1 waitlist_entries=1 seat_allocations=1',
+  'before the restriction the director reads a row of L2 in each table');
 update app.leads set erasure_state = 'restricted', restricted_at = now() where id = '77777777-7777-4777-8777-000000000002';
+select is(pg_temp.l2_rows(),
+  'applicants=0 applicant_sensitive=0 guardians=0 academic_records=0 applications=0 application_status_history=0 documents=0 offers=0 payments=0 refunds=0 merit_list_entries=0 waitlist_entries=0 seat_allocations=0',
+  'after it, none: a restricted profile is closed to the director in every R2 table');
 
 create temp table answer (who text primary key, j jsonb);
 insert into answer values ('scr', pg_temp.read('44444444-4444-4444-8444-000000000009', '77777777-7777-4777-8777-000000000001'));
