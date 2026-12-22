@@ -32,4 +32,14 @@ describe("the phone bar", () => {
     expect(await phoneBar(["ADM"])).toEqual(["Staff home", "Leads", "Audit", "Setup", "Users"]);
     expect(await phoneBar(["TL"])).toEqual(["Staff home", "My Day", "Leads", "Inbox", "Follow-ups"]);
   });
+
+  it("gives scrutiny and merit officers their list of applications, and no Staff home", async () => {
+    expect(await phoneBar(["SCR"])).toEqual(["Applications"]);
+    expect(await phoneBar(["MOF"])).toEqual(["Applications"]);
+  });
+
+  it("keeps the bar of a counsellor and a director as it was before the Applications page", async () => {
+    expect(await phoneBar(["CNS"])).toEqual(["Staff home", "My Day", "Leads", "Inbox", "Follow-ups"]);
+    expect(await phoneBar(["DIR"])).toEqual(["Staff home", "Overview", "My Day", "Leads", "Inbox"]);
+  });
 });

@@ -913,6 +913,9 @@ nav_items:
   - id: follow_ups
     label: Follow-ups
     permission: lead.read
+  - id: applications
+    label: Applications
+    permission: application.manage
   - id: duplicates
     label: Duplicates
     permission: lead.merge
@@ -972,11 +975,11 @@ nav_items:
   - id: help
     label: Help
 
-# Blueprint 6.2, R1 pages only, in the order the blueprint gives.
+# Blueprint 6.2, the pages built so far, in the order the blueprint gives.
 nav:
   DIR:
     home: overview
-    items: [my_day, overview, leads, follow_ups, imports, inbox, identity_checks, erasure_approvals, audit_log]
+    items: [my_day, overview, leads, follow_ups, applications, imports, inbox, identity_checks, erasure_approvals, audit_log]
     mobile: [overview, leads]
   LDR:
     home: overview
@@ -992,12 +995,20 @@ nav:
     mobile: [consent_requests, breach_register, audit_log]
   TL:
     home: my_day
-    items: [my_day, overview, leads, follow_ups, duplicates, inbox, identity_checks]
+    items: [my_day, overview, leads, follow_ups, applications, duplicates, inbox, identity_checks]
     mobile: [my_day, leads, inbox]
   CNS:
     home: my_day
-    items: [my_day, leads, follow_ups, inbox, identity_checks]
+    items: [my_day, leads, follow_ups, applications, inbox, identity_checks]
     mobile: [my_day, leads, inbox, follow_ups]
+  SCR:
+    home: applications
+    items: [applications]
+    mobile: [applications]
+  MOF:
+    home: applications
+    items: [applications]
+    mobile: [applications]
   TC:
     home: my_day
     items: [my_day, leads, inbox]

@@ -8,6 +8,6 @@ export const routes = {
   ravi: ["/staff/leads", "/staff/leads/[id]", "/staff/leads/new", "/staff/follow-ups", "/staff/my-day", "/staff/inbox", "/staff/inbox/[id]"],
   admin: ["/staff", "/staff/users", "/staff/duplicates", "/staff/imports", "/staff/setup", "/staff/setup/forms", "/staff/setup/forms/[programmeId]", "/staff/setup/next-best-action",
     "/staff/setup/onboarding", "/staff/setup/parent-path", "/staff/setup/stages", "/staff/setup/templates"],
-  director: ["/staff/overview", "/staff/overview/list", "/staff/overview/pilot", "/staff/privacy/approvals"],
+  director: ["/staff/applications", "/staff/overview", "/staff/overview/list", "/staff/overview/pilot", "/staff/privacy/approvals"],
   dpo: ["/staff/audit", "/staff/breach", "/staff/breach/[id]", "/staff/privacy", "/staff/privacy/new", "/staff/privacy/retention", "/staff/privacy/[id]"],
 } as const;
