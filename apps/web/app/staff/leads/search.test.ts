@@ -138,7 +138,8 @@ describe("a Leads search that has expired", () => {
   });
 
   it("says the other filters are still on when they are", async () => {
-    for (const other of [{ stage: "new" }, { quick: "mine" }]) {
+    const others: Record<string, string>[] = [{ stage: "new" }, { quick: "mine" }];
+    for (const other of others) {
       const { html } = await show({ searched: "1", ...other });
       expect(html, JSON.stringify(other)).toContain(ENDED_FILTERED);
       expect(html).not.toContain(ENDED_ALL);
@@ -192,7 +193,8 @@ describe("saving a view while a search is on", () => {
   });
 
   it("says nothing without a search, expired or not, and nothing where there is no save form", async () => {
-    for (const query of [{ stage: "contacted" }, { stage: "contacted", searched: "1" }]) {
+    const queries: Record<string, string>[] = [{ stage: "contacted" }, { stage: "contacted", searched: "1" }];
+    for (const query of queries) {
       const { html } = await show(query);
       expect(html).toContain('value="save_view"');
       expect(html).not.toContain(ONLY);
