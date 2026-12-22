@@ -73,7 +73,7 @@ export default async function Documents({ searchParams }: { searchParams: Search
                     <h3 className="text-lead font-semibold">{name}</h3>
                     {row.group === "if_applies" || row.group === "nri_foreign" ? <p className="text-small text-mut">{c.group[row.group]}</p> : null}
                     <UploadControl
-                      lang={lang} applicationId={app.id} docType={row.type} label={label} canSend={sending && row.canSend} again={row.sentAt !== null || row.openId !== null} todo={!["checking", "received", "verified", "digilocker"].includes(row.status.kind)}
+                      lang={lang} applicationId={app.id} docType={row.type} label={label} canSend={sending && row.canSend} again={row.sentAt !== null || row.openId !== null} todo={row.todo}
                       tone={line.tone} text={line.text} earlier={row.openId ? c.status.earlier : null} hasEarlier={row.hasEarlier}
                     >
                       {sending && row.openId ? (

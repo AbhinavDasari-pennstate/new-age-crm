@@ -65,6 +65,8 @@ export type Row = {
   openId: string | null;
   sentAt: string | null;
   canSend: boolean;
+  /** The college is waiting for the person here, so the row's button is the main one. */
+  todo: boolean;
 };
 
 /** Longer than this in "checking" and the page says they can close it and come back. */
@@ -85,21 +87,27 @@ function statusOf(attempt: DocFile | undefined, clean: DocFile | undefined, now:
   return clean.source === "digilocker" ? { kind: "digilocker", issuer: clean.issuer } : { kind: "received" };
 }
 
+/** Turned away, sent back or left half way: the person has to act, whoever the document is asked from. */
+const TO_DO: readonly RowStatus["kind"][] = ["unfinished", "refused", "infected", "error", "rejected"];
+
 export function documentRows(app: DocApplication, now: number): Row[] {
+  // A DigiLocker fetch that never finished leaves nothing to carry on with, so the page forgets it.
+  const documents = app.documents.filter((d) => d.source !== "digilocker" || d.uploadedAt);
   const wanted = GROUPS.flatMap((g) => app.required.filter((q) => q.whom === g));
   const asked = new Set(wanted.map((q) => q.type));
-  const extra = DOCUMENT_TYPES.filter((t) => !asked.has(t) && app.documents.some((d) => d.type === t));
+  const extra = DOCUMENT_TYPES.filter((t) => !asked.has(t) && documents.some((d) => d.type === t));
   return [...wanted, ...extra.map((type) => ({ type, whom: "extra" as const }))].map(({ type, whom }) => {
-    const mine = app.documents.filter((d) => d.type === type);
+    const mine = documents.filter((d) => d.type === type);
     const clean = mine.find((d) => d.scanStatus === "clean");
     const verified = mine.some((d) => d.verification === "verified");
     const canSend = app.open && !verified;
     let attempt = mine.findLast((d) => d.scanStatus !== "clean");
     // "Choose the same file again" is only true where a file can still be chosen.
     if (attempt?.scanStatus === "pending" && !attempt.uploadedAt && !canSend) attempt = undefined;
+    const status = statusOf(attempt, clean, now);
     return {
-      type, group: whom, canSend,
-      status: statusOf(attempt, clean, now),
+      type, group: whom, canSend, status,
+      todo: status.kind === "none" ? whom === "all" : TO_DO.includes(status.kind),
       hasEarlier: Boolean(attempt && clean),
       openId: clean?.id ?? null,
       sentAt: attempt?.uploadedAt ?? clean?.uploadedAt ?? null,

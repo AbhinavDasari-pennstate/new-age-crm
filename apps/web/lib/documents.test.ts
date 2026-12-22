@@ -109,6 +109,52 @@ describe("the rows of one application", () => {
   });
 });
 
+describe("a DigiLocker fetch that was never finished", () => {
+  const half = file({ id: "d2", source: "digilocker", issuer: "CBSE", scanStatus: "pending", uploadedAt: null, scannedAt: null });
+
+  it("is as if it had not happened: not 'choose the same file again'", () => {
+    expect(only([half])).toMatchObject({ status: { kind: "none" }, sentAt: null, openId: null, hasEarlier: false });
+    expect(only([file({ source: "upload" }), half])).toMatchObject({ status: { kind: "received" }, hasEarlier: false });
+  });
+
+  it("adds no row of its own for a type nobody asked for", () => {
+    expect(documentRows(application({ documents: [{ ...half, type: "class_12" }] }), NOW).map((r) => r.type)).toEqual(["class_10"]);
+  });
+
+  it("that did finish and was turned away gets the same sentence as an upload", () => {
+    const refused = only([file({ source: "digilocker", issuer: "CBSE", scanStatus: "refused", scanNote: "aadhaar" })]);
+    expect(statusLine(refused.status, "en").text).toBe(copy("en").refused.aadhaar);
+  });
+});
+
+describe("the main button is for what the college is waiting on", () => {
+  const app = application({ required: [{ type: "class_10", whom: "all" }, { type: "income_certificate", whom: "if_applies" }, { type: "passport", whom: "nri_foreign" }] });
+  const todo = (documents: DocFile[]) => Object.fromEntries(documentRows({ ...app, documents }, NOW).map((r) => [r.type, r.todo]));
+
+  it("a document asked from everyone that has not been sent, and not the conditional ones", () => {
+    expect(todo([])).toEqual({ class_10: true, income_certificate: false, passport: false });
+  });
+
+  it.each([
+    ["refused", { scanStatus: "refused", scanNote: "locked" }],
+    ["infected", { scanStatus: "infected" }],
+    ["not checked", { scanStatus: "error" }],
+    ["rejected", { verification: "rejected", rejectionReason: "Blurred" }],
+    ["left unfinished", { scanStatus: "pending", uploadedAt: null }],
+  ] as const)("any row that was %s, whoever it is asked from", (_why, over) => {
+    expect(todo([file({ type: "income_certificate", ...over })]).income_certificate).toBe(true);
+  });
+
+  it.each([
+    ["being checked", { scanStatus: "pending" }],
+    ["received", {}],
+    ["checked by the college", { verification: "verified" }],
+    ["from DigiLocker", { source: "digilocker", issuer: "CBSE" }],
+  ] as const)("not a row that is %s", (_why, over) => {
+    expect(todo([file({ ...over })]).class_10).toBe(false);
+  });
+});
+
 describe("the words for each status", () => {
   const line = (documents: DocFile[], lang: "en" | "hi" = "en") => statusLine(only(documents).status, lang);
 
