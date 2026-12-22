@@ -1,12 +1,13 @@
 import { ApiError } from "@newage/core/auth";
 import { normaliseEmail, normalisePhone, protectContact } from "@newage/core/crypto";
-import { createLeadArgs, isAdultOn, parseFilters, sealNote, toPgBytea, updateLeadContactArgs } from "@newage/core/leads";
+import { createLeadArgs, filtersToQuery, isAdultOn, LEAD_SORTS, parseFilters, sealNote, toPgBytea, updateLeadContactArgs } from "@newage/core/leads";
 import { containsAadhaar } from "@newage/core/aadhaar";
 import { checkValues, fieldNames, messagingOn, RenderError } from "@newage/core/messaging";
 import { randomUUID } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 import { ConfigError } from "../../../../lib/config";
 import { keepDraft, type LeadDraft } from "../../../../lib/lead-draft";
+import { keepSearch } from "../../../../lib/lead-search";
 import { contactCrypto } from "../../../../lib/leads-crypto";
 import { fromInputValue } from "../../../../lib/dates";
 import { raisedCode, staffPost, type StaffPost } from "../../../../lib/staff-route";
@@ -177,6 +178,15 @@ async function contact(c: StaffPost, lead: string): Promise<Reply> {
   return r.updated ? { ok: "contact" } : { code: r.code };
 }
 
+// A search from the Leads page (with its other filters) or the box in the staff shell. The text goes into a short sealed cookie and the
+// other filters into the address, so the list can be paged and filtered without the name or number ever being written there.
+function search(c: StaffPost): NextResponse {
+  const filters = parseFilters((k) => c.get(k));
+  const sort = LEAD_SORTS.find((s) => s === c.get("sort"));
+  const query = filtersToQuery(filters, { sort: sort === "recent" ? undefined : sort, searched: filters.q ? "1" : undefined });
+  return keepSearch(c.go(`/staff/leads${query}`), c.cfg, c.session.sub, filters.q);
+}
+
 export async function POST(req: NextRequest): Promise<NextResponse> {
   return staffPost(req, async (c) => {
     const intent = c.get("intent");
@@ -184,6 +194,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const record = lead ? `/staff/leads/${lead}` : "/staff/leads";
     try {
       if (intent === "create") return await createLead(c);
+      if (intent === "search") return search(c);
       if (intent === "save_view") {
         const name = c.get("name");
         if (!name) return c.back("/staff/leads", { error: "bad_input" });

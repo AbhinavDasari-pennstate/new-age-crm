@@ -179,10 +179,11 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   // is there for the roles whose mobile list in rbac.yaml names it (the director and the leadership viewer), second after Home. A person
   // whose roles hold more than five loses Users first, then the last of the rest. Inbox comes before Follow-ups for everyone who answers messages
   // (a counsellor, team lead, tele-caller or director), and Identity checks then has a button on Staff home instead. An administrator's phone is for
-  // Identity checks, Setup and Users, so for a person who holds that role Inbox comes after Identity checks (R1-M7 pinned that bar). Setup opens the setup home
+  // Identity checks, Setup and Users, so for a person who holds that role Inbox comes after Identity checks (R1-M7 pinned that bar), unless they also
+  // lead a team and so answer messages (decided 2026-12-22). Setup opens the setup home
   // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
   const setupHref = canSetup(roles) ? "/staff/setup" : canOpenStages(roles) ? "/staff/setup/stages" : null;
-  const inboxFirst = !roles.includes("ADM");
+  const inboxFirst = !roles.includes("ADM") || roles.includes("TL");
   const phonePlaces = ["home", ...(roles.some((r) => navByRole[r]?.mobile.includes("overview")) ? ["overview"] : []), "my_day", "leads", ...(inboxFirst ? ["inbox"] : []), "follow_ups", "identity_checks", ...(inboxFirst ? [] : ["inbox"]), "consent_requests", "erasure_approvals", "breach_register", "audit_log", "setup", "users_roles"]
     .flatMap((id) => {
       if (id === "home") return [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
@@ -206,7 +207,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       user={{ name, initials: name.slice(0, 2).toUpperCase(), role: roles.map((r) => roleName(r, lang)).join(", ") || t.noRole }}
       title={title}
       wide={wide}
-      searchAction="/staff/leads"
+      searchAction="/staff/leads/action"
       phoneSearchHref="/staff/leads?find=1"
       showAsk={false}
       userFoot={<div className="[&_button]:h-auto [&_button]:text-balance [&_button]:whitespace-normal [&_button]:py-2.5 [&_button]:text-left"><LogOut lang={lang} variant="quiet" /></div>}

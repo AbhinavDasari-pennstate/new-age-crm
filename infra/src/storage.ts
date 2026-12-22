@@ -3,6 +3,7 @@ import * as kms from "aws-cdk-lib/aws-kms";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import { Construct } from "constructs";
 import { bucketNames, resourcePrefix, type CollegeConfig, type Environment } from "./college-config";
+import { IMPORTS_PREFIX } from "./task-roles";
 
 /** Days an object stays locked in the audit bucket. Matches the 365 day log rule (blueprint 1.1 Logs, DPDP Rule 8(3)). */
 export const AUDIT_RETENTION_DAYS = 365;
@@ -55,6 +56,8 @@ export class CollegeStorage extends Construct {
           expiration: Duration.days(QUARANTINE_EXPIRY_DAYS),
           abortIncompleteMultipartUploadAfter: Duration.days(1),
         },
+        // An import run closes after 24 hours. A sheet abandoned in it can hold a minor's row, so it does not stay.
+        { id: "expire-abandoned-imports", prefix: IMPORTS_PREFIX, expiration: Duration.days(1) },
       ],
       // Browsers upload straight to a 60 second signed URL, from the college's own site only.
       cors: [{ allowedOrigins: [`https://${college.domain}`], allowedMethods: [s3.HttpMethods.PUT], allowedHeaders: ["content-type", "content-md5", "x-amz-*"], maxAge: 300 }],

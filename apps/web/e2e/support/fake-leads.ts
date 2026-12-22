@@ -378,7 +378,10 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       return ok({ dismissed: true });
     }
     case "save_view": {
-      const v: View = { id: randomUUID(), name: String(a.p_name), filters: (a.p_filters ?? {}) as Record<string, string>, team_id: a.p_share ? TEAM : null, owner_id: who.id };
+      // The database never keeps the search text in a saved view.
+      const filters = { ...((a.p_filters ?? {}) as Record<string, string>) };
+      delete filters.q;
+      const v: View = { id: randomUUID(), name: String(a.p_name), filters, team_id: a.p_share ? TEAM : null, owner_id: who.id };
       st.views.push(v);
       return ok({ saved: true, id: v.id });
     }

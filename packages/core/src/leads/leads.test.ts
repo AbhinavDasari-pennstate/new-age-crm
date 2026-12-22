@@ -122,7 +122,9 @@ describe("filters", () => {
 
   it("round trip through a query string, with extras", () => {
     const f = from("q=a%20b&stage=contacted");
-    expect(filtersToQuery(f, { page: "2", empty: undefined })).toBe("?q=a+b&stage=contacted&page=2");
+    // The search text is a name or a phone number: it is never part of an address (security review, findings 2 and 3).
+    expect(f.q).toBe("a b");
+    expect(filtersToQuery(f, { page: "2", empty: undefined })).toBe("?stage=contacted&page=2");
     expect(filtersToQuery({})).toBe("");
   });
 });

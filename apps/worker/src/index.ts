@@ -2,6 +2,7 @@ import { rpc } from "@newage/core/auth";
 import { messagingRuntime } from "@newage/core/messaging";
 import { initServerObservability } from "@newage/core/observability-node";
 import { createAlertWatcher } from "./audit-alerts";
+import { auditShipper, startAuditShipper } from "./audit-ship";
 import { runJob } from "./jobs";
 import { startMessagingLoop } from "./messaging-loop";
 import { OVERVIEW_REFRESH_EVERY_MS, overviewTick, runOverviewRefresh } from "./overview-refresh";
@@ -48,6 +49,18 @@ if (name) {
     }
   } catch (err) {
     obs.log.error("messaging.config_invalid", { err });
+    await obs.flush();
+    process.exit(1);
+  }
+  // The daily audit copy (R1-M4), on staging and production. A missing setting stops the worker, like a wrong messaging setting.
+  try {
+    const shipper = await auditShipper(process.env);
+    if (shipper) {
+      startAuditShipper({ ...shipper, log: obs.log });
+      jobs += 1;
+    }
+  } catch (err) {
+    obs.log.error("audit_ship.config_invalid", { err });
     await obs.flush();
     process.exit(1);
   }

@@ -60,7 +60,13 @@ describe("storage", () => {
   it("keeps the documents bucket erasable: no Object Lock, no versioning, quarantine expiry", () => {
     prod.hasResourceProperties("AWS::S3::Bucket", {
       BucketName: `newage-fake-one-production-docs-${FAKE_ACCOUNT}`,
-      LifecycleConfiguration: { Rules: [Match.objectLike({ Prefix: "quarantine/", ExpirationInDays: 30, Status: "Enabled" })] },
+      LifecycleConfiguration: {
+        Rules: [
+          Match.objectLike({ Prefix: "quarantine/", ExpirationInDays: 30, Status: "Enabled" }),
+          // An upload nobody checked can hold a minor's row. The run closes after 24 hours, and the sheet goes with it.
+          Match.objectLike({ Prefix: "imports/", ExpirationInDays: 1, Status: "Enabled" }),
+        ],
+      },
     });
     const docs = (Object.values(prod.findResources("AWS::S3::Bucket")) as Json[]).find((b) => b.Properties.BucketName.includes("-docs-"));
     expect(docs?.Properties.ObjectLockEnabled).toBeUndefined();
@@ -78,11 +84,37 @@ describe("access", () => {
     const text = JSON.stringify(stmts);
     expect(text).not.toContain("bedrock:Invoke");
     expect(text).not.toContain("ses:");
-    expect(text).not.toContain("s3:DeleteObject");
     const put = stmts.find((s) => s.Sid === "SignUploadsToQuarantine") as Json;
     expect(JSON.stringify(put.Resource)).toContain("/quarantine/*");
     const get = stmts.find((s) => s.Sid === "SignDownloadsOfReleasedDocuments") as Json;
     expect(JSON.stringify(get.Resource)).toContain("/documents/*");
+  });
+
+  it("lets the web role read, write and delete import sheets, and delete nothing else", () => {
+    for (const t of [prod, staging]) {
+      const stmts = policyOf(t, "WebTaskRole");
+      const sheets = stmts.find((s) => s.Sid === "HoldImportSheets") as Json;
+      expect(sheets.Action).toEqual(["s3:PutObject", "s3:GetObject", "s3:DeleteObject"]);
+      expect(asArray(sheets.Resource)).toHaveLength(1);
+      expect(JSON.stringify(sheets.Resource)).toContain("/imports/*");
+      expect(stmts.filter((s) => JSON.stringify(s.Action).includes("s3:DeleteObject"))).toEqual([sheets]);
+      // S3 answers 403, not 404, for a missing key to a caller that may not list, and the import flow reads "missing" as such.
+      const list = stmts.filter((s) => JSON.stringify(s.Action).includes("s3:ListBucket"));
+      expect(list.map((s) => [s.Sid, s.Action])).toEqual([["SayWhenASheetIsGone", "s3:ListBucket"]]);
+      expect(JSON.stringify(list[0]?.Resource)).toMatch(/^\{"Fn::GetAtt":\["StorageDocuments[0-9A-F]+","Arn"\]\}$/);
+    }
+  });
+
+  it("lets the worker find the newest audit object and read its lock, and no more", () => {
+    for (const t of [prod, staging]) {
+      const stmts = policyOf(t, "WorkerTaskRole");
+      const read = stmts.find((s) => s.Sid === "ReadAuditArchiveBack") as Json;
+      expect(read.Action).toEqual(["s3:GetObject", "s3:GetObjectRetention"]);
+      expect(JSON.stringify(read.Resource)).toMatch(/StorageAudit[0-9A-F]+.*"\/\*"/);
+      const list = stmts.find((s) => s.Sid === "ListAuditArchive") as Json;
+      expect(list.Action).toBe("s3:ListBucket");
+      expect(JSON.stringify(list.Resource)).toMatch(/^\{"Fn::GetAtt":\["StorageAudit[0-9A-F]+","Arn"\]\}$/);
+    }
   });
 
   it("lets only the worker invoke Bedrock, only on the India profile", () => {
@@ -127,6 +159,22 @@ describe("service and edge", () => {
           Secrets: Match.arrayWith([Match.objectLike({ Name: "SESSION_SECRET" })]),
         })]),
       });
+    }
+  });
+
+  it("tells web and worker which environment and college they are on staging and production only", () => {
+    const envOf = (t: Template, name: string): Record<string, unknown> => {
+      const containers = (Object.values(t.findResources("AWS::ECS::TaskDefinition")) as Json[]).flatMap((d) => d.Properties.ContainerDefinitions as Json[]);
+      const c = containers.find((x) => x.Name === name) as Json;
+      return Object.fromEntries((c.Environment as Json[]).map((e) => [e.Name, e.Value]));
+    };
+    const preview = stackOf(fakeApp(fakeConfig("preview", ["one"])), "newage-fake-one-preview");
+    for (const name of ["web", "worker"]) {
+      expect(envOf(prod, name)).toMatchObject({ APP_ENV: "production", COLLEGE_SLUG: "fake-one", AWS_REGION: "ap-south-1" });
+      expect(envOf(staging, name)).toMatchObject({ APP_ENV: "staging", COLLEGE_SLUG: "fake-one", AWS_REGION: "ap-south-1" });
+      // APP_ENV has no "preview": left unset, a preview refuses contact data instead of guessing.
+      expect(Object.keys(envOf(preview, name))).not.toContain("APP_ENV");
+      expect(Object.keys(envOf(preview, name))).not.toContain("COLLEGE_SLUG");
     }
   });
 
