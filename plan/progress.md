@@ -181,5 +181,14 @@ Performance at 50,000 leads (`supabase/perf/`: a seed, a timer that gives each c
 
 Built: the roles SCR, MOF and ACC with the grants of blueprint 4.3; nineteen R2 tables with forced row level security, audit triggers and select policies (no table has a write rule yet: each later milestone adds its own with its function); the grant check covers the new P2 and P3 tables; `api.get_applicant_sensitive`, audited per record. `concessions` is R4-B. No screens. Tests: `rls_matrix_r2.test.sql` (generated, replaces `rls_matrix_r1`, every R1 and R2 role on every table), `category_masking.test.sql`, `p3_read_audit.test.sql`.
 
-Open for later milestones: erasure restriction, lead merge and the person's data export do not yet cover the R2 tables (nothing writes them); `payments` rows cascade with a purged lead (the payments milestone decides what finance must keep); the adult-linked parent's view of state, fees and offer letter needs the offers and payments work; encrypted columns have no reader; the per-row policy helpers will need the set-wise form of R1-M16 before volume.
+Open for later milestones:
+- erasure restriction, lead merge and the person's data export do not yet cover the R2 tables (nothing writes them);
+- `payments` rows cascade with a purged lead (the payments milestone decides what finance must keep);
+- the adult-linked parent's view of state, fees and offer letter needs the offers and payments work;
+- encrypted columns have no reader; the per-row policy helpers will need the set-wise form of R1-M16 before volume;
+- purge clock: `app.last_processing` reads only the lead's own dates, so once an application or payment can be written, a purge could delete it inside the one-year floor of C-6. Owner: R2-M2, the first milestone that writes an application;
+- purging a lead must also delete its stored document files;
+- guardian income: the first function that reads `guardians` must leave the income out for contact-only readers, and audit the read;
+- read less than blueprint 4.4 today, to widen with the milestone that needs it: MOF, SCR and ACC read no R1 lead row; ACC has no seat allocations, ERP handovers, applicant name or need-based income; the DPO has no reveal on R2 fields; TL and CNS have no offer letter; nobody has a reader for religion and minority status;
+- when the Users page offers SCR and ACC, their queue must be application statuses: a lead stage in the queue would let them read enquiries.
 
