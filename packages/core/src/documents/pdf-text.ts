@@ -473,15 +473,15 @@ function reader(bytes: Uint8Array): PdfText {
   /** The value at a place in the file, or nothing when it cannot be read. */
   const parse = (at: number): { val: Val; end: number } | null => {
     const c: Cursor = { s, i: at, count };
+    let found: { val: Val; end: number } | null = null;
     try {
-      return { val: value(c, 0), end: c.i };
+      found = { val: value(c, 0), end: c.i };
     } catch (e) {
       if (e === OVER) throw e;
-      return null;
-    } finally {
-      parsed += c.i - at;
-      if (parsed > allowance) throw OVER;
     }
+    parsed += c.i - at;
+    if (parsed > allowance) throw OVER;
+    return found;
   };
 
   // Every "12 0 obj", wherever it is.
