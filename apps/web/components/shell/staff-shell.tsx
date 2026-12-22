@@ -153,7 +153,7 @@ export function StaffShell({
               <label className="flex h-11 w-[340px] max-w-full items-center gap-2 rounded-na border border-edge bg-paper px-3 text-mut focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--na-focus)]">
                 <Icon name="search" />
                 <span className="sr-only">{labels.search}</span>
-                <input type="search" name="q" placeholder={labels.searchPlaceholder} className="min-w-0 flex-1 bg-transparent text-body text-ink outline-none" />
+                <input type="search" name="q" autoComplete="off" placeholder={labels.searchPlaceholder} className="min-w-0 flex-1 bg-transparent text-body text-ink outline-none" />
               </label>
             </form>
             <div className="flex-1" />

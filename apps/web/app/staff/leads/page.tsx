@@ -50,6 +50,8 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
   ]);
   const total = counts?.in_view ?? rows.length;
   const here = (extra: Record<string, string | undefined> = {}, f: LeadFilters = filters): string => `/staff/leads${filtersToQuery(f, { sort: sort === "recent" ? undefined : sort, searched: f.q ? "1" : undefined, ...extra })}`;
+  // The address says a search is on and no text came back: it is kept for ten minutes only. Say so, or this list passes for the search.
+  const ended = one("searched") === "1" && !filters.q ? c(Object.keys(filters).length > 0 ? "searchEndedFiltered" : "searchEndedAll") : null;
   const active = stages.filter((s) => s.active);
   const bulk = canBulk(roles);
   const now = new Date();
@@ -74,7 +76,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
     <StaffFrame session={session} roles={roles} current="/staff/leads" title={c("leadsTitle")} wide>
       <PageHeader
         title={c("leadsTitle")}
-        sub={<span className="font-sans">{`${fmtCount(total)} ${c("leadsCount")}`}</span>}
+        sub={<span className="font-sans">{`${fmtCount(total)} ${c(total === 1 ? "leadsCountOne" : "leadsCount")}`}</span>}
         hideTitleOnPhone
         actions={
           <>
@@ -95,7 +97,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
           </>
         }
       />
-      <Notice done={doneNotice(one("done"), lang)} error={errorNotice(one("error"), lang)} />
+      <Notice done={doneNotice(one("done"), lang)} error={errorNotice(one("error"), lang)} info={ended} />
 
       <MarginRow columnClassName="pt-2">
         <nav aria-label={c("filters")} className="flex flex-wrap gap-x-4 text-body">
@@ -115,7 +117,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
         <form method="post" action="/staff/leads/action" className="grid gap-3">
           <input type="hidden" name="intent" value="search" />
           <div className="flex items-end gap-2 sm:max-w-xl">
-            <TextBox label={c("fSearch")} name="q" defaultValue={filters.q ?? ""} autoFocus={one("find") === "1"} className="min-w-0 flex-1" />
+            <TextBox label={c("fSearch")} name="q" autoComplete="off" defaultValue={filters.q ?? ""} autoFocus={one("find") === "1"} className="min-w-0 flex-1" />
             <Button type="submit" variant="primary">{c("searchGo")}</Button>
           </div>
           {/* On a phone the other filters sit under "Filters" so the first lead is not pushed off the screen; from md up they are always open. */}
@@ -211,6 +213,7 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
               <Button type="submit">{c("viewSave")}</Button>
             </form>
           ) : null}
+          {savable && filters.q ? <p className="mt-1 text-note text-mut">{c("viewNoSearch")}</p> : null}
         </MarginRow>
       ) : null}
 

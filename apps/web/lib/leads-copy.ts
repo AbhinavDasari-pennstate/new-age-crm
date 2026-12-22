@@ -18,6 +18,9 @@ const C = {
   // the list
   leadsTitle: ["Leads", "लीड"],
   leadsCount: ["leads", "लीड"],
+  leadsCountOne: ["lead", "लीड"],
+  searchEndedAll: ["Your search has ended. This is the full list.", "आपकी खोज समाप्त हो गई है। यह पूरी सूची है।"],
+  searchEndedFiltered: ["Your search has ended. Your other filters are still on.", "आपकी खोज समाप्त हो गई है। आपके बाकी फ़िल्टर अभी भी लगे हैं।"],
   showing: ["Showing", "दिख रहे हैं"],
   of: ["of", "में से"],
   noLeads: ["No leads match these filters.", "इन फ़िल्टर से कोई लीड नहीं मिली।"],
@@ -52,6 +55,7 @@ const C = {
   viewName: ["Name for this view", "इस व्यू का नाम"],
   viewShare: ["Share with my team", "मेरी टीम के साथ साझा करें"],
   viewSave: ["Save this view", "यह व्यू सहेजें"],
+  viewNoSearch: ["Saves the filters only, not the search.", "केवल फ़िल्टर सहेजे जाएँगे, खोज नहीं।"],
   viewDelete: ["Delete view", "व्यू हटाएँ"],
   viewTeam: ["team", "टीम"],
   colName: ["Name", "नाम"],
