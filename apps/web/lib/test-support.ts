@@ -87,5 +87,9 @@ export function fakeKms(): { api: KmsApi; keyIds: string[]; wrappedFor: (college
   };
 }
 
+/** A refusal as the AWS SDK throws it: the message names the caller and the key, which must reach no log and no error tracker. */
+export const kmsRefusal = (): Error =>
+  Object.assign(new Error("User: arn:aws:iam::123456789012:user/web is not authorized to perform: kms:Decrypt"), { name: "AccessDeniedException", code: "ECONNRESET" });
+
 // The enquiry needs three more settings than sign-in: which environment this is, and the Data Protection Officer's contact.
 export const ENQUIRY_ENV: Record<string, string> = { ...ENV, APP_ENV: "test", DPO_NAME: "Dr Rao", DPO_EMAIL: "dpo@college.test" };

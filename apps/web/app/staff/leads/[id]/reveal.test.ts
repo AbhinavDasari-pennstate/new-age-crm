@@ -1,10 +1,15 @@
 import { verhoeffCheckDigit } from "@newage/core/aadhaar";
-import { Envelope, LocalKeyProvider, BlindIndexer, protectContact } from "@newage/core/crypto";
+import { kmsApi } from "@newage/core/aws";
+import { Envelope, KmsKeyProvider, LocalKeyProvider, BlindIndexer, protectContact } from "@newage/core/crypto";
 import { toPgBytea } from "@newage/core/leads";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cryptoEnv, ENV, fakeFetch, TEST_KEY_ROOT } from "../../../../lib/test-support";
+import { cryptoEnv, ENV, fakeFetch, fakeKms, kmsRefusal, TEST_KEY_ROOT } from "../../../../lib/test-support";
 
 vi.mock("../../../../lib/session-server", () => ({ requireStaff: async () => ({ kind: "staff", accessToken: "AT", lang: "en" }) }));
+vi.mock("@newage/core/aws", async (original) => {
+  const real = await original<typeof import("@newage/core/aws")>();
+  return { ...real, kmsApi: vi.fn(real.kmsApi) };
+});
 const { revealAction } = await import("./reveal");
 
 const LEAD = "33333333-3333-4333-8333-333333333333";
@@ -30,6 +35,7 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("reveal a contact value", () => {
@@ -68,6 +74,22 @@ describe("reveal a contact value", () => {
   it("never shows a value whose ciphertext belongs to another lead", async () => {
     vi.stubGlobal("fetch", fakeFetch({ read_contact: { json: [{ granted: true, code: "ok", ciphertext: await stored(OTHER, "+919876543210") }] } }).fetch);
     expect(await revealAction(null, form({ lead: LEAD, field: "phone" }))).toEqual({ field: "phone", code: "failed" });
+  });
+
+  // The blind index key unwraps, or does not; the value's own data key is unwrapped after it, when the first is already cached.
+  it.each(["blind-index", "field-encryption"])("says the keys cannot be used when KMS will not unwrap the %s key", async (purpose) => {
+    const kms = fakeKms();
+    const decrypt: typeof kms.api.decrypt = (a) => (a.context.purpose === purpose ? Promise.reject(kmsRefusal()) : kms.api.decrypt(a));
+    vi.mocked(kmsApi).mockResolvedValueOnce({ ...kms.api, decrypt });
+    const wrapped = await kms.wrappedFor("stjohns");
+    const provider = new KmsKeyProvider(kms.api, "staging");
+    const bidx = await BlindIndexer.fromWrapped(provider, "stjohns", Buffer.from(wrapped, "base64"));
+    const sealed = toPgBytea((await protectContact(new Envelope(provider, "stjohns"), bidx, LEAD, { phone: "+919876543210" })).leadContact.phone_enc) as string;
+    vi.stubEnv("APP_ENV", "staging");
+    vi.stubEnv("BLIND_INDEX_KEY_WRAPPED", wrapped);
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    vi.stubGlobal("fetch", fakeFetch({ read_contact: { json: [{ granted: true, code: "ok", ciphertext: sealed }] } }).fetch);
+    expect(await revealAction(null, form({ lead: LEAD, field: "phone" }))).toEqual({ field: "phone", code: "crypto" });
   });
 
   it("refuses a field or a lead it does not know, and a server with no contact key", async () => {

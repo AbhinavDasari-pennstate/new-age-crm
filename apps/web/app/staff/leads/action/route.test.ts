@@ -1,11 +1,17 @@
 import { verhoeffCheckDigit } from "@newage/core/aadhaar";
+import { kmsApi } from "@newage/core/aws";
 import { Envelope, LocalKeyProvider } from "@newage/core/crypto";
 import { openNote } from "@newage/core/leads";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LEAD_DRAFT_COOKIE, keptDraft } from "../../../../lib/lead-draft";
-import { cryptoEnv, ENV, fakeFetch, staffCookie, TEST_KEY_ROOT } from "../../../../lib/test-support";
+import { cryptoEnv, ENV, fakeFetch, fakeKms, kmsRefusal, staffCookie, TEST_KEY_ROOT } from "../../../../lib/test-support";
 import { POST } from "./route";
+
+vi.mock("@newage/core/aws", async (original) => {
+  const real = await original<typeof import("@newage/core/aws")>();
+  return { ...real, kmsApi: vi.fn(real.kmsApi) };
+});
 
 const LEAD = "33333333-3333-4333-8333-333333333333";
 const OTHER = "44444444-4444-4444-8444-444444444444";
@@ -344,5 +350,40 @@ describe("an Aadhaar number typed into a form", () => {
     expect(location(await POST(post({ intent: "schedule", lead: LEAD, when: "2027-01-12T10:00", note: `aadhaar ${AADHAAR}` })))).toBe(`${here}?error=has_aadhaar`);
     expect(location(await POST(post({ intent: "send", lead: LEAD, template: TPL, v1: AADHAAR })))).toBe(`${here}?error=has_aadhaar`);
     expect(f.calls.filter((c) => /log_interaction|schedule_follow_up|queue_message/.test(c.url))).toEqual([]);
+  });
+});
+
+// KMS refuses or is out. It can say so while the blind index key is unwrapped, or later, when that is cached and a data key is made.
+describe("a KMS failure in staging or production", () => {
+  const adult = { intent: "create", dob: "2001-02-03", first_name: "Asha", last_name: "Rao", phone: "98765 43210", email: "", programme: PROG, source: "walk-in", assign: "1" };
+
+  const broken = async (call: "generateDataKey" | "decrypt") => {
+    const kms = fakeKms();
+    vi.mocked(kmsApi).mockResolvedValueOnce({ ...kms.api, [call]: async () => Promise.reject(kmsRefusal()) });
+    vi.stubEnv("APP_ENV", "staging");
+    vi.stubEnv("BLIND_INDEX_KEY_WRAPPED", await kms.wrappedFor("stjohns"));
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(["decrypt", "generateDataKey"] as const)("Add lead answers with the crypto notice and keeps the draft when %s fails", async (call) => {
+    await broken(call);
+    const f = fakeFetch({});
+    vi.stubGlobal("fetch", f.fetch);
+    const res = await POST(post(adult));
+    expect(location(res)).toBe("https://app.test/staff/leads/new?error=crypto");
+    const set = res.headers.getSetCookie().find((s) => s.startsWith(`${LEAD_DRAFT_COOKIE}=`)) ?? "";
+    expect(keptDraft(/=([^;]*)/.exec(set)?.[1], ENV.SESSION_SECRET ?? "")).toMatchObject({ first_name: "Asha", phone: "98765 43210" });
+    expect(f.calls).toEqual([]);
+  });
+
+  it.each(["decrypt", "generateDataKey"] as const)("the contact edit answers with the crypto notice when %s fails", async (call) => {
+    await broken(call);
+    const f = fakeFetch({});
+    vi.stubGlobal("fetch", f.fetch);
+    expect(location(await POST(post({ intent: "contact", lead: LEAD, phone: "98765 43210" })))).toBe(`https://app.test/staff/leads/${LEAD}?error=crypto`);
+    expect(f.calls).toEqual([]);
   });
 });
