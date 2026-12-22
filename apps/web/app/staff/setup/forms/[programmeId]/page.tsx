@@ -226,7 +226,7 @@ export default async function ApplicationFormBuilder({ params, searchParams }: {
   );
 
   return frame(
-    `${t("formTitle")}. ${formStatus(lang, form.source === "draft", form.published_version && form.published_at ? { version: form.published_version, at: form.published_at } : null)}`,
+    `${t("formTitle")}${lang === "hi" ? "।" : "."} ${formStatus(lang, form.source === "draft", form.published_version && form.published_at ? { version: form.published_version, at: form.published_at } : null)}`,
     <>
       {top || done ? (
         <MarginRow columnClassName="pt-1">

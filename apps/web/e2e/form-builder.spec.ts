@@ -160,6 +160,8 @@ test("the builder works in Hindi", async ({ page }, info) => {
   await page.goto("/staff/setup/forms?lang=hi");
   await expect(page.getByRole("heading", { level: 1, name: "आवेदन फ़ॉर्म" })).toBeVisible();
   await page.getByRole("link", { name: "फ़ॉर्म खोलें: बीएससी भौतिकी" }).click();
+  // Hindi ends a sentence with its own full stop, where the two parts of this line meet.
+  await expect(page.getByText("आवेदन फ़ॉर्म। अभी कोई फ़ॉर्म नहीं")).toBeVisible();
   await page.getByRole("link", { name: "भाग जोड़ें" }).click();
   await page.getByLabel("भाग का शीर्षक, अंग्रेज़ी में").fill("Category and support");
   await page.getByLabel("भाग का शीर्षक, हिन्दी में").fill("श्रेणी और सहायता");
