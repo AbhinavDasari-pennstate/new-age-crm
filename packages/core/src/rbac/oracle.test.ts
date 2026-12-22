@@ -57,10 +57,10 @@ describe("the oracle reads the blueprint correctly", () => {
 });
 
 describe("grants cannot be given to oneself, and the grant list is for administrators at aal2", () => {
-  // Memberships of tenant one: ten (the eleventh belongs to the other college). Hand counted.
+  // Memberships of tenant one: thirteen with the scrutiny, merit and accounts officers (one more belongs to the other college). Hand counted.
   it("lets the administrator change every membership except their own", () => {
-    expect(run("ADM aal2", "memberships", "select").split(",")).toHaveLength(10);
-    expect(run("ADM aal2", "memberships", "update")).toBe("rows:9");
+    expect(run("ADM aal2", "memberships", "select").split(",")).toHaveLength(13);
+    expect(run("ADM aal2", "memberships", "update")).toBe("rows:12");
     expect(run("ADM aal1", "memberships", "update")).toBe("rows:0");
     expect(run("DIR aal2", "memberships", "update")).toBe("rows:0");
   });
@@ -138,6 +138,83 @@ describe("the oracle reads the write rules on leads", () => {
   });
 });
 
+// R2-M1, written by hand from blueprint 4.3 and 4.4. The applications in the fixture: A1 (lead L1: owner CNS_A, team A, programme P1,
+// under scrutiny), A3 (L3: CNS_B, team B, P2, under scrutiny) and A4 (L4: CNS_A, team A, a child, P1 and P2, submitted). The scrutiny
+// officer works the status "under scrutiny" in P1; the merit and offers officer holds P2; the accounts officer has a queue like the scrutiny officer's.
+describe("the oracle reads the R2 rows of the blueprint", () => {
+  const sees = (tableName: string, want: Record<string, string>) => {
+    for (const [who, rows] of Object.entries(want)) expect(run(who, tableName, "select"), `${who} ${tableName}`).toBe(rows);
+  };
+
+  it("shows applications to the queue, the programme, the team, the owner and the applicant", () => {
+    for (const t of ["applications", "application_status_history"]) {
+      const [a1, a3, a4] = t === "applications" ? ["A1", "A3", "A4"] : ["H1", "H3", "H4"];
+      sees(t, {
+        "DIR aal2": `${a1},${a3},${a4}`, "TL_A aal2": `${a1},${a4}`, "TL_B aal2": `${a3}`, "CNS_A aal2": `${a1},${a4}`, "CNS_B aal2": `${a3}`,
+        "SCR aal2": `${a1}`, "MOF aal2": `${a3},${a4}`, "ACC aal2": "", "TC aal2": "", "ADM aal2": "", "LDR aal2": "",
+        APL: `${a1}`, GRD: `${a4}`, PAR_ADULT: "", NOBODY: "", ANON: "", "STAFF_X aal2": "", "SCR aal1": "", "MOF aal1": "",
+      });
+    }
+  });
+
+  it("shows the applicant and the marks to whoever works one of their applications", () => {
+    // L6 is interested in P2, the merit and offers officer's programme, but has not applied: no row for them.
+    sees("applicants", { "DIR aal2": "L1,L2,L3,L4,L6", "TL_A aal2": "L1,L2,L4,L6", "CNS_A aal2": "L1,L4", "SCR aal2": "L1", "MOF aal2": "L3,L4", "ACC aal2": "", APL: "L1", GRD: "L4", PAR_ADULT: "" });
+    sees("academic_records", { "DIR aal2": "AR1,AR2,AR3,AR4", "SCR aal2": "AR1", "MOF aal2": "AR3,AR4", "ACC aal2": "", "CNS_A aal2": "AR1,AR4", PAR_ADULT: "" });
+  });
+
+  it("never shows a counsellor, a team leader or the accounts officer a category (acceptance: category masking)", () => {
+    sees("applicant_sensitive", { "DIR aal2": "L1,L2,L3,L4,L6", "SCR aal2": "L1", "MOF aal2": "L3,L4", APL: "L1", GRD: "L4", "SCR aal1": "" });
+    for (const who of ["CNS_A aal2", "CNS_B aal2", "TL_A aal2", "TC aal2", "ACC aal2", "ADM aal2", "DPO aal2", "LDR aal2", "PAR_ADULT"]) {
+      for (const t of ["applicant_sensitive", "offers", "merit_list_entries", "waitlist_entries", "seat_allocations"]) expect(run(who, t, "select"), `${who} ${t}`).toBe("");
+      expect(run(who, "documents", "select"), who).not.toMatch(/D1C|D4I/);
+    }
+  });
+
+  it("asks for the sensitive permission on category, income and disability certificates", () => {
+    sees("documents", { "DIR aal2": "D1,D1C,D3,D4I", "CNS_A aal2": "D1", "TL_A aal2": "D1", "SCR aal2": "D1,D1C", "MOF aal2": "D3,D4I", "ACC aal2": "", APL: "D1,D1C", GRD: "D4I", PAR_ADULT: "" });
+  });
+
+  it("gives guardian rows to whoever may see full contact details", () => {
+    sees("guardians", { "DIR aal2": "G1,G2,G3,G4", "CNS_A aal2": "G1,G4", "SCR aal2": "G1", "MOF aal2": "G3,G4", "ACC aal2": "", "TC aal2": "", APL: "G1", GRD: "G4", PAR_ADULT: "" });
+  });
+
+  it("gives offers, ranks and seats to the officers who issue them, and offers to whoever pays them", () => {
+    sees("offers", { "DIR aal2": "O1,O3,O4", "MOF aal2": "O3,O4", "SCR aal2": "", APL: "O1", GRD: "O4" });
+    sees("merit_list_entries", { "DIR aal2": "E1,E3", "MOF aal2": "E3", "SCR aal2": "", APL: "" });
+    sees("waitlist_entries", { "DIR aal2": "W1,W3", "MOF aal2": "W3", "ADM aal2": "" });
+    sees("seat_allocations", { "DIR aal2": "SA3,SA4", "MOF aal2": "SA3,SA4", "ADM aal2": "", APL: "", GRD: "" });
+  });
+
+  it("gives payments and refunds to accounts, and never to the scrutiny officer", () => {
+    sees("payments", { "DIR aal2": "P1,P3,P4", "ACC aal2": "P1,P3,P4", "MOF aal2": "P3,P4", "CNS_A aal2": "P1,P4", "TL_B aal2": "P3", APL: "P1", GRD: "P4", "SCR aal2": "", PAR_ADULT: "" });
+    sees("refunds", { "DIR aal2": "R1,R3", "ACC aal2": "R1,R3", "MOF aal2": "R3", "SCR aal2": "", APL: "R1" });
+  });
+
+  it("gives the seat matrix and merit lists to staff, fees to everyone, and the handover file to those who may export", () => {
+    sees("seat_matrix", { "CNS_A aal1": "SM1,SM2", "ACC aal2": "SM1,SM2", APL: "", ANON: "" });
+    sees("merit_lists", { "SCR aal2": "ML1,ML2", APL: "" });
+    sees("fee_schedules", { "CNS_A aal2": "F1", APL: "F1" });
+    sees("erp_handovers", { "DIR aal2": "EH1", "MOF aal2": "EH1", "DPO aal2": "EH1", "ADM aal2": "", "ACC aal2": "", "SCR aal2": "", "MOF aal1": "" });
+  });
+
+  it("lets no role write an R2 table yet: each later milestone adds its own write rule", () => {
+    const names = ["applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "documents", "offers", "fee_schedules", "fee_items", "payments", "refunds", "refund_policies", "seat_matrix", "merit_lists", "merit_list_entries", "seat_allocations", "waitlist_entries", "erp_handovers"];
+    for (const name of names) {
+      for (const p of principals()) {
+        expect(run(p.label, name, "insert"), `${p.label} insert ${name}`).toBe("denied");
+        expect(run(p.label, name, "update"), `${p.label} update ${name}`).toBe("rows:0");
+        expect(run(p.label, name, "delete"), `${p.label} delete ${name}`).toBe("rows:0");
+      }
+    }
+  });
+
+  it("applies the same grants to the R1 lead tables", () => {
+    sees("leads", { "MOF aal2": "L3,L4,L6", "SCR aal2": "", "ACC aal2": "" });
+    sees("lead_sensitive", { "MOF aal2": "L3,L4", "ACC aal2": "" });
+  });
+});
+
 describe("the matrix covers the whole model", () => {
   it("has a statement template for every table in rbac.yaml", () => {
     for (const t of model.tables) expect(TEMPLATES[t.name], t.name).toBeDefined();
@@ -147,8 +224,15 @@ describe("the matrix covers the whole model", () => {
     const m = generateMatrix(model);
     expect(m.assertions).toBeGreaterThan(1000);
     expect(m.sql).toContain(`select plan(${m.assertions});`);
-    expect(m.sql).toContain("rls_matrix_r1:");
+    expect(m.sql).toContain("rls_matrix_r2:");
     const asserts = m.sql.split("\n").filter((l) => l.startsWith("select is(pg_temp.matrix_"));
     expect(asserts.length).toBe(m.assertions - 3);
+  });
+
+  it("asks a staff member without a second factor only about the operations that need one", () => {
+    const sql = generateMatrix(model).sql;
+    expect(sql).toContain("'SCR aal1: select applicants'");
+    expect(sql).not.toContain("'SCR aal1: insert applicants'");
+    expect(sql).toContain("'SCR aal2: insert applicants'");
   });
 });

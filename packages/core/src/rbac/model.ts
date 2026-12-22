@@ -26,7 +26,13 @@ export type Term =
 // notSelf: columns of the row that must not hold the caller's own user id (nobody changes their own grants).
 // staff: the caller must be an active staff member of this college, whatever the terms say.
 export type Rule = { terms: Term[]; mfa: boolean; notSelf: string[]; staff: boolean };
-export type TableSpec = { name: string; cls: "P0" | "P1" | "P2" | "P3"; scope: "lead" | "lead_child" | null; ops: Record<Op, Rule> };
+// How a row becomes the row_scope app.can() reads: a lead row; a row of a lead; an application; a row of an application; a row that
+// describes an applicant (the lead by owner, team or link, or any of their applications).
+export const TABLE_SCOPES = ["lead", "lead_child", "application", "application_child", "applicant"] as const;
+export type TableScope = (typeof TABLE_SCOPES)[number];
+// Rows whose `column` holds one of `values` are read only by callers who also hold `permission` for the row.
+export type Sensitive = { column: string; values: string[]; permission: string };
+export type TableSpec = { name: string; cls: "P0" | "P1" | "P2" | "P3"; scope: TableScope | null; sensitive: Sensitive | null; ops: Record<Op, Rule> };
 export type NavItem = { id: string; label: string; permission: string | null };
 export type RoleNav = { home: string; items: string[]; mobile: string[] };
 export type Model = {
@@ -164,8 +170,15 @@ export function loadModel(text: string): Model {
     const o = obj(raw, `tables.${name}`);
     const cls = o.class;
     if (cls !== "P0" && cls !== "P1" && cls !== "P2" && cls !== "P3") throw new Error(`rbac.yaml: ${name}: class must be P0 to P3`);
-    const scope = o.scope ?? null;
-    if (scope !== null && scope !== "lead" && scope !== "lead_child") throw new Error(`rbac.yaml: ${name}: scope must be lead or lead_child`);
+    const scope = (o.scope ?? null) as TableScope | null;
+    if (scope !== null && !TABLE_SCOPES.includes(scope)) throw new Error(`rbac.yaml: ${name}: scope must be lead, lead_child, application, application_child or applicant`);
+    let sensitive: Sensitive | null = null;
+    if (o.sensitive !== undefined) {
+      const x = obj(o.sensitive, `tables.${name}.sensitive`);
+      sensitive = { column: str(x.column, `${name}.sensitive.column`), values: strings(x.values, `${name}.sensitive.values`), permission: str(x.permission, `${name}.sensitive.permission`) };
+      if (!permByCode.has(sensitive.permission)) throw new Error(`rbac.yaml: ${name}.sensitive: unknown permission ${sensitive.permission}`);
+      if (scope === null) throw new Error(`rbac.yaml: ${name}.sensitive: needs a table scope`);
+    }
     const ops = {} as Record<Op, Rule>;
     for (const op of OPS) {
       const text = o[op];
@@ -178,7 +191,7 @@ export function loadModel(text: string): Model {
       }
       ops[op] = rule;
     }
-    return { name, cls, scope, ops };
+    return { name, cls, scope, sensitive, ops };
   });
 
   const navItems: NavItem[] = arr(doc.nav_items, "nav_items").map((n, i) => {

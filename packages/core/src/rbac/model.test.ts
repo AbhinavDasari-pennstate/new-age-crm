@@ -131,8 +131,8 @@ describe("loadModel on rbac.yaml", () => {
         }
       }
     }
-    // The 28 tables of the base, plus the parent starts and the three tables of the turning-18 handover (R1-M7), the four of My Day, imports and push (R1-M9), the four of messaging (R1-M10) and the three of privacy (R1-M12).
-    expect(model.tables).toHaveLength(47);
+    // The 28 tables of the base, plus the parent starts and the three tables of the turning-18 handover (R1-M7), the four of My Day, imports and push (R1-M9), the four of messaging (R1-M10) and the three of privacy (R1-M12). R2-M1 adds nineteen.
+    expect(model.tables).toHaveLength(66);
   });
 
   it("lists only nav items whose permission the role holds", () => {
@@ -205,6 +205,17 @@ describe("loadModel validation", () => {
   });
   it("rejects a perm rule on a table without a scope builder", () => {
     bad(mutate("    scope: lead\n", ""), /leads\.select: perm: needs a table scope/);
+  });
+  it("reads the rows that ask for one more permission, and checks the permission and the scope", () => {
+    const sensitive = "    scope: lead\n    sensitive:\n      column: kind\n      values: [certificate]\n      permission: lead.read\n";
+    expect((loadModel(mutate("    scope: lead\n", sensitive)) as Model).tables[0]?.sensitive).toEqual({ column: "kind", values: ["certificate"], permission: "lead.read" });
+    expect(loadModel(base).tables[0]?.sensitive).toBeNull();
+    bad(mutate("    scope: lead\n", sensitive.replace("lead.read", "lead.nope")), /leads\.sensitive: unknown permission lead\.nope/);
+    bad(mutate("    scope: lead\n", sensitive.replace("    scope: lead\n", "")), /leads\.sensitive: needs a table scope/);
+  });
+  it("accepts the scopes of rows that belong to an application or an applicant, and no other", () => {
+    for (const scope of ["application", "application_child", "applicant"]) expect(loadModel(mutate("scope: lead\n", `scope: ${scope}\n`)).tables[0]?.scope).toBe(scope);
+    bad(mutate("scope: lead\n", "scope: offer\n"), /leads: scope must be lead, lead_child, application, application_child or applicant/);
   });
   it("rejects a missing operation", () => {
     bad(mutate("    delete: none\n", ""), /leads: missing delete rule/);

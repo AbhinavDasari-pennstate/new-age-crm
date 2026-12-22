@@ -6,7 +6,7 @@ import { generateNav } from "./nav";
 import { generateSeedSql } from "./sql-seed";
 
 export const DEFAULT_SEED_MIGRATION = "supabase/migrations/20261218100800_rbac_seed.sql";
-export const MATRIX_TEST = "supabase/tests/database/rls_matrix_r1.test.sql";
+export const MATRIX_TEST = "supabase/tests/database/rls_matrix_r2.test.sql";
 export const NAV_TS = "packages/core/src/rbac/nav.generated.ts";
 
 export type Output = { path: string; content: string };

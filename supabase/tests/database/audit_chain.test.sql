@@ -127,7 +127,7 @@ select is_empty($$ select * from pg_temp.unaudited_writes() $$, 'an insert, an u
 
 -- A truncate is audited too (statement level), as a single row for the table.
 select is((select count(*) from app.audit_log where action = 'truncate'), 0::bigint, 'no truncate audited yet');
-truncate app.intakes;
+truncate app.intakes cascade;
 select is((select count(*) from app.audit_log where action = 'truncate' and table_name = 'intakes'), 1::bigint, 'a truncate adds one audit row');
 
 -- ---- 2. What a row says ------------------------------------------------------------------------------------------
@@ -422,7 +422,7 @@ select is((select count(*) from pg_trigger where tgrelid = 'app.audit_log'::regc
 select is(
   (select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'app' and t.tgname in ('audit_write', 'audit_truncate') and not t.tgisinternal and t.tgenabled = 'A'),
-  88::bigint, 'and there is a write and a truncate trigger on all 44 audited tables, each enabled always'
+  126::bigint, 'and there is a write and a truncate trigger on all 63 audited tables, each enabled always'
 );
 
 select * from finish();

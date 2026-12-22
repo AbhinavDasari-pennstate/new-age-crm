@@ -37,7 +37,7 @@ export function main(argv: string[]): number {
   const model = loadModel(readFileSync(join(root, "rbac.yaml"), "utf8"));
   const matrix = generateMatrix(model);
   for (const o of outputs) console.log(`wrote ${o.path}`);
-  console.log(`rls_matrix_r1: ${matrix.assertions} assertions`);
+  console.log(`rls_matrix_r2: ${matrix.assertions} assertions`);
   return 0;
 }
 
