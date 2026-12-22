@@ -38,8 +38,14 @@ test("an administrator works the Leads list: filter, assign in bulk, move stage 
   await page.getByRole("button", { name: "Move", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("The stage was changed.");
 
-  // A saved view keeps the filter.
+  // A saved view keeps the filter and never the search text, which is posted and so never part of the address.
   await page.goto("/staff/leads?stage=contacted");
+  await page.getByLabel("Name, reference or phone").fill("Imran");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page).toHaveURL(/\/staff\/leads\?stage=contacted&searched=1$/);
+  await expect(page.getByLabel("Name, reference or phone")).toHaveValue("Imran");
+  await expect(page.getByRole("link", { name: /Imran Khan/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Karan Patel/ })).toHaveCount(0);
   await page.getByLabel("Name for this view").fill("Contacted ones");
   await page.getByRole("button", { name: "Save this view" }).click();
   await expect(page.getByRole("status")).toContainText("The view was saved.");

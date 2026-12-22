@@ -147,7 +147,9 @@ export function StaffShell({
             <h1 className="font-serif text-title-sm font-semibold tracking-[-0.025em] md:hidden">
               {title}
             </h1>
-            <form role="search" action={searchAction} className="hidden md:block">
+            {/* Posted, never GET: what is typed here can be a name or a phone number and must not land in the address. */}
+            <form role="search" method="post" action={searchAction} className="hidden md:block">
+              <input type="hidden" name="intent" value="search" />
               <label className="flex h-11 w-[340px] max-w-full items-center gap-2 rounded-na border border-edge bg-paper px-3 text-mut focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--na-focus)]">
                 <Icon name="search" />
                 <span className="sr-only">{labels.search}</span>

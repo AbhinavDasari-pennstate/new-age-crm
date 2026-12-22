@@ -3,7 +3,7 @@
 -- a counsellor gets their own leads, a team leader the team's, the director every lead, a leadership viewer none, and the
 -- administrator every lead with masked contact data only.
 begin;
-select plan(78);
+select plan(80);
 
 -- Call a statement that returns one value as an authenticated user. Nothing is undone: a later check may read what an earlier one wrote.
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
@@ -185,6 +185,9 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000006', 'aal2', $$select (
 select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.delete_saved_view((select v.id from api.list_saved_views() v where v.name = 'Team A unassigned')))->>'deleted'$$), 'true', 'its owner can');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000010', 'aal2', $$select (api.save_view('Shared with nobody', '{}'::jsonb, true))->>'saved'$$), 'true', 'a counsellor of team B can share a view with team B');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.save_view('Director, shared', '{}'::jsonb, true))->>'code'$$), 'no_team', 'someone with no team cannot share a view');
+
+select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.save_view('With a search', '{"q":"9876543210","stage":"new"}'::jsonb, true))->>'saved'$$), 'true', 'a view saved while a search is on');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000006', 'aal2', $$select (v.filters)::text from api.list_saved_views() v where v.name = 'With a search'$$), '{"stage": "new"}', 'keeps the filters and never the search text, which a team would otherwise read');
 
 -- ---- who can be assigned a lead --------------------------------------------------------------------------------------------
 select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select string_agg(name, ',' order by name) from api.list_assignees()$$), 'Cns One,Cns Two', 'a team leader can assign to the counsellors of their team (not to a leader, a tele-caller or the other team)');

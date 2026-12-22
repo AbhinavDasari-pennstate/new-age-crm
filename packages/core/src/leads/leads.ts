@@ -149,11 +149,11 @@ export function parseFilters(get: (key: string) => string | null | undefined): L
   return f as LeadFilters;
 }
 
-/** The query string that makes the same filters again (dates go back to a day). */
+/** The query string that makes the same filters again (dates go back to a day). The search text is a name or a phone number, so it is never part of an address. */
 export function filtersToQuery(f: LeadFilters, extra: Record<string, string | undefined> = {}): string {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(f)) {
-    if (!v) continue;
+    if (!v || k === "q") continue;
     const isDay = k.endsWith("_from") || k.endsWith("_to");
     p.set(k, isDay ? new Date(new Date(v).getTime() + IST_MS - (k.endsWith("_to") ? DAY_MS : 0)).toISOString().slice(0, 10) : v);
   }

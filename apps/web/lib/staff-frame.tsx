@@ -206,7 +206,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       user={{ name, initials: name.slice(0, 2).toUpperCase(), role: roles.map((r) => roleName(r, lang)).join(", ") || t.noRole }}
       title={title}
       wide={wide}
-      searchAction="/staff/leads"
+      searchAction="/staff/leads/action"
       phoneSearchHref="/staff/leads?find=1"
       showAsk={false}
       userFoot={<div className="[&_button]:h-auto [&_button]:text-balance [&_button]:whitespace-normal [&_button]:py-2.5 [&_button]:text-left"><LogOut lang={lang} variant="quiet" /></div>}
