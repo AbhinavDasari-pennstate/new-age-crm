@@ -46,7 +46,8 @@ alter table app.file_deletions enable always trigger audit_write;
 alter table app.file_deletions enable always trigger audit_truncate;
 
 -- Every way a file stops being wanted goes through here, so a purge, an erasure, a replacement and a refusal all remove it.
--- Both folders are queued when the row goes: the worker may have copied the file to documents/ before the verdict was saved.
+-- Both folders are queued when the row goes or the file is turned away: the worker may have copied it to documents/ in a pass
+-- whose verdict was never saved.
 create function app.documents_queue_files()
 returns trigger
 language plpgsql
@@ -67,7 +68,7 @@ begin
       v_keys := v_keys || old.s3_key;
     end if;
     if new.scan_status in ('infected', 'refused', 'error') and new.scan_status <> old.scan_status then
-      v_keys := v_keys || new.s3_key;
+      v_keys := v_keys || array['quarantine/' || v_name, 'documents/' || v_name];
     end if;
   end if;
   insert into app.file_deletions (tenant_id, s3_key, created_by)

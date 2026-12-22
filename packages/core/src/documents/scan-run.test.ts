@@ -84,7 +84,7 @@ describe("a waiting file", () => {
   it("is asked for twenty at a time with the service key, and a clean one is stored as checked and recorded", async () => {
     const f = await add(marksheet);
     expect(await run()).toEqual({ ...none, clean: 1 });
-    expect(calls[0]).toEqual({ name: "svc_documents_to_scan", args: { p_limit: 20 }, auth: "Bearer service-key" });
+    expect(calls[0]).toEqual({ name: "svc_documents_to_scan", args: { p_limit: 100 }, auth: "Bearer service-key" });
     expect(Buffer.from((await store.get(f.released))!)).toEqual(marksheet);
     expect(results).toEqual([{ p_id: f.id, p_status: "clean", p_note: null, p_sha256: sha(marksheet), p_content_type: PDF }]);
   });

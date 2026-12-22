@@ -188,7 +188,8 @@ select ok((select count(*) = 2 from app.file_deletions where s3_key in ('documen
 select is(concat_ws(' ', pg_temp.result('602', 'infected'), pg_temp.result('606', 'refused', 'aadhaar')), 'true true', 'an infected and a refused verdict');
 select is((select string_agg(scan_status || ':' || coalesce(scan_note, '-') || ':' || split_part(s3_key, '/', 1) || ':' || (deleted_at is null)::text, ' ' order by id)
              from app.documents where id in (pg_temp.uid('602'), pg_temp.uid('606'))), 'infected:-:quarantine:true refused:aadhaar:quarantine:true', 'keep the row, with the reason and no documents key');
-select ok((select count(*) = 2 from app.file_deletions where s3_key in ('quarantine/' || pg_temp.uid('602'), 'quarantine/' || pg_temp.uid('606'))), 'and queue the file');
+select is((select count(*)::integer from app.file_deletions where s3_key in ('quarantine/' || pg_temp.uid('602'), 'documents/' || pg_temp.uid('602'), 'quarantine/' || pg_temp.uid('606'), 'documents/' || pg_temp.uid('606'))),
+  4, 'and queue both keys, as an earlier pass may have copied the file');
 update app.documents set uploaded_at = now() where id = pg_temp.uid('604');
 select is(pg_temp.result('604', 'error', 'unscannable'), 'true', 'an error verdict is taken too');
 select is((select scan_status || ' ' || scan_note from app.documents where id = pg_temp.uid('604')), 'error unscannable', 'and kept with its reason');

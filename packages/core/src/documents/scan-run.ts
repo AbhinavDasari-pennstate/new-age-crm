@@ -61,7 +61,7 @@ export async function runDocumentScan(d: ScanDeps): Promise<ScanCounts> {
     return "clean";
   }
 
-  for (const f of await rpc<Waiting[]>(cfg, "svc_documents_to_scan", { p_limit: 20 })) {
+  for (const f of await rpc<Waiting[]>(cfg, "svc_documents_to_scan", { p_limit: 100 })) {
     let outcome: Awaited<ReturnType<typeof judge>> | "failed";
     try {
       outcome = await judge(f);
