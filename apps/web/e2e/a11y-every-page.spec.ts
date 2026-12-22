@@ -1,6 +1,7 @@
 import { withdrawLink } from "@newage/core/privacy";
 import { expect, test, type Page } from "@playwright/test";
 import { routes } from "./support/a11y-routes";
+import { openApplications } from "./support/apply";
 import { openBreach } from "./support/breach";
 import { confirmWithCode, passAgeGate, sendDetails } from "./support/enquiry";
 import { APP, SESSION_SECRET } from "./support/env";
@@ -42,6 +43,16 @@ async function visit(page: Page, path: string) {
       return startEnquiry(page);
     case "/account":
       return confirmWithCode(page);
+    case "/account/apply":
+      await openApplications();
+      await page.goto("/account");
+      return page.getByRole("link", { name: "Start your application" }).click();
+    case "/account/application/[id]":
+      await page.getByRole("checkbox", { name: /process my application/ }).check();
+      await page.getByLabel("First choice").selectOption({ label: "BSc Physics" });
+      return page.getByRole("button", { name: "Start" }).click();
+    case "/account/application/[id]/check":
+      return page.getByRole("button", { name: "Check and send" }).click();
     case "/privacy/withdraw": {
       const enquiryRef = (await backendState()).enquiries[0]!.ref;
       await page.context().clearCookies();

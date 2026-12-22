@@ -1,6 +1,9 @@
 // The application functions of R2-M2 for the end-to-end run, answering as the SQL does (20261223110100_application_forms.sql):
 // the same codes, the same order of checks. The pgTAP tests prove the real ones; this proves nothing about the database.
-import { FIXED_FIELDS, OWN_KEY, type FormDefinition, type Words } from "@newage/core/forms";
+import { randomUUID } from "node:crypto";
+import { fieldType, FIXED_FIELDS, OWN_KEY, type FormDefinition, type FormField, type Words } from "@newage/core/forms";
+import { SAMPLE_FORM } from "@newage/core/forms-sample";
+import { shownKeys } from "../../lib/apply-fields";
 
 type Saved = { definition: FormDefinition; revision: number; updated_at: string };
 type Published = Saved & { version: number; published_at: string };
@@ -120,4 +123,207 @@ export function formsRpc(st: FormsState, programmes: Programme[], name: string, 
   form.published.push({ ...form.draft, version, published_at: new Date().toISOString() });
   form.draft = undefined;
   return { published: true, code: "ok", version };
+}
+
+// ---- the applicant's functions (20261223110200_application_writes.sql) -------------------------------------------------
+
+type Intake = { id: string; academic_year: string; opens_on: string | null; closes_on: string | null };
+type Consent = { leadId: string; purpose: string; kind: string; noticeId: string; channel: string; retiredAt?: string; at?: string };
+type AppRow = { id: string; leadId: string; intakeId: string; programmeIds: string[]; status: "draft" | "submitted"; number: string | null; submittedAt: string | null; updatedAt: string; answers: Record<string, unknown>; resumeKey: string | null };
+/** A fixed field is the profile's and is shared by its applications; a college's own question is one application's answer. */
+export type ApplyState = { apps: AppRow[]; profiles: Record<string, Record<string, unknown>> };
+export const freshApply = (): ApplyState => ({ apps: [], profiles: {} });
+
+export type ApplyEnv = {
+  apply: ApplyState;
+  forms: FormsState;
+  programmes: Programme[];
+  intakes: Intake[];
+  consents: Consent[];
+  notices: { id: string; version: number; language: string }[];
+  /** The profiles this person owns. */
+  owned: string[];
+};
+
+const today = (): string => new Date().toISOString().slice(0, 10);
+const isOpen = (i: Intake | undefined): boolean => !!i && (!i.opens_on || i.opens_on <= today()) && (!i.closes_on || i.closes_on >= today());
+const takes = (e: ApplyEnv, id: string): boolean => e.programmes.some((p) => p.id === id && p.listed) && (e.forms[id]?.published.length ?? 0) > 0;
+const programmeRef = (e: ApplyEnv, id: string) => {
+  const p = e.programmes.find((x) => x.id === id)!;
+  return { id, name: { en: p.name, hi: p.name_hi ?? p.name }, level: p.level };
+};
+const consented = (e: ApplyEnv, leadId: string): boolean => {
+  const last = e.consents.filter((c) => c.leadId === leadId && c.purpose === "application_processing").at(-1);
+  return !!last && last.kind === "given" && !last.retiredAt;
+};
+
+type Merged = FormField & { conditions: { field: string; value: string }[] };
+function formOf(e: ApplyEnv, app: AppRow): { id: string; title: Words; fields: Merged[] }[] {
+  const sections: { id: string; title: Words; fields: Merged[] }[] = [];
+  const seen = new Map<string, Merged>();
+  for (const programme of app.programmeIds) {
+    for (const s of e.forms[programme]?.published.at(-1)?.definition.sections ?? []) {
+      const section = sections.find((x) => x.id === s.id) ?? (sections.push({ id: s.id, title: s.title, fields: [] }), sections.at(-1)!);
+      for (const f of s.fields) {
+        const had = seen.get(f.key);
+        if (had) {
+          had.required ||= f.required;
+          had.conditions = had.conditions.length === 0 || !f.show_if ? [] : [...had.conditions, f.show_if];
+          continue;
+        }
+        const merged: Merged = { ...f, conditions: f.show_if ? [f.show_if] : [] };
+        seen.set(f.key, merged);
+        section.fields.push(merged);
+      }
+    }
+  }
+  return sections;
+}
+
+const fixedField = (key: string) => FIXED_FIELDS.find((x) => x.key === key);
+const storeOf = (e: ApplyEnv, app: AppRow, key: string): Record<string, unknown> => (fixedField(key) ? (e.apply.profiles[app.leadId] ??= {}) : app.answers);
+const valueOf = (e: ApplyEnv, app: AppRow, key: string): unknown => storeOf(e, app, key)[key];
+const lockedKey = (e: ApplyEnv, app: AppRow, key: string): boolean =>
+  !!fixedField(key) && valueOf(e, app, key) !== undefined && e.apply.apps.some((a) => a.id !== app.id && a.leadId === app.leadId && a.status === "submitted" && formOf(e, a).some((s) => s.fields.some((f) => f.key === key)));
+
+function missingOf(e: ApplyEnv, app: AppRow): { section: string; key: string }[] {
+  const sections = formOf(e, app);
+  const shown = shownKeys(
+    sections.flatMap((s) => s.fields).map((f) => ({ key: f.key, show_if: f.conditions })),
+    (k) => String(valueOf(e, app, k) ?? ""),
+  );
+  return sections.flatMap((s) => s.fields.filter((f) => f.required && shown.has(f.key) && valueOf(e, app, f.key) === undefined).map((f) => ({ section: s.id, key: f.key })));
+}
+
+function lockDraft(e: ApplyEnv, app: AppRow | undefined): string | null {
+  if (!app || !e.owned.includes(app.leadId)) return "no_access";
+  if (app.status === "submitted") return "already_submitted";
+  if (!consented(e, app.leadId)) return "consent_needed";
+  return isOpen(e.intakes.find((i) => i.id === app.intakeId)) ? null : "closed";
+}
+
+const choiceProblem = (e: ApplyEnv, ids: string[]): string | null =>
+  ids.length < 1 || ids.length > 3 || new Set(ids).size !== ids.length ? "bad_choice" : ids.every((id) => takes(e, id)) ? null : "programme_closed";
+
+export function applicantRpc(e: ApplyEnv, name: string, a: Record<string, unknown>): unknown {
+  const app = e.apply.apps.find((x) => x.id === a.p_application_id);
+  const lead = String(a.p_lead_id);
+  const view = (row: AppRow) => ({
+    id: row.id, lead_id: row.leadId, status: row.status, application_number: row.number, academic_year: e.intakes.find((i) => i.id === row.intakeId)?.academic_year,
+    programmes: row.programmeIds.map((id) => programmeRef(e, id)), submitted_at: row.submittedAt, updated_at: row.updatedAt,
+  });
+  switch (name) {
+    case "application_options":
+      if (!e.owned.includes(lead)) return { granted: false, code: "no_access" };
+      return {
+        granted: true, consent: consented(e, lead),
+        intakes: e.intakes.filter(isOpen).map((i) => ({ id: i.id, academic_year: i.academic_year, closes_on: i.closes_on })),
+        programmes: e.programmes.filter((p) => takes(e, p.id)).map((p) => programmeRef(e, p.id)),
+      };
+    case "my_applications":
+      return e.apply.apps.filter((x) => e.owned.includes(x.leadId)).map((x) => ({
+        ...view(x), resume_key: x.resumeKey, resume_section: formOf(e, x).find((s) => s.fields.some((f) => f.key === x.resumeKey))?.id ?? null,
+      }));
+    case "start_application": {
+      const ids = (a.p_programme_ids as string[]) ?? [];
+      const intake = e.intakes.find((i) => i.id === a.p_intake_id);
+      const code = !e.owned.includes(lead) ? "no_access" : !consented(e, lead) ? "consent_needed" : !isOpen(intake) ? "closed" : choiceProblem(e, ids);
+      if (code) return { started: false, code };
+      const had = e.apply.apps.find((x) => x.leadId === lead && x.intakeId === intake!.id);
+      if (had?.status === "draft") return { started: true, id: had.id };
+      if (had && ids.some((id) => had.programmeIds.includes(id))) return { started: false, code: "duplicate" };
+      const row: AppRow = { id: randomUUID(), leadId: lead, intakeId: intake!.id, programmeIds: ids, status: "draft", number: null, submittedAt: null, updatedAt: new Date().toISOString(), answers: {}, resumeKey: null };
+      e.apply.apps.push(row);
+      return { started: true, id: row.id };
+    }
+    case "set_programme_choices": {
+      const ids = (a.p_programme_ids as string[]) ?? [];
+      const code = lockDraft(e, app) ?? choiceProblem(e, ids);
+      if (code) return { saved: false, code };
+      app!.programmeIds = ids;
+      return { saved: true, code: "ok" };
+    }
+    case "give_application_consent": {
+      if (!e.owned.includes(lead)) return { status: "no_access" };
+      const notice = e.notices.find((n) => n.id === a.p_notice_id);
+      if (!notice || e.notices.some((n) => n.language === notice.language && n.version > notice.version)) return { status: "notice_changed" };
+      e.consents.push({ leadId: lead, purpose: "application_processing", kind: "given", noticeId: notice.id, channel: "portal", at: new Date().toISOString() });
+      return { status: "given" };
+    }
+    case "get_my_application": {
+      if (!app || !e.owned.includes(app.leadId)) return { granted: false, code: "no_access" };
+      return {
+        granted: true,
+        application: { ...view(app), intake_id: app.intakeId },
+        consent: consented(e, app.leadId),
+        open: isOpen(e.intakes.find((i) => i.id === app.intakeId)),
+        sections: formOf(e, app).map((s) => ({
+          id: s.id,
+          title: s.title,
+          fields: s.fields.map((f) => {
+            const fixed = fixedField(f.key);
+            const value = valueOf(e, app, f.key);
+            return {
+              key: f.key, type: fieldType(f), required: f.required, label: f.label, ...(f.help ? { help: f.help } : {}), show_if: f.conditions,
+              options: fixed ? (fixed.options ?? []).map((v) => ({ value: v })) : (f.options ?? []), locked: lockedKey(e, app, f.key),
+              ...(value === undefined ? {} : fixed?.sealed ? { sealed: value } : { value }),
+            };
+          }),
+        })),
+        missing: missingOf(e, app),
+        resume_key: app.resumeKey,
+      };
+    }
+    case "save_application_fields": {
+      const code = lockDraft(e, app);
+      if (code) return { saved: false, code };
+      const [plain, sealed] = [(a.p_values ?? {}) as Record<string, unknown>, (a.p_sealed ?? {}) as Record<string, unknown>];
+      const fields = formOf(e, app!).flatMap((s) => s.fields);
+      const sent = [...Object.keys(plain).map((k) => [k, false] as const), ...Object.keys(sealed).map((k) => [k, true] as const)];
+      if (sent.some(([k, s]) => !fields.some((f) => f.key === k) || (fixedField(k)?.sealed ?? false) !== s)) return { saved: false, code: "unknown_field" };
+      const answers: Record<string, unknown> = {};
+      for (const f of fields) {
+        if (!(f.key in plain) && !(f.key in sealed)) continue;
+        const value = f.key in sealed ? sealed[f.key] : plain[f.key];
+        if (lockedKey(e, app!, f.key)) {
+          answers[f.key] = { ok: false, code: "locked" };
+          continue;
+        }
+        const empty = value === "" || (Array.isArray(value) && value.length === 0);
+        if (empty) delete storeOf(e, app!, f.key)[f.key];
+        else storeOf(e, app!, f.key)[f.key] = value;
+        answers[f.key] = { ok: true };
+        app!.resumeKey = f.key;
+      }
+      app!.updatedAt = new Date().toISOString();
+      return { saved: true, fields: answers };
+    }
+    case "submit_application": {
+      const code = lockDraft(e, app) ?? (app!.programmeIds.every((id) => takes(e, id)) ? null : "programme_closed");
+      if (code) return { submitted: false, code };
+      const missing = missingOf(e, app!);
+      if (missing.length > 0) return { submitted: false, code: "incomplete", missing };
+      app!.status = "submitted";
+      app!.submittedAt = new Date().toISOString();
+      app!.number = `APP-27-${String(e.apply.apps.filter((x) => x.status === "submitted").length).padStart(6, "0")}`;
+      return { submitted: true, code: "ok", application_number: app!.number };
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** Starts a test with applications open: an intake open today, the sample form published for the first programme and a short one for the second. */
+export function seedApply(forms: FormsState, programmes: Programme[]): Intake {
+  const day = (n: number): string => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const short: FormDefinition = {
+    sections: [
+      { id: "about", title: { en: "About you", hi: "आपके बारे में" }, fields: [{ key: "legal_name", required: true, label: { en: "Full name as on your certificates", hi: "प्रमाणपत्रों के अनुसार पूरा नाम" } }] },
+      { id: "writing", title: { en: "Your writing", hi: "आपका लेखन" }, fields: [{ key: "q_poetry01", required: false, type: "text", label: { en: "A poet you like", hi: "आपके पसंदीदा कवि" } }] },
+    ],
+  };
+  programmes.slice(0, 2).forEach((p, i) => {
+    forms[p.id] = { published: [{ definition: structuredClone(i === 0 ? SAMPLE_FORM : short), revision: 1, updated_at: new Date().toISOString(), version: 1, published_at: new Date().toISOString() }] };
+  });
+  return { id: "44444444-4444-4444-8444-000000000009", academic_year: "2026-27", opens_on: day(-30), closes_on: day(60) };
 }

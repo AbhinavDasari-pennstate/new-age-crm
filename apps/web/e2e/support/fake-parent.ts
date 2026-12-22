@@ -50,7 +50,7 @@ function parentNotice(st: State, lang: string): { id: string; version: number; l
 
 /** The words a person saw: the parent section of the notice for a consent a parent gave, the main section for the student's own. */
 function labelOf(st: State, purpose: string, byParent: boolean): Record<string, string | undefined> {
-  return Object.fromEntries(st.notices.filter((n) => n.version === 1).map((n) => [n.language, ((byParent ? n.body.parent : undefined) ?? n.body).purposes.find((x) => x.purpose === purpose)?.label]));
+  return Object.fromEntries(st.notices.filter((n) => n.version === 1).map((n) => [n.language, [...((byParent ? n.body.parent : undefined) ?? n.body).purposes, ...((byParent ? n.body.application_parent : n.body.application)?.purposes ?? [])].find((x) => x.purpose === purpose)?.label]));
 }
 
 function consentsOf(st: State, c: Child): unknown[] {
@@ -88,6 +88,12 @@ function myProfiles(st: State, sub: string | undefined): unknown {
 }
 
 /** The student's own enquiry once a handover finished: one profile, its old consents retired, nothing ticked for them. */
+/** The profiles a person owns: their own enquiry's, a child's, or the one handed to them at 18. */
+export const ownedProfiles = (st: State, sub: string | undefined): string[] => [
+  ...st.enquiries.filter((e) => e.userId === sub).map((e) => e.leadId),
+  ...fp.children.filter((c) => (c.handedTo ?? c.ownerId) === sub).map((c) => c.leadId),
+];
+
 export function handedOverEnquiry(st: State, sub: string | undefined): unknown {
   const c = fp.children.find((x) => x.handedTo === sub);
   if (!c) return undefined;
@@ -305,6 +311,15 @@ export function staffParentRpc(st: State, name: string, args: Record<string, unk
 }
 
 /** A spec's tool: the daily job's effect for one child, so the spec need not wait eighteen years. */
+/** The child takes over their own profile at 18: the parent keeps a name and a reference. */
+export function takenOver(leadId: string): boolean {
+  const c = fp.children.find((x) => x.leadId === leadId);
+  if (!c) return false;
+  c.handedTo = `handed-${leadId}`;
+  c.formerParent = c.ownerId;
+  return true;
+}
+
 export function turnEighteen(leadId: string): boolean {
   const c = fp.children.find((x) => x.leadId === leadId);
   if (!c) return false;

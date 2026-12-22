@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { gzipSync } from "node:zlib";
+import { adultAccount, openApplications, startApplication } from "./support/apply";
+import { resetBackend } from "./support/helpers";
 
 // The same figure as BUDGET_BYTES in ci/src/bundle-budget.ts (1 KB = 1,000 bytes).
 const BUDGET_BYTES = 170_000;
@@ -22,3 +24,26 @@ for (const path of ["/sign-in", "/sign-in?by=email&lang=hi", "/", "/programmes",
     expect(total).toBeLessThanOrEqual(BUDGET_BYTES);
   });
 }
+
+// The application form is behind a sign-in: the page with the autosave script, the heaviest an applicant loads.
+test(`the application form loads at most ${BUDGET_BYTES} bytes of gzipped JavaScript`, async ({ page }, testInfo) => {
+  await resetBackend();
+  await openApplications();
+  await adultAccount(page);
+  const id = await startApplication(page);
+  const sizes = new Map<string, number>();
+  page.on("response", async (res) => {
+    const url = new URL(res.url());
+    if (url.pathname.startsWith("/_next/static/") && url.pathname.endsWith(".js") && res.ok()) sizes.set(url.pathname, gzipSync(await res.body()).length);
+  });
+  // A fresh browser cache, as a person arriving from a link has.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
+  await page.goto(`/account/application/${id}`, { waitUntil: "networkidle" });
+  const total = [...sizes.values()].reduce((a, b) => a + b, 0);
+  testInfo.annotations.push({ type: "bytes", description: String(total) });
+  console.log(`application form: ${total} bytes of gzipped JavaScript`);
+  expect(sizes.size, "no scripts were measured").toBeGreaterThan(0);
+  expect(total).toBeLessThanOrEqual(BUDGET_BYTES);
+});
