@@ -804,11 +804,14 @@ begin
                      when 'incomplete' then jsonb_build_object('missing', v_missing) else '{}'::jsonb end;
   end if;
 
-  -- Answers to questions that do not show are removed. A fact of the person stays when another application was sent with it.
+  -- Answers to questions that do not show are removed. A fact of the person stays when another application was sent with it,
+  -- and while another draft is open, which may still ask for it.
   v_sent := app.sent_keys(p_application_id);
   select coalesce(jsonb_object_agg(d.key, null), '{}') into v_hidden
-  from jsonb_each(v_state -> 'fields') d
-  where not (d.value ->> 'shown')::boolean and d.key <> all (v_sent);
+  from jsonb_each(v_state -> 'fields') d left join app.form_fields() f on f.key = d.key
+  where not (d.value ->> 'shown')::boolean and d.key <> all (v_sent)
+    and (coalesce(f.target, 'applications') = 'applications' or not exists (
+      select 1 from app.applications o where o.lead_id = v_app.lead_id and o.id <> v_app.id and o.status = 'draft' and o.deleted_at is null));
   -- And answers to own questions these forms no longer ask, or whose option they dropped.
   select v_hidden || coalesce(jsonb_object_agg(k, null), '{}') into v_hidden
   from jsonb_object_keys(v_app.form_answers) k where coalesce(v_state -> 'fields' -> k -> 'value', 'null') = 'null';

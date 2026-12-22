@@ -2,7 +2,7 @@
 -- reason, and then the one checked transition, draft to submitted: one number, one history row, hidden answers removed, the
 -- form versions kept. After it, what the person's later drafts may and may not change, and who may not submit at all.
 begin;
-select plan(49);
+select plan(54);
 
 -- Runs one statement as an account holder (or anon) and returns its one value.
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text
@@ -208,6 +208,27 @@ create function pg_temp.save3(p_values jsonb) returns jsonb language sql as $$
 select is(pg_temp.save3('{"domicile_state":"Goa"}') -> 'fields' -> 'domicile_state' ->> 'code', 'locked', 'the fact the second was sent with is locked');
 update app.applications set deleted_at = now() where id = pg_temp.app_of(1, 4);
 select is(pg_temp.save3('{"domicile_state":"Goa"}') -> 'fields' -> 'domicile_state' ->> 'ok', 'true', 'and free when that application is deleted');
+
+-- Two drafts of one person: sending the one that hides a fact leaves the fact to the other, which still asks for it.
+insert into app.programmes (id, tenant_id, name, name_hi, level, slug, summary, listed)
+values (pg_temp.prog(9), '11111111-1111-4111-8111-000000000001', 'P9', 'x', 'UG', 'p9', '{"en":"s","hi":"x"}', true);
+insert into app.application_forms (tenant_id, programme_id, version, status, definition, published_at)
+values ('11111111-1111-4111-8111-000000000001', pg_temp.prog(9), 1, 'published', jsonb_build_object('sections', jsonb_build_array(pg_temp.sec('guardian',
+  pg_temp.f('quota'), pg_temp.f('guardian_occupation', false, pg_temp.when_('quota', 'nri')),
+  pg_temp.f('q_abroad00', false, pg_temp.when_('quota', 'nri') || '{"type":"text"}')))), now());
+create function pg_temp.save_in(p_intake integer, p_values jsonb) returns jsonb language sql as $$
+  select pg_temp.val(pg_temp.holder(3), format('select api.save_application_fields(%L, %L)::text', pg_temp.app_of(3, p_intake), p_values))::jsonb $$;
+create function pg_temp.occupation() returns text language sql as $$ select occupation from app.guardians where lead_id = pg_temp.lead(3) and relation = 'guardian' $$;
+select pg_temp.start(3, 3, 5, 9), pg_temp.start(3, 3, 4, 9);
+select pg_temp.save_in(n, '{"quota":"nri"}') from unnest(array[5, 4]) n;
+select pg_temp.save_in(4, '{"guardian_occupation":"Teacher","q_abroad00":"Dubai"}');
+select pg_temp.save_in(4, '{"quota":"general"}');
+select is(pg_temp.submit(3, pg_temp.app_of(3, 4)) ->> 'code', 'ok', 'one of two drafts is sent');
+select is(pg_temp.occupation(), 'Teacher', 'the fact it hides stays while the other draft is open');
+select is((select form_answers ? 'q_abroad00' from app.applications where id = pg_temp.app_of(3, 4)), false, 'its own hidden answer is still removed');
+select pg_temp.save_in(5, '{"quota":"general"}');
+select is(pg_temp.submit(3, pg_temp.app_of(3, 5)) ->> 'code', 'ok', 'the other one hides it too and is sent');
+select is(pg_temp.occupation(), null, 'then it is removed');
 
 -- A newer form does not change what was sent.
 insert into app.application_forms (tenant_id, programme_id, version, status, definition, published_at)
