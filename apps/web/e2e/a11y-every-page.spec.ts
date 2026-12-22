@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { routes } from "./support/a11y-routes";
 import { openBreach } from "./support/breach";
 import { confirmWithCode, passAgeGate, sendDetails } from "./support/enquiry";
+import { seed } from "./support/documents";
 import { APP, SESSION_SECRET } from "./support/env";
 import { backendState, expectAccessible, openParentPath, resetBackend, seedMyDay, seedOverview, signInAndEnrol, signInAsStaff, turnEighteen } from "./support/helpers";
 import { PARENT_CONV, seedParentWithTwoChildren } from "./support/inbox";
@@ -42,6 +43,9 @@ async function visit(page: Page, path: string) {
       return startEnquiry(page);
     case "/account":
       return confirmWithCode(page);
+    case "/account/documents":
+      await seed({ applications: [{}], documents: [{ type: "class_10" }, { type: "photo", scanStatus: "refused", scanNote: "locked" }] });
+      break;
     case "/privacy/withdraw": {
       const enquiryRef = (await backendState()).enquiries[0]!.ref;
       await page.context().clearCookies();

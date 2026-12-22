@@ -141,6 +141,6 @@ describe("the words for each status", () => {
     const keys = (v: object, at = ""): string[] => Object.entries(v).flatMap(([k, x]) => (typeof x === "object" ? keys(x as object, `${at}${k}.`) : [`${at}${k}`]));
     expect(keys(copy("hi")).sort()).toEqual(keys(copy("en")).sort());
     for (const s of strings(copy("hi"))) expect(s).toMatch(/\p{Script=Devanagari}/u);
-    for (const s of [...strings(copy("en")), ...strings(copy("hi"))]) expect(s).not.toMatch(/[–—]|\bscan|multipart|malware|upload session/i);
+    for (const s of [...strings(copy("en")), ...strings(copy("hi"))]) expect(s).not.toMatch(/[\u2013\u2014]|\bscan|multipart|malware|upload session/i);
   });
 });
