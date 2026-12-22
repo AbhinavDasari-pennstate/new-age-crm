@@ -235,6 +235,31 @@ describe("when the server refuses", () => {
     await r.ok(0, {});
     expect(r.results).toEqual([["a", { ok: false, code: "failed" }, "1"]]);
   });
+
+  it("one field: never says saved while it is refused, and closing the page warns", async () => {
+    const r = rig();
+    r.saver.change("father_phone", "98765", true);
+    await r.ok(0, { father_phone: { ok: false, code: "bad_value" } });
+    expect([r.state(), r.saver.unsaved(), r.saver.failing()]).toEqual(["idle", true, true]);
+    r.saver.change("father_name", "Ravi", true);
+    await r.ok(1);
+    expect(r.state()).toBe("idle");
+    r.saver.change("father_phone", "9876543210", true);
+    await r.ok(2);
+    expect([r.state(), r.saver.unsaved(), r.saver.failing()]).toEqual(["saved", false, false]);
+  });
+
+  it("a refused field that is no longer shown counts for nothing, whichever comes first", async () => {
+    const r = rig();
+    r.saver.change("pwd_percent", "lots", true);
+    await r.ok(0, { pwd_percent: { ok: false, code: "bad_value" } });
+    r.saver.drop("pwd_percent");
+    expect([r.saver.unsaved(), r.saver.failing()]).toEqual([false, false]);
+    r.saver.change("pwd_percent", "many", true);
+    r.saver.drop("pwd_percent");
+    await r.ok(1, { pwd_percent: { ok: false, code: "bad_value" } });
+    expect([r.state(), r.saver.unsaved(), r.saver.failing()]).toEqual(["saved", false, false]);
+  });
 });
 
 describe("before moving on", () => {

@@ -31,6 +31,8 @@ export function createSaver(o: Options) {
   const again = new Set<string>();
   // Refused for good: on the screen only.
   const lost = new Set<string>();
+  // One answer refused: the page says so under its field, and nothing here may say saved until it is corrected.
+  const refused = new Set<string>();
   const waiters: ((saved: boolean) => void)[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -83,7 +85,11 @@ export function createSaver(o: Options) {
         // A field the answer does not name was not saved, whatever else was.
         const result = r.fields[k] ?? { ok: false, code: "failed" };
         lost.delete(k);
-        if (!result.ok) held.delete(k);
+        if (!result.ok) {
+          held.delete(k);
+          // Not one that was dropped while it was on its way.
+          if (latest.has(k)) refused.add(k);
+        } else refused.delete(k);
         o.onResult(k, result, values[k]!);
       }
     } else if (r.kind === "refused" && r.code === "unknown_field" && keys.size > 1) {
@@ -115,7 +121,7 @@ export function createSaver(o: Options) {
         if (timer === undefined) start(false);
       } else {
         oneByOne = false;
-        set(lost.size > 0 ? "refused" : "saved", lost.size > 0 ? lostCode : undefined);
+        set(lost.size > 0 ? "refused" : refused.size > 0 ? "idle" : "saved", lost.size > 0 ? lostCode : undefined);
       }
     }
     if (flying.size === 0 && (pending.size === 0 || stuck())) {
@@ -140,6 +146,7 @@ export function createSaver(o: Options) {
       latest.set(key, value);
       if (!pending.has(key) && held.get(key) === JSON.stringify(value)) return;
       pending.set(key, value);
+      refused.delete(key);
       if (!stuck()) set("saving");
       stopTimer();
       if (now) flush();
@@ -153,6 +160,7 @@ export function createSaver(o: Options) {
     drop(key: string): void {
       pending.delete(key);
       latest.delete(key);
+      refused.delete(key);
     },
     /** The page put this value in the box itself, from the server's answer. */
     known(key: string, value: SaveValue): void {
@@ -171,8 +179,8 @@ export function createSaver(o: Options) {
       if (flying.size === 0) return Promise.resolve(pending.size === 0 && lost.size === 0);
       return new Promise((resolve) => waiters.push(resolve));
     },
-    unsaved: (): boolean => pending.size > 0 || flying.size > 0 || lost.size > 0,
+    unsaved: (): boolean => pending.size > 0 || flying.size > 0 || lost.size > 0 || refused.size > 0,
     /** Something typed is known not to be getting through. */
-    failing: (): boolean => stuck() || lost.size > 0,
+    failing: (): boolean => stuck() || lost.size > 0 || refused.size > 0,
   };
 }

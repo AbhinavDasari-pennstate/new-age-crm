@@ -91,6 +91,8 @@ test("a refused answer is said under its field once the person leaves it, and a 
   await phone.pressSequentially("98765");
   await page.waitForTimeout(1200);
   await expect(page.getByText("Enter a 10 digit mobile number.")).toHaveCount(0);
+  // Refused already, and still being typed: it is not scolded, and not called saved either.
+  await expect(page.getByTestId("save-status")).toHaveAttribute("data-state", "idle");
   await phone.blur();
   await expect(page.getByText("Not saved. Enter a 10 digit mobile number.")).toBeVisible();
   await expect(phone).toHaveAttribute("aria-invalid", "true");
