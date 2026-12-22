@@ -106,6 +106,8 @@ const isStr = (v: Val | undefined): v is Str => typeof v === "object" && v !== n
 const isRef = (v: Val | undefined): v is Ref => typeof v === "object" && v !== null && "r" in v;
 const nameOf = (v: Val | undefined): string => (typeof v === "object" && v !== null && "n" in v ? v.n : "");
 
+const REST_OF_REFERENCE = /[\0\t\n\f\r ]{1,32}[0-9]{1,10}[\0\t\n\f\r ]{1,32}R(?![^\0\t\n\f\r ()<>[\]{}/%])/y;
+
 const wholeNumber = (t: Token): boolean => t.t === "word" && isDigit(t.v.charCodeAt(0)) && Number.isInteger(Number(t.v));
 
 function value(c: Cursor, depth: number): Val {
@@ -133,13 +135,11 @@ function value(c: Cursor, depth: number): Val {
   }
   if (t.t !== "word") return null;
   if (wholeNumber(t)) {
-    const generation = lex(c.s, c.i);
-    if (wholeNumber(generation)) {
-      const r = lex(c.s, generation.end);
-      if (r.t === "word" && r.v === "R") {
-        c.i = r.end;
-        return { r: Number(t.v) };
-      }
+    // "12 0 R". Looked for in a bounded way: a token read from here could run to the end of the file, every time.
+    REST_OF_REFERENCE.lastIndex = c.i;
+    if (REST_OF_REFERENCE.test(c.s)) {
+      c.i = REST_OF_REFERENCE.lastIndex;
+      return { r: Number(t.v) };
     }
   }
   const n = Number(t.v);
@@ -357,6 +357,7 @@ const GLYPHS: Record<string, string> = {
 };
 
 function glyph(name: string): string | undefined {
+  if (name.length > 64) return undefined;
   const base = name.split(".")[0] as string; // "one.tf" is a one
   if (base.length === 1) return base;
   const uni = /^uni((?:[0-9A-F]{4})+)$/i.exec(base);
@@ -384,6 +385,8 @@ function cmap(text: string, size: { entries: number }): CMap {
     if (++size.entries > MAX_MAP) throw OVER;
     map.set(from, to);
   };
+  // One code stands for a few characters at most (a ligature); a longer one would multiply every use of it.
+  const target = (hexed: string) => utf16(hexed.slice(0, 32), false);
   let strings: string[] = [];
   let list: string[] | null = null;
   let oneByte = false;
@@ -394,17 +397,17 @@ function cmap(text: string, size: { entries: number }): CMap {
     else if (t.t === "[") list = [];
     else if (t.t === "]" && list) {
       const [low, high] = strings.slice(-2).map(code) as [number, number];
-      for (let i = 0; i < list.length && low + i <= high; i++) put(low + i, utf16(list[i] as string, false));
+      for (let i = 0; i < list.length && low + i <= high; i++) put(low + i, target(list[i] as string));
       strings = [];
       list = null;
     } else if (t.t === "word") {
       if (t.v === "endcodespacerange") oneByte = strings.every((s) => s.length === 1);
-      if (t.v === "endbfchar") for (let i = 0; i + 1 < strings.length; i += 2) put(code(strings[i] as string), utf16(strings[i + 1] as string, false));
+      if (t.v === "endbfchar") for (let i = 0; i + 1 < strings.length; i += 2) put(code(strings[i] as string), target(strings[i + 1] as string));
       if (t.v === "endbfrange") {
         for (let i = 0; i + 2 < strings.length; i += 3) {
           const low = code(strings[i] as string);
           const high = Math.min(code(strings[i + 1] as string), low + 0xffff);
-          const first = utf16(strings[i + 2] as string, false);
+          const first = target(strings[i + 2] as string);
           for (let n = low; n <= high; n++) put(n, first.slice(0, -1) + String.fromCharCode(first.charCodeAt(first.length - 1) + n - low));
         }
       }
@@ -497,10 +500,11 @@ function reader(bytes: Uint8Array): PdfText {
     if (!found) continue;
     const obj: Obj = { val: found.val, at };
     if (found.val instanceof Map) {
-      const t = lex(s, found.end);
+      // A window, not the whole file: an open bracket here must not be read to the end once per object.
+      const t = lex(s.slice(found.end, found.end + 1024), 0);
       if (t.t === "word" && t.v === "stream") {
         // The data starts after the line end that follows the word.
-        let start = t.end;
+        let start = found.end + t.end;
         if (s[start] === "\r") start++;
         if (s[start] === "\n") start++;
         obj.start = start;

@@ -285,6 +285,20 @@ describe("hostile files", () => {
     quick(Buffer.from(`%PDF-1.7\n${"1 0 obj [ ".repeat(19_000)}${"1 ".repeat(2_000_000)}`), "unreadable");
   });
 
+  it.each(["1 0 obj <<>> (", "1 0 obj <<>> %", "1 0 obj 5 (", "1 0 obj 5 %", "1 0 obj 5 <"])("does not look ahead over the rest of the file from every '%s'", (unit) => {
+    const from = performance.now();
+    pdfText(Buffer.from(`%PDF-1.7\n${unit.repeat(19_000)}${"x".repeat(8_000_000)}`));
+    expect(performance.now() - from).toBeLessThan(3000);
+  });
+
+  it("keeps what one code can stand for short, in a map or a glyph name", () => {
+    const content = `BT /F1 1 Tf (${"a".repeat(400_000)}) Tj ET`;
+    const map = { dict: "/Filter/FlateDecode", data: flate(`1 beginbfchar <61> <${"0041".repeat(100_000)}> endbfchar`) };
+    const named = `<</Type/Font/Encoding<</Differences[97/uni${"0041".repeat(100_000)}]>>>>`;
+    quick(page({ content, font: "<</Type/Font/ToUnicode 6 0 R>>", more: [map] }), "unreadable");
+    quick(page({ content, font: named }), "ok");
+  });
+
   it("does not read one shared span once for every stream", () => {
     quick(Buffer.from(`%PDF-1.7\n${"1 0 obj <<>> stream\n".repeat(19_000)}${" ".repeat(4_000_000)}endstream`), "unreadable");
   });
