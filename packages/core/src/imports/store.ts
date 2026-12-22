@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 
 // Where an uploaded file waits between the upload and the end of the import. The app talks to this small interface only: a
 // folder on disk in development and in the end-to-end run, memory in unit tests, and S3 in staging and production
-// (the S3 client is wired when the AWS account exists; until then the app refuses to start an import there).
+// (packages/core/src/aws builds the client).
 
 export interface ImportStore {
   put(key: string, bytes: Uint8Array): Promise<void>;
@@ -84,7 +84,7 @@ export function dirImportStore(root: string): ImportStore {
   };
 }
 
-/** The four calls the S3 store needs from a client; the AWS SDK client is adapted to this where it is wired. Not run against real S3 yet. */
+/** The four calls the S3 store needs from a client; the AWS SDK client is adapted to this in packages/core/src/aws. Not run against real S3 yet. */
 export interface S3Like {
   putObject(key: string, body: Uint8Array): Promise<void>;
   getObject(key: string): Promise<Uint8Array | null>;

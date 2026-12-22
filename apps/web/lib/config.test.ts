@@ -23,11 +23,14 @@ describe("vapidPublicKey", () => {
 });
 
 describe("importStoreConfig", () => {
-  it("is a folder in dev and test, the one named or a default, and a clear refusal in staging and production until S3 is wired", () => {
+  it("is a folder in dev and test, the one named or a default, S3 in staging and production, and nothing anywhere else", () => {
     expect(importStoreConfig({ APP_ENV: "test", IMPORT_STORE_DIR: " /tmp/imports " })).toEqual({ dir: "/tmp/imports" });
-    expect(importStoreConfig({ APP_ENV: "dev" }).dir).toMatch(/newage-imports$/);
-    expect(() => importStoreConfig({ APP_ENV: "staging", IMPORT_STORE_DIR: "/tmp/x" })).toThrow(ConfigError);
-    expect(() => importStoreConfig({ APP_ENV: "production" })).toThrow(/S3 is not wired/);
+    expect(importStoreConfig({ APP_ENV: "dev" })).toEqual({ dir: expect.stringMatching(/newage-imports$/) });
+    // Staging and production are S3 whatever IMPORT_STORE_DIR says; anything else has no store.
+    expect(importStoreConfig({ APP_ENV: "staging", IMPORT_STORE_DIR: "/tmp/x" })).toEqual({ s3: true });
+    expect(importStoreConfig({ APP_ENV: "production" })).toEqual({ s3: true });
+    expect(() => importStoreConfig({ APP_ENV: "preview", IMPORT_STORE_DIR: "/tmp/x" })).toThrow(ConfigError);
+    expect(() => importStoreConfig({})).toThrow(/APP_ENV/);
     expect(() => importStoreConfig({})).toThrow(ConfigError);
   });
 });
