@@ -218,6 +218,9 @@ describe("when the server refuses", () => {
     await r.sent[2]!.answer({ kind: "refused", code: "unknown_field" });
     expect(r.results.at(-1)).toEqual(["gone", { ok: false, code: "unknown_field" }, "x"]);
     expect(r.sent[3]!.values).toEqual({ b: "2" });
+    // The one the form no longer has was not saved, and nothing says it was.
+    await r.ok(3);
+    expect([r.state(), r.saver.unsaved(), r.saver.failing()]).toEqual(["idle", true, true]);
   });
 
   it("one field: tells the page which, and lets the same value be tried again", async () => {

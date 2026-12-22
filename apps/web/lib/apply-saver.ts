@@ -100,8 +100,10 @@ export function createSaver(o: Options) {
     } else if (r.kind === "refused") {
       for (const k of keys) {
         held.delete(k);
-        if (r.code === "unknown_field") o.onResult(k, { ok: false, code: r.code }, values[k]!);
-        else lost.add(k);
+        if (r.code === "unknown_field") {
+          if (latest.has(k)) refused.add(k);
+          o.onResult(k, { ok: false, code: r.code }, values[k]!);
+        } else lost.add(k);
       }
       lostCode = r.code === "unknown_field" ? lostCode : r.code;
       state = "saving";
