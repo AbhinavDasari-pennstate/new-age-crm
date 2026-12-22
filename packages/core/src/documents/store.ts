@@ -27,7 +27,8 @@ export interface DocumentStore {
 
 /** The folder version also answers its own links: the web route hands the request to these two. */
 export interface LocalDocumentStore extends DocumentStore {
-  receive(url: string, bytes: Uint8Array): Promise<{ status: 200 | 400 | 403 | 409 }>;
+  /** `read` gets the signed length and reads no more; it answers null when the body is longer. */
+  receive(url: string, read: (max: number) => Promise<Uint8Array | null>): Promise<{ status: 200 | 400 | 403 | 409 }>;
   serve(url: string): Promise<{ status: 200; bytes: Uint8Array; contentType: string } | { status: 403 | 404 }>;
 }
 
@@ -139,10 +140,13 @@ export function localDocumentStore({ files, secret, now }: { files: ImportStore;
       await files.delete(key);
     },
 
-    async receive(url, bytes) {
+    async receive(url, read) {
+      // Checked before a byte is read, as S3 does: an unsigned request is never read, and a slow part that began in time is accepted.
       const q = open(url, "put");
       if (!q) return { status: 403 };
-      if (bytes.length !== Number(q.get("bytes"))) return { status: 400 };
+      const want = Number(q.get("bytes"));
+      const bytes = await read(want);
+      if (bytes?.length !== want) return { status: 400 };
       const key = q.get("key")!;
       const dir = uploadDir(key, q.get("upload")!);
       // A file that has been put together is fixed.

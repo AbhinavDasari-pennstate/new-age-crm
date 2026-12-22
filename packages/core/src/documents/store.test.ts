@@ -22,7 +22,9 @@ beforeEach(() => {
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 const text = (b: Uint8Array | null) => (b ? new TextDecoder().decode(b) : null);
-const send = async (upload: string, part: number, body: string) => store.receive(await store.partLink(q, upload, part, body.length), bytes(body));
+// The web route hands the store a way to read the body, not the body.
+const body = (s: string) => async () => bytes(s);
+const send = async (upload: string, part: number, content: string) => store.receive(await store.partLink(q, upload, part, content.length), body(content));
 
 describe("the upload in parts", () => {
   it("is resumed: two of three parts, ask, send the third, complete", async () => {
@@ -65,11 +67,11 @@ describe("the upload in parts", () => {
   it("answers done again after done, and no link changes anything after that", async () => {
     const up = await store.begin(q, PDF);
     const link = await store.partLink(q, up, 1, 3);
-    await store.receive(link, bytes("abc"));
+    await store.receive(link, body("abc"));
     expect(await store.complete(q, up, 3)).toBe("done");
     expect(await store.complete(q, up, 3)).toBe("done");
     expect(await store.parts(q, up)).toBeNull();
-    expect(await store.receive(link, bytes("xyz"))).toEqual({ status: 409 });
+    expect(await store.receive(link, body("xyz"))).toEqual({ status: 409 });
     // Not even through a second upload opened for the same key.
     const second = await store.begin(q, PDF);
     expect(await send(second, 1, "xyz")).toEqual({ status: 409 });
@@ -102,7 +104,7 @@ describe("the upload in parts", () => {
     await store.delete(q);
     expect(await store.parts(q, up)).toBeNull();
     expect(await store.complete(q, up, 3)).toBe("gone");
-    expect(await store.receive(link, bytes("d"))).toEqual({ status: 409 });
+    expect(await store.receive(link, body("d"))).toEqual({ status: 409 });
     expect(files.keys().filter((k) => k.includes(id))).toEqual([]);
     expect(await store.parts(other, otherUp)).toEqual([]);
   });
@@ -140,7 +142,7 @@ describe("signed links", () => {
   it.each([[59_000, 200], [60_000, 403], [61_000, 403]])("after %i ms an upload answers %i", async (later, status) => {
     const { link } = await upload();
     now += later;
-    expect(await store.receive(link, bytes("abc"))).toEqual({ status });
+    expect(await store.receive(link, body("abc"))).toEqual({ status });
   });
 
   it("serve the bytes with the content type the link was made for, also from a full address", async () => {
@@ -177,7 +179,7 @@ describe("signed links", () => {
     const { link } = await upload();
     for (const l of [link.replace("part=1", "part=2"), link.replace("bytes=3", "bytes=4"), link.replace(/upload=[^&]+/, `upload=${randomUUID()}`), link.replace(id, randomUUID())]) {
       expect(l).not.toBe(link);
-      expect(await store.receive(l, bytes(l.includes("bytes=4") ? "abcd" : "abc"))).toEqual({ status: 403 });
+      expect(await store.receive(l, body(l.includes("bytes=4") ? "abcd" : "abc"))).toEqual({ status: 403 });
     }
   });
 
@@ -185,13 +187,45 @@ describe("signed links", () => {
     const { link } = await upload();
     const read = await download();
     expect(await store.serve(link)).toEqual({ status: 403 });
-    expect(await store.receive(read, bytes("released"))).toEqual({ status: 403 });
+    expect(await store.receive(read, body("released"))).toEqual({ status: 403 });
   });
 
   it("take exactly the size they name, not a byte more or less", async () => {
     const { up, link } = await upload();
-    expect(await store.receive(link, bytes("ab"))).toEqual({ status: 400 });
-    expect(await store.receive(link, bytes("abcd"))).toEqual({ status: 400 });
+    expect(await store.receive(link, body("ab"))).toEqual({ status: 400 });
+    expect(await store.receive(link, body("abcd"))).toEqual({ status: 400 });
+    expect(await store.parts(q, up)).toEqual([]);
+  });
+
+  it("never read the body of a request that is not signed, or whose link has run out", async () => {
+    const { link } = await upload();
+    let reads = 0;
+    const read = async () => {
+      reads += 1;
+      return bytes("abc");
+    };
+    expect(await store.receive(link.replace("part=1", "part=2"), read)).toEqual({ status: 403 });
+    now += 61_000;
+    expect(await store.receive(link, read)).toEqual({ status: 403 });
+    expect(reads).toBe(0);
+  });
+
+  it("accept a slow part that began in time, and ask for no more than the signed length", async () => {
+    const { up, link } = await upload();
+    const asked: number[] = [];
+    const slow = async (max: number) => {
+      asked.push(max);
+      now += 300_000;
+      return bytes("abc");
+    };
+    expect(await store.receive(link, slow)).toEqual({ status: 200 });
+    expect(asked).toEqual([3]);
+    expect(await store.parts(q, up)).toEqual([{ part: 1, bytes: 3 }]);
+  });
+
+  it("refuse a body that the reader gave up on as too long", async () => {
+    const { up, link } = await upload();
+    expect(await store.receive(link, async () => null)).toEqual({ status: 400 });
     expect(await store.parts(q, up)).toEqual([]);
   });
 
