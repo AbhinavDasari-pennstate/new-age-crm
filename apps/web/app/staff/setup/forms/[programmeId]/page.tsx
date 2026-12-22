@@ -82,7 +82,7 @@ export default async function ApplicationFormBuilder({ params, searchParams }: {
   const editing = q.edit ?? "";
   const open = [
     "new",
-    ...definition.sections.flatMap((s) => [`section-${s.id}`, `add-${s.id}`, `own-${s.id}`]),
+    ...definition.sections.flatMap((s) => [`section-${s.id}`, `remove-${s.id}`, `add-${s.id}`, `own-${s.id}`]),
     ...allFields(definition).map((f) => `field-${f.key}`),
   ].includes(editing);
   const cookie = q.error ? openValue<Typed>((await cookies()).get(FORM_COOKIE)?.value, baseConfig().sessionSecret, "form", nowSeconds()) : null;
@@ -201,8 +201,8 @@ export default async function ApplicationFormBuilder({ params, searchParams }: {
     );
   };
 
-  // The buttons of a section or a question: a link opens its box, the rest post as they are.
-  const actions = (more: Record<string, string>, about: string, opens: { edit: string; text: FormsKey }, moves: { intent: string; text: FormsKey; shown: boolean }[]) => (
+  // The buttons of a section or a question: a link opens a box, the rest post as they are.
+  const actions = (more: Record<string, string>, about: string, opens: { edit: string; text: FormsKey }, moves: { intent: string; text: FormsKey; shown: boolean }[], asks?: { edit: string; text: FormsKey }) => (
     <form method="post" action={ACTION} className="flex flex-wrap gap-x-4">
       {hidden(more)}
       <Button variant="quiet" asChild>
@@ -215,6 +215,13 @@ export default async function ApplicationFormBuilder({ params, searchParams }: {
           {t(m.text)}
         </Button>
       ))}
+      {asks ? (
+        <Button variant="quiet" asChild>
+          <a href={href(asks.edit)} aria-label={`${t(asks.text)}: ${about}`}>
+            {t(asks.text)}
+          </a>
+        </Button>
+      ) : null}
     </form>
   );
 
@@ -261,11 +268,14 @@ export default async function ApplicationFormBuilder({ params, searchParams }: {
             <p className="text-small break-words text-mut" lang="hi">{s.title.hi}</p>
             {editing === `section-${s.id}`
               ? box("rename_section", { section: s.id }, t("renameSection"), titleBoxes(s), "save")
+              : editing === `remove-${s.id}`
+              ? box("section_remove", { section: s.id }, t("removeSection"), <p className="text-body">{t("removeSectionNote")}</p>, "remove")
               : actions({ section: s.id }, s.title[lang], { edit: `section-${s.id}`, text: "rename" }, [
                   { intent: "section_up", text: "up", shown: i > 0 },
                   { intent: "section_down", text: "down", shown: i < definition.sections.length - 1 },
-                  { intent: "section_remove", text: "remove", shown: true },
-                ])}
+                  // A section with questions asks first: one tap would take them all.
+                  { intent: "section_remove", text: "remove", shown: s.fields.length === 0 },
+                ], s.fields.length > 0 ? { edit: `remove-${s.id}`, text: "remove" } : undefined)}
           </MarginRow>
           {s.fields.length === 0 ? (
             <MarginRow columnClassName="border-t border-rule py-2">

@@ -39,6 +39,8 @@ const C = {
   addOwn: ["Add your own question", "अपना प्रश्न जोड़ें"],
   addSection: ["Add a section", "भाग जोड़ें"],
   renameSection: ["Rename the section", "भाग का नाम बदलें"],
+  removeSection: ["Remove the section", "भाग हटाएँ"],
+  removeSectionNote: ["Every question in it is removed too. This cannot be undone.", "इसके सभी प्रश्न भी हट जाएँगे। इसे वापस नहीं लाया जा सकता।"],
   editField: ["Edit the question", "प्रश्न बदलें"],
   add: ["Add", "जोड़ें"],
   save: ["Save", "सहेजें"],

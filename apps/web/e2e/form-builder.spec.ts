@@ -155,6 +155,26 @@ test("a question is changed with the keyboard alone", async ({ page }) => {
   expect(await questions(page, "About you")).toEqual(["Your gender"]);
 });
 
+test("a section with questions asks before it goes, and an empty one does not", async ({ page }, info) => {
+  await signInAndEnrol(page);
+  await page.goto(FORM);
+  await addSection(page, "About you", "आपके बारे में");
+  await addSection(page, "Marks", "अंक");
+  await addReady(page, "About you", "Gender");
+  await page.getByRole("link", { name: "Remove: About you" }).click();
+  await expect(page.getByText("Every question in it is removed too. This cannot be undone.")).toBeVisible();
+  await expectAccessible(page);
+  await lookWhenShooting(page, info, "forms-remove-section");
+  await page.getByRole("link", { name: "Cancel" }).click();
+  expect(await questions(page, "About you")).toEqual(["Gender"]);
+  await page.getByRole("link", { name: "Remove: About you" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(said(page, "Saved.")).toBeVisible();
+  await expect(region(page, "About you")).toHaveCount(0);
+  await page.getByRole("button", { name: "Remove: Marks" }).click();
+  await expect(page.getByText("No sections yet.")).toBeVisible();
+});
+
 test("the builder works in Hindi", async ({ page }, info) => {
   await signInAndEnrol(page);
   await page.goto("/staff/setup/forms?lang=hi");
