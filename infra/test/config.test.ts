@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { REGION, bucketNames, originVerifyEnvName, resourcePrefix, validateCollege, type CollegeConfig } from "../src/college-config";
+import { fakeApp, fakeConfig } from "./fixtures";
 
 const good: CollegeConfig = {
   id: "fake-one",
@@ -92,6 +93,13 @@ describe("validateCollege: what the app is told about the college", () => {
     expect(validateCollege(good, "staging")).toEqual([]);
     expect(validateCollege(good, "preview")).toEqual([]);
     expect(validateCollege(good, "production").join("; ")).toMatch(/production needs sms/);
+    const plan = (environment: "staging" | "production") => {
+      const config = fakeConfig(environment, ["one"]);
+      delete config.deployments[0]!.college.sms;
+      return fakeApp(config);
+    };
+    expect(() => plan("staging")).not.toThrow();
+    expect(() => plan("production")).toThrow(/production needs sms/);
   });
 
   it("takes a VAPID public key of 87 base64url characters only", () => {

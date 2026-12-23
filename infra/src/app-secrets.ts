@@ -15,8 +15,8 @@ export function appSecretKeys(college: Pick<CollegeConfig, "sms">, environment: 
   };
 }
 
-// The app refuses these under 32 characters (apps/web/lib/config.ts).
-const STRONG = ["SESSION_SECRET", "OTP_HASH_SECRET"];
+// The app refuses these under 32 characters (apps/web/lib/config.ts, and refuseDrainCaller in core/observability).
+const STRONG = ["SESSION_SECRET", "OTP_HASH_SECRET", "LOG_DRAIN_TOKEN"];
 
 export type SecretCheck = {
   /** The college's entry to store, absent when there is a problem. */

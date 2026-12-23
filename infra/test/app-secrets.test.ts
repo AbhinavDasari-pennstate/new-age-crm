@@ -48,8 +48,8 @@ describe("the deploy's check of the app secret", () => {
     for (const v of Object.values(entry)) if (typeof v === "string" && v.trim()) expect(text).not.toContain(v);
   });
 
-  it("holds the two app secrets to 32 characters, as the app does", () => {
-    for (const name of ["SESSION_SECRET", "OTP_HASH_SECRET"]) {
+  it("holds the three made-up secrets to 32 characters, as the app does", () => {
+    for (const name of ["SESSION_SECRET", "OTP_HASH_SECRET", "LOG_DRAIN_TOKEN"]) {
       expect(check(full({ [name]: "x".repeat(31) })).problems.join()).toContain(name);
       expect(check(full({ [name]: "x".repeat(32) })).problems).toEqual([]);
     }
