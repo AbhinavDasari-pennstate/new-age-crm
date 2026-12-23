@@ -7,7 +7,7 @@ export default defineConfig({
     // The flow tests change data, so they run on their own (vitest.flows.config.ts, the postgrest-flows CI job).
     // assignment.int.test.ts writes a thousand leads and import-dob.int.test.ts ten; both run afterwards on their own (vitest.int-load.config.ts),
     // with the three privacy tests (R1-M12), which write enquiries and run the purge on them.
-    // The three messaging tests change what the PostgREST probe reads (new leads, a withdrawn consent) and claim queued work for the whole database, so they run
+    // The messaging tests (R1-M10, and the abandonment job of R2-M3) change what the PostgREST probe reads (new leads, a withdrawn consent) and claim queued work for the whole database, so they run
     // afterwards, one file at a time (vitest.int-messaging.config.ts).
     exclude: [
       "**/node_modules/**",
@@ -20,6 +20,7 @@ export default defineConfig({
       "apps/worker/test/privacy-identify.int.test.ts",
       "apps/worker/test/access-export.int.test.ts",
       "apps/worker/test/breach-clocks.int.test.ts",
+      "apps/worker/test/abandonment.int.test.ts",
       "apps/worker/test/webhook-idempotency.int.test.ts",
       "apps/worker/test/unknown-sender.int.test.ts",
       "apps/worker/test/withdrawal-stops.int.test.ts",
