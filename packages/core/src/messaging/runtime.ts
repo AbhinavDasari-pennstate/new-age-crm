@@ -1,7 +1,8 @@
 import { createHmac } from "node:crypto";
+import { AwsConfigError, kmsApi } from "../aws";
 import { BlindIndexer } from "../crypto/contact";
 import { Envelope } from "../crypto/envelope";
-import { createKeyProvider, type AppEnv } from "../crypto/keys";
+import { createKeyProvider, type AppEnv, type KeyProvider, type KmsApi } from "../crypto/keys";
 import { PostgrestMessagingApi, type MessagingApi } from "./api";
 import { LocalProvider } from "./local-provider";
 import type { MessagingProviders } from "./provider";
@@ -47,11 +48,34 @@ const need = (e: Env, name: string, missing: string[]): string => {
 // The same root the web app derives in dev and test (apps/web/lib/config.ts localContactRoot), so a number gets the same blind index on both sides.
 const localRoot = (sessionSecret: string): Buffer => createHmac("sha256", sessionSecret).update("local-contact-root").digest();
 
+// The error tracker keeps a config error's message, so it is one sentence of ours: nothing AWS wrote, no key and no id.
+function refusing(kms: KmsApi): KmsApi {
+  const refused = (): never => {
+    throw new MessagingConfigError("The key service (KMS) refused or could not be reached");
+  };
+  return { generateDataKey: (a) => kms.generateDataKey(a).catch(refused), decrypt: (a) => kms.decrypt(a).catch(refused) };
+}
+
+/**
+ * The key provider for the contact keys: the local root in dev and test, KMS everywhere else, chosen as the web app chooses
+ * (apps/web/lib/key-provider.ts). Staging and production are never handed the local root (blueprint 2.4).
+ */
+export async function contactKeys(e: Env, sessionSecret: string, kms: (e: Env) => Promise<KmsApi> = kmsApi): Promise<KeyProvider> {
+  const env = e.APP_ENV as AppEnv;
+  if (env === "dev" || env === "test") return createKeyProvider({ env, localRoot: localRoot(sessionSecret) });
+  try {
+    return createKeyProvider({ env, kms: refusing(await kms(e)) });
+  } catch (err) {
+    if (err instanceof AwsConfigError) throw new MessagingConfigError(err.message);
+    throw err;
+  }
+}
+
 let cached: { key: string; value: Promise<MessagingRuntime | null> } | null = null;
 
 /** The runtime for this process, or null when messaging is off. Cached for the life of the process. */
 export function messagingRuntime(e: Env, deps: { fetch?: typeof fetch } = {}): Promise<MessagingRuntime | null> {
-  const key = [e.MESSAGING_PROVIDER, e.APP_ENV, e.COLLEGE_SLUG, e.BLIND_INDEX_KEY_WRAPPED, e.SUPABASE_URL, e.MESSAGING_WEBHOOK_SECRET, e.APP_URL].join("|");
+  const key = [e.MESSAGING_PROVIDER, e.APP_ENV, e.COLLEGE_SLUG, e.BLIND_INDEX_KEY_WRAPPED, e.SUPABASE_URL, e.MESSAGING_WEBHOOK_SECRET, e.APP_URL, e.AWS_REGION].join("|");
   if (cached?.key === key) return cached.value;
   const value = build(e, deps);
   cached = { key, value };
@@ -70,12 +94,7 @@ async function build(e: Env, deps: { fetch?: typeof fetch }): Promise<MessagingR
   };
   if (missing.length > 0) throw new MessagingConfigError(`Missing configuration: ${missing.join(", ")}`);
   if (cfg.secret.length < 32) throw new MessagingConfigError("MESSAGING_WEBHOOK_SECRET must be at least 32 characters");
-  let provider;
-  try {
-    provider = createKeyProvider({ env: cfg.appEnv as AppEnv, localRoot: localRoot(cfg.session) });
-  } catch {
-    throw new MessagingConfigError("Messaging needs the contact keys, which need a KMS client outside dev and test");
-  }
+  const provider = await contactKeys(e, cfg.session);
   const bidx = await BlindIndexer.fromWrapped(provider, cfg.college, Buffer.from(cfg.wrapped, "base64"));
   const local = new LocalProvider({ webhookSecret: cfg.secret });
   // The one-tap withdraw link in a marketing footer is signed with the session secret and opens on the public address of the web app. Without the

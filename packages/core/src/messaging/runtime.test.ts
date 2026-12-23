@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createHmac } from "node:crypto";
 import { BlindIndexer } from "../crypto/contact";
-import { LocalKeyProvider } from "../crypto/keys";
-import { messagingMode, messagingOn, messagingRuntime, MessagingConfigError } from "./runtime";
+import { KmsKeyProvider, LocalKeyProvider, type AppEnv, type KmsApi } from "../crypto/keys";
+import { contactKeys, messagingMode, messagingOn, messagingRuntime, MessagingConfigError } from "./runtime";
 
 const session = randomBytes(24).toString("hex");
 async function good(over: Record<string, string> = {}): Promise<Record<string, string>> {
@@ -72,5 +72,75 @@ describe("the runtime", () => {
     const provider = new LocalKeyProvider(createHmac("sha256", session).update("local-contact-root").digest());
     const web = await BlindIndexer.fromWrapped(provider, "demo", Buffer.from(e.BLIND_INDEX_KEY_WRAPPED!, "base64"));
     expect(rt?.bidx.phone("9876543210")).toBe(web.phone("9876543210"));
+  });
+});
+
+// Stands in for KMS: a data key of its own, handed back only for the context it was made under.
+function fakeKms(): KmsApi {
+  const keys = new Map<string, Buffer>();
+  const at = (context: Record<string, string>, wrapped: Uint8Array) => `${context.college}|${context.purpose}|${Buffer.from(wrapped).toString("base64")}`;
+  return {
+    async generateDataKey({ context }) {
+      const plaintext = randomBytes(32);
+      const ciphertext = randomBytes(64);
+      keys.set(at(context, ciphertext), plaintext);
+      return { plaintext, ciphertext };
+    },
+    async decrypt({ context, ciphertext }) {
+      const found = keys.get(at(context, ciphertext));
+      if (!found) throw new Error("no such key");
+      return found;
+    },
+  };
+}
+
+describe("where the contact keys come from", () => {
+  it.each(["staging", "production"])("is KMS on %s: a blind indexer works, and the session secret plays no part", async (APP_ENV) => {
+    const kms = fakeKms();
+    const made = await kms.generateDataKey({ keyId: "k", context: { college: "demo", purpose: "blind-index" } });
+    const provider = await contactKeys({ APP_ENV, AWS_REGION: "ap-south-1" }, session, async () => kms);
+    const bidx = await BlindIndexer.fromWrapped(provider, "demo", Buffer.from(made.ciphertext));
+    expect(provider).toBeInstanceOf(KmsKeyProvider);
+    const direct = await BlindIndexer.fromWrapped(new KmsKeyProvider(kms, APP_ENV as AppEnv), "demo", Buffer.from(made.ciphertext));
+    expect(bidx.phone("9876543210")).toBe(direct.phone("9876543210"));
+    // A key wrapped under the local root means nothing to KMS.
+    const local = new LocalKeyProvider(createHmac("sha256", session).update("local-contact-root").digest());
+    const wrapped = (await local.generateDataKey({ college: "demo", purpose: "blind-index" })).wrapped;
+    await expect(provider.decryptDataKey(wrapped, { college: "demo", purpose: "blind-index" })).rejects.toThrow(MessagingConfigError);
+  });
+
+  it.each(["staging", "production"])("refuses %s without AWS_REGION, or in another region, by name, even with a session secret to hand", async (APP_ENV) => {
+    for (const AWS_REGION of [undefined, "", "us-east-1"]) {
+      const err = await contactKeys({ APP_ENV, ...(AWS_REGION === undefined ? {} : { AWS_REGION }) }, session).catch((x: unknown) => x);
+      expect(err, String(AWS_REGION)).toBeInstanceOf(MessagingConfigError);
+      expect((err as Error).message).toContain("AWS_REGION");
+    }
+  });
+
+  it("is the local root in dev and test, and no KMS client is ever built there", async () => {
+    const kms = vi.fn(async () => fakeKms());
+    for (const APP_ENV of ["dev", "test"]) {
+      expect(await contactKeys({ APP_ENV, AWS_REGION: "ap-south-1" }, session, kms)).toBeInstanceOf(LocalKeyProvider);
+    }
+    expect(kms).not.toHaveBeenCalled();
+  });
+
+  it("says one sentence of ours when KMS refuses, and nothing AWS wrote", async () => {
+    const refuse = async (): Promise<never> => {
+      throw new Error("AccessDeniedException: arn:aws:iam::111111111111:role/x may not kms:Decrypt");
+    };
+    const provider = await contactKeys({ APP_ENV: "production", AWS_REGION: "ap-south-1" }, session, async () => ({ generateDataKey: refuse, decrypt: refuse }));
+    for (const call of [provider.generateDataKey({ college: "demo", purpose: "field-encryption" }), provider.decryptDataKey(Buffer.alloc(8), { college: "demo", purpose: "blind-index" })]) {
+      const err = await call.catch((x: unknown) => x);
+      expect(err).toBeInstanceOf(MessagingConfigError);
+      expect((err as Error).message).toBe("The key service (KMS) refused or could not be reached");
+      expect((err as Error).cause).toBeUndefined();
+    }
+  });
+
+  it("is not reused after the region changes", async () => {
+    const e = await good();
+    expect(messagingRuntime(e)).toBe(messagingRuntime(e));
+    expect(messagingRuntime(e)).not.toBe(messagingRuntime({ ...e, AWS_REGION: "ap-south-1" }));
   });
 });

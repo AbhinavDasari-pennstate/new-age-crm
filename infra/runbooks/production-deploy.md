@@ -14,8 +14,31 @@ Not yet run: there is no AWS account. Steps 1 to 4 below are one-time setup.
 
 Secret shapes:
 
-- Set `APP_SECRETS_JSON` to `{"<college id>": {"SUPABASE_URL": "...", "SUPABASE_ANON_KEY": "...", "SUPABASE_SERVICE_ROLE_KEY": "...", "DATABASE_URL": "...", "LOG_DRAIN_TOKEN": "<32 or more random characters>", "SESSION_SECRET": "<32 or more random characters>"}}`. The Supabase log drain sends `LOG_DRAIN_TOKEN` (`infra/runbooks/observability.md`). Web and worker share the college's `SESSION_SECRET`. Keep it stable across deploys so existing withdrawal links still work.
+- Set `APP_SECRETS_JSON` to `{"<college id>": {<the keys below, each a string>}}`. The deploy checks the list before it stores it (`infra/src/app-secrets.ts`) and names any key that is missing. Everything about a college that is not secret goes in `infra/colleges/<id>.json` instead.
+
+  | Key | Where the value comes from | Needed |
+  |---|---|---|
+  | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL` | The college's Supabase project (`infra/runbooks/supabase.md`) | always |
+  | `LOG_DRAIN_TOKEN` | Made by you, 32 or more random characters. The Supabase log drain sends it (`infra/runbooks/observability.md`) | always |
+  | `SESSION_SECRET` | Made by you, 32 or more random characters. Web and worker share it. Keep it stable across deploys so existing withdrawal links still work | always |
+  | `OTP_HASH_SECRET` | Made by you, 32 or more random characters | always |
+  | `TURNSTILE_SECRET` | The secret key of the college's Cloudflare Turnstile widget (its site key is `turnstileSiteKey` in the college file) | always |
+  | `BLIND_INDEX_KEY_WRAPPED` | A KMS data key under the college's own key: "First deploy of a college" below | staging and production |
+  | `SEND_SMS_HOOK_SECRET` | The `v1,whsec_...` value Supabase shows for its Send SMS hook | when the college file has `sms` |
+  | `SMS_GATEWAY_KEY` | The college's SMS gateway account | when the college file has `sms` |
+
 - `ORIGIN_VERIFY_SECRETS`: `{"<college id>": "<32 or more random characters>"}`
+
+## First deploy of a college
+
+`BLIND_INDEX_KEY_WRAPPED` is made under the college's KMS key, and the college stack creates that key, so it cannot exist before the first deploy. Staging and production each need their own.
+
+1. Deploy without it. While the stack `newage-<college>-<environment>` does not exist, the deploy stores it empty and warns. The app runs; anything that touches contact data is refused until the key is set.
+2. Make the key once, from an SSO administrator session, with the command in `README.md`, "Provisioning (needs AWS)". Add `--region ap-south-1 --query CiphertextBlob --output text` so that the plaintext key is never printed. Never make a second one: every duplicate lookup would silently stop matching.
+3. Put it in `APP_SECRETS_JSON` in the GitHub environment as `BLIND_INDEX_KEY_WRAPPED`.
+4. Keep a copy where the college keeps its secrets.
+5. Deploy again. From now on a deploy without it stops.
+6. Restart both services, because a running task keeps the secret it started with and a deploy that changes nothing else does not replace it: `aws ecs list-services --cluster newage-<college>-<environment>`, then `aws ecs update-service --cluster newage-<college>-<environment> --service <each name> --force-new-deployment`. The same applies whenever a value in `APP_SECRETS_JSON` changes.
 
 ## Each production deploy
 
