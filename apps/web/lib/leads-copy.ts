@@ -45,7 +45,7 @@ const C = {
   fFrom: ["Added from", "जोड़ी गई, से"],
   fTo: ["Added until", "जोड़ी गई, तक"],
   apply: ["Apply filters", "फ़िल्टर लगाएँ"],
-  clear: ["Clear", "हटाएँ"],
+  clear: ["Clear", "साफ़ करें"],
   sortLabel: ["Sort by", "क्रम"],
   sortRecent: ["Newest first", "नई पहले"],
   sortOldest: ["Oldest first", "पुरानी पहले"],
