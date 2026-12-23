@@ -221,6 +221,7 @@ insert into app.applications (id, tenant_id, lead_id, intake_id, programme_ids, 
    array['33333333-3333-4333-8333-000000000001']::uuid[], 'rejected', 'NA-A27-000009', '{"x_hostel":"yes please"}');
 insert into app.applicants (lead_id, tenant_id, legal_name, gender) values ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 'Asha Legal', 'female');
 insert into app.applicant_sensitive (lead_id, tenant_id, category, religion, family_income_enc) values ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 'st', 'zz-religion', '\xbeef');
+insert into app.documents (tenant_id, application_id, doc_type, s3_key, deleted_at) values ('11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000009', 'class_12', 'quarantine/zz-key', null), ('11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000009', 'photo', 'quarantine/zz-gone', now());
 insert into app.guardians (tenant_id, lead_id, relation, name, phone_enc, annual_income_enc) values ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'mother', 'Mum Name', '\xcafe', '\xf00d');
 insert into app.academic_records (tenant_id, lead_id, kind, board, percentage, roll_number_enc) values ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'class_10', 'CBSE', 91, '\xd00d');
 insert into app.payments (tenant_id, application_id, payer, purpose, method, amount_paise, status, razorpay_payment_id) values ('11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000009', 'applicant', 'application_fee', 'upi', 50000, 'failed', 'pay_zz');
@@ -231,8 +232,8 @@ select is((select d -> 'applications' -> 0 -> 'answers' -> 0 ->> 'question' || '
 select is((select (d -> 'applicants' -> 0 ->> 'legal_name') || ':' || (d -> 'guardians' -> 0 ->> 'name') || ':' || (d -> 'academic_records' -> 0 ->> 'board') from export_r2), 'Asha Legal:Mum Name:CBSE', 'the applicant, the guardians and the records');
 select is((select (d -> 'payments' -> 0 ->> 'status') || ':' || (d -> 'payments' -> 0 ->> 'payer') || ':' || (d -> 'offers' -> 0 ->> 'fee_due_paise') from export_r2), 'failed:applicant:100', 'the payments and the offer');
 select is((select (d -> 'offers' -> 0) ?| array['quota', 'category_seat'] from export_r2), false, 'an offer names no quota and no category seat');
-select is((select d -> 'held_not_included' from export_r2), '["category", "family_income", "mother_income", "mother_phone", "religion", "test_roll_number"]'::jsonb, 'what is held and not included is named');
-select is((select d::text ~ 'zz-religion|management|secret-category|cafe|beef|f00d|d00d|pay_zz|\\\\x' from export_r2), false, 'and no value of it, no contact and no ciphertext is in the file');
+select is((select d -> 'held_not_included' from export_r2), '["category", "document_class_12", "family_income", "mother_income", "mother_phone", "religion", "test_roll_number"]'::jsonb, 'what is held and not included is named');
+select is((select d::text ~ 'zz-|management|secret-category|cafe|beef|f00d|d00d|pay_zz|\\\\x' from export_r2), false, 'and no value of it, no contact and no ciphertext is in the file');
 select is((select d::text like '%obc_ncl%' or d::text like '%"st"%' from export_r2), false, 'no category anywhere');
 select is(pg_temp.val('55555555-5555-4555-8555-000000000002', 'aal1', $$select (api.privacy_export('77777777-7777-4777-8777-000000000001'))->>'code'$$), 'no_access', 'another account still cannot export it');
 

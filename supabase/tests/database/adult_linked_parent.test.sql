@@ -78,8 +78,8 @@ insert into app.applications (id, tenant_id, lead_id, intake_id, programme_ids, 
    array['33333333-3333-4333-8333-000000000001']::uuid[], 'submitted', 'NA-A27-000002', now() - interval '1 day', null);
 insert into app.applicants (lead_id, tenant_id, legal_name) values ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 'Asha Legalname');
 insert into app.applicant_sensitive (lead_id, tenant_id, category) values ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 'obc_ncl');
-insert into app.documents (tenant_id, application_id, doc_type, s3_key) values
-  ('11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000001', 'category_certificate', 'secret/key');
+insert into app.documents (id, tenant_id, application_id, doc_type, s3_key) values
+  ('abababab-abab-4bab-8bab-0000000000d1', '11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000001', 'category_certificate', 'secret/key');
 insert into app.payments (tenant_id, application_id, payer, purpose, method, amount_paise, status, captured_at, razorpay_payment_id) values
   ('11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000001', 'guardian', 'application_fee', 'upi', 50000, 'captured', now() - interval '19 days', 'pay_g1'),
   ('11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000001', 'applicant', 'application_fee', 'card', 50000, 'refunded', now() - interval '18 days', 'pay_a1'),
@@ -151,6 +151,7 @@ declare
 begin
   v := case
     when p_name in ('p_application_id') then 'abababab-abab-4bab-8bab-000000000001'
+    when p_name = 'p_document_id' then 'abababab-abab-4bab-8bab-0000000000d1'
     when p_name in ('p_conversation_id') then 'c0c0c0c0-0000-4000-8000-000000000001'
     when p_name = 'p_intake_id' then 'eeeeeeee-eeee-4eee-8eee-000000000001'
     when p_name in ('p_programme_id') then '33333333-3333-4333-8333-000000000001'
@@ -163,6 +164,9 @@ begin
     when p_name = 'p_purpose' then 'counselling_contact'
     when p_name = 'p_purposes' then '{application_processing}'
     when p_name = 'p_refs' then '{' || (select enquiry_ref from asha) || '}'
+    when p_name = 'p_doc_type' then 'class_12'
+    when p_name = 'p_content_type' then 'application/pdf'
+    when p_name = 'p_sha256' then repeat('ab', 32)
     when p_name in ('p_reason', 'p_note') then 'the caller asked for it'
     when p_name = 'p_kind' then 'access'
     when p_name = 'p_status' and p_type = 'integer' then '403'
@@ -177,7 +181,7 @@ begin
       'p_action', 'p_auth', 'p_city', 'p_code', 'p_college_signatory', 'p_consent_basis', 'p_containment', 'p_digilocker_ref', 'p_direction', 'p_document_type',
       'p_email', 'p_email_bidx', 'p_email_masked', 'p_endpoint', 'p_file_key', 'p_filter', 'p_first_name', 'p_item', 'p_lang', 'p_last_name', 'p_method',
       'p_name', 'p_name_en', 'p_name_hi', 'p_nature', 'p_outcome', 'p_p256dh', 'p_phone_bidx', 'p_phone_masked', 'p_processor_signatory', 'p_recipient',
-      'p_role_code', 'p_route', 'p_rule', 'p_rule_key', 'p_scope', 'p_signoff_ref', 'p_sort', 'p_source', 'p_stage', 'p_state', 'p_status', 'p_sub_reason',
+      'p_ref', 'p_role_code', 'p_route', 'p_rule', 'p_rule_key', 'p_scope', 'p_signoff_ref', 'p_sort', 'p_source', 'p_stage', 'p_state', 'p_status', 'p_sub_reason', 'p_upload_id',
       'p_value', 'p_version', 'p_via') then 'x'
   end;
   if v is null then
@@ -198,7 +202,7 @@ from pg_proc p where p.pronamespace = 'api'::regnamespace and has_function_privi
 
 -- What would give Asha away: her name, her reference, her ids, her numbers, the words of a message, the money.
 create temp table marks as
-select concat_ws('|', 'Asha', enquiry_ref, lead_id::text, 'abababab', 'NA-A27', 'Legalname', 'obc_ncl', 'pay_g1', '4200000', '\\\\x0[123]0[123]') as pattern from asha;
+select concat_ws('|', 'Asha', enquiry_ref, lead_id::text, 'abababab', 'NA-A27', 'Legalname', 'obc_ncl', 'pay_g1', '4200000', 'secret/key', '\\\\x0[123]0[123]') as pattern from asha;
 create function pg_temp.snapshot() returns text language sql as $fn$
   select concat_ws('~',
     (select string_agg(to_jsonb(l)::text, '' order by l.id) from app.leads l),
@@ -206,7 +210,7 @@ create function pg_temp.snapshot() returns text language sql as $fn$
     (select string_agg(to_jsonb(a)::text, '' order by a.id) from app.applications a),
     (select string_agg(to_jsonb(s)::text, '' order by s.lead_id) from app.applicant_sensitive s),
     (select string_agg(to_jsonb(o)::text, '' order by o.id) from app.offers o),
-    (select count(*) from app.payments)::text, (select count(*) from app.documents)::text, (select count(*) from app.consents)::text,
+    (select string_agg(to_jsonb(d)::text, '' order by d.id) from app.documents d), (select count(*) from app.payments)::text, (select count(*) from app.consents)::text,
     (select count(*) from app.interactions)::text, (select count(*) from app.tasks)::text, (select count(*) from app.privacy_requests)::text,
     (select count(*) from app.message_sends)::text, (select count(*) from app.application_status_history)::text)
 $fn$;

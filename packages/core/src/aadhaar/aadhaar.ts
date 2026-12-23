@@ -64,8 +64,9 @@ const CANDIDATE = new RegExp(
 
 export type AadhaarHit = { start: number; end: number; /** "valid": the checksum passes. "shaped": grouped like one, the checksum fails. */ kind: "valid" | "shaped" };
 
-/** Every place in the text where an Aadhaar number is, in order, with no overlap. */
-export function detectAadhaar(text: string): AadhaarHit[] {
+/** Every place in the text where an Aadhaar number is, in order, with no overlap. With `validOnly`, a group whose checksum fails is
+ *  stepped past, so it cannot hide a real number that starts inside it. */
+export function detectAadhaar(text: string, validOnly = false): AadhaarHit[] {
   const norm = normalise(text);
   const hits: AadhaarHit[] = [];
   let m: RegExpExecArray | null;
@@ -77,7 +78,7 @@ export function detectAadhaar(text: string): AadhaarHit[] {
     // A plus in front of 91 and ten digits is a phone number with its country code.
     const phone = contiguous && norm[start - 1] === "+" && number.startsWith("91");
     if (!phone && verhoeffValid(number)) hits.push({ start, end, kind: "valid" });
-    else if (m[2] !== undefined) hits.push({ start, end, kind: "shaped" });
+    else if (m[2] !== undefined && !validOnly) hits.push({ start, end, kind: "shaped" });
     else CANDIDATE.lastIndex = start + 1;
   }
   return hits;

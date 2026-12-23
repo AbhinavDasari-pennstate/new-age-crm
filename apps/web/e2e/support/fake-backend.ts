@@ -17,6 +17,7 @@ import { complianceRpc, freshCompliance, type ComplianceState } from "./fake-com
 import { freshPrivacy, privacyRpc, privacyService, type PrivacyState } from "./fake-privacy";
 import { mydayRpc, seedMyDay } from "./fake-myday";
 import { emptyOverview, overviewRpc, seedOverview } from "./fake-overview";
+import { digilockerGateway, documentSettingsRpc, documentsRpc, documentsService, documentsState, resetDocuments, seedDocuments, type DocumentSeed } from "./fake-documents";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
 const ACCOUNTS: Record<string, Account> = {
@@ -233,12 +234,16 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   if (name.startsWith("svc_")) {
     // The privacy functions the server calls with the service key and no person's token (R1-M12).
     if (bearer !== SERVICE_KEY) return fail(res, 401, "42501", "permission denied");
+    const docs = documentsService(name, args);
+    if (docs) return json(res, docs.status, docs.body);
     const svc = privacyService(privacyEnv(), name, args, Object.values(ACCOUNTS).filter((a) => a.roles.includes("DPO")).map((a) => a.id));
     if (svc) return json(res, svc.status, svc.data);
   }
   if (bearer === ANON_KEY || !bearer) return fail(res, 401, "42501", "permission denied");
   const c = claimsOf(auth);
   const holder = { sub: c.sub, roles: Object.values(ACCOUNTS).find((a) => a.id === c.sub)?.roles ?? [], aal: c.aal, isStaff: Object.values(ACCOUNTS).some((a) => a.id === c.sub && a.staff) };
+  const docs = documentsRpc(name, args, c.sub ?? "") ?? documentSettingsRpc(name, args, holder, st.programmes);
+  if (docs) return json(res, docs.status, docs.body);
   const mine = accountParentRpc(st, name, args, holder);
   if (mine) return json(res, mine.status, mine.body);
   if (name === "my_enquiry") return json(res, 200, handedOverEnquiry(st, c.sub) ?? myEnquiry(c.sub));
@@ -319,7 +324,7 @@ const server = createServer(async (req, res) => {
   try {
     if (path === "/__health") return json(res, 200, { ok: true });
     if (path === "/__test/advance") { skewMs += Number(url.searchParams.get("ms") ?? 0); return json(res, 200, { ok: true }); }
-    if (path === "/__test/reset") { st = fresh(); stashed = null; resetParent(); digilocker = { name: "Meera Rao", dob: "1980-01-01" }; return json(res, 200, { ok: true }); }
+    if (path === "/__test/reset") { st = fresh(); stashed = null; resetParent(); resetDocuments(); digilocker = { name: "Meera Rao", dob: "1980-01-01" }; digilockerDeclines = false; return json(res, 200, { ok: true }); }
     // The college records its lawyer sign-off (and, optionally, a DigiLocker approval), as Setup does; with no sign-off the parent path is closed.
     if (path === "/__test/parent-path") { setPath(url.searchParams.get("signoff") || null, url.searchParams.get("digilocker") || null); return json(res, 200, { ok: true }); }
     // What the daily turning-18 job does for one child, so a spec need not wait eighteen years.
@@ -340,13 +345,21 @@ const server = createServer(async (req, res) => {
     // The person DigiLocker will vouch for (name and date of birth), and the stand-in for DigiLocker itself, in the contract of
     // core/parent/digilocker.ts. NOT the real service: it proves only that the pages and routes keep their side of that contract.
     if (path === "/__test/digilocker") { digilocker = { name: url.searchParams.get("name") ?? digilocker.name, dob: url.searchParams.get("dob") ?? digilocker.dob }; return json(res, 200, { ok: true }); }
+    if (path === "/__test/digilocker-declines") { digilockerDeclines = true; return json(res, 200, { ok: true }); }
     if (path === "/digilocker/authorize") {
-      res.writeHead(302, { Location: `${url.searchParams.get("redirect_uri")}?code=dl-ok&state=${encodeURIComponent(url.searchParams.get("state") ?? "")}` });
+      const answer = digilockerDeclines ? "error=access_denied" : "code=dl-ok";
+      res.writeHead(302, { Location: `${url.searchParams.get("redirect_uri")}?${answer}&state=${encodeURIComponent(url.searchParams.get("state") ?? "")}` });
       return void res.end();
     }
     if (path === "/digilocker/exchange") {
       const b = JSON.parse((await body(req)) || "{}") as { code?: string };
       return b.code === "dl-ok" ? json(res, 200, { token_ref: "dl-ref-1", name: digilocker.name, dob: digilocker.dob }) : fail(res, 403, "403", "declined");
+    }
+    if (path === "/digilocker/documents" || path === "/digilocker/document") {
+      const answer = digilockerGateway(path.slice("/digilocker/".length), JSON.parse((await body(req)) || "{}") as Record<string, unknown>, digilocker)!;
+      if (!answer.bytes) return json(res, answer.status, answer.json ?? {});
+      res.writeHead(200, { "Content-Type": "application/octet-stream" });
+      return void res.end(answer.bytes);
     }
     if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, parent: parentState(), enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks, privacy: st.privacy, compliance: st.compliance, inbound: st.leads.inbound, sends: st.leads.sends, templates: st.leads.templates, forms: st.forms, apply: st.apply, myday: st.leads.myday, inbox: st.leads.inbox.conversations });
     if (path === "/__test/third-duplicate") {
@@ -355,6 +368,9 @@ const server = createServer(async (req, res) => {
       if (x) st.leads.leads.push({ ...x, id: "00000000-0000-4000-8000-000000000008", enquiry_ref: "NA-26-000008", owner_id: null, team_id: null, duplicate_of: null, merged_at: null, programme_ids: [...x.programme_ids] });
       return json(res, 200, { ok: true });
     }
+    // Applications and their documents for a spec. They are the first enquirer's unless the seed names an owner.
+    if (path === "/__test/documents-seed") { seedDocuments(JSON.parse((await body(req)) || "{}") as DocumentSeed, st.enquiries[0]?.userId ?? ""); return json(res, 200, { ok: true }); }
+    if (path === "/__test/documents-state") return json(res, 200, documentsState());
     if (path === "/__test/inbox-seed") {
       // Profiles and threads for a spec: the text of each message is already encrypted by the spec, bound to its conversation.
       const seed = JSON.parse((await body(req)) || "{}") as { leads?: Partial<Lead>[]; conversations?: (Omit<FakeConversation, "messages" | "pending" | "last_inbound_at" | "hold"> & { hold?: boolean; last_inbound_ago?: number; messages: { direction: "inbound" | "outbound"; body_enc: string; ago: number; status?: string; actor?: string; lead_id?: string | null; picked?: boolean }[] })[] };
@@ -534,5 +550,6 @@ const server = createServer(async (req, res) => {
 });
 let provider = "google";
 let digilocker = { name: "Meera Rao", dob: "1980-01-01" };
+let digilockerDeclines = false;
 
 server.listen(FAKE_PORT, "127.0.0.1", () => console.log(`fake backend on ${FAKE_PORT}`));

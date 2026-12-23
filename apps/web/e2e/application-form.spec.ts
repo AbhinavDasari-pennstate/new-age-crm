@@ -117,6 +117,23 @@ test("from the account page to a sent application, with the conditions, an Aadha
   await expect(page.getByTestId("application-number")).toHaveText("NA-A27-000001");
   await expect(page.getByRole("link", { name: "Read the application" })).toBeVisible();
   await lookWhenShooting(page, info, "account-sent");
+
+  // Withdrawn after it was sent: the page keeps the answers and asks for the agreement again, which documents need.
+  const withdraw = page.getByRole("button", { name: /Withdraw this consent: Use my details to process my application/ });
+  await withdraw.click();
+  await expect(withdraw).toHaveCount(0);
+  await page.goto(`/account/application/${id}`);
+  const agree = page.getByRole("checkbox", { name: /process my application/ });
+  await expect(agree).not.toBeChecked();
+  await expect(page.getByText("We need your agreement before you can send documents for this application.")).toBeVisible();
+  await expect(page.locator('[data-answer="legal_name"]')).toHaveText("Asha Verma");
+  await expectAccessible(page);
+  await lookWhenShooting(page, info, "application-sent-consent");
+  await page.goto(`/account/application/${id}`);
+  await agree.check();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(agree).toHaveCount(0);
+  await expect(page.getByTestId("application-number")).toHaveText("NA-A27-000001");
 });
 
 test("what is missing is listed with a link to the exact field, the third condition adds a section, and the choices can change", async ({ page }, info) => {

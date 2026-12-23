@@ -108,6 +108,7 @@ describe("the application sections (R2-M2)", () => {
       expect(n.en[s]!.purposes.map((p) => [p.purpose, p.required])).toEqual([["application_processing", true]]);
       expect(JSON.stringify(n.en[s])).toContain("We never ask for your Aadhaar number.");
       expect(n.hi[s]!.fields.length).toBeGreaterThan(8);
+      expect(n.en[s]!.fields.find((f) => f.key === "documents")?.label).toMatch(/marksheets, certificates, a passport/);
     }
   });
   const app = ok.application!;

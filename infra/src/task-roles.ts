@@ -34,6 +34,8 @@ export function createTaskRoles(scope: Construct, props: TaskRoleProps) {
   const web = new iam.Role(scope, "WebTaskRole", { assumedBy: ecsTasks });
   web.addToPolicy(new iam.PolicyStatement({ sid: "SignUploadsToQuarantine", actions: ["s3:PutObject"], resources: [storage.documents.arnForObjects(`${QUARANTINE_PREFIX}*`)] }));
   web.addToPolicy(new iam.PolicyStatement({ sid: "SignDownloadsOfReleasedDocuments", actions: ["s3:GetObject"], resources: [storage.documents.arnForObjects(`${DOCUMENTS_PREFIX}*`)] }));
+  // Which parts of an interrupted upload arrived, so the browser carries on from there. Not the file itself.
+  web.addToPolicy(new iam.PolicyStatement({ sid: "SeePartsOfAnUpload", actions: ["s3:ListMultipartUploadParts"], resources: [storage.documents.arnForObjects(`${QUARANTINE_PREFIX}*`)] }));
   // The import runs in the web process: the sheet goes in, is read back and is deleted at the end of the run.
   web.addToPolicy(new iam.PolicyStatement({ sid: "HoldImportSheets", actions: ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"], resources: [storage.documents.arnForObjects(`${IMPORTS_PREFIX}*`)] }));
   // S3 answers 403 instead of 404 for a missing key to a caller that may not list the bucket. No prefix condition: a GetObject
@@ -44,6 +46,9 @@ export function createTaskRoles(scope: Construct, props: TaskRoleProps) {
 
   const worker = new iam.Role(scope, "WorkerTaskRole", { assumedBy: ecsTasks });
   worker.addToPolicy(new iam.PolicyStatement({ sid: "ScanQuarantine", actions: ["s3:GetObject", "s3:DeleteObject"], resources: [storage.documents.arnForObjects(`${QUARANTINE_PREFIX}*`)] }));
+  // An erased document takes its unfinished uploads with it, so a link already handed out writes nothing.
+  worker.addToPolicy(new iam.PolicyStatement({ sid: "FindUnfinishedUploads", actions: ["s3:ListBucketMultipartUploads"], resources: [storage.documents.bucketArn] }));
+  worker.addToPolicy(new iam.PolicyStatement({ sid: "EndUnfinishedUploads", actions: ["s3:AbortMultipartUpload"], resources: [storage.documents.arnForObjects(`${QUARANTINE_PREFIX}*`)] }));
   worker.addToPolicy(new iam.PolicyStatement({ sid: "ReleaseAndEraseDocuments", actions: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], resources: [storage.documents.arnForObjects(`${DOCUMENTS_PREFIX}*`)] }));
   worker.addToPolicy(new iam.PolicyStatement({ sid: "WriteAuditArchive", actions: ["s3:PutObject"], resources: [storage.audit.arnForObjects("*")] }));
   // The shipper starts from the newest object in the bucket and proves each new one is locked. It can read and list there, never

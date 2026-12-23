@@ -133,6 +133,7 @@ export function defaultNotices(college: CollegeNames): { en: NoticeBody; hi: Not
           { key: "nri", label: "Your quota, and your passport number if you apply as an NRI or a foreign student" },
           { key: "apaar", label: "Your APAAR ID, only if you choose to give it" },
           { key: "questions", label: "Your answers to the college's own questions" },
+          { key: "documents", label: "Copies of the documents your programme asks for, such as marksheets, certificates, a passport, your photo and your signature" },
         ],
         purposes: [
           { purpose: "application_processing", label: "Use my details to process my application", required: true,
@@ -156,6 +157,7 @@ export function defaultNotices(college: CollegeNames): { en: NoticeBody; hi: Not
           { key: "nri", label: "The quota, and your child's passport number if they apply as an NRI or a foreign student" },
           { key: "apaar", label: "Your child's APAAR ID, only if you choose to give it" },
           { key: "questions", label: "Answers to the college's own questions" },
+          { key: "documents", label: "Copies of the documents the programme asks for, such as marksheets, certificates, a passport, and your child's photo and signature" },
         ],
         purposes: [
           { purpose: "application_processing", label: "Use my child's details to process the application", required: true,
@@ -223,6 +225,7 @@ export function defaultNotices(college: CollegeNames): { en: NoticeBody; hi: Not
           { key: "nri", label: "आपका कोटा, और यदि आप NRI या विदेशी छात्र के रूप में आवेदन करते हैं तो पासपोर्ट नंबर" },
           { key: "apaar", label: "आपकी APAAR आईडी, केवल यदि आप देना चाहें" },
           { key: "questions", label: "कॉलेज के अपने प्रश्नों के आपके उत्तर" },
+          { key: "documents", label: "आपके पाठ्यक्रम के लिए माँगे गए दस्तावेज़ों की प्रतियाँ, जैसे अंकतालिका, प्रमाणपत्र, पासपोर्ट, आपकी फ़ोटो और हस्ताक्षर" },
         ],
         purposes: [
           { purpose: "application_processing", label: "मेरे आवेदन पर कार्रवाई के लिए मेरी जानकारी का उपयोग करें", required: true,
@@ -246,6 +249,7 @@ export function defaultNotices(college: CollegeNames): { en: NoticeBody; hi: Not
           { key: "nri", label: "कोटा, और यदि बच्चा NRI या विदेशी छात्र के रूप में आवेदन करता है तो उसका पासपोर्ट नंबर" },
           { key: "apaar", label: "आपके बच्चे की APAAR आईडी, केवल यदि आप देना चाहें" },
           { key: "questions", label: "कॉलेज के अपने प्रश्नों के उत्तर" },
+          { key: "documents", label: "पाठ्यक्रम के लिए माँगे गए दस्तावेज़ों की प्रतियाँ, जैसे अंकतालिका, प्रमाणपत्र, पासपोर्ट, और आपके बच्चे की फ़ोटो और हस्ताक्षर" },
         ],
         purposes: [
           { purpose: "application_processing", label: "आवेदन पर कार्रवाई के लिए मेरे बच्चे की जानकारी का उपयोग करें", required: true,

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { openSession } from "@newage/core/auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { enquiryConfig } from "../../../../../lib/config";
+import { startDocumentFetch } from "../../../../../lib/digilocker-documents";
 import { sameOrigin, to, withQuery } from "../../../../../lib/http";
 import { readCappedForm } from "../../../../../lib/read-capped";
 import { parseLang } from "../../../../../lib/messages";
@@ -25,6 +26,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const form = await readCappedForm(req);
   if (form instanceof NextResponse) return form;
   const lang = parseLang(String(form.get("lang") ?? ""));
+  // A document fetch has its own checks and its own way back (lib/digilocker-documents.ts).
+  if (form.get("for") === "documents") return startDocumentFetch(req, cfg, form, lang);
   const kind = form.get("for") === "claim" ? "claim" : "parent";
   const here = kind === "claim" ? "/claim/identify" : "/parent/identify";
   const raw = req.cookies.get(SESSION_COOKIE)?.value;

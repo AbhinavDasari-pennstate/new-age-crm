@@ -1,0 +1,2 @@
+# The sample PDFs are bytes, not text: no line ending changes.
+*.pdf binary

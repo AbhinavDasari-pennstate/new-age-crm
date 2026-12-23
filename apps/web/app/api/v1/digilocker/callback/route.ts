@@ -1,6 +1,7 @@
 import { openSession } from "@newage/core/auth";
 import { NextResponse, type NextRequest } from "next/server";
 import { enquiryConfig } from "../../../../../lib/config";
+import { finishDocumentFetch, type DocumentTrip } from "../../../../../lib/digilocker-documents";
 import { to, withQuery } from "../../../../../lib/http";
 import { parseLang } from "../../../../../lib/messages";
 import { DIGILOCKER_COOKIE, PURPOSE_DIGILOCKER } from "../../../../../lib/parent-flow";
@@ -20,8 +21,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return new NextResponse("This is not set up on this server.", { status: 503 });
   }
   const now = nowSeconds();
-  const kept = openValue<{ kind?: unknown; state?: unknown; sub?: unknown; lang?: unknown }>(req.cookies.get(DIGILOCKER_COOKIE)?.value, cfg.sessionSecret, PURPOSE_DIGILOCKER, now);
+  const kept = openValue<DocumentTrip & { kind?: unknown; lang?: unknown }>(req.cookies.get(DIGILOCKER_COOKIE)?.value, cfg.sessionSecret, PURPOSE_DIGILOCKER, now);
   const lang = parseLang(typeof kept?.lang === "string" ? kept.lang : "");
+  if (kept?.kind === "documents") return finishDocumentFetch(req, cfg, kept, lang);
   const raw = req.cookies.get(SESSION_COOKIE)?.value;
   const opened = raw ? openSession(raw, cfg.sessionSecret, now) : null;
   const url = new URL(req.url);

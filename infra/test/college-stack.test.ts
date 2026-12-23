@@ -105,6 +105,23 @@ describe("access", () => {
     }
   });
 
+  it("lets the web role see the parts of an upload but never read the file, and the worker end an upload", () => {
+    for (const t of [prod, staging]) {
+      const web = policyOf(t, "WebTaskRole");
+      const parts = web.find((s) => s.Sid === "SeePartsOfAnUpload") as Json;
+      expect(parts.Action).toBe("s3:ListMultipartUploadParts");
+      expect(JSON.stringify(parts.Resource)).toContain("/quarantine/*");
+      for (const s of web.filter((x) => JSON.stringify(x.Action).includes("s3:GetObject"))) expect(JSON.stringify(s.Resource)).not.toContain("quarantine");
+      const worker = policyOf(t, "WorkerTaskRole");
+      const end = worker.find((s) => s.Sid === "EndUnfinishedUploads") as Json;
+      expect(end.Action).toBe("s3:AbortMultipartUpload");
+      expect(JSON.stringify(end.Resource)).toContain("/quarantine/*");
+      const find = worker.find((s) => s.Sid === "FindUnfinishedUploads") as Json;
+      expect(find.Action).toBe("s3:ListBucketMultipartUploads");
+      expect(JSON.stringify(find.Resource)).toMatch(/^\{"Fn::GetAtt":\["StorageDocuments[0-9A-F]+","Arn"\]\}$/);
+    }
+  });
+
   it("lets the worker find the newest audit object and read its lock, and no more", () => {
     for (const t of [prod, staging]) {
       const stmts = policyOf(t, "WorkerTaskRole");

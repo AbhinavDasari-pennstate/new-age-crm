@@ -11,6 +11,8 @@
     "./aws": "./src/aws/index.ts",
     "./aadhaar": "./src/aadhaar/index.ts",
     "./breach": "./src/breach/index.ts",
+    "./documents": "./src/documents/index.ts",
+    "./documents-client": "./src/documents/types.ts",
     "./auth": "./src/auth/index.ts",
     "./auth-fakes": "./src/auth/fakes.ts",
     "./crypto": "./src/crypto/index.ts",
@@ -48,6 +50,7 @@
   "dependencies": {
     "@aws-sdk/client-kms": "3.1195.0",
     "@aws-sdk/client-s3": "3.1195.0",
+    "@aws-sdk/s3-request-presigner": "3.1195.0",
     "@newage/schemas": "workspace:^",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/context-async-hooks": "^3.2.0",

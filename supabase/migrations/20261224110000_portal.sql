@@ -354,6 +354,9 @@ as $$
         where g.lead_id in (select id from fam) and g.tenant_id = app.tenant_id() and f.held
         union all
         select 'test_roll_number' from app.academic_records r where r.lead_id in (select id from fam) and r.tenant_id = app.tenant_id() and r.deleted_at is null and r.roll_number_enc is not null
+        union all
+        select 'document_' || d.doc_type from app.documents d join app.applications a on a.id = d.application_id
+        where a.lead_id in (select id from fam) and d.tenant_id = app.tenant_id() and d.deleted_at is null
       ) h
     ), '[]'::jsonb)
   )
