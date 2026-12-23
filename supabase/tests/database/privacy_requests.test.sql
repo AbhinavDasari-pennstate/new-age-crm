@@ -5,7 +5,7 @@
 --   D. identification: a right enquiry reference and code is accepted, a wrong pair is refused and recorded as access_denied without
 --      the reference; only the service role can ask, and only for a DPO.
 begin;
-select plan(91);
+select plan(100);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -211,6 +211,30 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (
 select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (select legal_hold::text from api.list_privacy_requests(null, 100, '88888888-8888-4888-8888-0000000000aa'))$$), 'false', 'the request says whether a legal hold stands on its person: none');
 update app.leads set legal_hold = true where id = '77777777-7777-4777-8777-000000000002';
 select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (select legal_hold::text from api.list_privacy_requests(null, 100, '88888888-8888-4888-8888-0000000000aa'))$$), 'true', 'and one does once a profile of the person is held');
+
+-- ---- F. the R2 facts in the export (R2-M3) -----------------------------------------------------------------------------------------
+-- The person's own application facts are in the file; an offer names no quota and no category seat; a P3 or sealed field is named
+-- and never opened.
+insert into app.intakes (id, tenant_id, academic_year, opens_on) values ('eeeeeeee-eeee-4eee-8eee-000000000009', '11111111-1111-4111-8111-000000000001', '2027-28', current_date - 1);
+insert into app.applications (id, tenant_id, lead_id, intake_id, programme_ids, status, application_number, form_answers) values
+  ('abababab-abab-4bab-8bab-000000000009', '11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000009',
+   array['33333333-3333-4333-8333-000000000001']::uuid[], 'rejected', 'NA-A27-000009', '{"x_hostel":"yes please"}');
+insert into app.applicants (lead_id, tenant_id, legal_name, gender) values ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 'Asha Legal', 'female');
+insert into app.applicant_sensitive (lead_id, tenant_id, category, religion, family_income_enc) values ('77777777-7777-4777-8777-000000000001', '11111111-1111-4111-8111-000000000001', 'st', 'zz-religion', '\xbeef');
+insert into app.guardians (tenant_id, lead_id, relation, name, phone_enc, annual_income_enc) values ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'mother', 'Mum Name', '\xcafe', '\xf00d');
+insert into app.academic_records (tenant_id, lead_id, kind, board, percentage, roll_number_enc) values ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'class_10', 'CBSE', 91, '\xd00d');
+insert into app.payments (tenant_id, application_id, payer, purpose, method, amount_paise, status, razorpay_payment_id) values ('11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000009', 'applicant', 'application_fee', 'upi', 50000, 'failed', 'pay_zz');
+insert into app.offers (tenant_id, application_id, programme_id, quota, category_seat, fee_due_paise) values ('11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000009', '33333333-3333-4333-8333-000000000001', 'management', 'st', 100);
+create temp table export_r2 as select (pg_temp.val('55555555-5555-4555-8555-000000000001', 'aal1', $$select (api.privacy_export('77777777-7777-4777-8777-000000000001'))::text$$))::jsonb -> 'data' as d;
+select is((select (d -> 'applications' -> 0 ->> 'status') || ':' || (d -> 'applications' -> 0 ->> 'application_number') || ':' || (d -> 'applications' -> 0 -> 'programmes' ->> 0) from export_r2), 'under_review:NA-A27-000009:BSc Computing', 'the application, with the status that is told');
+select is((select d -> 'applications' -> 0 -> 'answers' -> 0 ->> 'question' || '=' || (d -> 'applications' -> 0 -> 'answers' -> 0 ->> 'answer') from export_r2), 'x_hostel=yes please', 'and the answers to the college''s own questions');
+select is((select (d -> 'applicants' -> 0 ->> 'legal_name') || ':' || (d -> 'guardians' -> 0 ->> 'name') || ':' || (d -> 'academic_records' -> 0 ->> 'board') from export_r2), 'Asha Legal:Mum Name:CBSE', 'the applicant, the guardians and the records');
+select is((select (d -> 'payments' -> 0 ->> 'status') || ':' || (d -> 'payments' -> 0 ->> 'payer') || ':' || (d -> 'offers' -> 0 ->> 'fee_due_paise') from export_r2), 'failed:applicant:100', 'the payments and the offer');
+select is((select (d -> 'offers' -> 0) ?| array['quota', 'category_seat'] from export_r2), false, 'an offer names no quota and no category seat');
+select is((select d -> 'held_not_included' from export_r2), '["category", "family_income", "mother_income", "mother_phone", "religion", "test_roll_number"]'::jsonb, 'what is held and not included is named');
+select is((select d::text ~ 'zz-religion|management|secret-category|cafe|beef|f00d|d00d|pay_zz|\\\\x' from export_r2), false, 'and no value of it, no contact and no ciphertext is in the file');
+select is((select d::text like '%obc_ncl%' or d::text like '%"st"%' from export_r2), false, 'no category anywhere');
+select is(pg_temp.val('55555555-5555-4555-8555-000000000002', 'aal1', $$select (api.privacy_export('77777777-7777-4777-8777-000000000001'))->>'code'$$), 'no_access', 'another account still cannot export it');
 
 select * from finish();
 rollback;
