@@ -9,7 +9,7 @@
 -- The restriction here is set by a bare update, with the contact index and owner left in place, so the test proves the policies and
 -- helpers do the hiding, not the clearing of columns that the approval also does.
 begin;
-select plan(72);
+select plan(84);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -97,6 +97,14 @@ insert into app.lead_sensitive (lead_id, tenant_id, category_declared) values
 insert into app.interactions (tenant_id, lead_id, kind, actor_id) values
   ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'note', '44444444-4444-4444-8444-000000000005'),
   ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000002', 'note', '44444444-4444-4444-8444-000000000005');
+-- R2-M2: a draft application of L1, in an open intake, for a listed programme with a published form.
+update app.programmes set listed = true, slug = 'p-one', name_hi = 'x', summary = '{"en":"s","hi":"x"}' where id = '33333333-3333-4333-8333-000000000001';
+insert into app.intakes (id, tenant_id, academic_year, opens_on) values ('eeeeeeee-eeee-4eee-8eee-000000000001', '11111111-1111-4111-8111-000000000001', '2027-28', current_date - 1);
+insert into app.application_forms (tenant_id, programme_id, version, status, definition, published_at) values
+  ('11111111-1111-4111-8111-000000000001', '33333333-3333-4333-8333-000000000001', 1, 'published',
+   '{"sections":[{"id":"s","title":{"en":"S","hi":"x"},"fields":[{"key":"legal_name","required":true,"label":{"en":"N","hi":"x"}},{"key":"nationality","required":false,"label":{"en":"C","hi":"x"}}]}]}', now());
+insert into app.applications (id, tenant_id, lead_id, intake_id, programme_ids) values
+  ('abababab-abab-4bab-8bab-000000000001', '11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000001', array['33333333-3333-4333-8333-000000000001']::uuid[]);
 -- One overdue follow-up on each, so the counts have something to count.
 insert into app.tasks (id, tenant_id, lead_id, due_at, assignee_id) values
   ('99999999-9999-4999-8999-000000000001', '11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', now() - interval '1 day', '44444444-4444-4444-8444-000000000005'),
@@ -105,10 +113,11 @@ insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, re
   ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000001', 'self', true, true, true);
 insert into app.consent_notices (id, tenant_id, version, language, body) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-000000000001', '11111111-1111-4111-8111-000000000001', 1, 'en',
-   '{"title":"t","intro":"i","withdrawal":"w","fields":[{"key":"name","label":"Name"}],"purposes":[{"purpose":"counselling_contact","label":"c","detail":"d","required":true},{"purpose":"marketing_whatsapp","label":"m","detail":"d","required":false}]}');
+   '{"title":"t","intro":"i","withdrawal":"w","fields":[{"key":"name","label":"Name"}],"purposes":[{"purpose":"counselling_contact","label":"c","detail":"d","required":true},{"purpose":"marketing_whatsapp","label":"m","detail":"d","required":false},{"purpose":"application_processing","label":"a","detail":"d","required":false}]}');
 insert into app.consents (tenant_id, lead_id, purpose, given_at, notice_id, channel) values
   ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'counselling_contact', now() - interval '3 days', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'web_enquiry'),
-  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'marketing_whatsapp', now() - interval '3 days', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'web_enquiry');
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'marketing_whatsapp', now() - interval '3 days', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'web_enquiry'),
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'application_processing', now() - interval '3 days', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'portal');
 
 -- ---- B. reads: before ---------------------------------------------------------------------------------------------------------
 -- Each probe counts what a caller gets back about L1 (by its id or its reference); the same probe runs again after the restriction.
@@ -137,7 +146,21 @@ insert into probes (label, sub, aal, stmt) values
   -- R1-M7 and R1-M9: the person's own list of profiles, the adult's own consent, and the work queue.
   ('my_profiles', '55555555-5555-4555-8555-000000000001', 'aal1', $$select jsonb_array_length(api.my_profiles() -> 'profiles')::text$$),
   ('give_consent', '55555555-5555-4555-8555-000000000001', 'aal1', $$select (api.give_consent('77777777-7777-4777-8777-000000000001', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', array['marketing_whatsapp']))->>'status'$$),
-  ('my_day', '44444444-4444-4444-8444-000000000005', 'aal2', $$select count(*)::text from jsonb_array_elements(api.my_day(100) -> 'rows') r where r ->> 'lead_id' = '77777777-7777-4777-8777-000000000001'$$);
+  ('my_day', '44444444-4444-4444-8444-000000000005', 'aal2', $$select count(*)::text from jsonb_array_elements(api.my_day(100) -> 'rows') r where r ->> 'lead_id' = '77777777-7777-4777-8777-000000000001'$$),
+  -- R2-M2: consent to application processing (already in force, so it answers without writing).
+  ('give_application_consent', '55555555-5555-4555-8555-000000000001', 'aal1', $$select (api.give_application_consent('77777777-7777-4777-8777-000000000001', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001'))->>'status'$$),
+  -- R2-M2: the application form, each by the profile's owner.
+  ('application_options', '55555555-5555-4555-8555-000000000001', 'aal1', $$select coalesce(r ->> 'code', 'ok') from (select api.application_options('77777777-7777-4777-8777-000000000001') as r) x$$),
+  ('start_application', '55555555-5555-4555-8555-000000000001', 'aal1', $$select coalesce(r ->> 'code', 'ok') from (select api.start_application('77777777-7777-4777-8777-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000001', array['33333333-3333-4333-8333-000000000001']::uuid[]) as r) x$$),
+  ('set_programme_choices', '55555555-5555-4555-8555-000000000001', 'aal1', $$select coalesce(r ->> 'code', 'ok') from (select api.set_programme_choices('abababab-abab-4bab-8bab-000000000001', array['33333333-3333-4333-8333-000000000001']::uuid[]) as r) x$$),
+  ('save_application_fields', '55555555-5555-4555-8555-000000000001', 'aal1', $$select coalesce(r ->> 'code', 'ok') from (select api.save_application_fields('abababab-abab-4bab-8bab-000000000001', '{"nationality":"Indian"}') as r) x$$),
+  ('get_my_application', '55555555-5555-4555-8555-000000000001', 'aal1', $$select coalesce(r ->> 'code', 'ok') from (select api.get_my_application('abababab-abab-4bab-8bab-000000000001') as r) x$$),
+  ('submit_application', '55555555-5555-4555-8555-000000000001', 'aal1', $$select coalesce(r ->> 'code', 'ok') from (select api.submit_application('abababab-abab-4bab-8bab-000000000001') as r) x$$),
+  ('my_applications', '55555555-5555-4555-8555-000000000001', 'aal1', $$select jsonb_array_length(api.my_applications())::text$$),
+  -- R2-M2: the staff list of applications, its counts and the accessibility flag on the lead record.
+  ('list_applications', '44444444-4444-4444-8444-000000000001', 'aal2', $$select count(*)::text from jsonb_array_elements(api.list_applications() -> 'rows') r where r ->> 'id' = 'abababab-abab-4bab-8bab-000000000001'$$),
+  ('application_counts', '44444444-4444-4444-8444-000000000001', 'aal2', $$select coalesce(api.application_counts() -> 'counts' ->> 'draft', '0')$$),
+  ('accessibility_support', '44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.accessibility_support('77777777-7777-4777-8777-000000000001'))->>'granted'$$);
 
 -- The same call on a profile of the same shape that is never restricted, so a probe that answers "nothing" because it is built wrong
 -- cannot pass: the control L2 must show up in the probes that name a profile. (Probes that count what the caller may see in all are
@@ -213,6 +236,18 @@ select is((select after_seen from probes where label = 'withdraw_consent'), 'den
 select is((select after_seen from probes where label = 'my_profiles'), '0', 'after: the person''s list of profiles is empty');
 select is((select after_seen from probes where label = 'give_consent'), 'denied', 'after: and a new consent is refused');
 select is((select after_seen from probes where label = 'my_day'), '0', 'after: it is not in the counsellor''s queue');
+select is((select before_seen from probes where label = 'give_application_consent'), 'given', 'before: the application consent answers for the person');
+select is((select after_seen from probes where label = 'give_application_consent'), 'no_access', 'after: and is refused as for a profile that is not theirs');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'application_options'), 'ok then no_access', 'application_options: answers the owner before, and not after');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'start_application'), 'ok then no_access', 'start_application: answers the owner before, and not after');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'set_programme_choices'), 'ok then no_access', 'set_programme_choices: answers the owner before, and not after');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'save_application_fields'), 'ok then no_access', 'save_application_fields: answers the owner before, and not after');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'get_my_application'), 'ok then no_access', 'get_my_application: answers the owner before, and not after');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'submit_application'), 'incomplete then no_access', 'submit_application: answers the owner before, and not after');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'my_applications'), '1 then 0', 'my_applications: answers the owner before, and not after');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'list_applications'), '1 then 0', 'list_applications: not in the director''s list after');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'application_counts'), '1 then 0', 'application_counts: nor counted');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'accessibility_support'), 'true then false', 'accessibility_support: the owner gets the flag before, and not after');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select count(*)::text from api.list_leads(100, 0) t where t.id = '77777777-7777-4777-8777-000000000002'$$), '1', 'the control is still in the list');
 
 -- ---- C. writes ----------------------------------------------------------------------------------------------------------------
@@ -262,7 +297,7 @@ insert into classified (fn, how) values
   ('withdraw_consent', 'exercised'), ('change_stage', 'exercised'), ('assign_leads', 'exercised'), ('update_lead', 'exercised'),
   ('update_lead_contact', 'exercised'), ('log_interaction', 'exercised'), ('schedule_follow_up', 'exercised'), ('update_follow_up', 'exercised'),
   ('dismiss_duplicate', 'exercised'), ('merge_leads', 'exercised'), ('svc_run_assignment', 'exercised'),
-  ('my_profiles', 'exercised'), ('give_consent', 'exercised'), ('my_day', 'exercised'), ('dismiss_suggestion', 'exercised'),
+  ('my_profiles', 'exercised'), ('give_consent', 'exercised'), ('give_application_consent', 'exercised'), ('my_day', 'exercised'), ('dismiss_suggestion', 'exercised'),
   -- Exercised on a restricted profile in the files named: the messaging path (erasure_messaging.test.sql), and the turning-18 scan and the three lookups by
   -- reference (claim a staff-made profile, start the claim at 18, add a child again) in erasure_handover.test.sql.
   ('queue_message', 'elsewhere'), ('lead_sends', 'elsewhere'), ('svc_claim_sends', 'elsewhere'), ('svc_cancel_blocked_sends', 'elsewhere'), ('svc_turning18_scan', 'elsewhere'),
@@ -307,6 +342,11 @@ insert into classified (fn, how) values
   ('open_breach', 'no profile'), ('update_breach', 'no profile'), ('set_breach_notice', 'no profile'), ('record_breach_notification', 'no profile'),
   ('list_breaches', 'no profile'), ('svc_seed_breach_templates', 'no profile'), ('record_processing_agreement', 'no profile'), ('onboarding_status', 'no profile'),
   ('set_onboarding_item', 'no profile'), ('finish_onboarding', 'no profile'), ('audit_search', 'no profile'), ('audit_kpis', 'no profile'), ('svc_recent_alerts', 'no profile'),
+  -- R2-M2: the application forms are setup, and name no person.
+  ('list_application_forms', 'no profile'), ('get_application_form', 'no profile'), ('save_application_form', 'no profile'), ('publish_application_form', 'no profile'),
+  ('application_options', 'exercised'), ('start_application', 'exercised'), ('set_programme_choices', 'exercised'), ('get_my_application', 'exercised'),
+  ('save_application_fields', 'exercised'), ('submit_application', 'exercised'), ('my_applications', 'exercised'),
+  ('list_applications', 'exercised'), ('application_counts', 'exercised'), ('accessibility_support', 'exercised'),
   -- Functions about staff, setup, sign-in, the audit log, public pages and the service jobs: they read no profile.
   ('audit_ship_batch', 'no profile'), ('audit_ship_commit', 'no profile'), ('claim_staff_access', 'no profile'), ('decide_membership_grant', 'no profile'),
   ('delete_assignment_rule', 'no profile'), ('delete_saved_view', 'no profile'), ('grant_membership', 'no profile'), ('invite_staff', 'no profile'),

@@ -90,3 +90,37 @@ describe("the parent section (R1-M7)", () => {
     expect((sql.match(/::jsonb/g) ?? []).length).toBe(2);
   });
 });
+
+describe("the application sections (R2-M2)", () => {
+  const n = defaultNotices({ en: "Test College", hi: "टेस्ट कॉलेज" });
+  const ok = n.en;
+  it("are in both languages with the same purposes and fields, and are valid", () => {
+    for (const s of ["application", "application_parent"] as const) {
+      expect(n.hi[s]!.purposes.map((p) => [p.purpose, p.required])).toEqual(n.en[s]!.purposes.map((p) => [p.purpose, p.required]));
+      expect(n.hi[s]!.fields.map((f) => f.key)).toEqual(n.en[s]!.fields.map((f) => f.key));
+      for (const p of n.hi[s]!.purposes) expect(p.label).toMatch(/[\u0900-\u097F]/);
+    }
+    expect(noticeProblem(n.en)).toBeNull();
+    expect(noticeProblem(n.hi)).toBeNull();
+  });
+  it("ask for application processing alone, and say Aadhaar is never asked for", () => {
+    for (const s of ["application", "application_parent"] as const) {
+      expect(n.en[s]!.purposes.map((p) => [p.purpose, p.required])).toEqual([["application_processing", true]]);
+      expect(JSON.stringify(n.en[s])).toContain("We never ask for your Aadhaar number.");
+      expect(n.hi[s]!.fields.length).toBeGreaterThan(8);
+    }
+  });
+  const app = ok.application!;
+  it.each([
+    ["one of the two alone", { ...ok, application_parent: undefined }, /come together/],
+    ["the other alone", { ...ok, application: undefined }, /come together/],
+    ["processing not required", { ...ok, application: { ...app, purposes: app.purposes.map((p) => ({ ...p, required: false })) } }, /^application section: application processing/],
+    ["marketing offered", { ...ok, application_parent: { ...app, purposes: [...app.purposes, { purpose: "marketing_email", label: "x", detail: "y", required: false }] } }, /no marketing and no sharing/],
+    ["sharing offered", { ...ok, application: { ...app, purposes: [...app.purposes, { purpose: "sharing_with_partner", label: "x", detail: "y", required: false }] } }, /no marketing and no sharing/],
+    ["a section inside one", { ...ok, application: { ...app, parent: app } }, /holds no section/],
+    ["one inside the parent section", { ...ok, parent: { ...ok.parent!, application: app } }, /holds no section/],
+    ["not an object", { ...ok, application: "text" }, /holds no section/],
+  ])("refuses %s", (_what, body, re) => {
+    expect(noticeProblem(JSON.parse(JSON.stringify(body)))).toMatch(re);
+  });
+});

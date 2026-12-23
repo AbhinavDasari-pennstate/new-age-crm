@@ -22,6 +22,7 @@ const NOTICES: Record<string, Pair> = {
   idle: ["You were signed out after a while with no activity.", "कुछ देर कोई गतिविधि न होने पर आपको साइन आउट कर दिया गया।"],
   absolute: ["Your sign-in time is over. Sign in again.", "आपके साइन इन का समय पूरा हो गया। दोबारा साइन इन करें।"],
   refresh: ["Your sign-in could not be renewed. Sign in again.", "आपका साइन इन नवीनीकृत नहीं हो सका। दोबारा साइन इन करें।"],
+  unsaved: ["You were signed out, so the page you just filled in was not saved. Sign in and fill it in again.", "आप साइन आउट हो गए थे, इसलिए अभी भरा हुआ पेज सहेजा नहीं गया। साइन इन करके उसे दोबारा भरें।"],
 };
 
 // "Try again in 3 minutes", from a number of seconds that came from our own redirect.

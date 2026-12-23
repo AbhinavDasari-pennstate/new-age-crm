@@ -1,8 +1,10 @@
 import { formatDate, formatDateShort } from "@newage/core/enquiry-client";
+import { ApplicationBlock } from "../../components/apply/account-block";
 import { BreachBanner } from "../../components/breach-banner";
 import { Button } from "../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow } from "../../components/ui/margin";
 import { StatusText } from "../../components/ui/status-text";
+import { readMine, readOptions } from "../../lib/apply-page";
 import { parseMyEnquiry } from "../../lib/my-enquiry";
 import { parseMyProfiles } from "../../lib/my-profiles";
 import { admissionsContact, baseConfig } from "../../lib/config";
@@ -102,10 +104,15 @@ export default async function Account({ searchParams }: { searchParams: Search }
   const c = COPY[lang];
   // Which kind of account this is: a parent (each child they own), a student claiming a profile, or a person with one enquiry of their own.
   const me = await api(session, "my_profiles").then(parseMyProfiles, () => null);
+  // The applications of one profile; null when they cannot be read, and the block then says so.
+  const applications = (leadId: string) => Promise.all([readMine(session), readOptions(session, leadId)]).then(([mine, options]) => ({ mine, options }), () => null);
   if (me?.kind === "parent") {
+    const owned = me.profiles.filter((p) => p.role === "owner");
+    const shown = owned.find((p) => p.leadId === q.child) ?? owned.find((p) => p.leadId === q.added) ?? owned[0];
+    const block = shown ? <ApplicationBlock lang={lang} leadId={shown.leadId} child data={await applications(shown.leadId)} admissions={admissionsContact()} /> : null;
     return (
       <SignInFrame lang={lang} path="/account" query={{ child: q.child, added: q.added }} explicitLang>
-        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} appUrl={baseConfig().appUrl} admissions={admissionsContact()} />
+        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} appUrl={baseConfig().appUrl} admissions={admissionsContact()} application={block} />
         <BreachBanner session={session} lang={lang} />
       </SignInFrame>
     );
@@ -117,6 +124,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
   } catch {
     failed = true;
   }
+  const data = mine && !mine.frozen ? await applications(mine.leadId) : null;
   const regive = mine?.consents.some((k) => k.state === "superseded") ? await loadNotice(lang) : null;
   const note = q.give === "done" ? c.givenNow : q.give === "failed" ? c.giveFailed : q.withdraw === "done" ? c.withdrawnNow : q.withdraw === "not_given" ? c.notGiven : q.withdraw === "denied" ? c.denied : q.withdraw === "failed" ? c.unavailable : null;
   return (
@@ -174,6 +182,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
           <AdmissionsLinks contact={admissionsContact()} />
         </MarginRow>
       ) : null}
+      {mine && !mine.frozen ? <ApplicationBlock lang={lang} leadId={mine.leadId} data={data} admissions={admissionsContact()} /> : null}
       {mine ? (
         <>
           <MarginRow margin={<b className="block pt-3 font-semibold text-mar-ink">{c.reference}</b>} columnClassName="pt-3">

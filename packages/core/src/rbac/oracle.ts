@@ -87,6 +87,14 @@ export function canWide(model: Model, p: Principal, perm: string): boolean {
 
 const isIdentity = (p: Principal) => p.kind === "staff" || p.kind === "holder";
 
+// app.owns_profile: an account of this college whose link to a profile of this college is owner, consent giver and may view. The
+// fixture gives consent_giver to the owner and restricts no profile, so supabase/tests/database/owns_profile.test.sql tells those
+// apart.
+function ownsProfile(p: Principal, leadId: string): boolean {
+  if (p.kind !== "holder" || HOLDERS.find((h) => h.key === p.holder)?.tenant !== "T1") return false;
+  return homeLead(leadId) !== undefined && LINKS.some((l) => l.holder === p.holder && l.tenant === "T1" && ID.lead[l.lead] === leadId && l.owner && l.canView);
+}
+
 // ---- rows and rules -------------------------------------------------------------------------
 
 const leadRows = (): Row[] => fixtureRows().leads as Row[];
@@ -159,6 +167,10 @@ function termPasses(model: Model, p: Principal, table: TableSpec, term: Term, ro
       return activeMemberships(p).some((m) => m.teamId !== null && row.cols[term.column] === m.teamId);
     case "via":
       return selectLeadIds().has(String(row.cols[term.column]));
+    case "owns_profile": {
+      const scope = rowScope(table, row);
+      return scope !== null && ownsProfile(p, scope.lead_id);
+    }
     case "perm":
       return rowCan(model, p, table, term.code, row);
     case "perm_wide":
@@ -536,37 +548,37 @@ export const TEMPLATES: Record<string, Template> = {
   },
   applicants: {
     selectMode: "ids", selectSql: "select lead_id from app.applicants",
-    insertSql: `insert into app.applicants (lead_id, tenant_id) values ('${ID.lead.L5}', '${tid("T1")}')`, insertRow: { tenant: T1, cols: {} },
+    insertSql: `insert into app.applicants (lead_id, tenant_id) values ('${ID.lead.L5}', '${tid("T1")}')`, insertRow: { tenant: T1, cols: { lead_id: ID.lead.L5 } },
     updateSql: "update app.applicants set updated_at = now()",
     deleteSql: `delete from app.applicants where lead_id = '${ID.lead.L1}'`, deleteRowId: ID.lead.L1,
   },
   applicant_sensitive: {
     selectMode: "ids", selectSql: "select lead_id from app.applicant_sensitive",
-    insertSql: `insert into app.applicant_sensitive (lead_id, tenant_id) values ('${ID.lead.L5}', '${tid("T1")}')`, insertRow: { tenant: T1, cols: {} },
+    insertSql: `insert into app.applicant_sensitive (lead_id, tenant_id) values ('${ID.lead.L5}', '${tid("T1")}')`, insertRow: { tenant: T1, cols: { lead_id: ID.lead.L5 } },
     updateSql: "update app.applicant_sensitive set updated_at = now()",
     deleteSql: `delete from app.applicant_sensitive where lead_id = '${ID.lead.L1}'`, deleteRowId: ID.lead.L1,
   },
   guardians: {
     selectMode: "ids", selectSql: "select id from app.guardians",
-    insertSql: `insert into app.guardians (tenant_id, lead_id, relation) values ('${tid("T1")}', '${ID.lead.L1}', 'mother')`, insertRow: { tenant: T1, cols: {} },
+    insertSql: `insert into app.guardians (tenant_id, lead_id, relation) values ('${tid("T1")}', '${ID.lead.L1}', 'mother')`, insertRow: { tenant: T1, cols: { lead_id: ID.lead.L1 } },
     updateSql: "update app.guardians set updated_at = now()",
     deleteSql: `delete from app.guardians where id = '${ID.guardian.g1}'`, deleteRowId: ID.guardian.g1,
   },
   academic_records: {
     selectMode: "ids", selectSql: "select id from app.academic_records",
-    insertSql: `insert into app.academic_records (tenant_id, lead_id) values ('${tid("T1")}', '${ID.lead.L1}')`, insertRow: { tenant: T1, cols: {} },
+    insertSql: `insert into app.academic_records (tenant_id, lead_id, kind) values ('${tid("T1")}', '${ID.lead.L1}', 'class_10')`, insertRow: { tenant: T1, cols: { lead_id: ID.lead.L1 } },
     updateSql: "update app.academic_records set updated_at = now()",
     deleteSql: `delete from app.academic_records where id = '${ID.academic.ar1}'`, deleteRowId: ID.academic.ar1,
   },
   applications: {
     selectMode: "ids", selectSql: "select id from app.applications",
-    insertSql: `insert into app.applications (tenant_id, lead_id, intake_id) values ('${tid("T1")}', '${ID.lead.L6}', '${ID.intake1}')`, insertRow: { tenant: T1, cols: {} },
+    insertSql: `insert into app.applications (tenant_id, lead_id, intake_id) values ('${tid("T1")}', '${ID.lead.L1}', '${ID.intake1}')`, insertRow: { tenant: T1, cols: { lead_id: ID.lead.L1, status: "draft", programme_ids: raw("'{}'::uuid[]") } },
     updateSql: "update app.applications set updated_at = now()",
     deleteSql: `delete from app.applications where id = '${ID.application.a1}'`, deleteRowId: ID.application.a1,
   },
   application_status_history: {
     selectMode: "ids", selectSql: "select id from app.application_status_history",
-    insertSql: `insert into app.application_status_history (tenant_id, application_id, to_status) values ('${tid("T1")}', '${ID.application.a1}', 'submitted')`, insertRow: { tenant: T1, cols: {} },
+    insertSql: `insert into app.application_status_history (tenant_id, application_id, to_status) values ('${tid("T1")}', '${ID.application.a1}', 'submitted')`, insertRow: { tenant: T1, cols: { application_id: ID.application.a1 } },
     updateSql: "update app.application_status_history set updated_at = now()",
     deleteSql: `delete from app.application_status_history where id = '${ID.history.h1}'`, deleteRowId: ID.history.h1,
   },
@@ -617,6 +629,12 @@ export const TEMPLATES: Record<string, Template> = {
     insertSql: `insert into app.erp_handovers (tenant_id, batch_id) values ('${tid("T1")}', 'tmp')`, insertRow: { tenant: T1, cols: {} },
     updateSql: "update app.erp_handovers set updated_at = now()",
     deleteSql: `delete from app.erp_handovers where id = '${ID.handoverBatch.eh1}'`, deleteRowId: ID.handoverBatch.eh1,
+  },
+  application_forms: {
+    selectMode: "ids", selectSql: "select id from app.application_forms",
+    insertSql: `insert into app.application_forms (tenant_id, programme_id, definition) values ('${tid("T1")}', '${ID.p2}', '{"sections":[]}')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.application_forms set updated_at = now()",
+    deleteSql: `delete from app.application_forms where id = '${ID.applicationForm.af1}'`, deleteRowId: ID.applicationForm.af1,
   },
 };
 

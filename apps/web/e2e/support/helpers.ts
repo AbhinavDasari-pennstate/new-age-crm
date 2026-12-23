@@ -24,6 +24,8 @@ export type BackendState = {
   outbox: { to: string; code: string }[]; sms: { to: string; senderId: string; templateId: string; text: string }[]; logouts: string[]; invites: unknown[]; factors: unknown[];
   enquiries: { userId: string; leadId: string; ref: string; firstName: string; dob: string; source: string; noticeId: string; bidx: string; programmeIds: string[] }[];
   consents: { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string }[];
+  forms: import("./fake-applications").FormsState;
+  apply: import("./fake-applications").ApplyState;
   enquiryCalls: Record<string, unknown>[]; saves: { name: string; p: Record<string, unknown> }[]; programmes: { slug: string | null; name: string; listed: boolean }[];
   audit: { action: string; table: string; row_id: string | null; detail: Record<string, unknown> }[]; leads: Record<string, unknown>[]; timeline: Record<string, unknown>[]; tasks: Record<string, unknown>[];
   privacy: { requests: Record<string, unknown>[]; retention: { rule_key: string; period_days: number | null }[]; holds: string[] };
@@ -61,6 +63,10 @@ export const seedMyDay = async (): Promise<void> => {
 // Targets on the stages (the real defaults have none) and a first call on two profiles, for the Overview.
 export const seedOverview = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/overview-seed`);
+};
+// Three applications on the seeded leads, for the staff list (support/fake-applications.ts).
+export const seedApplications = async (): Promise<void> => {
+  await fetch(`${FAKE}/__test/applications-seed`);
 };
 // The same college with no enquiry in it at all: the Overview of a period where nobody has enquired.
 export const seedOverviewEmpty = async (): Promise<void> => {

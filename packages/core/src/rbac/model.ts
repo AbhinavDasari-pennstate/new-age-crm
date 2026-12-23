@@ -18,6 +18,7 @@ export type Term =
   | { type: "any" }
   | { type: "identity" }
   | { type: "staff" }
+  | { type: "owns_profile" }
   | { type: "self"; column: string }
   | { type: "team"; column: string }
   | { type: "via"; table: string; column: string }
@@ -95,7 +96,7 @@ export function parseRule(text: string, label: string): Rule {
   }
   const terms = body.trim().split(/\s+or\s+/).map((raw): Term => {
     const t = raw.trim();
-    if (t === "none" || t === "any" || t === "identity" || t === "staff") return { type: t };
+    if (t === "none" || t === "any" || t === "identity" || t === "staff" || t === "owns_profile") return { type: t };
     let x: RegExpExecArray | null;
     if ((x = /^self:([a-z_]+)$/.exec(t))) return { type: "self", column: x[1] as string };
     if ((x = /^team:([a-z_]+)$/.exec(t))) return { type: "team", column: x[1] as string };
@@ -186,6 +187,7 @@ export function loadModel(text: string): Model {
       const rule = parseRule(text, `${name}.${op}`);
       for (const term of rule.terms) {
         if ((term.type === "perm" || term.type === "perm_wide") && !permByCode.has(term.code)) throw new Error(`rbac.yaml: ${name}.${op}: unknown permission ${term.code}`);
+        if (term.type === "owns_profile" && scope === null) throw new Error(`rbac.yaml: ${name}.${op}: owns_profile needs a table scope`);
         if (term.type === "perm" && scope === null) throw new Error(`rbac.yaml: ${name}.${op}: perm: needs a table scope`);
         if (term.type === "via" && !(term.table in tableObjs)) throw new Error(`rbac.yaml: ${name}.${op}: via table ${term.table} is not in tables`);
       }

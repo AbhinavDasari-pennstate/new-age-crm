@@ -9,6 +9,8 @@ import { Button } from "../../../../components/ui/button";
 import { Icon } from "../../../../components/ui/icon";
 import { MarginNote, MarginRow, PageHeader } from "../../../../components/ui/margin";
 import { StatusText } from "../../../../components/ui/status-text";
+import { mayReadSupport } from "../../../../lib/applications";
+import { apps } from "../../../../lib/applications-copy";
 import { cn } from "../../../../lib/cn";
 import { fmtDate, fmtDM, fmtTime, lateText, toInputValue } from "../../../../lib/dates";
 import { fullName, getLead, leadFollowUps, leadTimeline, listAssignees, listProgrammes, listStages, type LeadDetail, type Stage, type TimelineLine } from "../../../../lib/leads-api";
@@ -141,7 +143,7 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
     );
   }
 
-  const [stages, timeline, followUps, assignees, programmes, templates, sends] = await Promise.all([
+  const [stages, timeline, followUps, assignees, programmes, templates, sends, support] = await Promise.all([
     listStages(session),
     leadTimeline(session, id),
     leadFollowUps(session, id),
@@ -149,6 +151,8 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
     lead.can_edit ? listProgrammes(session) : Promise.resolve([]),
     lead.can_edit ? listTemplates(session) : Promise.resolve([] as Template[]),
     lead.can_edit ? leadSends(session, id) : Promise.resolve([] as LeadSend[]),
+    // Every call is written to the audit log, so only the roles that can be told ask.
+    mayReadSupport(roles) ? api<{ needs_support?: boolean }>(session, "accessibility_support", { p_lead_id: id }).catch(() => null) : null,
   ]);
   const names = new Map(assignees.map((a) => [a.id, a.name]));
   // What is still on its way or was stopped; what went out is on the Register.
@@ -340,6 +344,7 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
           {lead.email_masked ? <span className="ml-3 font-semibold">{lead.email_masked}</span> : null}
           <span className="ml-3 text-mut">{lead.verified ? c("verifiedPhone") : c("notVerified")}</span>
         </p>
+        {support?.needs_support ? <p className="mt-1 text-body font-semibold">{apps(lang)("needsSupport")}</p> : null}
       </MarginRow>
 
       {canReveal || callsOff || panels.length > 0 ? (

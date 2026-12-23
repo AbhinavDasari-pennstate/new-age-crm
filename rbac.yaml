@@ -412,6 +412,8 @@ permissions:
 #   via:<table>.<col> the row points at a row of <table> that the caller can select
 #   perm:<code>       the caller holds the permission with a scope that covers this row
 #   perm_wide:<code>  the caller holds the permission with scope A or Y (no row needed)
+#   owns_profile      the caller's account owns the row's profile: its link is owner, consent giver and may view, and the
+#                     profile is not removed, merged away, restricted or frozen (the row's lead, by its scope)
 #   + mfa             a staff caller also needs aal2 (account holders have no MFA)
 #   + not_self:<col>  the row's column must not be the caller's own user id (nobody changes their own grants)
 # scope: how a row becomes the row_scope that app.can() reads
@@ -788,43 +790,43 @@ tables:
     class: P2
     scope: applicant
     select: perm:application.manage or perm:documents.view + mfa
-    insert: none
-    update: none
+    insert: owns_profile
+    update: owns_profile
     delete: none
   # CNS holds pii.sensitive.view only as a limited grant and ACC only for need-based concessions (R4-B), so neither reads a row.
   applicant_sensitive:
     class: P3
     scope: applicant
     select: perm:pii.sensitive.view + mfa
-    insert: none
-    update: none
+    insert: owns_profile
+    update: owns_profile
     delete: none
   guardians:
     class: P3
     scope: applicant
     select: perm:pii.contact.full + mfa
-    insert: none
-    update: none
+    insert: owns_profile
+    update: owns_profile
     delete: none
   academic_records:
     class: P2
     scope: applicant
     select: perm:academics.view + mfa
-    insert: none
-    update: none
+    insert: owns_profile
+    update: owns_profile
     delete: none
   applications:
     class: P2
     scope: application
     select: perm:application.manage or perm:documents.view + mfa
-    insert: none
-    update: none
+    insert: owns_profile
+    update: owns_profile
     delete: none
   application_status_history:
     class: P2
     scope: application_child
     select: perm:application.manage or perm:documents.view + mfa
-    insert: none
+    insert: owns_profile
     update: none
     delete: none
   documents:
@@ -887,6 +889,13 @@ tables:
     insert: none
     update: none
     delete: none
+  # R2-M2: the application forms. Published ones are the college's public setup; setup.manage writes drafts and publishes.
+  application_forms:
+    class: P0
+    select: any
+    insert: perm_wide:setup.manage + mfa
+    update: perm_wide:setup.manage + mfa
+    delete: none
 
 # Nav items. `permission` is the permission a role must hold to see the item; the generator
 # fails when a role lists an item whose permission it does not hold. R2 and later pages join with
@@ -904,6 +913,9 @@ nav_items:
   - id: follow_ups
     label: Follow-ups
     permission: lead.read
+  - id: applications
+    label: Applications
+    permission: application.manage
   - id: duplicates
     label: Duplicates
     permission: lead.merge
@@ -937,6 +949,9 @@ nav_items:
   - id: nba_rules
     label: Next best action
     permission: setup.manage
+  - id: application_forms
+    label: Application forms
+    permission: setup.manage
   - id: users_roles
     label: Users and Roles
     permission: user.manage
@@ -960,11 +975,11 @@ nav_items:
   - id: help
     label: Help
 
-# Blueprint 6.2, R1 pages only, in the order the blueprint gives.
+# Blueprint 6.2, the pages built so far, in the order the blueprint gives.
 nav:
   DIR:
     home: overview
-    items: [my_day, overview, leads, follow_ups, imports, inbox, identity_checks, erasure_approvals, audit_log]
+    items: [my_day, overview, leads, follow_ups, applications, imports, inbox, identity_checks, erasure_approvals, audit_log]
     mobile: [overview, leads]
   LDR:
     home: overview
@@ -972,7 +987,7 @@ nav:
     mobile: [overview]
   ADM:
     home: setup_home
-    items: [overview, leads, duplicates, imports, setup_home, stages_rules, nba_rules, templates, users_roles, integrations, audit_log]
+    items: [overview, leads, duplicates, imports, setup_home, application_forms, stages_rules, nba_rules, templates, users_roles, integrations, audit_log]
     mobile: [setup_home, integrations, users_roles, audit_log]
   DPO:
     home: consent_requests
@@ -980,12 +995,20 @@ nav:
     mobile: [consent_requests, breach_register, audit_log]
   TL:
     home: my_day
-    items: [my_day, overview, leads, follow_ups, duplicates, inbox, identity_checks]
+    items: [my_day, overview, leads, follow_ups, applications, duplicates, inbox, identity_checks]
     mobile: [my_day, leads, inbox]
   CNS:
     home: my_day
-    items: [my_day, leads, follow_ups, inbox, identity_checks]
+    items: [my_day, leads, follow_ups, applications, inbox, identity_checks]
     mobile: [my_day, leads, inbox, follow_ups]
+  SCR:
+    home: applications
+    items: [applications]
+    mobile: [applications]
+  MOF:
+    home: applications
+    items: [applications]
+    mobile: [applications]
   TC:
     home: my_day
     items: [my_day, leads, inbox]

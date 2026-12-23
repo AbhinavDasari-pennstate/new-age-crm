@@ -1,10 +1,11 @@
 import { withdrawLink } from "@newage/core/privacy";
 import { expect, test, type Page } from "@playwright/test";
 import { routes } from "./support/a11y-routes";
+import { openApplications } from "./support/apply";
 import { openBreach } from "./support/breach";
 import { confirmWithCode, passAgeGate, sendDetails } from "./support/enquiry";
 import { APP, SESSION_SECRET } from "./support/env";
-import { backendState, expectAccessible, openParentPath, resetBackend, seedMyDay, seedOverview, signInAndEnrol, signInAsStaff, turnEighteen } from "./support/helpers";
+import { backendState, expectAccessible, openParentPath, resetBackend, seedApplications, seedMyDay, seedOverview, signInAndEnrol, signInAsStaff, turnEighteen } from "./support/helpers";
 import { PARENT_CONV, seedParentWithTwoChildren } from "./support/inbox";
 import { askForCode, childDetails, consent, declareAdult, enterCode, LINK } from "./support/parent";
 
@@ -42,6 +43,16 @@ async function visit(page: Page, path: string) {
       return startEnquiry(page);
     case "/account":
       return confirmWithCode(page);
+    case "/account/apply":
+      await openApplications();
+      await page.goto("/account");
+      return page.getByRole("link", { name: "Start the application" }).click();
+    case "/account/application/[id]":
+      await page.getByRole("checkbox", { name: /process my application/ }).check();
+      await page.getByLabel("First choice").selectOption({ label: "BSc Physics" });
+      return page.getByRole("button", { name: "Start" }).click();
+    case "/account/application/[id]/check":
+      return page.getByRole("button", { name: "Check and send" }).click();
     case "/privacy/withdraw": {
       const enquiryRef = (await backendState()).enquiries[0]!.ref;
       await page.context().clearCookies();
@@ -85,6 +96,9 @@ async function visit(page: Page, path: string) {
       await page.context().clearCookies();
       await signInAndEnrol(page, "ravi@college.test");
       break;
+    case "/staff/setup/forms/[programmeId]":
+      path = "/staff/setup/forms/33333333-3333-4333-8333-000000000001";
+      break;
     case "/programmes/[slug]":
       path = "/programmes/bsc-physics";
       break;
@@ -111,13 +125,14 @@ for (const colorScheme of ["light", "dark"] as const) {
         await seedParentWithTwoChildren();
       }
       if (group === "director") await seedOverview();
+      if (group === "director") await seedApplications();
       if (group === "dpo") await makePrivacyRequest(page);
       if (["admin", "director", "ravi", "dpo"].includes(group)) await signInAndEnrol(page, `${group}@college.test`);
 
       for (const path of paths) {
         await test.step(path, async () => {
           await visit(page, path);
-          const pattern = path.replace("[id]", "[0-9a-f-]{36}").replace("[slug]", "bsc-physics");
+          const pattern = path.replace("[id]", "[0-9a-f-]{36}").replace("[programmeId]", "[0-9a-f-]{36}").replace("[slug]", "bsc-physics");
           await expect(page).toHaveURL((url) => new RegExp(`^${pattern}$`).test(url.pathname));
           await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
           await expectAccessible(page);

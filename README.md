@@ -335,6 +335,31 @@ Leaders see the funnel and where enquiries wait at `/staff/overview` (Enquiries,
 
 **Tests.** pgTAP: `kpi_scope`, `matview_location`, `bottleneck`, `pilot_metrics` (and `erasure_restricted` classifies each new function). Vitest: `apps/web/lib/overview-api.test.ts`, `overview-copy.test.ts`, `apps/worker/src/overview-refresh.test.ts`. Playwright: `bottleneck.spec.ts`, `overview.spec.ts` on the fake backend (`apps/web/e2e/support/fake-overview.ts`, which mirrors the function contracts; the real rules are proved in pgTAP). PostgREST integration: `apps/worker/test/pilot-metrics.int.test.ts`, run alone by `pnpm test:int:pilot` after everything else in the `postgrest-probe` job.
 
+## Application forms and applications (R2-M2)
+
+A college builds one application form for each programme, an applicant fills and sends it, and staff see the applications their role reaches at `/staff/applications`.
+
+| Piece | Where |
+|---|---|
+| The application sections of the notice (`application`, and `application_parent` for a child), consent to application processing | `packages/core/src/enquiry/notices.ts`, `20261223110000_application_notice.sql` |
+| Forms: one draft and frozen published versions per programme | `20261223110100_application_forms.sql`; Setup > Application forms (`apps/web/app/staff/setup/forms`) |
+| Starting, saving each field, sending, the number; the fixed field list | `20261223110200_application_writes.sql`, `packages/core/src/forms`; pages under `apps/web/app/account` |
+| The staff list, its counts and the accessibility line on a lead record | `20261223120000_applications_list.sql`, `apps/web/app/staff/applications` |
+
+**Before anyone can apply.** Publish a notice version that has the application sections: run `pnpm notices:sql` as for the enquiry notice (above), have the wording reviewed, and run it through `api.svc_publish_consent_notice`. Without them in the current notice nobody can apply and the page says so. Then the administrator builds each programme's form in Setup > Application forms and publishes it, and an intake must be open today (Programmes and Intakes).
+
+**Building a form.** Sections of fields. A field is either from the fixed list (its type and where it is stored come from the list) or the college's own question (text, long text, number, date, choice, yes or no). One condition per field, on an earlier choice. Publishing freezes a version; a draft application follows the newest one, and the versions are kept on the application when it is sent. A form that asks for Aadhaar is refused.
+
+**What is encrypted.** The web tier encrypts these before they reach the database, bound to the person they belong to: category certificate number, disability type and percentage, family income, parents' and guardian's phone, email and income, the entrance test roll number, passport number and APAAR ID. Category, whether accessibility support is needed, religion and minority status are stored in clear in `app.applicant_sensitive`, which only the roles blueprint 4.3 names can read. Aadhaar is never asked for and is taken out of free text in the database and the web tier.
+
+**What an applicant account can do.** Start an application (up to three programmes in order of preference), agree to application processing, fill it one section per page with every change saved on its own, check and send it, and read it after. The server decides every rule: unknown fields, bad values, missing answers, a closed intake, no consent. A person-level answer (name, category and the like) that already has a value cannot be changed from a later draft once one application has been sent. A parent linked by an adult cannot write. Nothing personal is kept on the device.
+
+**The application number** is given when the application is sent: `NA-A<yy>-<six digits>`, the two digits of the year it was sent (India time) and a running number. A draft has none.
+
+**The staff list.** For the director, team lead, counsellor, scrutiny officer and merit and offers officer, each inside their own scope (the database works it out; `applications_list.test.sql` holds it equal to the table policies for every role). Counts by status, filters for status, programme, year of admission, quota and under 18, and a search on the application number or enquiry reference that stays out of the address. No contact and no category in any row. The category filter is for the full sensitive grant only (director, scrutiny, merit and offers); anyone else is refused and the refusal is logged, and each use writes a `privileged_read` row. A lead record shows "Needs accessibility support" to those roles and to the counsellor who owns the lead, yes or no and nothing else; each such read is logged. Users and Roles does not yet offer the scrutiny or merit and offers officer: it cannot set their programmes or queue.
+
+**Tests.** pgTAP: `application_forms`, `application_save`, `submit_transition`, `applications_list`, and the accessibility cases in `p3_read_audit`. Playwright: `form-builder.spec.ts`, `application-form.spec.ts`, `autosave.spec.ts`, `applications-list.spec.ts` on the fake backend (`apps/web/e2e/support/fake-applications.ts`). Integration: `form-schema.int.test.ts`.
+
 ## Logs, errors and analytics (R1-M2)
 
 Everything a service writes about itself carries ids, never personal data, and stays in ap-south-1 for 365 days. The setup steps, the checks and what is not verified yet are in `infra/runbooks/observability.md`.

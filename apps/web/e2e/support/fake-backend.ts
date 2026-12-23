@@ -9,9 +9,10 @@ import { InMemoryOtpGate } from "@newage/core/auth-fakes";
 import { CORS, parseEnvelope, readBody, type StoredEnvelope } from "@newage/core/observability-fakes";
 import { defaultNotices, isAdultOn, isoToday, type NoticeBody } from "@newage/core/enquiry";
 import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTILE_OK, appEnv } from "./env";
-import { accountParentRpc, handedOverEnquiry, parentState, publicParentRpc, resetParent, serviceParentRpc, setPath, staffParentRpc, turnEighteen } from "./fake-parent";
+import { accountParentRpc, handedOverEnquiry, takenOver, ownedProfiles, parentState, publicParentRpc, resetParent, serviceParentRpc, setPath, staffParentRpc, turnEighteen } from "./fake-parent";
 import { arrive, deliverPending, inboxRpc, type FakeConversation } from "./fake-inbox";
 import { freshLeads, leadRpc, withdrawnAtOf, type Lead, type LeadsState, type Tpl } from "./fake-leads";
+import { applicantRpc, formsRpc, freshApply, seedApply, seedStaffApplications, staffApplicationsRpc, type ApplyState, type FormsState } from "./fake-applications";
 import { complianceRpc, freshCompliance, type ComplianceState } from "./fake-compliance";
 import { freshPrivacy, privacyRpc, privacyService, type PrivacyState } from "./fake-privacy";
 import { mydayRpc, seedMyDay } from "./fake-myday";
@@ -30,6 +31,8 @@ const ACCOUNTS: Record<string, Account> = {
   // R1-M12: the Data Protection Officer, who takes privacy requests, and the Director, who is the second person on an erasure.
   dpo: { id: "00000000-0000-4000-8000-0000000000a8", email: "dpo@college.test", staff: true, roles: ["DPO"] },
   director: { id: "00000000-0000-4000-8000-0000000000a9", email: "director@college.test", staff: true, roles: ["DIR"] },
+  // R2-M2: the scrutiny officer, whose home is the list of applications.
+  scrutiny: { id: "00000000-0000-4000-8000-0000000000aa", email: "scrutiny@college.test", staff: true, roles: ["SCR"] },
 };
 const PEOPLE = [
   { id: ACCOUNTS.admin!.id, name: "Asha Admin", work_email: ACCOUNTS.admin!.email, status: "active", roles: [{ membership_id: "00000000-0000-4000-8000-0000000000c1", role: "ADM", team_id: null, valid_to: null }], mfa_enrolled: false, deleted_at: null },
@@ -100,7 +103,7 @@ function adultEnquiry(a: Record<string, unknown>): Record<string, unknown> {
 function myEnquiry(sub: string | undefined): unknown {
   const e = st.enquiries.find((x) => x.userId === sub);
   if (!e) return null;
-  const labels = (purpose: string) => Object.fromEntries(st.notices.filter((n) => n.version === 1).map((n) => [n.language, n.body.purposes.find((x) => x.purpose === purpose)?.label]));
+  const labels = (purpose: string) => Object.fromEntries(st.notices.filter((n) => n.version === 1).map((n) => [n.language, [...n.body.purposes, ...(n.body.application?.purposes ?? [])].find((x) => x.purpose === purpose)?.label]));
   const last = new Map<string, Consent>();
   for (const c of st.consents.filter((x) => x.leadId === e.leadId)) last.set(c.purpose, c);
   return {
@@ -140,10 +143,12 @@ export type State = {
   leads: LeadsState;
   privacy: PrivacyState;
   compliance: ComplianceState;
+  forms: FormsState;
+  apply: ApplyState;
 };
 // A spec moves the sign-in gate's clock forward instead of waiting out the resend cooldown.
 let skewMs = 0;
-const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], analytics: [], glitchtip: [], logouts: [], invites: [], leads: freshLeads(), privacy: freshPrivacy(), compliance: freshCompliance() });
+const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], analytics: [], glitchtip: [], logouts: [], invites: [], leads: freshLeads(), privacy: freshPrivacy(), compliance: freshCompliance(), forms: {}, apply: freshApply() });
 let st = fresh();
 
 function tokens(user: { id: string; email: string }, aal: "aal1" | "aal2", provider: string, refreshToken?: string) {
@@ -253,6 +258,12 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   if (priv) return json(res, priv.status, priv.data);
   const comp = complianceRpc(complianceEnv(), name, args, { id: c.sub ?? "", roles: account?.roles ?? [], aal: c.aal ?? "aal1", staff: isStaff, name: account ? (PEOPLE.find((p) => p.id === account.id)?.name ?? account.email.split("@")[0]!) : "" });
   if (comp) return json(res, comp.status, comp.data);
+  const form = formsRpc(st.forms, st.programmes, name, args, { staff: isStaff, roles: account?.roles ?? [], aal: c.aal ?? "aal1" });
+  if (form) return json(res, 200, form);
+  const staffList = staffApplicationsRpc({ apply: st.apply, programmes: st.programmes, intakes: st.intakes, leads: st.leads.leads }, name, args, { id: c.sub ?? "", staff: isStaff, roles: account?.roles ?? [], aal: c.aal ?? "aal1" });
+  if (staffList !== undefined) return json(res, 200, staffList);
+  const application = applicantRpc({ apply: st.apply, forms: st.forms, programmes: st.programmes, intakes: st.intakes, consents: st.consents, notices: st.notices, owned: ownedProfiles(st, c.sub) }, name, args);
+  if (application !== undefined) return json(res, 200, application);
   if (name === "claim_staff_access") {
     if (c.app_metadata?.provider !== "google" && c.app_metadata?.provider !== "azure") return fail(res, 403, "42501", "sso_required");
     if (!isStaff) return fail(res, 403, "42501", "no_invitation");
@@ -316,6 +327,10 @@ const server = createServer(async (req, res) => {
     if (path === "/__test/freeze") { const e = st.enquiries[0]; if (e) e.frozenOn = new Date(Date.now() + 15 * 86_400_000).toISOString(); return json(res, 200, { ok: !!e }); }
     // The handover at 18 retires what was agreed for the first enquiry (R1-M7): the rows stay, they are no longer in force.
     if (path === "/__test/retire-consents") { const e = st.enquiries[0]; for (const c of st.consents) if (e && c.leadId === e.leadId && c.kind === "given") c.retiredAt = new Date().toISOString(); return json(res, 200, { ok: !!e }); }
+    if (path === "/__test/apply-seed") { const open = seedApply(st.forms, st.programmes); st.intakes = [...st.intakes.filter((i) => i.id !== open.id), open]; return json(res, 200, { ok: true }); }
+    if (path === "/__test/hand-over") return json(res, 200, { ok: takenOver(url.searchParams.get("lead") ?? "") });
+    if (path === "/__test/applications-seed") { seedStaffApplications(st.apply, st.programmes, st.intakes[0]!.id, st.leads.leads); return json(res, 200, { ok: true }); }
+    if (path === "/__test/apply-close") { for (const i of st.intakes) i.closes_on = "2020-01-01"; return json(res, 200, { ok: true }); }
     if (path === "/__test/turn-18") return json(res, 200, { ok: turnEighteen(url.searchParams.get("lead") ?? "") });
     if (path === "/__test/new-notice") {
       // The college publishes the next version of the notice (the same words, a new id), as the database does.
@@ -333,7 +348,7 @@ const server = createServer(async (req, res) => {
       const b = JSON.parse((await body(req)) || "{}") as { code?: string };
       return b.code === "dl-ok" ? json(res, 200, { token_ref: "dl-ref-1", name: digilocker.name, dob: digilocker.dob }) : fail(res, 403, "403", "declined");
     }
-    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, parent: parentState(), enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks, privacy: st.privacy, compliance: st.compliance, inbound: st.leads.inbound, sends: st.leads.sends, templates: st.leads.templates, myday: st.leads.myday, inbox: st.leads.inbox.conversations });
+    if (path === "/__test/state") return json(res, 200, { outbox: st.outbox, sms: st.sms, analytics: st.analytics, glitchtip: st.glitchtip, logouts: st.logouts, invites: st.invites, factors: st.factors, enquiries: st.enquiries, consents: st.consents, parent: parentState(), enquiryCalls: st.enquiryCalls, saves: st.saves, programmes: st.programmes, audit: st.leads.audit, leads: st.leads.leads, timeline: st.leads.lines, tasks: st.leads.tasks, privacy: st.privacy, compliance: st.compliance, inbound: st.leads.inbound, sends: st.leads.sends, templates: st.leads.templates, forms: st.forms, apply: st.apply, myday: st.leads.myday, inbox: st.leads.inbox.conversations });
     if (path === "/__test/third-duplicate") {
       // A third enquiry with the phone of the two duplicates (Neha Iyer): a pair can be merged and then the survivor is paired again.
       const x = st.leads.leads.find((l) => l.phone_bidx === "bidx-dup");

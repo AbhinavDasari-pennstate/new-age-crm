@@ -8,3 +8,9 @@
 # rewriting pushed history. Every other finding still fails the scan.
 35fce50822509f71cb331a72de0348b7475846b9:apps/web/app/staff/my-day/push/route.test.ts:generic-api-key:12
 a00cd3c64c917cf94da538858695279d079edc49:packages/core/src/push/push-payload.test.ts:generic-api-key:58
+
+# Made-up storage paths in R2-M4 test data ("quarantine/FD1", "quarantine/FDX" and "quarantine/old"), flagged only because the
+# column is called s3_key. Not secrets; ignoring these two fingerprints avoids rewriting pushed history. Every other finding
+# still fails the scan.
+7c367eb43e2b472f1fc621a6d88094ed6604c6af:packages/core/src/rbac/fixture.ts:generic-api-key:523
+7cddfb3f8512f7835553a5388c10a3d116c5331c:supabase/tests/database/documents_scan.test.sql:generic-api-key:207

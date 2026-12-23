@@ -2,7 +2,7 @@
 -- duplicate_of and takes the merged lead out of every list, count, export and follow-up figure, its history follows it to the
 -- survivor, and the people who may merge are the people who hold lead.merge on both leads.
 begin;
-select plan(57);
+select plan(61);
 
 -- Call a statement that returns one value as an authenticated user. Nothing is undone: a later check may read what an earlier one wrote.
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
@@ -199,6 +199,21 @@ insert into app.leads (id, tenant_id, enquiry_ref, first_name, last_name, phone_
 select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000005', '77777777-7777-4777-8777-000000000006', '{}'::jsonb))->>'merged'$$), 'true', 'the director merges lead 6 of team B into lead 5 of team A');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select count(*) from api.search_leads('{"q":"hari"}'::jsonb, 5, 0)$$), '0', 'the team A leader cannot see lead 6');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000004', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000004', '77777777-7777-4777-8777-000000000005', '{}'::jsonb))->>'code'$$), 'has_merged', 'and still cannot merge lead 5 away, though both leads are their own');
+
+-- ---- a profile with an application is not merged away (R2-M2) ------------------------------------------------------------------
+-- What hangs off a duplicate stays on it, so an application would be lost to its owner and to staff. Lead 8 has one, lead 10 had one
+-- that was removed. The other way round, the profile with the application is the one that stays.
+insert into app.intakes (id, tenant_id, academic_year) values ('33333333-3333-4333-8333-0000000000f1', '11111111-1111-4111-8111-000000000001', '2028-29');
+insert into app.leads (id, tenant_id, enquiry_ref, first_name, stage, dob_declared)
+  select ('77777777-7777-4777-8777-0000000000' || n)::uuid, '11111111-1111-4111-8111-000000000001', 'NA-27-DD00' || n, 'App' || n, 'new', '2004-04-04'
+  from unnest(array['07', '08', '09', '10']) n;
+insert into app.applications (tenant_id, lead_id, intake_id, deleted_at) values
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000008', '33333333-3333-4333-8333-0000000000f1', null),
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000010', '33333333-3333-4333-8333-0000000000f1', now());
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000007', '77777777-7777-4777-8777-000000000008', '{}'::jsonb))->>'code'$$), 'has_application', 'a profile with an application cannot be merged into another');
+select is((select duplicate_of from app.leads where id = '77777777-7777-4777-8777-000000000008'), null::uuid, 'and nothing moved');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000008', '77777777-7777-4777-8777-000000000007', '{}'::jsonb))->>'merged'$$), 'true', 'the other way round works: the profile with the application stays');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.merge_leads('77777777-7777-4777-8777-000000000009', '77777777-7777-4777-8777-000000000010', '{}'::jsonb))->>'merged'$$), 'true', 'a removed application does not stand in the way');
 
 select * from finish();
 rollback;
