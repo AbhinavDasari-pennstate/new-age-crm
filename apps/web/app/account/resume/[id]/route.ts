@@ -1,5 +1,5 @@
 import type { NextRequest, NextResponse } from "next/server";
-import { resumeHref } from "../../../../components/apply/account-block";
+import { resumeHref } from "../../../../components/apply/steps";
 import { readMine } from "../../../../lib/apply-page";
 import { baseConfig } from "../../../../lib/config";
 import { to, withQuery } from "../../../../lib/http";

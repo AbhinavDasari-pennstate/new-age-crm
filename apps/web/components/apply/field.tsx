@@ -5,6 +5,7 @@ import type { SaveValue, SubjectRow } from "../../lib/apply-saver";
 import type { AppField } from "../../lib/apply-view";
 import { fmtDate } from "../../lib/dates";
 import type { Lang } from "../../lib/messages";
+import { readText } from "../../lib/portal-copy";
 import { SelectField } from "../../lib/select-field";
 import { TextareaField } from "../../lib/textarea-field";
 import { Icon } from "../ui/icon";
@@ -25,11 +26,11 @@ export const labelOf = (field: AppField, lang: Lang): string => field.label?.[la
 /** A stored value as words, for the pages that only read it back. */
 export function inWords(field: AppField, value: SaveValue | undefined, lang: Lang): string[] {
   if (value === undefined || value.length === 0) return [];
-  if (Array.isArray(value)) return value.map((r) => `${r.name}${r.marks ? `: ${r.marks}${r.out_of ? ` / ${r.out_of}` : ""}` : ""}`);
+  if (Array.isArray(value)) return value.map((r) => `${readText(r.name, lang)}${r.marks ? `: ${r.marks}${r.out_of ? ` / ${r.out_of}` : ""}` : ""}`);
   if (field.type === "choice" || field.type === "yesno") return [optionsOf(field, lang).find((o) => o.value === value)?.label ?? value];
   if (field.type === "date") return [fmtDate(value, lang)];
   if (field.type === "phone") return [value.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2")];
-  return [value];
+  return [readText(value, lang)];
 }
 
 const INPUT: Partial<Record<FieldType, { type?: string; inputMode?: "decimal" | "numeric" | "tel" | "email"; maxLength?: number; autoComplete?: string }>> = {

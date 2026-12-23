@@ -60,7 +60,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
     </a>
   );
 
-  if (view.application.status === "submitted") {
+  if (view.application.status !== "draft") {
     return (
       <ApplyFrame {...frame} query={{}}>
         <MarginRow>

@@ -1,0 +1,137 @@
+import type { ReactNode } from "react";
+import { applicationSteps, type Step } from "../../lib/application-steps";
+import { at } from "../../lib/apply-copy";
+import type { MyApplication, OptionsAnswer } from "../../lib/apply-view";
+import type { Admissions } from "../../lib/config";
+import { fmtDM, fmtLong } from "../../lib/dates";
+import { withQuery } from "../../lib/http";
+import type { Lang } from "../../lib/messages";
+import { AdmissionsLinks } from "../../lib/page-bits";
+import { pt } from "../../lib/portal-copy";
+import { Button } from "../ui/button";
+import { MarginNote, MarginRow } from "../ui/margin";
+
+// Where an application stands (blueprint 7.34): a row for each step, its date in the margin and its name in the column. The step waited on now is the
+// one strong thing: it says what happens next and offers the one thing the person can do. Nothing here is a button to a page that does not exist.
+
+const read = "inline-flex min-h-11 min-w-11 items-center font-semibold text-pri underline underline-offset-4";
+
+/** The exact section and field a draft was left at. The reminder link goes to the same address. */
+export const resumeHref = (a: MyApplication, lang: Lang): string =>
+  `${withQuery(`/account/application/${a.id}`, { s: a.resume_section ?? undefined, lang })}${a.resume_key && a.resume_section ? `#f-${a.resume_key}` : ""}`;
+
+function Next({ a, lang, step, options, admissions, documents }: { a: MyApplication; lang: Lang; step: Step; options: OptionsAnswer | null; admissions: Admissions | null; documents?: ReactNode }) {
+  const view = withQuery(`/account/application/${a.id}`, { lang });
+  const say = (text: string) => <p className="mt-1 text-lead">{text}</p>;
+  const ask = <AdmissionsLinks contact={admissions} />;
+  const readIt = (
+    <a className={read} href={view}>
+      {at(lang, "read")}
+    </a>
+  );
+  const sent = (text: ReactNode, asking = false) => (
+    <>
+      {text}
+      {asking ? ask : null}
+      {readIt}
+    </>
+  );
+  if (a.status === "draft") {
+    const o = options?.granted ? options : null;
+    // Closed for this year, or a programme no longer taken: the page reads back and nothing is offered that would not work.
+    if (o && !o.intakes.some((i) => i.academic_year === a.academic_year)) return sent(say(at(lang, "closedDraft")), true);
+    if (o && a.programmes.some((p) => !o.programmes.some((x) => x.id === p.id))) {
+      return (
+        <>
+          {say(at(lang, "programmeClosed"))}
+          {ask}
+          <a className={read} href={withQuery("/account/apply", { lead: a.lead_id, app: a.id, lang })}>
+            {at(lang, "changeChoices")}
+          </a>
+        </>
+      );
+    }
+    const agreed = o ? o.consent : true;
+    return (
+      <>
+        {say(pt(lang, agreed ? "nextDraft" : "nextAgree"))}
+        <Button variant="primary" asChild wrap className="mt-2">
+          <a href={agreed ? resumeHref(a, lang) : view}>{agreed ? at(lang, "resume") : pt(lang, "agree")}</a>
+        </Button>
+      </>
+    );
+  }
+  switch (step.key) {
+    case "fee_paid":
+      return sent(say(pt(lang, "nextFee")), true);
+    case "documents":
+      return sent(
+        <>
+          {say(pt(lang, "nextDocuments"))}
+          {documents}
+        </>,
+      );
+    case "review":
+      return sent(say(pt(lang, "nextReview")));
+    case "accepted":
+      return sent(
+        <>
+          {say(pt(lang, "nextAccept"))}
+          {a.dates.offer_expires_at ? say(pt(lang, "answerBy", { date: fmtLong(a.dates.offer_expires_at, lang) })) : null}
+        </>,
+        true,
+      );
+    case "fee_received":
+      return sent(say(pt(lang, "nextAdmissionFee")), true);
+    case "checks":
+      return sent(say(pt(lang, "nextChecks")));
+    default:
+      return sent(say(pt(lang, a.status === "checks_complete" ? "nextConfirm" : "confirmed")));
+  }
+}
+
+/** One application's steps. `documents` is what the documents step shows besides its words (R2-M4 fills it). */
+export function ApplicationSteps({ a, lang, options, admissions, documents }: { a: MyApplication; lang: Lang; options: OptionsAnswer | null; admissions: Admissions | null; documents?: ReactNode }) {
+  const steps = applicationSteps(a);
+  if (!steps) {
+    return (
+      <MarginRow>
+        <p className="py-1 text-lead" data-testid="withdrawn">
+          {a.dates.withdrawn_at ? pt(lang, "withdrawnOn", { date: fmtLong(a.dates.withdrawn_at, lang) }) : pt(lang, "withdrawn")}
+        </p>
+      </MarginRow>
+    );
+  }
+  return (
+    <ol>
+      {steps.map((step) => {
+        const now = step.state === "current";
+        const note = step.date ? fmtDM(step.date, lang) : now ? pt(lang, "now") : null;
+        return (
+          <li key={step.key} data-step={step.key} data-state={step.state} aria-current={now ? "step" : undefined}>
+            <MarginRow margin={note ? <MarginNote strong={note} /> : null} marginClassName={now ? "pt-[13px]" : "pt-[9px]"}>
+              {now ? (
+                <div className="py-2">
+                  <p className="font-serif text-section font-semibold">{pt(lang, `step_${step.key}`)}</p>
+                  <Next a={a} lang={lang} step={step} options={options} admissions={admissions} documents={documents} />
+                </div>
+              ) : (
+                <div className="py-1.5">
+                  <p className={step.state === "done" ? "text-lead" : "text-lead text-mut"}>
+                    {pt(lang, `step_${step.key}`)}
+                    <span className="sr-only">. {pt(lang, step.state === "done" ? "stateDone" : "stateLater")}</span>
+                  </p>
+                  {step.key === "application" && step.state === "done" && a.application_number ? (
+                    <p className="text-body text-mut">
+                      {at(lang, "sentAs")} <span className="font-semibold tabular-nums" data-testid="application-number">{a.application_number}</span>
+                    </p>
+                  ) : null}
+                </div>
+              )}
+            </MarginRow>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
