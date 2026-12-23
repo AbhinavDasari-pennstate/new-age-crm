@@ -1,29 +1,17 @@
 import { defineConfig } from "vitest/config";
+import ack from "./vitest.int-ack.config";
+import flows from "./vitest.flows.config";
+import load from "./vitest.int-load.config";
+import messaging from "./vitest.int-messaging.config";
+import pilot from "./vitest.int-pilot.config";
 
 // Integration tests: they talk to a running local stack, so the plain `pnpm test` run skips them.
 export default defineConfig({
   test: {
     include: ["apps/**/*.int.test.ts"],
-    // The flow tests change data, so they run on their own (vitest.flows.config.ts, the postgrest-flows CI job).
-    // assignment.int.test.ts writes a thousand leads and import-dob.int.test.ts ten; both run afterwards on their own (vitest.int-load.config.ts),
-    // with the three privacy tests (R1-M12), which write enquiries and run the purge on them.
-    // The three messaging tests change what the PostgREST probe reads (new leads, a withdrawn consent) and claim queued work for the whole database, so they run
-    // afterwards, one file at a time (vitest.int-messaging.config.ts).
-    exclude: [
-      "**/node_modules/**",
-      "apps/worker/test/turning18.int.test.ts",
-      "apps/worker/test/frozen_profile.int.test.ts",
-      "apps/worker/test/assignment.int.test.ts",
-      "apps/worker/test/import-dob.int.test.ts",
-      "apps/worker/test/purge.int.test.ts",
-      "apps/worker/test/privacy-identify.int.test.ts",
-      "apps/worker/test/access-export.int.test.ts",
-      "apps/worker/test/breach-clocks.int.test.ts",
-      "apps/worker/test/webhook-idempotency.int.test.ts",
-      "apps/worker/test/unknown-sender.int.test.ts",
-      "apps/worker/test/withdrawal-stops.int.test.ts",
-      "apps/worker/test/pilot-metrics.int.test.ts",
-    ],
+    // These files run side by side on one database. A test that needs it to itself, because it changes what the PostgREST probe reads or
+    // claims queued work for the whole database, is named in a config of its own (each says why) and so is left out here.
+    exclude: ["**/node_modules/**", ...[flows, load, messaging, ack, pilot].flatMap((c) => c.test?.include ?? [])],
     testTimeout: 30_000,
   },
 });
