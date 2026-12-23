@@ -25,14 +25,32 @@ export interface CollegeConfig {
   errorsDomain?: string;
   /** The error tracker's address for apps and browsers, copied from GlitchTip once its project exists. Public by design (it holds a public key). */
   errorsDsn?: string;
+  /** 1 to 4 characters shown in the header of the applicant pages. */
+  seal: string;
+  /** The college's name in Hindi, where it has one. */
+  nameHi?: string;
+  /** The Data Protection Officer every public page names. A phone or an email is enough. */
+  dpo: { name: string; email?: string; phone?: string };
+  /** The admissions office, where a parent is sent. */
+  admissions?: { phone?: string; email?: string };
+  /** Cloudflare Turnstile site key. Public by design; the secret half is in the app secret. */
+  turnstileSiteKey: string;
+  /** The college's DLT registration and SMS gateway. Production needs it; staging and preview can wait, and send no SMS codes. */
+  sms?: { senderId: string; templateId: string; templateText: string; gatewayUrl: string };
+  /** Public half of the Web Push key pair. Without it staff cannot subscribe to reminders. */
+  vapidPublicKey?: string;
 }
 
 const ID = /^[a-z][a-z0-9-]{0,18}[a-z0-9]$/;
 const HOST = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
 const ACM = /^arn:aws:acm:([a-z0-9-]+):\d{12}:certificate\/[A-Za-z0-9-]+$/;
 
-/** Returns a list of problems; an empty list means the config is usable. */
-export function validateCollege(c: CollegeConfig): string[] {
+// The app's own rule (apps/web/lib/config.ts vapidPublicKey).
+const VAPID = /^[A-Za-z0-9_-]{87}$/;
+const blank = (v: unknown) => typeof v !== "string" || v.trim() === "";
+
+/** Returns a list of problems; an empty list means the config is usable. Name the environment to also hold it to that one's rules. */
+export function validateCollege(c: CollegeConfig, environment?: Environment): string[] {
   const problems: string[] = [];
   if (!ID.test(c.id)) problems.push(`id "${c.id}" must be 2 to 20 characters: lower-case letters, digits and hyphens, starting with a letter and not ending with a hyphen`);
   if (c.name.trim() === "") problems.push("name is empty");
@@ -51,6 +69,24 @@ export function validateCollege(c: CollegeConfig): string[] {
     else if (c.errorsDomain === c.domain || c.errorsDomain === c.originDomain) problems.push("errorsDomain must differ from domain and originDomain");
   }
   if (c.errorsDsn !== undefined) problems.push(...dsnProblems(c));
+  if (blank(c.seal) || [...c.seal.trim()].length > 4) problems.push("seal must be 1 to 4 characters");
+  if (c.nameHi !== undefined && blank(c.nameHi)) problems.push("nameHi is empty");
+  if (blank(c.dpo?.name)) problems.push("dpo.name is empty");
+  if (blank(c.dpo?.email) && blank(c.dpo?.phone)) problems.push("dpo needs an email or a phone");
+  for (const key of ["phone", "email"] as const) {
+    if (c.admissions?.[key] !== undefined && blank(c.admissions[key])) problems.push(`admissions.${key} is empty`);
+  }
+  if (blank(c.turnstileSiteKey)) problems.push("turnstileSiteKey is empty");
+  if (c.sms !== undefined) problems.push(...smsProblems(c.sms));
+  else if (environment === "production") problems.push("production needs sms (senderId, templateId, templateText, gatewayUrl): no sign-in code can go by SMS without the college's DLT registration");
+  if (c.vapidPublicKey !== undefined && !VAPID.test(c.vapidPublicKey)) problems.push("vapidPublicKey must be 87 base64url characters");
+  return problems;
+}
+
+function smsProblems(sms: NonNullable<CollegeConfig["sms"]>): string[] {
+  const problems = (["senderId", "templateId", "templateText", "gatewayUrl"] as const).filter((k) => blank(sms[k])).map((k) => `sms.${k} is empty`);
+  if (!blank(sms.templateText) && sms.templateText.split("{#var#}").length !== 2) problems.push("sms.templateText must hold exactly one {#var#}");
+  if (!blank(sms.gatewayUrl) && !(URL.canParse(sms.gatewayUrl) && new URL(sms.gatewayUrl).protocol === "https:")) problems.push("sms.gatewayUrl must be an https address");
   return problems;
 }
 

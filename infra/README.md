@@ -52,8 +52,13 @@ In words: web and worker on ECS Fargate from one image; an internet-facing ALB t
 
 ## Adding a college
 
-1. Copy `infra/colleges/_example.json` to `infra/colleges/<id>.json` and fill it in. The file name is the college id.
-2. Add the college's origin secret (32 or more random characters) to `ORIGIN_VERIFY_SECRETS` and its Supabase values to `APP_SECRETS_JSON`, in each GitHub environment it deploys to (shapes in `infra/runbooks/production-deploy.md`).
+1. Copy `infra/colleges/_example.json` to `infra/colleges/<id>.json` and fill it in. The file name is the college id. Besides the addresses and certificates it takes what the app shows and needs, none of it secret:
+   - `seal` (1 to 4 characters, in the page header) and, if there is one, `nameHi`.
+   - `dpo`: the Data Protection Officer's `name`, and an `email`, a `phone` or both. `admissions` (optional): the office's `phone` and `email`.
+   - `turnstileSiteKey`: the public half of the college's Cloudflare Turnstile widget.
+   - `sms`: `senderId`, `templateId`, `templateText` (exactly one `{#var#}`) and `gatewayUrl` (https), all four or none. Production is refused without it. Until the college has its DLT registration, leave `production` out of `deployTo`: one refused stack stops the whole plan, staging with it. Without `sms`, no sign-in code goes by SMS.
+   - `vapidPublicKey` (optional): the public half of the Web Push key pair, for staff reminders.
+2. Add the college's origin secret (32 or more random characters) to `ORIGIN_VERIFY_SECRETS` and its secrets to `APP_SECRETS_JSON`, in each GitHub environment it deploys to (shapes in `infra/runbooks/production-deploy.md`).
 3. Merge. CI plans it, the staging deploy applies it.
 
 Inputs a person supplies once per college, because they depend on the college's own domain: an ACM certificate in ap-south-1 for the origin hostname, optionally one in us-east-1 for the public hostname (CloudFront only reads certificates there), and the DNS records the stack prints as outputs (CloudFront name, ALB name, three SES DKIM records).
@@ -63,6 +68,7 @@ Inputs a person supplies once per college, because they depend on the college's 
 | Check | Where | What it proves |
 |---|---|---|
 | `infra/test/infra-plan.test.ts` | `unit` job | A fake second college plans to exactly the table above, in every environment, with no credentials, no context lookup and no parameter that needs a person |
+| `infra/test/settings-drift.test.ts` | `unit` job | The settings the stack gives web and worker on staging and production satisfy the app's own readers, every setting name the source reads is given to the service that reads it (or is a listed exception with its reason), and no secret is a plain value. Plan only |
 | `infra/test/observability.test.ts` | `unit` job | The log archive (private, college key, expires at 365 days), the Firehose stream and subscription filters that fill it, the error-line alarm into `newage-alerts`, the log drain token as an app secret key, and the optional GlitchTip service (private encrypted database, no registration, 365 day event life, only its own host name routed). Plan only: nothing has been through CloudFormation |
 | `infra/test/college-stack.test.ts`, `baseline-stack.test.ts` | `unit` job | Encryption, private buckets, Object Lock 365 days, TLS-only, 365 day logs, Bedrock only for the worker and only on the India profile, caching rules, break-glass limits |
 | `pnpm infra:synth` then `pnpm lint:infra` | `infra` job | The synthesized templates have no IAM user or key, no public bucket, no log group under 365 days, no log archive bucket that expires at any other number of days, no wildcard action, no administrator role outside break-glass. Proven to fail by five bad fixtures |

@@ -9,6 +9,7 @@ import * as elbv2 from "aws-cdk-lib/aws-elasticloadbalancingv2";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as secretsmanager from "aws-cdk-lib/aws-secretsmanager";
 import { Construct } from "constructs";
+import { appSecretKeys } from "./app-secrets";
 import { BEDROCK_INFERENCE_PROFILE_ID } from "./bedrock";
 import { REGION, resourcePrefix, type CollegeConfig, type Environment } from "./college-config";
 import type { CollegeMail } from "./mail";
@@ -21,7 +22,7 @@ export const ORIGIN_VERIFY_HEADER = "x-origin-verify";
 /** CloudFront caches only these. Everything else, HTML and /api included, goes to the origin every time. */
 export const CACHED_PATHS = ["/_next/static/*", "/icons/*", "/images/*", "/fonts/*"] as const;
 export const LOG_RETENTION = logs.RetentionDays.ONE_YEAR; // 365 days
-export const APP_SECRET_KEYS = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "DATABASE_URL", "LOG_DRAIN_TOKEN", "SESSION_SECRET"] as const;
+export { APP_SECRET_KEYS } from "./app-secrets";
 export const appSecretName = (collegeId: string, env: Environment) => `newage/${collegeId}/${env}/app`;
 
 const SIZING: Record<Environment, { cpu: number; memory: number; webCount: number }> = {
@@ -29,6 +30,29 @@ const SIZING: Record<Environment, { cpu: number; memory: number; webCount: numbe
   staging: { cpu: 1024, memory: 2048, webCount: 2 },
   production: { cpu: 1024, memory: 2048, webCount: 2 },
 };
+
+/** Plain settings only the web app reads, from the college file. None of these is a secret. */
+function webSettings(c: CollegeConfig): Record<string, string> {
+  const all: Record<string, string | undefined> = {
+    COLLEGE_NAME: c.name,
+    COLLEGE_NAME_HI: c.nameHi,
+    COLLEGE_SEAL: c.seal,
+    DPO_NAME: c.dpo.name,
+    DPO_EMAIL: c.dpo.email,
+    DPO_PHONE: c.dpo.phone,
+    ADMISSIONS_PHONE: c.admissions?.phone,
+    ADMISSIONS_EMAIL: c.admissions?.email,
+    TURNSTILE_SITE_KEY: c.turnstileSiteKey,
+    DLT_SENDER_ID: c.sms?.senderId,
+    DLT_TEMPLATE_ID: c.sms?.templateId,
+    DLT_TEMPLATE_TEXT: c.sms?.templateText,
+    SMS_GATEWAY_URL: c.sms?.gatewayUrl,
+    VAPID_PUBLIC_KEY: c.vapidPublicKey,
+    // CloudFront records the visitor and the load balancer then records CloudFront, so one hop is ours (clientIp, core/auth/otp-policy.ts).
+    TRUSTED_PROXY_HOPS: "1",
+  };
+  return Object.fromEntries(Object.entries(all).filter((e): e is [string, string] => Boolean(e[1]?.trim())));
+}
 
 export interface ServiceProps {
   college: CollegeConfig;
@@ -98,16 +122,19 @@ export class CollegeService extends Construct {
       // The pilot runs with no analytics (decision L21) and deploys no analytics service. Umami in ap-south-1 is the chosen tool
       // for when a college wants visitor numbers: set this to "umami" and add ANALYTICS_URL and ANALYTICS_KEY (runbooks/observability.md).
       ANALYTICS_PROVIDER: "none",
+      // No messaging provider is chosen yet (packages/core/src/messaging/runtime.ts).
+      MESSAGING_PROVIDER: "none",
     };
-    const secrets = Object.fromEntries(APP_SECRET_KEYS.map((k) => [k, ecs.Secret.fromSecretsManager(appSecret, k)]));
+    const secretKeys = appSecretKeys(college, environment);
+    const secretsFor = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, ecs.Secret.fromSecretsManager(appSecret, k)]));
 
     const webTask = new ecs.FargateTaskDefinition(this, "WebTask", { cpu: sizing.cpu, memoryLimitMiB: sizing.memory, executionRole: roles.execution, taskRole: roles.web });
     webTask.addContainer("web", {
       image,
       command: ["node", "/app/web/apps/web/server.js"],
       portMappings: [{ containerPort: WEB_PORT }],
-      environment: { ...environmentVars, PORT: String(WEB_PORT), HOSTNAME: "0.0.0.0" },
-      secrets,
+      environment: { ...environmentVars, ...webSettings(college), PORT: String(WEB_PORT), HOSTNAME: "0.0.0.0" },
+      secrets: secretsFor(secretKeys.web),
       logging: ecs.LogDrivers.awsLogs({ logGroup: webLogs, streamPrefix: "web" }),
       readonlyRootFilesystem: false,
     });
@@ -117,7 +144,7 @@ export class CollegeService extends Construct {
       image,
       command: ["node", "--import", "tsx", "apps/worker/src/index.ts"],
       environment: environmentVars,
-      secrets,
+      secrets: secretsFor(secretKeys.worker),
       logging: ecs.LogDrivers.awsLogs({ logGroup: workerLogs, streamPrefix: "worker" }),
     });
 
