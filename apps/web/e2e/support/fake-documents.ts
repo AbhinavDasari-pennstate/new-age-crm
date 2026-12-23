@@ -11,6 +11,8 @@ export type FakeDocument = {
 };
 export type FakeApplication = {
   id: string; number: string | null; owner: string; child: string | null; programmes: { en: string; hi: string }[]; open: boolean; required: { type: string; for: string }[];
+  /** The consent to application processing is not in force. */
+  consentNeeded?: boolean;
   /** The applicant's own name and date of birth, which a DigiLocker document has to match. */
   name: string; dob: string;
 };
@@ -63,6 +65,8 @@ export function seedDocuments(seed: DocumentSeed, owner: string): void {
 type Answer = { status: number; body: unknown };
 const ok = (body: unknown): Answer => ({ status: 200, body });
 const live = (d: FakeDocument) => !d.deleted;
+/** app.documents_shut: why an application takes no files. */
+const shut = (a: FakeApplication): "closed" | "consent_needed" | null => (!a.open ? "closed" : a.consentNeeded ? "consent_needed" : null);
 const mine = (sub: string, applicationId: string) => applications.find((a) => a.id === applicationId && a.owner === sub);
 const myDocument = (sub: string, id: unknown) => documents.find((d) => d.id === id && live(d) && mine(sub, d.applicationId));
 const drop = (d: FakeDocument) => {
@@ -75,7 +79,7 @@ export function documentsRpc(name: string, args: Record<string, unknown>, sub: s
     return ok({
       digilocker: digilockerRef !== null,
       applications: applications.filter((a) => a.owner === sub).map((a) => ({
-        application_id: a.id, application_number: a.number, child: a.child, programmes: a.programmes, open: a.open, required: a.programmes.flatMap((p) => asked.get(p.en) ?? []).length ? a.programmes.flatMap((p) => asked.get(p.en) ?? []) : a.required,
+        application_id: a.id, application_number: a.number, child: a.child, programmes: a.programmes, open: !shut(a), consent_needed: shut(a) === "consent_needed", required: a.programmes.flatMap((p) => asked.get(p.en) ?? []).length ? a.programmes.flatMap((p) => asked.get(p.en) ?? []) : a.required,
         documents: documents.filter((d) => d.applicationId === a.id && live(d)).map((d) => ({
           id: d.id, type: d.type, source: d.source, issuer: d.issuer, scan_status: d.scanStatus, scan_note: d.scanNote, verification_status: d.verification,
           rejection_reason: d.rejectionReason, uploaded_at: d.uploadedAt, scanned_at: d.scannedAt,
@@ -86,7 +90,7 @@ export function documentsRpc(name: string, args: Record<string, unknown>, sub: s
   if (name === "start_document") {
     const a = mine(sub, String(args.p_application_id));
     if (!a) return ok({ status: "denied" });
-    if (!a.open) return ok({ status: "closed" });
+    if (shut(a)) return ok({ status: shut(a) });
     const same = documents.filter((d) => d.applicationId === a.id && d.type === args.p_doc_type && live(d));
     if (same.some((d) => d.verification === "verified")) return ok({ status: "verified" });
     const again = same.find((d) => d.source === "upload" && d.sha256 === args.p_sha256 && d.size === args.p_size && d.scanStatus === "pending" && !d.uploadedAt);
@@ -159,7 +163,8 @@ function digilockerDocument(args: Record<string, unknown>): { status: string; do
   if (digilockerRef === null) return { status: "method_unavailable" };
   const a = mine(String(args.p_user_id), String(args.p_application_id));
   if (!a) return { status: "denied" };
-  if (!a.open) return { status: "closed" };
+  const why = shut(a);
+  if (why) return { status: why };
   const same = documents.filter((d) => d.applicationId === a.id && d.type === args.p_doc_type && live(d));
   if (same.some((d) => d.verification === "verified")) return { status: "verified" };
   const holder = tokens(String(args.p_holder_name));

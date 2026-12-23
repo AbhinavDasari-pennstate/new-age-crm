@@ -41,7 +41,7 @@ export async function startDocumentFetch(req: NextRequest, cfg: EnquiryConfig, f
   const app = mine.applications.find((a) => a.id === application);
   // Not an application of theirs: nothing to do, and nothing to tell.
   if (!app) return to(cfg.appUrl, page(lang));
-  if (!app.open) return back("closed");
+  if (!app.open) return back(app.consentNeeded ? "consent_needed" : "closed");
   if (app.documents.some((d) => d.type === type && d.verification === "verified")) return back("verified");
   const gateway = digiLockerDocuments(cfg);
   if (!mine.digilocker || !gateway || !documentsRuntime(process.env)) return back("unavailable");

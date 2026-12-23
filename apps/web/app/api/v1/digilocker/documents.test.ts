@@ -41,10 +41,10 @@ const sent = (f: ReturnType<typeof net>) => f.calls.map((c) => c.url.replace("ht
 const body = (f: ReturnType<typeof net>, what: string) => JSON.parse(f.calls[sent(f).indexOf(what)]!.body) as unknown;
 
 /** my_documents as the database answers it, for one application. */
-const mine = (over: { digilocker?: boolean; open?: boolean; documents?: object[] } = {}) => ({
+const mine = (over: { digilocker?: boolean; open?: boolean; consent_needed?: boolean; documents?: object[] } = {}) => ({
   json: {
     digilocker: over.digilocker ?? true,
-    applications: [{ application_id: APPLICATION, application_number: "APP-1", child: null, programmes: [], open: over.open ?? true, required: [{ type: "class_12", for: "all" }], documents: over.documents ?? [] }],
+    applications: [{ application_id: APPLICATION, application_number: "APP-1", child: null, programmes: [], open: over.open ?? true, consent_needed: over.consent_needed ?? false, required: [{ type: "class_12", for: "all" }], documents: over.documents ?? [] }],
   },
 });
 
@@ -70,6 +70,7 @@ describe("starting a fetch from DigiLocker", () => {
   it.each<[string, Parameters<typeof mine>[0], Record<string, string>, string]>([
     ["the college has no approval", { digilocker: false }, {}, "unavailable"],
     ["the application is closed", { open: false }, {}, "closed"],
+    ["the consent was withdrawn", { open: false, consent_needed: true }, {}, "consent_needed"],
     ["the college has checked that document", { documents: [{ id: "d", type: "class_12", scan_status: "clean", verification_status: "verified" }] }, {}, "verified"],
     ["no gateway is set up", {}, { DIGILOCKER_BASE_URL: "" }, "unavailable"],
     ["there is no file store", {}, { APP_ENV: "staging", COLLEGE_SLUG: "stjohns", BLIND_INDEX_KEY_WRAPPED: "d3JhcHBlZA==" }, "unavailable"],
@@ -147,7 +148,7 @@ describe("coming back from DigiLocker with a document", () => {
   });
 
   it.each([
-    ["name_mismatch", "name_mismatch"], ["dob_mismatch", "dob_mismatch"], ["too_many", "too_many"], ["closed", "closed"], ["verified", "verified"],
+    ["name_mismatch", "name_mismatch"], ["dob_mismatch", "dob_mismatch"], ["too_many", "too_many"], ["closed", "closed"], ["consent_needed", "consent_needed"], ["verified", "verified"],
     ["method_unavailable", "failed"], ["denied", "failed"], ["bad_input", "failed"],
   ])("stores nothing when the database answers %s", async (status, say) => {
     const f = net({ ...gateway(), svc_digilocker_document: { json: { status } } });

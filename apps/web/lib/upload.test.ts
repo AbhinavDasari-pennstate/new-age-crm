@@ -186,7 +186,7 @@ describe("sending a document", () => {
     expect(await run()).toBe("done");
   });
 
-  it.each(["closed", "verified", "too_many", "denied", "off"])("stops at once when the answer is %s", async (status) => {
+  it.each(["closed", "consent_needed", "verified", "too_many", "denied", "off"])("stops at once when the answer is %s", async (status) => {
     const { s, run } = world({ fail: (what) => (what === "start" ? { status: 200, data: { status } } : undefined) });
     expect(await run()).toBe(status);
     expect(s.calls).toHaveLength(1);

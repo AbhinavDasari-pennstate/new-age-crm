@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { expect } from "vitest";
 import { type DocumentType, localDocumentStore, runDocumentScan, standInScanner } from "@newage/core/documents";
+import { defaultNotices } from "@newage/core/enquiry";
 import { memoryImportStore } from "@newage/core/imports";
 import { ID } from "@newage/core/rbac";
 import { apiUrl, call, serviceToken, stackFetch, userToken } from "./stack";
@@ -13,7 +14,16 @@ export const clock = { ahead: 0 };
 export const store = localDocumentStore({ files, secret: randomBytes(32), now: () => Date.now() + clock.ahead });
 export const applicant = userToken(ID.holder.APL);
 
+/** The applicant agrees to application processing, as the form asks before a draft is made: no file is taken without it. */
+let agreed: Promise<void> | undefined;
+async function agree(): Promise<void> {
+  const notices = defaultNotices({ en: "Flows College", hi: "फ़्लोज़ कॉलेज" });
+  const { en } = (await call(serviceToken(), "svc_publish_consent_notice", { p_en: notices.en, p_hi: notices.hi })).json as { en: string };
+  expect((await call(applicant, "give_application_consent", { p_lead_id: ID.lead.L1, p_notice_id: en })).json).toEqual({ status: "given" });
+}
+
 export async function upload(type: DocumentType, bytes: Uint8Array): Promise<{ id: string; uuid: string }> {
+  await (agreed ??= agree());
   const started = await call(applicant, "start_document", {
     p_application_id: ID.application.a1, p_doc_type: type, p_size: bytes.length, p_sha256: createHash("sha256").update(bytes).digest("hex"), p_content_type: PDF,
   });

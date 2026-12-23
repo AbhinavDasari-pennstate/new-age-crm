@@ -148,7 +148,7 @@ describe("start", () => {
     expect(names(f)).toEqual(["start_document"]);
   });
 
-  it.each(["denied", "closed", "verified", "too_many", "bad_input"])("passes on %s and opens nothing", async (status) => {
+  it.each(["denied", "closed", "consent_needed", "verified", "too_many", "bad_input"])("passes on %s and opens nothing", async (status) => {
     const f = db({ start_document: { json: { status } } });
     expect(await read(await start(post("start", asked)))).toEqual({ http: 200, status });
     expect(names(f)).toEqual(["start_document"]);

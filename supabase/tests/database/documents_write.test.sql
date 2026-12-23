@@ -3,7 +3,7 @@
 -- Every account below signs in as itself. Files made clean or verified here are inserted by the test's own role, which the
 -- row rules do not bind.
 begin;
-select plan(78);
+select plan(82);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -85,6 +85,14 @@ select pg_temp.uid('1'), pg_temp.uid(v.h), pg_temp.uid(v.l), v.rel, v.own, v.own
 from (values ('201', '301', 'self', true), ('202', '302', 'parent', true), ('203', '301', 'parent', false), ('204', '303', 'self', true), ('205', '304', 'self', true), ('206', '305', 'self', true)) v(h, l, rel, own);
 insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view)
 values (pg_temp.uid('1'), pg_temp.uid('207'), pg_temp.uid('302'), 'legal_guardian', false, true);
+-- Each has agreed to application processing, as the form asks before a draft is made.
+insert into app.consent_notices (id, tenant_id, version, language, body) values (pg_temp.uid('91'), pg_temp.uid('1'), 1, 'en',
+  '{"title":"t","intro":"i","withdrawal":"w","fields":[{"key":"name","label":"Name"}],"purposes":[{"purpose":"counselling_contact","label":"c","detail":"d","required":true},{"purpose":"application_processing","label":"a","detail":"d","required":false}]}');
+create function pg_temp.agree(p_lead text, p_given boolean default true) returns void language sql as $$
+  insert into app.consents (tenant_id, lead_id, purpose, given_at, withdrawn_at, notice_id, channel)
+  values (pg_temp.uid('1'), pg_temp.uid(p_lead), 'application_processing', case when p_given then now() end, case when p_given then null else now() end, pg_temp.uid('91'), 'portal')
+$$;
+select pg_temp.agree(n) from unnest(array['301', '302', '303', '304', '305']) n;
 insert into app.applications (id, tenant_id, lead_id, intake_id, programme_ids, status, application_number)
 select pg_temp.uid(v.n), pg_temp.uid('1'), pg_temp.uid(v.l), pg_temp.uid('21'), array[pg_temp.uid(v.p)], v.s, 'APP-' || v.n
 from (values ('401', '301', '11', 'submitted'), ('402', '302', '11', 'draft'), ('403', '303', '11', 'draft'), ('404', '304', '11', 'draft'), ('405', '305', '11', 'draft'),
@@ -226,6 +234,23 @@ select is((select string_agg((d.id = pg_temp.uid('502'))::text || ':' || d.scan_
 select ok((select deleted_at is not null from app.documents where id = pg_temp.id('q1')), 'the older attempt is soft deleted');
 select is(pg_temp.finish('201', pg_temp.id('q1')), 'denied', 'and can no longer be finished');
 
+-- Consent to application processing withdrawn: nothing more is taken, and the page is told why. Agreeing again opens it.
+insert into r values ('w', pg_temp.start('202', '402', 'class_12', '7a'));
+select pg_temp.agree('302', false);
+select is(concat_ws(' ', pg_temp.start('202', '402', 'photo', '7b') ->> 'status', pg_temp.opened('202', pg_temp.id('w'), 'u'), pg_temp.finish('202', pg_temp.id('w')),
+    (select concat_ws(',', upload_id, uploaded_at) from app.documents where id = pg_temp.id('w'))),
+  'consent_needed false denied ', 'after a withdrawal no file is started, carried on or finished');
+create function pg_temp.state(p_sub text, p_number text) returns text language sql as $$
+  select concat_ws(' ', a ->> 'open', a ->> 'consent_needed') from jsonb_array_elements(pg_temp.val(pg_temp.uid(p_sub), 'aal1', 'select api.my_documents()::text')::jsonb -> 'applications') a
+  where a ->> 'application_number' = p_number $$;
+select is(pg_temp.state('202', 'APP-402'), 'false true', 'and the page is told that consent is what is missing');
+select pg_temp.agree('301', false);
+select is(pg_temp.state('201', 'APP-401') || ', ' || pg_temp.state('201', 'APP-406'), 'false true, false false',
+  'the same for a sent application, while one that is over stays over: agreeing again would not open it');
+select pg_temp.agree('301');
+select pg_temp.agree('302');
+select is(pg_temp.state('202', 'APP-402') || ' ' || pg_temp.finish('202', pg_temp.id('w')), 'true false finished', 'agreeing again opens it, and the file begun before is finished');
+
 -- Forty rows in a day is the most one application takes.
 insert into app.documents (tenant_id, application_id, doc_type, s3_key, deleted_at)
 select pg_temp.uid('1'), pg_temp.uid('403'), 'photo', 'quarantine/' || gen_random_uuid(), now() from generate_series(1, 39);
@@ -253,7 +278,7 @@ select is((select string_agg(a ->> 'application_number' || ':' || (a ->> 'open')
   'APP-401:true:- APP-406:false:- APP-407:false:- APP-408:false:- APP-409:false:-', 'the applicant sees their own applications and which are open');
 select is((select (a ->> 'child') || ' ' || (a -> 'programmes' -> 0 ->> 'en') || ' ' || jsonb_array_length(a -> 'documents')::text
              from jsonb_array_elements(pg_temp.mine('202') -> 'applications') a),
-  'Chintu BSc Computing 1', 'a parent sees the child by first name, with the programmes and files');
+  'Chintu BSc Computing 2', 'a parent sees the child by first name, with the programmes and files');
 select is(jsonb_array_length(pg_temp.mine('203') -> 'applications'), 0, 'a parent linked by an adult applicant sees none');
 select is(concat_ws(' ', pg_temp.start('207', '402', 'class_12', 'c1') ->> 'status', pg_temp.finish('207', pg_temp.id('p')), jsonb_array_length(pg_temp.mine('207') -> 'applications')::text),
   'denied denied 0', 'a guardian who does not own the profile starts and finishes nothing and lists nothing');

@@ -35,7 +35,7 @@ export async function encodeWithin(encode: (quality: number) => Promise<Blob>): 
 export const isPdf = (head: Uint8Array): boolean => !(head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) && new TextDecoder("latin1").decode(head).includes("%PDF-");
 
 export type Progress = { state: "sending" | "paused" | "retrying"; percent: number };
-export type Outcome = "done" | "signed_out" | "closed" | "verified" | "too_many" | "denied" | "off" | "failed";
+export type Outcome = "done" | "signed_out" | "closed" | "consent_needed" | "verified" | "too_many" | "denied" | "off" | "failed";
 export type Answer = { status: number; data: { status?: string; document_id?: string; have?: number[]; url?: string } };
 
 export type SendDeps = {
@@ -52,7 +52,7 @@ export type SendDeps = {
 
 export type Sending = { applicationId: string; docType: string; blob: Blob; sha256: string; contentType: string };
 
-const FINAL = ["closed", "verified", "too_many", "denied", "off"] as const;
+const FINAL = ["closed", "consent_needed", "verified", "too_many", "denied", "off"] as const;
 class Stop extends Error {
   constructor(readonly outcome: Outcome) {
     super(outcome);

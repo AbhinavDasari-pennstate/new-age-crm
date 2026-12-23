@@ -67,7 +67,12 @@ export default async function Documents({ searchParams }: { searchParams: Search
             <MarginRow>
               <p className="text-body text-mut">{app.programmes.map((p) => p[lang]).join(", ")}</p>
               {said ? <Say tone={said.ok ? "ok" : "warn"} alert={!said.ok}>{said.text}</Say> : null}
-              {!app.open ? (
+              {app.consentNeeded ? (
+                <>
+                  <Say tone="warn">{c.consentNeeded}</Say>
+                  <a href={`/account/application/${app.id}${lang === "hi" ? "?lang=hi" : ""}`} className="inline-flex min-h-11 min-w-11 items-center font-semibold text-pri underline underline-offset-4">{c.agree}</a>
+                </>
+              ) : !app.open ? (
                 <>
                   <Say tone="warn">{c.closed}</Say>
                   <AdmissionsLinks contact={contact} />

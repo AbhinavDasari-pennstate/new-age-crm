@@ -267,6 +267,25 @@ test("Open sends the person to the file; another person's document is refused", 
   await expectAccessible(page);
 });
 
+test("where the agreement is missing the page asks for it, leads to it, and takes nothing until then", async ({ page }, info) => {
+  await applicant(page);
+  const id = "00000000-0000-4000-8000-0000000000e4";
+  await seed({ applications: [{ id, number: "NA-APP-2027-031", consentNeeded: true }], documents: [{ type: "class_10", applicationId: id }], digilocker: true });
+  await page.goto("/account/documents");
+  const section = page.getByRole("region", { name: "Application NA-APP-2027-031" });
+  await expect(section).toContainText("We need your agreement before you can send documents for this application.");
+  await expect(section).not.toContainText("can no longer be changed");
+  await expect(section.getByRole("link", { name: "Read and agree" })).toHaveAttribute("href", `/account/application/${id}`);
+  await expect(section.locator('input[type="file"]')).toHaveCount(0);
+  await expect(section.getByRole("button", { name: /Fetch from DigiLocker/ })).toHaveCount(0);
+  await expect(status(page, "class_10")).toHaveText("Received. The college will look at it.");
+  await expectAccessible(page);
+  await shot(page, info, "agreement-needed");
+  await page.goto("/account/documents?lang=hi");
+  await expect(page.getByRole("link", { name: "पढ़ें और सहमति दें" })).toHaveAttribute("href", `/account/application/${id}?lang=hi`);
+  await expectAccessible(page);
+});
+
 test("a parent sees a section for each child, by first name", async ({ page }, info) => {
   await openParentPath();
   await readyParent(page);

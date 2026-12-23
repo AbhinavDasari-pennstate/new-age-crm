@@ -8,7 +8,7 @@ const file = (over: Partial<DocFile> = {}): DocFile => ({
   uploadedAt: "2026-12-22T09:59:00Z", scannedAt: "2026-12-22T09:59:30Z", ...over,
 });
 const application = (over: Partial<DocApplication> = {}): DocApplication => ({
-  id: "a1", number: "APP-1", child: null, programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true,
+  id: "a1", number: "APP-1", child: null, programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true, consentNeeded: false,
   required: [{ type: "class_10", whom: "all" }], documents: [], ...over,
 });
 const only = (documents: DocFile[], over: Partial<DocApplication> = {}) => documentRows(application({ documents, ...over }), NOW)[0]!;
@@ -18,7 +18,7 @@ describe("what my_documents answers", () => {
     digilocker: true,
     applications: [
       {
-        application_id: "a1", application_number: "APP-1", child: "Maya", programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true,
+        application_id: "a1", application_number: "APP-1", child: "Maya", programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true, consent_needed: false,
         required: [{ type: "class_10", for: "all" }, { type: "aadhaar", for: "all" }, { type: "passport", for: "nri_foreign" }],
         documents: [{ id: "d1", type: "class_10", source: "upload", issuer: null, scan_status: "refused", scan_note: "aadhaar", verification_status: "pending", rejection_reason: null, uploaded_at: "2026-12-22T09:00:00Z", scanned_at: "2026-12-22T09:00:10Z" }],
       },
@@ -30,7 +30,7 @@ describe("what my_documents answers", () => {
       digilocker: true,
       applications: [
         {
-          id: "a1", number: "APP-1", child: "Maya", programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true,
+          id: "a1", number: "APP-1", child: "Maya", programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true, consentNeeded: false,
           required: [{ type: "class_10", whom: "all" }, { type: "passport", whom: "nri_foreign" }],
           documents: [{ id: "d1", type: "class_10", source: "upload", issuer: null, scanStatus: "refused", scanNote: "aadhaar", verification: "pending", rejectionReason: null, uploadedAt: "2026-12-22T09:00:00Z", scannedAt: "2026-12-22T09:00:10Z" }],
         },
@@ -41,6 +41,11 @@ describe("what my_documents answers", () => {
   it("is nothing at all when it is not the shape the code knows", () => {
     for (const bad of [null, 3, [], {}, { applications: "x" }]) expect(parseMyDocuments(bad)).toBeNull();
     expect(parseMyDocuments({ digilocker: false, applications: [] })).toEqual({ digilocker: false, applications: [] });
+  });
+
+  it("says when only the person's agreement is missing", () => {
+    const shut = parseMyDocuments({ ...raw, applications: [{ ...raw.applications[0], open: false, consent_needed: true }] });
+    expect(shut?.applications[0]).toMatchObject({ open: false, consentNeeded: true });
   });
 });
 
@@ -167,7 +172,7 @@ describe("the line after coming back from DigiLocker", () => {
     expect(fetchLine(dl, "class_10", true, "hi")!.text.endsWith(" इसकी जगह फ़ाइल भेजें।")).toBe(true);
   });
 
-  it.each(["ok", "too_many", "closed", "verified"])("%s does not, where another file would not help", (dl) => {
+  it.each(["ok", "too_many", "closed", "consent_needed", "verified"])("%s does not, where another file would not help", (dl) => {
     expect(fetchLine(dl, "class_10", true, "en")!.text).not.toContain("Send a file");
   });
 

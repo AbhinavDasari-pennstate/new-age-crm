@@ -10,7 +10,7 @@ import type { Lang } from "./messages";
 type Two = { why: string; then: string };
 
 export type DocumentsCopy = {
-  title: string; link: string; back: string; lede: string; aadhaar: string; none: string; loadFailed: string; noList: string; closed: string; off: string; openFailed: string;
+  title: string; link: string; back: string; lede: string; aadhaar: string; none: string; loadFailed: string; noList: string; closed: string; consentNeeded: string; agree: string; off: string; openFailed: string;
   application: (n: string | null) => string;
   childApplication: (child: string, n: string | null) => string;
   group: { if_applies: string; nri_foreign: string };
@@ -29,7 +29,7 @@ export type DocumentsCopy = {
   };
   /** Fetching from DigiLocker: the button, and what is said on the way back. */
   fetch: { button: string; sendInstead: string; said: Record<FetchOutcome, string> };
-  problem: { tooBig: string; cannotRead: string; failed: string; signed_out: string; closed: string; verified: string; too_many: string; denied: string; off: string };
+  problem: { tooBig: string; cannotRead: string; failed: string; signed_out: string; closed: string; consent_needed: string; verified: string; too_many: string; denied: string; off: string };
 };
 
 const COPY: Record<Lang, DocumentsCopy> = {
@@ -43,6 +43,8 @@ const COPY: Record<Lang, DocumentsCopy> = {
     loadFailed: "Your documents could not be loaded. Try again in a few minutes.",
     noList: "The college has not listed the documents it needs yet.",
     closed: "Documents can no longer be changed for this application. Ask the admissions office.",
+    consentNeeded: "We need your agreement before you can send documents for this application.",
+    agree: "Read and agree",
     off: "Documents cannot be sent here yet. Ask the admissions office.",
     openFailed: "That file could not be opened. Try again.",
     application: (n) => (n ? `Application ${n}` : "Your application"),
@@ -96,6 +98,7 @@ const COPY: Record<Lang, DocumentsCopy> = {
         declined: "you did not approve it in DigiLocker, so nothing was fetched.",
         too_many: "too many files were sent today. Try again tomorrow.",
         closed: "documents can no longer be changed for this application. Ask the admissions office.",
+        consent_needed: "we need your agreement before documents can be sent.",
         verified: "the college has already checked it, so it cannot be changed.",
         unavailable: "DigiLocker could not be reached.",
         failed: "it did not work.",
@@ -107,6 +110,7 @@ const COPY: Record<Lang, DocumentsCopy> = {
       failed: "Could not send. Try again.",
       signed_out: "You have been signed out. Sign in again and choose the same file.",
       closed: "Documents can no longer be changed for this application. Ask the admissions office.",
+      consent_needed: "We need your agreement before you can send documents. Load this page again to give it.",
       verified: "The college has already checked this document, so it cannot be changed.",
       too_many: "Too many files were sent today. Try again tomorrow.",
       denied: "You cannot send this document.",
@@ -123,6 +127,8 @@ const COPY: Record<Lang, DocumentsCopy> = {
     loadFailed: "आपके दस्तावेज़ लोड नहीं हो सके। कुछ मिनट बाद दोबारा कोशिश करें।",
     noList: "कॉलेज ने अभी तक नहीं बताया कि कौन से दस्तावेज़ चाहिए।",
     closed: "इस आवेदन के दस्तावेज़ अब बदले नहीं जा सकते। प्रवेश कार्यालय से पूछें।",
+    consentNeeded: "इस आवेदन के दस्तावेज़ भेजने से पहले हमें आपकी सहमति चाहिए।",
+    agree: "पढ़ें और सहमति दें",
     off: "यहाँ से अभी दस्तावेज़ नहीं भेजे जा सकते। प्रवेश कार्यालय से पूछें।",
     openFailed: "वह फ़ाइल नहीं खुल सकी। दोबारा कोशिश करें।",
     application: (n) => (n ? `आवेदन ${n}` : "आपका आवेदन"),
@@ -176,6 +182,7 @@ const COPY: Record<Lang, DocumentsCopy> = {
         declined: "आपने DigiLocker में अनुमति नहीं दी, इसलिए कुछ नहीं लाया गया।",
         too_many: "आज बहुत सारी फ़ाइलें भेजी जा चुकी हैं। कल दोबारा कोशिश करें।",
         closed: "इस आवेदन के दस्तावेज़ अब बदले नहीं जा सकते। प्रवेश कार्यालय से पूछें।",
+        consent_needed: "दस्तावेज़ लेने से पहले हमें आपकी सहमति चाहिए।",
         verified: "कॉलेज इसे जाँच चुका है, इसलिए इसे बदला नहीं जा सकता।",
         unavailable: "DigiLocker से संपर्क नहीं हो सका।",
         failed: "यह नहीं हो पाया।",
@@ -187,6 +194,7 @@ const COPY: Record<Lang, DocumentsCopy> = {
       failed: "भेज नहीं सके। दोबारा कोशिश करें।",
       signed_out: "आप साइन आउट हो गए हैं। दोबारा साइन इन करें और वही फ़ाइल चुनें।",
       closed: "इस आवेदन के दस्तावेज़ अब बदले नहीं जा सकते। प्रवेश कार्यालय से पूछें।",
+      consent_needed: "दस्तावेज़ भेजने से पहले हमें आपकी सहमति चाहिए। सहमति देने के लिए यह पेज दोबारा खोलें।",
       verified: "कॉलेज यह दस्तावेज़ जाँच चुका है, इसलिए इसे बदला नहीं जा सकता।",
       too_many: "आज बहुत सारी फ़ाइलें भेजी जा चुकी हैं। कल दोबारा कोशिश करें।",
       denied: "आप यह दस्तावेज़ नहीं भेज सकते।",

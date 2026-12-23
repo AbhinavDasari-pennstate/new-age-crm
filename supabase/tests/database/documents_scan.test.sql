@@ -1,7 +1,7 @@
 -- R2-M4: the file's life after the upload. F is the service's functions (DigiLocker, the scan queue, the verdict, the
 -- deletion queue's reader), G the trigger that fills the deletion queue, and the constraint that makes "clean" mean the key.
 begin;
-select plan(58);
+select plan(59);
 
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text
 language plpgsql as $fn$
@@ -68,6 +68,13 @@ from (values ('301', 'Asha', 'Rao'), ('302', 'Bela', 'Sen'), ('303', 'Chand', 'D
 update app.leads set dob_declared = '2012-01-01' where id = pg_temp.uid('304');
 insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, can_view, consent_giver)
 select pg_temp.uid('1'), pg_temp.uid(v.h), pg_temp.uid(v.l), 'self', true, true, true from (values ('201', '301'), ('202', '302'), ('203', '304')) v(h, l);
+insert into app.consent_notices (id, tenant_id, version, language, body) values (pg_temp.uid('91'), pg_temp.uid('1'), 1, 'en',
+  '{"title":"t","intro":"i","withdrawal":"w","fields":[{"key":"name","label":"Name"}],"purposes":[{"purpose":"counselling_contact","label":"c","detail":"d","required":true},{"purpose":"application_processing","label":"a","detail":"d","required":false}]}');
+create function pg_temp.agree(p_lead text, p_given boolean default true) returns void language sql as $$
+  insert into app.consents (tenant_id, lead_id, purpose, given_at, withdrawn_at, notice_id, channel)
+  values (pg_temp.uid('1'), pg_temp.uid(p_lead), 'application_processing', case when p_given then now() end, case when p_given then null else now() end, pg_temp.uid('91'), 'portal')
+$$;
+select pg_temp.agree(n) from unnest(array['301', '302', '303', '304']) n;
 insert into app.applications (id, tenant_id, lead_id, intake_id, programme_ids, status)
 select pg_temp.uid(v.n), pg_temp.uid('1'), pg_temp.uid(v.l), pg_temp.uid('21'), array[pg_temp.uid(v.p)], v.s
 from (values ('401', '301', '11', 'draft'), ('402', '301', '12', 'withdrawn'), ('403', '302', '11', 'draft'), ('404', '303', '11', 'draft'), ('405', '304', '11', 'draft')) v(n, l, p, s);
@@ -124,6 +131,9 @@ select is((select string_agg(detail ->> 'code', ' ' order by id) from app.audit_
   'name_mismatch dob_mismatch', 'and is audited');
 select is(concat_ws(' ', pg_temp.dl('201', '401', 'Asha Rao', '', 'passport') ->> 'status', pg_temp.dl('201', '402', 'Asha Rao') ->> 'status'),
   'bad_input closed', 'a type DigiLocker does not give and a closed application are refused');
+select pg_temp.agree('301', false);
+select is(pg_temp.dl('201', '401', 'Asha Rao') ->> 'status', 'consent_needed', 'nothing is fetched after the consent to application processing is withdrawn');
+select pg_temp.agree('301');
 create temp table r (k text primary key, v jsonb);
 insert into r values ('d', pg_temp.dl('201', '401', 'ASHA KUMARI RAO', '', 'class_10'));
 create function pg_temp.id(p_k text) returns uuid language sql as $$ select (v ->> 'document_id')::uuid from r where k = p_k $$;

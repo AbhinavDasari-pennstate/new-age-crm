@@ -9,11 +9,11 @@ export type DocFile = {
   verification: "pending" | "verified" | "rejected"; rejectionReason: string | null; uploadedAt: string | null; scannedAt: string | null;
 };
 export type Wanted = { type: DocumentType; whom: "all" | "nri_foreign" | "if_applies" };
-export type DocApplication = { id: string; number: string | null; child: string | null; programmes: Record<Lang, string>[]; open: boolean; required: Wanted[]; documents: DocFile[] };
+export type DocApplication = { id: string; number: string | null; child: string | null; programmes: Record<Lang, string>[]; open: boolean; /** Not open only because the consent to application processing is missing. */ consentNeeded: boolean; required: Wanted[]; documents: DocFile[] };
 export type MyDocuments = { digilocker: boolean; applications: DocApplication[] };
 
 /** How a fetch from DigiLocker ended; the page has one line for each, and takes no other word from the address. */
-export const FETCH_OUTCOMES = ["ok", "none", "name_mismatch", "dob_mismatch", "declined", "too_many", "closed", "verified", "unavailable", "failed"] as const;
+export const FETCH_OUTCOMES = ["ok", "none", "name_mismatch", "dob_mismatch", "declined", "too_many", "closed", "consent_needed", "verified", "unavailable", "failed"] as const;
 export type FetchOutcome = (typeof FETCH_OUTCOMES)[number];
 
 const obj = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
@@ -30,7 +30,7 @@ export function parseMyDocuments(json: unknown): MyDocuments | null {
       const id = text(a.application_id);
       if (!id) return [];
       return [{
-        id, number: text(a.application_number), child: text(a.child), open: a.open === true,
+        id, number: text(a.application_number), child: text(a.child), open: a.open === true, consentNeeded: a.consent_needed === true,
         programmes: list(a.programmes).map((p) => ({ en: text(p.en) ?? "", hi: text(p.hi) ?? text(p.en) ?? "" })),
         required: list(a.required).flatMap((q) => {
           const type = oneOf(DOCUMENT_TYPES, q.type);

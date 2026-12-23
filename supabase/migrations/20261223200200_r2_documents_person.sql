@@ -11,19 +11,22 @@ as $$
                'transfer_certificate', 'migration', 'photo', 'signature', 'passport', 'oci_card']
 $$;
 
--- Uploads close once the application is withdrawn, turned down, confirmed or handed to the college's ERP.
-create function app.application_open(p_application_id uuid)
-returns boolean
+-- Why an application takes no files, or null when it does. Uploads close once it is withdrawn, turned down, confirmed or handed
+-- to the college's ERP. Before that they need the consent the form needs (app.lock_draft): the notice says that nothing can be
+-- changed after it is withdrawn.
+create function app.documents_shut(p_application_id uuid)
+returns text
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select exists (
-    select 1 from app.applications a
-    where a.id = p_application_id and a.tenant_id = app.tenant_id() and a.deleted_at is null
-      and a.status not in ('withdrawn', 'rejected', 'admission_confirmed', 'erp_handover_acknowledged')
-  )
+  select case
+    when a.id is null or a.status in ('withdrawn', 'rejected', 'admission_confirmed', 'erp_handover_acknowledged') then 'closed'
+    when not app.consent_in_force(a.lead_id, 'application_processing') then 'consent_needed'
+  end
+  from (values (p_application_id)) q(id)
+  left join app.applications a on a.id = q.id and a.tenant_id = app.tenant_id() and a.deleted_at is null
 $$;
 
 create function app.application_frozen(p_application_id uuid)
@@ -43,6 +46,8 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_shut text;
 begin
   if p_type is null or not (p_type = any (app.document_types()))
      or p_size is null or p_size not between 1 and 10485760
@@ -55,8 +60,9 @@ begin
     return 'denied';
   end if;
   perform 1 from app.applications a where a.id = p_application_id for update;
-  if not app.application_open(p_application_id) then
-    return 'closed';
+  v_shut := app.documents_shut(p_application_id);
+  if v_shut is not null then
+    return v_shut;
   end if;
   if exists (select 1 from app.documents d where d.application_id = p_application_id and d.doc_type = p_type and d.deleted_at is null and d.verification_status = 'verified') then
     return 'verified';
@@ -76,9 +82,9 @@ as $$
   select count(*) >= 40 from app.documents d where d.application_id = p_application_id and d.created_at > now() - interval '24 hours'
 $$;
 
-revoke all on function app.document_types(), app.application_open(uuid), app.application_frozen(uuid),
+revoke all on function app.document_types(), app.documents_shut(uuid), app.application_frozen(uuid),
   app.document_refusal(uuid, uuid, text, bigint, text, text), app.document_day_full(uuid) from public;
-grant execute on function app.document_types(), app.application_open(uuid), app.application_frozen(uuid),
+grant execute on function app.document_types(), app.documents_shut(uuid), app.application_frozen(uuid),
   app.document_refusal(uuid, uuid, text, bigint, text, text), app.document_day_full(uuid) to app_owner;
 
 -- ---- what the owner sees --------------------------------------------------------------------------------------------------
@@ -102,7 +108,8 @@ as $$
         'programmes', coalesce((
           select jsonb_agg(jsonb_build_object('en', p.name, 'hi', coalesce(p.name_hi, p.name)) order by u.n)
           from unnest(a.programme_ids) with ordinality u(id, n) join app.programmes p on p.id = u.id), '[]'::jsonb),
-        'open', app.application_open(a.id),
+        'open', app.documents_shut(a.id) is null,
+        'consent_needed', coalesce(app.documents_shut(a.id) = 'consent_needed', false),
         -- One entry per type across the programmes chosen; "all" wins over the conditional ones.
         'required', coalesce((
           select jsonb_agg(jsonb_build_object('type', q.type, 'for', q.whom) order by q.n, q.type)
@@ -188,7 +195,7 @@ begin
   end if;
   update app.documents set upload_id = p_upload_id, updated_at = now()
   where id = p_document_id and source = 'upload' and scan_status = 'pending' and uploaded_at is null and deleted_at is null
-    and app.application_open(application_id);
+    and app.documents_shut(application_id) is null;
   return found;
 end
 $$;
@@ -233,7 +240,7 @@ begin
     return jsonb_build_object('status', 'denied');
   end if;
   if not v_done then
-    if not app.application_open(v_application) then
+    if app.documents_shut(v_application) is not null then
       return jsonb_build_object('status', 'denied');
     end if;
     update app.documents set uploaded_at = now(), updated_at = now() where id = p_document_id and uploaded_at is null;
