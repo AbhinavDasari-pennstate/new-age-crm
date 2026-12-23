@@ -2,11 +2,15 @@ import { decodeClaims, GoTrue, isStaffSso, openSession, sealSession, sessionPoli
 import { NextResponse, type NextRequest } from "next/server";
 import { baseConfig, ConfigError } from "./lib/config";
 import { replaceCookie, withQuery } from "./lib/http";
-import { newSessionData, nowSeconds, SESSION_COOKIE } from "./lib/session-server";
+import { newSessionData, nowSeconds, RESUME_COOKIE, RESUME_SECONDS, SESSION_COOKIE, setShortCookie } from "./lib/session-server";
+import { sealValue } from "./lib/signed";
 
 // The session guard for the signed-in areas (blueprint section 5): every request checks both clocks, moves the idle
 // clock, refreshes the Supabase tokens before they lapse, and ends a session that has run out at Supabase Auth too.
 const REFRESH_WITHIN_SECONDS = 120;
+
+// A reminder's link (/account/resume/<application id>). Only that exact shape is remembered for after sign-in, so it cannot redirect anywhere else.
+const RESUME = /^\/account\/resume\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
 const area = (path: string): "staff" | "applicant" => (path.startsWith("/staff") ? "staff" : "applicant");
 
@@ -23,7 +27,12 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
   }
   const kind = area(path);
   const signIn = kind === "staff" ? "/staff/sign-in" : "/sign-in";
-  const go = (q: Record<string, string | undefined> = {}): NextResponse => NextResponse.redirect(new URL(withQuery(signIn, q), cfg.appUrl), 303);
+  const resumeId = RESUME.exec(path)?.[1];
+  const go = (q: Record<string, string | undefined> = {}): NextResponse => {
+    const res = NextResponse.redirect(new URL(withQuery(signIn, { ...(resumeId ? { lang: req.nextUrl.searchParams.get("lang") === "hi" ? "hi" : undefined } : {}), ...q }), cfg.appUrl), 303);
+    if (resumeId) setShortCookie(res, RESUME_COOKIE, sealValue(resumeId, cfg.sessionSecret, "resume", nowSeconds() + RESUME_SECONDS), RESUME_SECONDS, "/", cfg);
+    return res;
+  };
   const clear = (res: NextResponse): NextResponse => {
     res.cookies.set(SESSION_COOKIE, "", { httpOnly: true, secure: cfg.secureCookies, sameSite: "lax", path: "/", maxAge: 0 });
     return res;

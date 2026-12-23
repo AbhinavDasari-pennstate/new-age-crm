@@ -13,6 +13,9 @@ export const OTP_COOKIE_SECONDS = 600;
 export const LANG_COOKIE = "na_lang";
 // What was typed on the sign-in form when it was refused, so the field is not emptied. Sealed, short-lived, one page.
 export const TYPED_COOKIE = "na_typed";
+// The application a reminder link pointed at, kept while the person signs in: the id alone, sealed, for one hour.
+export const RESUME_COOKIE = "na_resume";
+export const RESUME_SECONDS = 3600;
 
 export const nowSeconds = (): number => Math.floor(Date.now() / 1000);
 

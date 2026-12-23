@@ -10,7 +10,8 @@ import { MarginHeading, MarginRow } from "../ui/margin";
 // The application part of the account page: one person's own applications, or one child's, and the way to start one.
 
 const to = (path: string, lang: Lang): string => (lang === "hi" ? `${path}${path.includes("?") ? "&" : "?"}lang=hi` : path);
-const resume = (a: MyApplication, lang: Lang): string =>
+/** The exact section and field a draft was left at. The reminder link goes to the same address. */
+export const resumeHref = (a: MyApplication, lang: Lang): string =>
   `${to(`/account/application/${a.id}${a.resume_section ? `?s=${a.resume_section}` : ""}`, lang)}${a.resume_key && a.resume_section ? `#f-${a.resume_key}` : ""}`;
 
 export function ApplicationBlock({ lang, leadId, child = false, data, admissions }: { lang: Lang; leadId: string; child?: boolean; data: { mine: MyApplication[]; options: OptionsAnswer } | null; admissions: Admissions | null }) {
@@ -50,7 +51,7 @@ export function ApplicationBlock({ lang, leadId, child = false, data, admissions
           </ul>
           {a.status === "draft" ? (
             <Button variant="primary" asChild wrap className="mt-2">
-              <a href={resume(a, lang)}>{at(lang, "resume")}</a>
+              <a href={resumeHref(a, lang)}>{at(lang, "resume")}</a>
             </Button>
           ) : (
             <a className="inline-flex min-h-11 min-w-11 items-center font-semibold text-pri underline underline-offset-4" href={to(`/account/application/${a.id}`, lang)}>
