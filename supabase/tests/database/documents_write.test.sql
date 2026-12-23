@@ -3,7 +3,7 @@
 -- Every account below signs in as itself. Files made clean or verified here are inserted by the test's own role, which the
 -- row rules do not bind.
 begin;
-select plan(82);
+select plan(83);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -56,7 +56,7 @@ insert into app.settings (singleton, tenant_id, parent_path_signoff_ref) values 
 insert into app.programmes (id, tenant_id, name, level) values
   (pg_temp.uid('11'), pg_temp.uid('1'), 'BSc Computing', 'UG'), (pg_temp.uid('12'), pg_temp.uid('1'), 'BA History', 'UG'),
   (pg_temp.uid('13'), pg_temp.uid('1'), 'BCom', 'UG'), (pg_temp.uid('14'), pg_temp.uid('1'), 'BBA', 'UG'), (pg_temp.uid('15'), pg_temp.uid('1'), 'BCA', 'UG');
-insert into app.intakes (id, tenant_id, academic_year) values (pg_temp.uid('21'), pg_temp.uid('1'), '2027-28');
+insert into app.intakes (id, tenant_id, academic_year, opens_on) values (pg_temp.uid('21'), pg_temp.uid('1'), '2027-28', '2020-01-01');
 insert into app.teams (id, tenant_id, name) values (pg_temp.uid('31'), pg_temp.uid('1'), 'Team A');
 create temp table staff (n int, role text);
 insert into staff values (101, 'DIR'), (102, 'ADM'), (103, 'DPO'), (104, 'TL'), (105, 'CNS'), (107, 'TC'), (109, 'SCR'), (110, 'MOF'), (111, 'ACC'), (112, 'LDR');
@@ -250,6 +250,14 @@ select is(pg_temp.state('201', 'APP-401') || ', ' || pg_temp.state('201', 'APP-4
 select pg_temp.agree('301');
 select pg_temp.agree('302');
 select is(pg_temp.state('202', 'APP-402') || ' ' || pg_temp.finish('202', pg_temp.id('w')), 'true false finished', 'agreeing again opens it, and the file begun before is finished');
+
+-- A draft whose intake has closed can never be sent, so it takes no files, and is not told to agree to anything.
+update app.intakes set closes_on = '2020-02-01' where id = pg_temp.uid('21');
+select pg_temp.agree('302', false);
+select is(concat_ws(', ', pg_temp.state('202', 'APP-402'), pg_temp.start('202', '402', 'photo', '7c') ->> 'status', pg_temp.state('201', 'APP-401')),
+  'false false, closed, true false', 'a draft in a closed intake is closed, whatever the consent; a sent application still takes files');
+update app.intakes set closes_on = null where id = pg_temp.uid('21');
+select pg_temp.agree('302');
 
 -- Forty rows in a day is the most one application takes.
 insert into app.documents (tenant_id, application_id, doc_type, s3_key, deleted_at)

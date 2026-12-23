@@ -60,7 +60,7 @@ insert into auth.users (id, email) select pg_temp.uid(n::text), n || '@ds.invali
 insert into app.tenants (id, name) values (pg_temp.uid('1'), 'College One');
 insert into app.settings (singleton, tenant_id) values (true, pg_temp.uid('1'));
 insert into app.programmes (id, tenant_id, name, level) values (pg_temp.uid('11'), pg_temp.uid('1'), 'BSc', 'UG'), (pg_temp.uid('12'), pg_temp.uid('1'), 'BA', 'UG');
-insert into app.intakes (id, tenant_id, academic_year) values (pg_temp.uid('21'), pg_temp.uid('1'), '2027-28');
+insert into app.intakes (id, tenant_id, academic_year, opens_on) values (pg_temp.uid('21'), pg_temp.uid('1'), '2027-28', '2020-01-01');
 insert into app.account_holders (id, tenant_id, kind) select pg_temp.uid(n::text), pg_temp.uid('1'), 'self' from unnest(array[201, 202, 203]) n;
 insert into app.leads (id, tenant_id, enquiry_ref, first_name, last_name, dob_declared)
 select pg_temp.uid(v.n), pg_temp.uid('1'), 'NA-27-DS' || v.n, v.first, v.last, '2000-01-01'

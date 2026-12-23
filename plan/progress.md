@@ -228,6 +228,6 @@ Decisions for the reviewer, each the safer reading where the blueprint is silent
 - fetching documents has its own approval reference, apart from the parent path's;
 - only the profile's owner uploads (the adult applicant or the verified parent), never staff;
 - a PDF locked with a password is turned away;
-- uploads close when the application is withdrawn, rejected, confirmed or handed over, and a verified document cannot be replaced;
+- uploads close when the application is withdrawn, rejected, confirmed or handed over, or is a draft whose intake has closed, and a verified document cannot be replaced;
 - no file is taken without the consent to application processing (R2-M2), so withdrawing it stops uploads and DigiLocker; the Documents page leads to the application, which asks again, also after it was sent, and the notice now lists the documents;
 - 10 MB a file and 40 uploads an application a day.

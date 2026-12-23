@@ -12,8 +12,8 @@ as $$
 $$;
 
 -- Why an application takes no files, or null when it does. Uploads close once it is withdrawn, turned down, confirmed or handed
--- to the college's ERP. Before that they need the consent the form needs (app.lock_draft): the notice says that nothing can be
--- changed after it is withdrawn.
+-- to the college's ERP, and for a draft once its intake closes, because it can no longer be sent. Before that they need the
+-- consent the form needs (app.lock_draft): the notice says that nothing can be changed after it is withdrawn.
 create function app.documents_shut(p_application_id uuid)
 returns text
 language sql
@@ -22,7 +22,8 @@ security definer
 set search_path = ''
 as $$
   select case
-    when a.id is null or a.status in ('withdrawn', 'rejected', 'admission_confirmed', 'erp_handover_acknowledged') then 'closed'
+    when a.id is null or a.status in ('withdrawn', 'rejected', 'admission_confirmed', 'erp_handover_acknowledged')
+      or (a.status = 'draft' and app.intake_open(a.intake_id) is not true) then 'closed'
     when not app.consent_in_force(a.lead_id, 'application_processing') then 'consent_needed'
   end
   from (values (p_application_id)) q(id)
