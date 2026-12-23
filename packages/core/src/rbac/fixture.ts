@@ -62,7 +62,8 @@ export const ID = {
   // R2-M1: the applications and what hangs off them.
   application: { a1: uuid("b", 201), a3: uuid("b", 203), a4: uuid("b", 204), aX: uuid("b", 205) },
   history: { h1: uuid("b", 211), h3: uuid("b", 213), h4: uuid("b", 214), hX: uuid("b", 215) },
-  document: { d1: uuid("b", 221), d1c: uuid("b", 222), d3: uuid("b", 223), d4i: uuid("b", 224), dX: uuid("b", 225) },
+  document: { d1: uuid("b", 221), d1c: uuid("b", 222), d3: uuid("b", 223), d4i: uuid("b", 224), dX: uuid("b", 225), d1o: uuid("b", 226) },
+  fileDeletion: { fd1: uuid("b", 227), fdX: uuid("b", 228) },
   offer: { o1: uuid("b", 231), o3: uuid("b", 233), o4: uuid("b", 234), oX: uuid("b", 235) },
   payment: { p1: uuid("b", 241), p3: uuid("b", 243), p4: uuid("b", 244), pX: uuid("b", 245) },
   refund: { r1: uuid("b", 251), r3: uuid("b", 253), rX: uuid("b", 255) },
@@ -481,6 +482,7 @@ function r2Rows(rows: Record<string, Row[]>, t: (k: TenantKey) => string): void 
     document("D1", ID.document.d1, "T1", ID.application.a1, "class_10"), document("D1C", ID.document.d1c, "T1", ID.application.a1, "category_certificate"),
     document("D3", ID.document.d3, "T1", ID.application.a3, "class_12"), document("D4I", ID.document.d4i, "T1", ID.application.a4, "income_certificate"),
     document("DX", ID.document.dX, "T2", ID.application.aX, "class_10"),
+    document("D1O", ID.document.d1o, "T1", ID.application.a1, "oci_card"),
   ];
   const offer = (label: string, id: string, tenant: TenantKey, app: string, programme: string) => row(label, id, tenant, { application_id: app, programme_id: programme, category_seat: "sc" });
   rows.offers = [
@@ -519,11 +521,12 @@ function r2Rows(rows: Record<string, Row[]>, t: (k: TenantKey) => string): void 
     seat("SAX", ID.seatAllocation.saX, "T2", ID.seatCell.smX, ID.application.aX, "LX", "held"),
   ];
   rows.erp_handovers = [row("EH1", ID.handoverBatch.eh1, "T1", { batch_id: "B1" }), row("EHX", ID.handoverBatch.ehX, "T2", { batch_id: "B1" })];
+  rows.file_deletions = [row("FD1", ID.fileDeletion.fd1, "T1", { s3_key: "quarantine/FD1" }), row("FDX", ID.fileDeletion.fdX, "T2", { s3_key: "quarantine/FDX" })];
   const emptyForm = raw(`'{"sections":[]}'::jsonb`);
   rows.application_forms = [row("AF1", ID.applicationForm.af1, "T1", { programme_id: ID.p1, definition: emptyForm }), row("AFX", ID.applicationForm.afX, "T2", { programme_id: ID.pX, definition: emptyForm })];
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions", "fee_schedules", "fee_items", "refund_policies", "seat_matrix", "applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "documents", "offers", "payments", "refunds", "merit_lists", "merit_list_entries", "waitlist_entries", "seat_allocations", "erp_handovers", "application_forms"];
+export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions", "fee_schedules", "fee_items", "refund_policies", "seat_matrix", "applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "documents", "offers", "payments", "refunds", "merit_lists", "merit_list_entries", "waitlist_entries", "seat_allocations", "erp_handovers", "application_forms", "file_deletions"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";

@@ -50,6 +50,9 @@ function vapidPublicKey(): string {
 // that it is empty after an import.
 export const IMPORT_STORE_DIR = path.join(tmpdir(), "newage-e2e-imports", String(APP_PORT));
 
+// The folder the app keeps uploaded documents in, one per app port; a spec runs the real scan pass over the same folder.
+export const DOCUMENT_STORE_DIR = path.join(tmpdir(), "newage-e2e-documents", String(APP_PORT));
+
 export const appEnv: Record<string, string> = {
   PORT: String(APP_PORT),
   HOSTNAME: "127.0.0.1",
@@ -96,6 +99,7 @@ export const appEnv: Record<string, string> = {
   PROSPECTUS_DIR: path.join(__dirname, "prospectus"),
   VAPID_PUBLIC_KEY: vapidPublicKey(),
   IMPORT_STORE_DIR,
+  DOCUMENT_STORE_DIR,
 };
 
 // The same app, on its own port, with sending switched off.

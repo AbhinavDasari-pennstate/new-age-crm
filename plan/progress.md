@@ -213,3 +213,21 @@ The next milestones inherit:
 - R2-M5: Users and Roles does not offer the scrutiny or merit and offers officer, because it cannot set their programmes or queue (with neither, their list is empty); for now those memberships are written in the database. Offer them together with those fields, and keep lead stages out of a queue (the note under R2-M1);
 - R2-M5: the header search box is for leads and is shown to SCR and MOF, who have no Leads page in their menu;
 - the form pages: without JavaScript a refused value is not shown back, only the reason; a tab closed while offline loses what was not sent (the page says so); two saves of one field sent as the page closes could land in the wrong order (rare, not closed).
+
+## R2-M4 Documents and DigiLocker fetch (branch `r2-m4`)
+
+Built: the applicant's Documents page with uploads that survive a lost connection, the scan and check behind it, opening a file through a 60 second link, the DigiLocker fetch, and the Setup page that says what each programme asks for. How it works, the settings and what to do when a file is stuck are in the README section of the same name. Purging a lead now deletes its stored files (an open point of R2-M1).
+
+Acceptance, each with its check: the EICAR file never reaches `documents/` (`malware.int.test.ts`); a link ends at 60 seconds (`signed-url.int.test.ts`); an upload survives going offline (`resumable-upload.spec.ts`); a DigiLocker document is stored with `source = digilocker` and shows "Issuer verified" (`documents_scan.test.sql` and `digilocker-documents.spec.ts`); a PDF whose text holds an Aadhaar number is turned away (`packages/core/src/documents/check.test.ts`, `scan-run.test.ts`).
+
+Only against stand-ins: S3, the scanner and DigiLocker. The S3 link signer is written and has not run against AWS. Staging and production accept no file until a malware scanner is chosen (`plan/followups.md`, "From R2-M4 build").
+
+Decisions for the reviewer, each the safer reading where the blueprint is silent:
+- a DigiLocker document still waits for a scrutiny officer; "Issuer verified" says where it came from;
+- the name, and the date of birth where given, must match the application, or the file is not stored;
+- fetching documents has its own approval reference, apart from the parent path's;
+- only the profile's owner uploads (the adult applicant or the verified parent), never staff;
+- a PDF locked with a password is turned away;
+- uploads close when the application is withdrawn, rejected, confirmed or handed over, or is a draft whose intake has closed, and a verified document cannot be replaced;
+- no file is taken without the consent to application processing (R2-M2), so withdrawing it stops uploads and DigiLocker; the Documents page leads to the application, which asks again, also after it was sent, and the notice now lists the documents;
+- 10 MB a file and 40 uploads an application a day.

@@ -267,6 +267,12 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.roles set name = 'x'",
     deleteSql: `delete from app.roles where code = 'APL'`, deleteRowId: "",
   },
+  file_deletions: {
+    selectMode: "ids", selectSql: "select id from app.file_deletions",
+    insertSql: `insert into app.file_deletions (tenant_id, s3_key) values ('${tid("T1")}', 'quarantine/tmp')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.file_deletions set updated_at = now()",
+    deleteSql: `delete from app.file_deletions where id = '${ID.fileDeletion.fd1}'`, deleteRowId: ID.fileDeletion.fd1,
+  },
   permissions: {
     selectMode: "count", selectSql: "select id from app.permissions",
     insertSql: `insert into app.permissions (code) values ('tmp.permission')`, insertRow: { tenant: T1, cols: {} },
@@ -584,7 +590,7 @@ export const TEMPLATES: Record<string, Template> = {
   },
   documents: {
     selectMode: "ids", selectSql: "select id from app.documents",
-    insertSql: `insert into app.documents (tenant_id, application_id, doc_type, s3_key) values ('${tid("T1")}', '${ID.application.a1}', 'photo', 'tmp')`, insertRow: { tenant: T1, cols: {} },
+    insertSql: `insert into app.documents (tenant_id, application_id, doc_type, s3_key) values ('${tid("T1")}', '${ID.application.a1}', 'photo', 'tmp')`, insertRow: { tenant: T1, cols: { application_id: ID.application.a1, doc_type: "photo" } },
     updateSql: "update app.documents set updated_at = now()",
     deleteSql: `delete from app.documents where id = '${ID.document.d1}'`, deleteRowId: ID.document.d1,
   },
