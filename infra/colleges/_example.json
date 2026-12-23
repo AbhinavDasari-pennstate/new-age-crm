@@ -6,5 +6,17 @@
   "albCertificateArn": "arn:aws:acm:ap-south-1:111111111111:certificate/00000000-0000-0000-0000-000000000000",
   "sesDomain": "mail.example-college.example",
   "errorsDomain": "errors.example-college.example",
+  "seal": "EC",
+  "nameHi": "उदाहरण कॉलेज",
+  "dpo": { "name": "Example Officer", "email": "dpo@example-college.example", "phone": "+91 00000 00000" },
+  "admissions": { "phone": "+91 00000 00001", "email": "admissions@example-college.example" },
+  "turnstileSiteKey": "1x00000000000000000000AA",
+  "sms": {
+    "senderId": "EXMPLE",
+    "templateId": "1100000000000000000",
+    "templateText": "Your Example College code is {#var#}.",
+    "gatewayUrl": "https://sms.example.invalid/send"
+  },
+  "vapidPublicKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
   "deployTo": ["staging", "production"]
 }
