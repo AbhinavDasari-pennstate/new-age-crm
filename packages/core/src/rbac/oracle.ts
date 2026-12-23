@@ -46,7 +46,7 @@ type Scope = { lead_id: string; owner_id: string | null; team_id: string | null;
 const overlaps = (a: string[], b: string[]) => a.some((x) => b.includes(x));
 
 // app.can(perm, row_scope): scope A and Y match any row; the others compare the row to the membership.
-export function can(model: Model, p: Principal, perm: string, scope: Scope | null, allowLimited = false): boolean {
+export function can(model: Model, p: Principal, perm: string, scope: Scope | null): boolean {
   if (!scope) return false;
   for (const m of activeMemberships(p)) {
     const g = grantFor(model, perm, m.role);
@@ -62,7 +62,7 @@ export function can(model: Model, p: Principal, perm: string, scope: Scope | nul
     const h = HOLDERS.find((x) => x.key === p.holder);
     if (!h || h.tenant !== "T1") return false;
     const g = grantFor(model, perm, h.kind === "self" ? "APL" : "GRD");
-    if (!g || (g.limited && !allowLimited)) return false;
+    if (!g || g.limited) return false;
     if (g.scope === "Y") return true;
     if (g.scope === "L") return LINKS.some((l) => l.holder === p.holder && l.tenant === "T1" && l.canView && ID.lead[l.lead] === scope.lead_id);
   }
@@ -145,13 +145,13 @@ export function rowScope(table: TableSpec, row: { cols: Record<string, Val> }): 
 }
 
 // app.can over a row, and for an applicant row also over each of the person's applications.
-function rowCan(model: Model, p: Principal, table: TableSpec, perm: string, row: { cols: Record<string, Val> }, allowLimited = false): boolean {
-  if (can(model, p, perm, rowScope(table, row), allowLimited)) return true;
+function rowCan(model: Model, p: Principal, table: TableSpec, perm: string, row: { cols: Record<string, Val> }): boolean {
+  if (can(model, p, perm, rowScope(table, row))) return true;
   if (table.scope !== "applicant") return false;
   return applicationRows().some((a) => a.tenant === "T1" && a.cols.lead_id === row.cols.lead_id && can(model, p, perm, applicationScope(a)));
 }
 
-function termPasses(model: Model, p: Principal, table: TableSpec, term: Term, row: { cols: Record<string, Val> }, selectLeadIds: () => Set<string>, owner: boolean): boolean {
+function termPasses(model: Model, p: Principal, table: TableSpec, term: Term, row: { cols: Record<string, Val> }, selectLeadIds: () => Set<string>): boolean {
   switch (term.type) {
     case "none":
       return false;
@@ -172,16 +172,11 @@ function termPasses(model: Model, p: Principal, table: TableSpec, term: Term, ro
       return scope !== null && ownsProfile(p, scope.lead_id);
     }
     case "perm":
-      return rowCan(model, p, table, term.code, row, owner);
+      return rowCan(model, p, table, term.code, row);
     case "perm_wide":
       return canWide(model, p, term.code);
   }
 }
-
-// `+ owner`: the account that owns the profile of the row, not one that is only linked to it. Owning is also what the
-// qualifier on a parent's grant asks for, so a limited grant counts under this rule.
-const ownsRow = (p: Principal, scope: Scope | null): boolean =>
-  scope !== null && p.kind === "holder" && LINKS.some((l) => l.holder === p.holder && l.tenant === "T1" && l.owner && ID.lead[l.lead] === scope.lead_id);
 
 // Does `rule` let `p` through for `row`? The tenant filter comes first: a row of another tenant is never seen.
 function rulePasses(model: Model, p: Principal, table: TableSpec, rule: Rule, row: { tenant: TenantKey | null; cols: Record<string, Val> }, selectLeadIds: () => Set<string>): boolean {
@@ -190,10 +185,9 @@ function rulePasses(model: Model, p: Principal, table: TableSpec, rule: Rule, ro
   if (rule.staff && p.kind !== "staff") return false;
   // A not_self guard: the row's column must not be the caller's own id (nobody changes their own grants).
   if (rule.notSelf.some((column) => p.sub !== null && row.cols[column] === p.sub)) return false;
-  if (rule.owner && !ownsRow(p, rowScope(table, row))) return false;
   const restricted = table.sensitive;
   if (restricted && restricted.values.includes(String(row.cols[restricted.column])) && !rowCan(model, p, table, restricted.permission, row)) return false;
-  return rule.terms.some((t) => termPasses(model, p, table, t, row, selectLeadIds, rule.owner === true));
+  return rule.terms.some((t) => termPasses(model, p, table, t, row, selectLeadIds));
 }
 
 function visibleLeadIds(model: Model, p: Principal): Set<string> {

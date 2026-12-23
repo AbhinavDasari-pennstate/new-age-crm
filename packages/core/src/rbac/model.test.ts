@@ -185,10 +185,6 @@ describe("parseRule", () => {
   it("rejects an unknown term", () => {
     expect(() => parseRule("everyone", "t.select")).toThrow(/t\.select: unknown rule term everyone/);
   });
-  it("reads + owner: the caller's account must own the profile of the row", () => {
-    expect(parseRule("perm:application.manage + owner", "x")).toEqual({ terms: [{ type: "perm", code: "application.manage" }], mfa: false, notSelf: [], staff: false, owner: true });
-    expect(() => parseRule("any + owner + owner", "t.insert")).toThrow(/t\.insert: repeated rule suffix owner/);
-  });
 });
 
 describe("loadModel validation", () => {

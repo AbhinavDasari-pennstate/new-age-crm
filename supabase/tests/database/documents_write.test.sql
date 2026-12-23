@@ -3,7 +3,7 @@
 -- Every account below signs in as itself. Files made clean or verified here are inserted by the test's own role, which the
 -- row rules do not bind.
 begin;
-select plan(74);
+select plan(78);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -124,6 +124,28 @@ select is(pg_temp.ins('201', '401', ', scan_status', ', ''infected'''), 'error:4
 select is(pg_temp.ins('201', '401', ', verification_status', ', ''verified'''), 'error:42501', 'a new row starts unverified');
 select is(pg_temp.ins('205', '404'), 'error:42501', 'a frozen profile takes no document row from its own account');
 select is(pg_temp.ins('206', '405'), 'error:42501', 'a restricted profile takes no document row from its own account');
+-- The same account as the one that may fill the application form (app.owns_profile): the link must also give consent and view,
+-- and the profile must not be merged into another. The row rule, the function behind every page and app.owns_profile
+-- agree.
+create function pg_temp.owner_after(p_change text) returns text
+language plpgsql as $fn$
+declare v text;
+begin
+  begin
+    execute p_change;
+    v := concat_ws(' ', pg_temp.ins('204', '403'), app.holder_owns_application(pg_temp.uid('204'), pg_temp.uid('403')));
+    perform set_config('request.jwt.claims', jsonb_build_object('role', 'authenticated', 'sub', pg_temp.uid('204'))::text, true);
+    v := v || ' ' || app.owns_profile(pg_temp.uid('303'));
+    raise exception using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  return v;
+end
+$fn$;
+select is(pg_temp.owner_after('select 1'), 'rows:1 t true', 'the owner of a live profile may add a document');
+select is(pg_temp.owner_after($$update app.account_profile_links set consent_giver = false where lead_id = pg_temp.uid('303')$$), 'error:42501 f false', 'an owner who does not give the consent may not');
+select is(pg_temp.owner_after($$update app.account_profile_links set can_view = false where lead_id = pg_temp.uid('303')$$), 'error:42501 f false', 'an owner who may not view the profile may not');
+select is(pg_temp.owner_after($$update app.leads set duplicate_of = pg_temp.uid('301') where id = pg_temp.uid('303')$$), 'error:42501 f false', 'nobody adds one to a profile merged into another');
 select is(pg_temp.row_rule(pg_temp.uid('201'), format('update app.documents set uploaded_at = now() where id = %L', pg_temp.uid('506'))), 'rows:1', 'the owner may update a row of their own that the college has not verified');
 select is(pg_temp.row_rule(pg_temp.uid('105'), format('update app.documents set uploaded_at = now() where id = %L', pg_temp.uid('506'))), 'rows:0', 'the counsellor who reads it may not update it');
 select is(pg_temp.row_rule(pg_temp.uid('201'), format('update app.documents set verification_status = ''verified'' where id = %L', pg_temp.uid('506'))), 'error:42501', 'the owner cannot mark their own document verified');
