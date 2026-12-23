@@ -3,6 +3,13 @@ import { errorNotice, fill, text } from "./leads-copy";
 
 // R1 gate: a person who took back "Contact me about my enquiry" is not called. The database refuses with contact_withdrawn; the page says it in
 // plain words, and puts the date in a line where the Call and Reveal buttons were.
+describe("reserved stage code", () => {
+  it("says to choose another code, in both languages", () => {
+    expect(errorNotice("reserved_code", "en")).toBe("That code is kept for applications. Choose another code.");
+    expect(errorNotice("reserved_code", "hi")).toBe("यह कोड आवेदनों के लिए रखा गया है। कोई दूसरा कोड चुनें।");
+  });
+});
+
 describe("the words for a person who withdrew the counselling contact", () => {
   it("the database's refusal has a sentence of its own, in both languages, and is not shown as a plain failure", () => {
     expect(errorNotice("contact_withdrawn", "en")).toBe("They withdrew 'Contact me about my enquiry'. Do not call or message them about it.");

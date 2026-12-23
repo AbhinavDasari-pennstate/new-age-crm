@@ -447,6 +447,7 @@ const C = {
   errHasMerged: ["Other leads were merged into that one, so it cannot be merged into another. Keep it instead.", "उस लीड में पहले दूसरी लीड मिलाई जा चुकी हैं, इसलिए उसे किसी दूसरी में नहीं मिलाया जा सकता। उसे ही रखें।"],
   errHasApplication: ["That one has an application, so it cannot be merged into another. Keep it instead.", "उस प्रोफ़ाइल में आवेदन है, इसलिए उसे किसी दूसरी में नहीं मिलाया जा सकता। उसे ही रखें।"],
   errExportMany: ["More than 5,000 leads match. Filter the list first, then export.", "5,000 से ज़्यादा लीड मिलती हैं। पहले सूची को फ़िल्टर करें, फिर निकालें।"],
+  errStageReserved: ["That code is kept for applications. Choose another code.", "यह कोड आवेदनों के लिए रखा गया है। कोई दूसरा कोड चुनें।"],
   errTaken: ["That code is already used.", "वह कोड पहले से उपयोग में है।"],
   errCode: ["The code or the kind is not in the right form.", "कोड या प्रकार सही रूप में नहीं है।"],
   errSubReasonForm: ["Each reason needs a code, an English name and a Hindi name.", "हर कारण में कोड, अंग्रेज़ी नाम और हिन्दी नाम चाहिए।"],
@@ -493,7 +494,7 @@ const DONE: Record<string, CopyKey> = {
 const ERRORS: Record<string, CopyKey> = {
   bad_input: "errBadInput", not_permitted: "errNotPermitted", forbidden: "errNotPermitted", no_access: "errNoAccess", mfa_required: "errMfa", bad_phone: "errPhone", bad_email: "errEmail",
   contact_required: "errContactRequired", name_required: "errName", dob_required: "errDob", sub_reason_required: "errSubReason", unknown_stage: "errUnknownStage",
-  bulk_not_permitted: "errBulk", bad_owner: "errBadOwner", bad_assignee: "errBadOwner", already_merged: "errAlreadyMerged", duplicate: "errTaken", check: "errCode",
+  bulk_not_permitted: "errBulk", bad_owner: "errBadOwner", bad_assignee: "errBadOwner", already_merged: "errAlreadyMerged", duplicate: "errTaken", check: "errCode", reserved_code: "errStageReserved",
   bad_target: "errBadTarget", bad_sub_reason: "errSubReasonForm", bad_team: "errBadTeam", no_file: "errNoFile", crypto: "errCrypto", failed: "errFailed", reason_short: "errReasonShort", no_value: "errNoValue", contact_withdrawn: "errContactWithdrawn",
   no_opt_in: "errNoOptIn", no_opt_in_for_number: "errNoOptIn", withdrawn: "errWithdrawn", minor_marketing: "errMinorMarketing", marketing_blocked: "errMarketingBlocked",
   template_unregistered: "errUnregistered", template_unavailable: "errTplGone", no_contact: "errNoContact", bad_variables: "errVariables", has_aadhaar: "errAadhaar", bad_words: "errTplWords", needs_reference: "errTplRef", no_reference: "errNoRef", needs_withdraw_link: "errTplWithdraw", withdraw_link_not_allowed: "errTplWithdrawNo", no_withdraw_link: "errNoWithdraw", sending_off: "errSendingOff", tpl_dlt_id: "errTplDltId", tpl_dlt_header: "errTplDltHeader", tpl_wa_name: "errTplWaName", tpl_code: "errTplCodeForm",
