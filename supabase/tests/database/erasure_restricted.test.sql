@@ -347,6 +347,9 @@ insert into classified (fn, how) values
   ('application_options', 'exercised'), ('start_application', 'exercised'), ('set_programme_choices', 'exercised'), ('get_my_application', 'exercised'),
   ('save_application_fields', 'exercised'), ('submit_application', 'exercised'), ('my_applications', 'exercised'),
   ('list_applications', 'exercised'), ('application_counts', 'exercised'), ('accessibility_support', 'exercised'),
+  -- R2-M3: the abandonment job takes live profiles only; abandonment.test.sql runs it beside a restricted and a frozen profile, and shows
+  -- neither gets a row, a task or a message and that a queued reminder is cancelled when the profile is restricted afterwards.
+  ('svc_abandonment_run', 'elsewhere'),
   -- Functions about staff, setup, sign-in, the audit log, public pages and the service jobs: they read no profile.
   ('audit_ship_batch', 'no profile'), ('audit_ship_commit', 'no profile'), ('claim_staff_access', 'no profile'), ('decide_membership_grant', 'no profile'),
   ('delete_assignment_rule', 'no profile'), ('delete_saved_view', 'no profile'), ('grant_membership', 'no profile'), ('invite_staff', 'no profile'),

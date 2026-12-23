@@ -497,6 +497,13 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.conversations set updated_at = now()",
     deleteSql: `delete from app.conversations where id = '${ID.conversation.c1}'`, deleteRowId: ID.conversation.c1,
   },
+  abandoned_drafts: {
+    selectMode: "ids", selectSql: "select application_id from app.abandoned_drafts",
+    insertSql: `insert into app.abandoned_drafts (application_id, tenant_id, lead_id, abandoned_at) values ('${ID.application.a3}', '${tid("T1")}', '${ID.lead.L3}', now())`,
+    insertRow: { tenant: T1, cols: { lead_id: ID.lead.L3 } },
+    updateSql: "update app.abandoned_drafts set skip_code = skip_code",
+    deleteSql: `delete from app.abandoned_drafts where application_id = '${ID.application.a1}'`, deleteRowId: ID.application.a1,
+  },
   inbound_events: {
     selectMode: "ids", selectSql: "select id from app.inbound_events",
     insertSql: `insert into app.inbound_events (tenant_id, provider, event_id, kind, payload_enc) values ('${tid("T1")}', 'whatsapp', 'tmp-event', 'message', decode('0708', 'hex'))`, insertRow: { tenant: T1, cols: {} },
