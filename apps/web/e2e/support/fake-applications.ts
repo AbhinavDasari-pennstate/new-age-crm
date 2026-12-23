@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { fieldType, FIXED_FIELDS, OWN_KEY, type FormDefinition, type FormField, type Words } from "@newage/core/forms";
 import { SAMPLE_FORM } from "@newage/core/forms-sample";
 import { shownKeys } from "../../lib/apply-fields";
+import type { MyApplication } from "../../lib/apply-view";
 import { COUNSELLOR, COUNSELLOR2, TEAM, type Lead } from "./fake-leads";
 
 type Saved = { definition: FormDefinition; revision: number; updated_at: string };
@@ -130,11 +131,22 @@ export function formsRpc(st: FormsState, programmes: Programme[], name: string, 
 
 type Intake = { id: string; academic_year: string; opens_on: string | null; closes_on: string | null };
 type Consent = { leadId: string; purpose: string; kind: string; noticeId: string; channel: string; retiredAt?: string; at?: string };
-// The statuses the applicant's pages reach, and the two the seeded staff list shows besides them.
-type AppRow = { id: string; leadId: string; intakeId: string; programmeIds: string[]; status: "draft" | "submitted" | "fee_paid" | "under_scrutiny"; number: string | null; submittedAt: string | null; updatedAt: string; answers: Record<string, unknown>; resumeKey: string | null; quota?: string; minor?: boolean };
+// Every status a row may hold. A spec moves a sent application on, as the college would (`/__test/application-set`).
+type Status = MyApplication["status"] | "shortlisted" | "waitlisted" | "rejected";
+type AppRow = { feeCharged?: boolean; dates?: Partial<MyApplication["dates"]>; id: string; leadId: string; intakeId: string; programmeIds: string[]; status: Status; number: string | null; submittedAt: string | null; updatedAt: string; answers: Record<string, unknown>; resumeKey: string | null; quota?: string; minor?: boolean };
 /** A fixed field is the profile's and is shared by its applications; a college's own question is one application's answer. */
-export type ApplyState = { apps: AppRow[]; profiles: Record<string, Record<string, unknown>> };
-export const freshApply = (): ApplyState => ({ apps: [], profiles: {} });
+export type FakeMessage = { id: string; leadId: string; direction: "inbound" | "outbound"; kind: "whatsapp" | "sms" | "email"; body_enc: string | null; subject_id: string; delivery_status: string | null; occurred_at: string };
+/** What a parent linked by an adult may see besides the name and the reference (api.linked_profile), by lead. */
+export type LinkedFacts = { fees_due: unknown[]; payments: unknown[]; offers: unknown[] };
+export type ApplyState = { apps: AppRow[]; profiles: Record<string, Record<string, unknown>>; messages: FakeMessage[]; linked: Record<string, LinkedFacts> };
+export const freshApply = (): ApplyState => ({ apps: [], profiles: {}, messages: [], linked: {} });
+
+/** app.applicant_status: a decision is not told by a status. */
+const told = (s: Status): MyApplication["status"] => (s === "shortlisted" || s === "waitlisted" || s === "rejected" ? "under_review" : s);
+const datesOf = (row: AppRow): MyApplication["dates"] => ({
+  enquired_at: "2026-11-02T05:00:00.000Z", verified_at: "2026-11-02T05:05:00.000Z", submitted_at: row.submittedAt, fee_paid_at: null, documents_at: null, offer_at: null,
+  accepted_at: null, fee_received_at: null, checks_at: null, confirmed_at: null, withdrawn_at: null, offer_expires_at: null, ...row.dates,
+});
 
 export type ApplyEnv = {
   apply: ApplyState;
@@ -186,7 +198,7 @@ const fixedField = (key: string) => FIXED_FIELDS.find((x) => x.key === key);
 const storeOf = (e: ApplyEnv, app: AppRow, key: string): Record<string, unknown> => (fixedField(key) ? (e.apply.profiles[app.leadId] ??= {}) : app.answers);
 const valueOf = (e: ApplyEnv, app: AppRow, key: string): unknown => storeOf(e, app, key)[key];
 const lockedKey = (e: ApplyEnv, app: AppRow, key: string): boolean =>
-  !!fixedField(key) && valueOf(e, app, key) !== undefined && e.apply.apps.some((a) => a.id !== app.id && a.leadId === app.leadId && a.status === "submitted" && formOf(e, a).some((s) => s.fields.some((f) => f.key === key)));
+  !!fixedField(key) && valueOf(e, app, key) !== undefined && e.apply.apps.some((a) => a.id !== app.id && a.leadId === app.leadId && a.status !== "draft" && formOf(e, a).some((s) => s.fields.some((f) => f.key === key)));
 
 function missingOf(e: ApplyEnv, app: AppRow): { section: string; key: string }[] {
   const sections = formOf(e, app);
@@ -199,7 +211,7 @@ function missingOf(e: ApplyEnv, app: AppRow): { section: string; key: string }[]
 
 function lockDraft(e: ApplyEnv, app: AppRow | undefined): string | null {
   if (!app || !e.owned.includes(app.leadId)) return "no_access";
-  if (app.status === "submitted") return "already_submitted";
+  if (app.status !== "draft") return "already_submitted";
   if (!consented(e, app.leadId)) return "consent_needed";
   return isOpen(e.intakes.find((i) => i.id === app.intakeId)) ? null : "closed";
 }
@@ -211,7 +223,7 @@ export function applicantRpc(e: ApplyEnv, name: string, a: Record<string, unknow
   const app = e.apply.apps.find((x) => x.id === a.p_application_id);
   const lead = String(a.p_lead_id);
   const view = (row: AppRow) => ({
-    id: row.id, lead_id: row.leadId, status: row.status, application_number: row.number, academic_year: e.intakes.find((i) => i.id === row.intakeId)?.academic_year,
+    id: row.id, lead_id: row.leadId, status: told(row.status), application_number: row.number, academic_year: e.intakes.find((i) => i.id === row.intakeId)?.academic_year,
     programmes: row.programmeIds.map((id) => programmeRef(e, id)), submitted_at: row.submittedAt, updated_at: row.updatedAt,
   });
   switch (name) {
@@ -225,7 +237,15 @@ export function applicantRpc(e: ApplyEnv, name: string, a: Record<string, unknow
     case "my_applications":
       return e.apply.apps.filter((x) => e.owned.includes(x.leadId)).map((x) => ({
         ...view(x), resume_key: x.resumeKey, resume_section: formOf(e, x).find((s) => s.fields.some((f) => f.key === x.resumeKey))?.id ?? null,
+        fee_charged: x.feeCharged === true, dates: datesOf(x),
       }));
+    case "my_messages":
+      if (!e.owned.includes(lead)) return { granted: false, code: "no_access" };
+      return {
+        granted: true,
+        messages: e.apply.messages.filter((m) => m.leadId === lead).sort((x, y) => x.occurred_at.localeCompare(y.occurred_at))
+          .map(({ leadId: _, ...m }) => m),
+      };
     case "start_application": {
       const ids = (a.p_programme_ids as string[]) ?? [];
       const intake = e.intakes.find((i) => i.id === a.p_intake_id);

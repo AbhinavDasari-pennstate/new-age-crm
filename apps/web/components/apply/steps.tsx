@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { applicationSteps, type Step } from "../../lib/application-steps";
 import { at } from "../../lib/apply-copy";
+import { copy } from "../../lib/documents-copy";
 import type { MyApplication, OptionsAnswer } from "../../lib/apply-view";
 import type { Admissions } from "../../lib/config";
 import { fmtDM, fmtLong } from "../../lib/dates";
@@ -20,7 +21,7 @@ const read = "inline-flex min-h-11 min-w-11 items-center font-semibold text-pri 
 export const resumeHref = (a: MyApplication, lang: Lang): string =>
   `${withQuery(`/account/application/${a.id}`, { s: a.resume_section ?? undefined, lang })}${a.resume_key && a.resume_section ? `#f-${a.resume_key}` : ""}`;
 
-function Next({ a, lang, step, options, admissions, documents }: { a: MyApplication; lang: Lang; step: Step; options: OptionsAnswer | null; admissions: Admissions | null; documents?: ReactNode }) {
+function Next({ a, lang, step, options, admissions, documents }: { a: MyApplication; lang: Lang; step: Step; options: OptionsAnswer | null; admissions: Admissions | null; documents: string | null }) {
   const view = withQuery(`/account/application/${a.id}`, { lang });
   const say = (text: string) => <p className="mt-1 text-lead">{text}</p>;
   const ask = <AdmissionsLinks contact={admissions} />;
@@ -68,7 +69,11 @@ function Next({ a, lang, step, options, admissions, documents }: { a: MyApplicat
       return sent(
         <>
           {say(pt(lang, "nextDocuments"))}
-          {documents}
+          {documents ? (
+            <a className={`${read} mr-5`} href={documents}>
+              {copy(lang).link}
+            </a>
+          ) : null}
         </>,
       );
     case "review":
@@ -90,8 +95,8 @@ function Next({ a, lang, step, options, admissions, documents }: { a: MyApplicat
   }
 }
 
-/** One application's steps. `documents` is what the documents step shows besides its words (R2-M4 fills it). */
-export function ApplicationSteps({ a, lang, options, admissions, documents }: { a: MyApplication; lang: Lang; options: OptionsAnswer | null; admissions: Admissions | null; documents?: ReactNode }) {
+/** One application's steps. `documents` is the page the documents step leads to, when this list carries that link for the page. */
+export function ApplicationSteps({ a, lang, options, admissions, documents = null }: { a: MyApplication; lang: Lang; options: OptionsAnswer | null; admissions: Admissions | null; documents?: string | null }) {
   const steps = applicationSteps(a);
   if (!steps) {
     return (
@@ -118,7 +123,13 @@ export function ApplicationSteps({ a, lang, options, admissions, documents }: { 
               ) : (
                 <div className="py-1.5">
                   <p className={step.state === "done" ? "text-lead" : "text-lead text-mut"}>
-                    {pt(lang, `step_${step.key}`)}
+                    {step.key === "documents" && documents ? (
+                      <a className={read} href={documents}>
+                        {pt(lang, "step_documents")}
+                      </a>
+                    ) : (
+                      pt(lang, `step_${step.key}`)
+                    )}
                     <span className="sr-only">. {pt(lang, step.state === "done" ? "stateDone" : "stateLater")}</span>
                   </p>
                   {step.key === "application" && step.state === "done" && a.application_number ? (

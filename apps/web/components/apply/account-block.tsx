@@ -10,7 +10,12 @@ import { ApplicationSteps } from "./steps";
 
 // The application part of the account page: one person's own applications, or one child's, and the way to start one.
 
-export function ApplicationBlock({ lang, leadId, child = false, data, admissions }: { lang: Lang; leadId: string; child?: boolean; data: { mine: MyApplication[]; options: OptionsAnswer } | null; admissions: Admissions | null }) {
+type Data = { mine: MyApplication[]; options: OptionsAnswer } | null;
+
+/** The application whose documents step carries the page's one link to Documents, when the steps of this profile are shown. */
+export const carriesDocuments = (data: Data, leadId: string): string | null => data?.mine.find((a) => a.lead_id === leadId && a.status !== "withdrawn")?.id ?? null;
+
+export function ApplicationBlock({ lang, leadId, child = false, data, admissions, documents = false }: { lang: Lang; leadId: string; child?: boolean; data: Data; admissions: Admissions | null; documents?: boolean }) {
   const heading = <MarginHeading>{at(lang, child ? "childApplication" : "yourApplication")}</MarginHeading>;
   if (!data) {
     return (
@@ -23,6 +28,7 @@ export function ApplicationBlock({ lang, leadId, child = false, data, admissions
     );
   }
   const mine = data.mine.filter((a) => a.lead_id === leadId);
+  const carrier = carriesDocuments(data, leadId);
   const options = data.options.granted ? data.options : null;
   const taken = new Set(mine.map((a) => a.academic_year));
   const canStart = !mine.some((a) => a.status === "draft") && !!options && options.programmes.length > 0 && options.intakes.some((i) => !taken.has(i.academic_year));
@@ -38,7 +44,7 @@ export function ApplicationBlock({ lang, leadId, child = false, data, admissions
               ))}
             </ul>
           </MarginRow>
-          <ApplicationSteps a={a} lang={lang} options={data.options} admissions={admissions} />
+          <ApplicationSteps a={a} lang={lang} options={data.options} admissions={admissions} documents={documents && a.id === carrier ? withQuery("/account/documents", { lang }) : null} />
         </div>
       ))}
       {canStart ? (

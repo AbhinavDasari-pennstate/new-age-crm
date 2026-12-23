@@ -1,5 +1,5 @@
 import { formatDate, formatDateShort } from "@newage/core/enquiry-client";
-import { ApplicationBlock } from "../../components/apply/account-block";
+import { ApplicationBlock, carriesDocuments } from "../../components/apply/account-block";
 import { BreachBanner } from "../../components/breach-banner";
 import { Button } from "../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow } from "../../components/ui/margin";
@@ -10,7 +10,7 @@ import { parseMyProfiles } from "../../lib/my-profiles";
 import { admissionsContact, baseConfig } from "../../lib/config";
 import { AdmissionsLinks, Say } from "../../lib/page-bits";
 import { loadNotice } from "../../lib/public-data";
-import { DocumentsLink } from "./documents/link";
+import { DocumentsLink, hasDocuments } from "./documents/link";
 import { ParentAccount } from "./parent-view";
 import { parseLang, type Lang } from "../../lib/messages";
 import { LogOut, SignInFrame } from "../../lib/portal";
@@ -110,10 +110,13 @@ export default async function Account({ searchParams }: { searchParams: Search }
   if (me?.kind === "parent") {
     const owned = me.profiles.filter((p) => p.role === "owner");
     const shown = owned.find((p) => p.leadId === q.child) ?? owned.find((p) => p.leadId === q.added) ?? owned[0];
-    const block = shown ? <ApplicationBlock lang={lang} leadId={shown.leadId} child data={await applications(shown.leadId)} admissions={admissionsContact()} /> : null;
+    const data = shown ? await applications(shown.leadId) : null;
+    // One link to Documents on the page: on the documents step when steps are shown, on its own line when not.
+    const onStep = !!shown && !!carriesDocuments(data, shown.leadId) && (await hasDocuments(session));
+    const block = shown ? <ApplicationBlock lang={lang} leadId={shown.leadId} child data={data} admissions={admissionsContact()} documents={onStep} /> : null;
     return (
       <SignInFrame lang={lang} path="/account" query={{ child: q.child, added: q.added }} explicitLang>
-        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} appUrl={baseConfig().appUrl} admissions={admissionsContact()} application={block} documents={<DocumentsLink session={session} lang={lang} />} />
+        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} appUrl={baseConfig().appUrl} admissions={admissionsContact()} application={block} documents={onStep ? null : <DocumentsLink session={session} lang={lang} />} />
         <BreachBanner session={session} lang={lang} />
       </SignInFrame>
     );
@@ -126,6 +129,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
     failed = true;
   }
   const data = mine && !mine.frozen ? await applications(mine.leadId) : null;
+  const onStep = !!mine && !!carriesDocuments(data, mine.leadId) && (await hasDocuments(session));
   const regive = mine?.consents.some((k) => k.state === "superseded") ? await loadNotice(lang) : null;
   const note = q.give === "done" ? c.givenNow : q.give === "failed" ? c.giveFailed : q.withdraw === "done" ? c.withdrawnNow : q.withdraw === "not_given" ? c.notGiven : q.withdraw === "denied" ? c.denied : q.withdraw === "failed" ? c.unavailable : null;
   return (
@@ -155,7 +159,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
         ) : null}
       </MarginRow>
       <BreachBanner session={session} lang={lang} />
-      <DocumentsLink session={session} lang={lang} />
+      {onStep ? null : <DocumentsLink session={session} lang={lang} />}
       {me?.claim && me.profiles.length === 0 ? (
         <>
           <MarginHeading>{c.claimTitle}</MarginHeading>
@@ -184,7 +188,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
           <AdmissionsLinks contact={admissionsContact()} />
         </MarginRow>
       ) : null}
-      {mine && !mine.frozen ? <ApplicationBlock lang={lang} leadId={mine.leadId} data={data} admissions={admissionsContact()} /> : null}
+      {mine && !mine.frozen ? <ApplicationBlock lang={lang} leadId={mine.leadId} data={data} admissions={admissionsContact()} documents={onStep} /> : null}
       {mine ? (
         <>
           <MarginRow margin={<b className="block pt-3 font-semibold text-mar-ink">{c.reference}</b>} columnClassName="pt-3">
