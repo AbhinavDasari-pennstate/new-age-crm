@@ -1,4 +1,5 @@
 import { Button } from "../../../components/ui/button";
+import { PortalLinks } from "../../../components/portal/links";
 import { MarginHeading, MarginRow } from "../../../components/ui/margin";
 import { DIGILOCKER_TYPES, documentsRuntime } from "@newage/core/documents";
 import { admissionsContact, baseConfig } from "../../../lib/config";
@@ -39,6 +40,7 @@ export default async function Documents({ searchParams }: { searchParams: Search
   const canSend = sending && applications.some((a) => a.app.open);
   return (
     <SignInFrame lang={lang} path="/account/documents" explicitLang>
+      <PortalLinks lang={lang} />
       <MarginRow>
         <H1>{c.title}</H1>
         {canSend ? (

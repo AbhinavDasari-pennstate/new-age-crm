@@ -3,7 +3,8 @@ import type { Lang } from "../../lib/messages";
 import { pt, type PortalKey } from "../../lib/portal-copy";
 import { MarginRow } from "../ui/margin";
 
-// The signed-in pages of the portal, under the header. The one being read is said by weight and aria-current, not a shape.
+// The signed-in pages of the portal, under the header. The one being read is said by weight and aria-current, not a shape;
+// on a page under one of them none is marked, so that every link still looks like a way back.
 const PAGES = [
   ["/account", "linkApplication"],
   ["/account/messages", "linkMessages"],
@@ -12,7 +13,7 @@ const PAGES = [
 
 export type PortalPage = (typeof PAGES)[number][0];
 
-export function PortalLinks({ lang, current, child }: { lang: Lang; current: PortalPage; child?: string | undefined }) {
+export function PortalLinks({ lang, current, child }: { lang: Lang; current?: PortalPage; child?: string | undefined }) {
   return (
     <MarginRow>
       <nav aria-label={pt(lang, "linksLabel")}>

@@ -1,6 +1,7 @@
 import type { SessionData } from "@newage/core/auth";
 import type { ReactNode } from "react";
 import { Button } from "../components/ui/button";
+import { PortalLinks } from "../components/portal/links";
 import { MarginRow } from "../components/ui/margin";
 import { at } from "./apply-copy";
 import type { AppView, MyApplication, OptionsAnswer, ViewAnswer } from "./apply-view";
@@ -45,6 +46,7 @@ export async function applicationNotice(lang: Lang, parent: boolean) {
 export function ApplyFrame({ lang, path, query = {}, children }: { lang: Lang; path: string; query?: Record<string, string | undefined>; children: ReactNode }) {
   return (
     <SignInFrame lang={lang} path={path} query={query} explicitLang>
+      <PortalLinks lang={lang} />
       {children}
     </SignInFrame>
   );

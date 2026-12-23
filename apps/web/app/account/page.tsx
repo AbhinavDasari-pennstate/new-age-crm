@@ -2,6 +2,7 @@ import { formatDate, formatDateShort } from "@newage/core/enquiry-client";
 import { ApplicationBlock, carriesDocuments } from "../../components/apply/account-block";
 import { BreachBanner } from "../../components/breach-banner";
 import { LinkedView } from "../../components/portal/linked-view";
+import { PortalLinks } from "../../components/portal/links";
 import { Button } from "../../components/ui/button";
 import { Icon } from "../../components/ui/icon";
 import { MarginHeading, MarginNote, MarginRow } from "../../components/ui/margin";
@@ -119,6 +120,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
     const block = shown ? <ApplicationBlock lang={lang} leadId={shown.leadId} child data={data} admissions={admissionsContact()} documents={onStep} /> : null;
     return (
       <SignInFrame lang={lang} path="/account" query={{ child: q.child, added: q.added }} explicitLang>
+        <PortalLinks lang={lang} current="/account" child={shown?.leadId} />
         <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} appUrl={baseConfig().appUrl} admissions={admissionsContact()} application={block} documents={onStep ? null : <DocumentsLink session={session} lang={lang} />} linkedView={(id) => <LinkedView session={session} lang={lang} leadId={id} admissions={admissionsContact()} />} />
         <BreachBanner session={session} lang={lang} />
       </SignInFrame>
@@ -139,6 +141,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
     : q.error === "parent_denied" ? ({ tone: "warn", key: "removeDenied" } as const) : q.error === "parent_failed" ? ({ tone: "warn", key: "removeFailed" } as const) : null;
   return (
     <SignInFrame lang={lang} path="/account" query={{ done: q.done }} explicitLang>
+      <PortalLinks lang={lang} current="/account" />
       <MarginRow>
         <h1 className="mt-1.5 font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]">{c.title}</h1>
         {q.done === "1" && mine ? (
