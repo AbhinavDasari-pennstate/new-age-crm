@@ -12,6 +12,8 @@ export const fmtDay = (iso: string | Date, lang: Lang): string => fmt(iso, lang,
 export const fmtDM = (iso: string | Date, lang: Lang): string => fmt(iso, lang, { day: "numeric", month: "short" });
 /** 18 Dec 2026 */
 export const fmtDate = (iso: string | Date, lang: Lang): string => fmt(iso, lang, { day: "numeric", month: "short", year: "numeric" });
+/** 18 December 2026 */
+export const fmtLong = (iso: string | Date, lang: Lang): string => fmt(iso, lang, { day: "numeric", month: "long", year: "numeric" });
 /** 10:40 am */
 export const fmtTime = (iso: string | Date, lang: Lang): string => fmt(iso, lang, { hour: "numeric", minute: "2-digit", hour12: true });
 /** Mon, Tue ... */

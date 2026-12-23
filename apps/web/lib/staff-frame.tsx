@@ -8,9 +8,11 @@ import type { NavGroup, NavItem } from "../components/shell/staff-nav";
 import { StaffShell, staffShellLabels, type StaffShellLabels } from "../components/shell/staff-shell";
 import { Button, IconLink } from "../components/ui/button";
 import { trackStaffView } from "./analytics";
+import { apps } from "./applications-copy";
 import { fmtCount } from "./count";
 import type { Lang } from "./messages";
 import { inboxUnreadCount } from "./inbox-api";
+import { ftext } from "./forms-copy";
 import { itext } from "./inbox-copy";
 import { overdueFollowUps } from "./leads-api";
 import { copy, text, type CopyKey } from "./leads-copy";
@@ -32,6 +34,8 @@ const ROLE_HI: Record<string, string> = {
   TL: "काउंसलिंग टीम लीड",
   CNS: "प्रवेश काउंसलर",
   TC: "टेली-कॉलर",
+  SCR: "जाँच अधिकारी",
+  MOF: "मेरिट और प्रवेश प्रस्ताव अधिकारी",
   APL: "आवेदक",
   GRD: "अभिभावक",
 };
@@ -88,9 +92,11 @@ const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: Label;
   my_day: { href: "/staff/my-day", icon: "calendar", label: M("navMyDay"), short: M("navMyDayShort") },
   leads: { href: "/staff/leads", icon: "user", label: L("navLeads") },
   follow_ups: { href: "/staff/follow-ups", icon: "flag", label: L("navFollowUps") },
+  applications: { href: "/staff/applications", icon: "doc", label: (lang) => apps(lang)("title") },
   inbox: { href: "/staff/inbox", icon: "inbox", label: I },
   duplicates: { href: "/staff/duplicates", icon: "doc", label: L("navDuplicates") },
   imports: { href: "/staff/imports", icon: "doc", label: M("navImports") },
+  application_forms: { href: "/staff/setup/forms", icon: "template", label: (lang) => ftext(lang, "navForms") },
   stages_rules: { href: "/staff/setup/stages", icon: "matrix", label: L("navStages") },
   nba_rules: { href: "/staff/setup/next-best-action", icon: "matrix", label: M("navNba") },
   templates: { href: "/staff/setup/templates", icon: "template", label: L("navTemplates") },
@@ -115,11 +121,16 @@ const hasItem = (roles: string[], id: string): boolean => roles.some((r) => navB
 /** Roles whose rbac.yaml grants include lead.create: the ones that see the Add lead button. */
 export const canOpenStages = (roles: string[]): boolean => hasItem(roles, "stages_rules");
 export const canOpenNba = (roles: string[]): boolean => hasItem(roles, "nba_rules");
+export const canOpenForms = (roles: string[]): boolean => hasItem(roles, "application_forms");
 export const canImport = (roles: string[]): boolean => hasItem(roles, "imports");
+export const canOpenApplications = (roles: string[]): boolean => hasItem(roles, "applications");
 export const canOpenMyDay = (roles: string[]): boolean => hasItem(roles, "my_day");
 export const canOpenOverview = (roles: string[]): boolean => hasItem(roles, "overview");
 /** The roles whose home in rbac.yaml is the Overview (the director and the leadership viewer): it is the first button on Staff home. */
 export const overviewIsHome = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.home === "overview");
+
+/** The roles whose home is the list of applications (scrutiny, merit and offers): Staff home has nothing for them. */
+export const applicationsAreHome = (roles: string[]): boolean => roles.length > 0 && roles.every((r) => navByRole[r]?.home === "applications");
 
 export const canAddLead = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "TL", "CNS", "TC"].includes(r));
 
@@ -169,14 +180,15 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   const documents: NavItem[] = canSetup(roles) ? [{ label: t.documents, href: "/staff/setup/documents", icon: "doc" as const }] : [];
   const people: NavItem[] = canCheckIdentity(roles) ? [{ label: t.claims, href: "/staff/claims", icon: "user" as const }] : [];
   const groups: NavGroup[] = [
-    { label: t.home, items: [...item("overview"), ...item("my_day"), { label: t.staffHome, href: "/staff", icon: "home" as const }] },
-    { label: c("groupLeads"), items: ["leads", "inbox", "follow_ups", "duplicates", "imports"].flatMap(item) },
+    { label: t.home, items: [...item("overview"), ...item("my_day"), ...(applicationsAreHome(roles) ? [] : [{ label: t.staffHome, href: "/staff", icon: "home" as const }])] },
+    { label: c("groupLeads"), items: ["leads", "inbox", "follow_ups", "applications", "duplicates", "imports"].flatMap(item) },
     { label: ptext(lang, "groupPrivacy"), items: ["consent_requests", "erasure_approvals", "retention_periods"].flatMap(privacy) },
     { label: ctext(lang, "groupAudit"), items: ["breach_register", "audit_log"].flatMap(compliance) },
     { label: t.people, items: people },
-    { label: t.setup, items: [...programmes, ...["stages_rules", "nba_rules", "templates"].flatMap(item), ...parentPath, ...documents, ...["users_roles"].flatMap(item)] },
+    { label: t.setup, items: [...programmes, ...["application_forms", "stages_rules", "nba_rules", "templates"].flatMap(item), ...parentPath, ...documents, ...["users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
-  // The phone bar holds up to five places with one short word each: Home, Overview, My Day, Leads, Inbox, Follow-ups, Identity checks, Setup and Users. Overview
+  // The phone bar holds up to five places with one short word each: Home, Overview, My Day, Leads, Inbox, Follow-ups, Identity checks, Setup and Users. Applications
+  // is there for the roles whose mobile list names it (scrutiny, merit and offers). Overview
   // is there for the roles whose mobile list in rbac.yaml names it (the director and the leadership viewer), second after Home. A person
   // whose roles hold more than five loses Users first, then the last of the rest. Inbox comes before Follow-ups for everyone who answers messages
   // (a counsellor, team lead, tele-caller or director), and Identity checks then has a button on Staff home instead. An administrator's phone is for
@@ -185,9 +197,9 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
   const setupHref = canSetup(roles) ? "/staff/setup" : canOpenStages(roles) ? "/staff/setup/stages" : null;
   const inboxFirst = !roles.includes("ADM") || roles.includes("TL");
-  const phonePlaces = ["home", ...(roles.some((r) => navByRole[r]?.mobile.includes("overview")) ? ["overview"] : []), "my_day", "leads", ...(inboxFirst ? ["inbox"] : []), "follow_ups", "identity_checks", ...(inboxFirst ? [] : ["inbox"]), "consent_requests", "erasure_approvals", "breach_register", "audit_log", "setup", "users_roles"]
+  const phonePlaces = ["home", ...(roles.some((r) => navByRole[r]?.mobile.includes("overview")) ? ["overview"] : []), "my_day", "leads", ...(inboxFirst ? ["inbox"] : []), "follow_ups", ...(roles.some((r) => navByRole[r]?.mobile.includes("applications")) ? ["applications"] : []), "identity_checks", ...(inboxFirst ? [] : ["inbox"]), "consent_requests", "erasure_approvals", "breach_register", "audit_log", "setup", "users_roles"]
     .flatMap((id) => {
-      if (id === "home") return [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
+      if (id === "home") return applicationsAreHome(roles) ? [] : [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
       if (id === "identity_checks") return canCheckIdentity(roles) ? [{ label: t.claimsShort, href: "/staff/claims", icon: "user" as const }] : [];
       if (id === "setup") return setupHref ? [{ label: t.setup, href: setupHref, icon: "doc" as const }] : [];
       const comp = COMPLIANCE_PAGES[id];

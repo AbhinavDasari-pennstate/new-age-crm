@@ -13,7 +13,8 @@ import { openValue } from "../../../lib/signed";
 import { copy } from "../../../lib/leads-copy";
 import { mtext } from "../../../lib/myday-copy";
 import { ctext } from "../../../lib/compliance-copy";
-import { canOpenNba, canOpenStages, StaffFrame, staffLang } from "../../../lib/staff-frame";
+import { ftext } from "../../../lib/forms-copy";
+import { canOpenForms, canOpenNba, canOpenStages, StaffFrame, staffLang } from "../../../lib/staff-frame";
 import { TextareaField } from "../../../lib/textarea-field";
 
 export const dynamic = "force-dynamic";
@@ -241,6 +242,9 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
       <PageHeader title={c.title} sub={c.sub} hideTitleOnPhone />
       <MarginRow columnClassName="pt-1">
         <nav className="flex flex-col">
+          {canOpenForms(roles) ? (
+            <a href="/staff/setup/forms" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{ftext(lang, "navForms")}</a>
+          ) : null}
           {canOpenStages(roles) ? (
             <>
               <a href="/staff/setup/stages" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{copy(lang)("setupStagesLink")}</a>
@@ -301,7 +305,10 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
         </MarginRow>
       ) : null}
 
-      <MarginHeading count={intakes.length}>{c.intakes}</MarginHeading>
+      {/* The application forms page links here when no intake is open. */}
+      <div id="intakes">
+        <MarginHeading count={intakes.length}>{c.intakes}</MarginHeading>
+      </div>
       {intakes.length === 0 ? (
         <MarginRow columnClassName="py-2">
           <p className="text-lead text-mut">{c.none}</p>

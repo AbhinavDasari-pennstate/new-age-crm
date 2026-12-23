@@ -1,7 +1,7 @@
 -- R2-M1 acceptance: the counsellor never sees an applicant's category, and no export carries it (blueprint C-3, 4.4). The row
 -- reads run as app_owner with the person's claims, which is how every api function reads, so the policies are what is tested.
 begin;
-select plan(30);
+select plan(36);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_role text default 'authenticated') returns text
 language plpgsql as $fn$
@@ -164,6 +164,29 @@ select is(pg_temp.val('44444444-4444-4444-8444-000000000001', $$select count(*):
 select is(pg_temp.val('44444444-4444-4444-8444-000000000010', $$select count(*)::text from api.list_conversations('all', 100)$$), '0', 'the officer''s inbox does not');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000010', $$select api.conversation_thread('cccccccc-cccc-4ccc-8ccc-000000000001')::text$$), null, 'and the thread does not open for them');
 select is(app.staff_in_conversation_scope('44444444-4444-4444-8444-000000000010', 'cccccccc-cccc-4ccc-8ccc-000000000001'), false, 'nor can it be assigned to them');
+
+-- ---- R2-M2: the applicant saves their category through the form ------------------------------------------------------------------
+insert into auth.users (id, email) values ('55555555-5555-4555-8555-000000000001', 'h1@cm.invalid');
+insert into app.account_holders (id, tenant_id, kind) values ('55555555-5555-4555-8555-000000000001', '11111111-1111-4111-8111-000000000001', 'self');
+insert into app.account_profile_links (tenant_id, account_holder_id, lead_id, relation, owner, consent_giver, can_view) values
+  ('11111111-1111-4111-8111-000000000001', '55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000001', 'self', true, true, true);
+insert into app.consent_notices (id, tenant_id, version, language, body) values ('aaaaaaaa-aaaa-4aaa-8aaa-000000000002', '11111111-1111-4111-8111-000000000001', 2, 'en',
+  '{"title":"t","intro":"i","withdrawal":"w","fields":[{"key":"name","label":"Name"}],"purposes":[{"purpose":"counselling_contact","label":"c","detail":"d","required":true},{"purpose":"application_processing","label":"a","detail":"d","required":false}]}');
+insert into app.consents (tenant_id, lead_id, purpose, given_at, notice_id, channel) values
+  ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'application_processing', now(), 'aaaaaaaa-aaaa-4aaa-8aaa-000000000002', 'portal');
+insert into app.intakes (id, tenant_id, academic_year, opens_on) values ('eeeeeeee-eeee-4eee-8eee-000000000002', '11111111-1111-4111-8111-000000000001', '2028-29', current_date - 1);
+insert into app.application_forms (tenant_id, programme_id, version, status, definition, published_at) values
+  ('11111111-1111-4111-8111-000000000001', '33333333-3333-4333-8333-000000000001', 1, 'published',
+   '{"sections":[{"id":"s","title":{"en":"S","hi":"x"},"fields":[{"key":"category","required":true,"label":{"en":"C","hi":"x"}}]}]}', now());
+insert into app.applications (id, tenant_id, lead_id, intake_id, programme_ids) values
+  ('abababab-abab-4bab-8bab-000000000002', '11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000002', array['33333333-3333-4333-8333-000000000001']::uuid[]);
+
+select is(pg_temp.val('55555555-5555-4555-8555-000000000001', $$select api.save_application_fields('abababab-abab-4bab-8bab-000000000002', '{"category":"st"}') -> 'fields' -> 'category' ->> 'ok'$$), 'true', 'the applicant saves a category');
+select is((select category from app.applicant_sensitive), 'st', 'it is stored');
+select is(pg_temp.seen('44444444-4444-4444-8444-000000000006'), '0,0,0,0,0,0,0', 'the counsellor who owns the lead still reads no row that carries it');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000006', $$select api.get_my_application('abababab-abab-4bab-8bab-000000000002') ->> 'code'$$), 'no_access', 'nor the form');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000006', $$select api.my_applications()::text$$), '[]', 'nor any application through the applicant''s list');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000006', $$select api.get_applicant_sensitive('77777777-7777-4777-8777-000000000001') ->> 'granted'$$), 'false', 'nor through the staff read of the sensitive part');
 
 select * from finish();
 rollback;

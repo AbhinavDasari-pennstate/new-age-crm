@@ -299,7 +299,7 @@ select is(pg_temp.verify_after('update app.audit_log set hash = decode(repeat(''
 select is(pg_temp.verify_after('update app.audit_log set prev_hash = decode(repeat(''ab'', 32), ''hex'') where id = 29'), 'false:29', 'overwriting the prev_hash of row 29 fails verification at row 29');
 select is(pg_temp.verify_after('delete from app.audit_log where id = 31'), 'false:32', 'deleting row 31 fails verification at row 32 (the next row no longer chains)');
 select is(pg_temp.verify_after('delete from app.audit_log where id = 1'), 'false:2', 'deleting the first row fails verification');
-select is(pg_temp.verify_after('update app.audit_log set id = id + 1000 where id = 33'), 'false:34', 'moving row 33 away leaves a gap');
+select is(pg_temp.verify_after('update app.audit_log set id = id + 1000000 where id = 33'), 'false:34', 'moving row 33 away leaves a gap');
 
 -- Deleting the tail leaves a consistent chain, so the chain alone cannot see it. The anchor can: the head the log had
 -- when it was last shipped (id and hash), kept in the Object Lock bucket.

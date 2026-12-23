@@ -78,6 +78,7 @@ export const ID = {
   feeItem: { fi1: uuid("b", 333), fiX: uuid("b", 334) },
   refundPolicy: { rp1: uuid("b", 335), rpX: uuid("b", 336) },
   handoverBatch: { eh1: uuid("b", 341), ehX: uuid("b", 342) },
+  applicationForm: { af1: uuid("b", 351), afX: uuid("b", 352) },
 };
 
 // A valid Next best action rule set and its settings (the database refuses one without every rule once), as SQL literals.
@@ -459,7 +460,7 @@ function r2Rows(rows: Record<string, Row[]>, t: (k: TenantKey) => string): void 
   const guardian = (label: string, id: string, lead: LeadKey) =>
     row(label, id, LEADS.find((l) => l.key === lead)?.tenant ?? "T1", { lead_id: ID.lead[lead], relation: "father", name: "Fixture Father", annual_income_enc: bytes });
   rows.guardians = [guardian("G1", ID.guardian.g1, "L1"), guardian("G2", ID.guardian.g2, "L2"), guardian("G3", ID.guardian.g3, "L3"), guardian("G4", ID.guardian.g4, "L4"), guardian("GX", ID.guardian.gX, "LX")];
-  const marks = (label: string, id: string, lead: LeadKey) => row(label, id, LEADS.find((l) => l.key === lead)?.tenant ?? "T1", { lead_id: ID.lead[lead], board: "CBSE", percentage: 91 });
+  const marks = (label: string, id: string, lead: LeadKey) => row(label, id, LEADS.find((l) => l.key === lead)?.tenant ?? "T1", { lead_id: ID.lead[lead], kind: "class_12", board: "CBSE", percentage: 91 });
   rows.academic_records = [marks("AR1", ID.academic.ar1, "L1"), marks("AR2", ID.academic.ar2, "L2"), marks("AR3", ID.academic.ar3, "L3"), marks("AR4", ID.academic.ar4, "L4"), marks("ARX", ID.academic.arX, "LX")];
   const application = (label: string, id: string, lead: LeadKey, programmes: string[], status: string) => {
     const tenant = LEADS.find((l) => l.key === lead)?.tenant ?? "T1";
@@ -521,9 +522,11 @@ function r2Rows(rows: Record<string, Row[]>, t: (k: TenantKey) => string): void 
   ];
   rows.erp_handovers = [row("EH1", ID.handoverBatch.eh1, "T1", { batch_id: "B1" }), row("EHX", ID.handoverBatch.ehX, "T2", { batch_id: "B1" })];
   rows.file_deletions = [row("FD1", ID.fileDeletion.fd1, "T1", { s3_key: "quarantine/FD1" }), row("FDX", ID.fileDeletion.fdX, "T2", { s3_key: "quarantine/FDX" })];
+  const emptyForm = raw(`'{"sections":[]}'::jsonb`);
+  rows.application_forms = [row("AF1", ID.applicationForm.af1, "T1", { programme_id: ID.p1, definition: emptyForm }), row("AFX", ID.applicationForm.afX, "T2", { programme_id: ID.pX, definition: emptyForm })];
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions", "fee_schedules", "fee_items", "refund_policies", "seat_matrix", "applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "documents", "offers", "payments", "refunds", "merit_lists", "merit_list_entries", "waitlist_entries", "seat_allocations", "erp_handovers", "file_deletions"];
+export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions", "fee_schedules", "fee_items", "refund_policies", "seat_matrix", "applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "documents", "offers", "payments", "refunds", "merit_lists", "merit_list_entries", "waitlist_entries", "seat_allocations", "erp_handovers", "application_forms", "file_deletions"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";

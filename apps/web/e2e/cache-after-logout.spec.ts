@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openApplications, saved, startApplication, listening } from "./support/apply";
 import { confirmWithCode, passAgeGate, sendDetails } from "./support/enquiry";
 import { resetBackend, signInAndEnrol } from "./support/helpers";
 
@@ -33,6 +34,15 @@ for (const staff of [true, false]) {
       await expect(page).toHaveURL(/\/account\?done=1$/);
     }
     await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    // An application form, typed into and saved, is not kept either.
+    if (!staff) {
+      await openApplications();
+      await page.goto("/account");
+      await startApplication(page);
+      await listening(page);
+      await page.getByLabel("Full name as on your certificates").fill("Asha Verma");
+      await saved(page);
+    }
     await page.goto("/programmes/bsc-physics");
     await expect.poll(async () => (await storage(page)).urls).toContain("/programmes/bsc-physics");
     await page.goto(staff ? "/staff/leads" : "/account/privacy");

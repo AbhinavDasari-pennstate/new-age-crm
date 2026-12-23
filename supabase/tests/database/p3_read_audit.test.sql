@@ -1,7 +1,7 @@
 -- R2-M1 acceptance: every read of a single P3 record is in the audit log (blueprint 2.2, 4.5 item 10, C-3). The one reader of a
 -- P3 row so far is api.get_applicant_sensitive; no function reads the other P3 tables yet, and the last check keeps it so.
 begin;
-select plan(21);
+select plan(33);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -81,7 +81,7 @@ declare
 begin
   insert into app.applicants (lead_id, tenant_id) values (v_lead, v_t);
   insert into app.guardians (tenant_id, lead_id, relation) values (v_t, v_lead, 'mother');
-  insert into app.academic_records (tenant_id, lead_id) values (v_t, v_lead);
+  insert into app.academic_records (tenant_id, lead_id, kind) values (v_t, v_lead, 'class_12');
   insert into app.application_status_history (tenant_id, application_id, to_status) values (v_t, v_app, 'under_scrutiny');
   insert into app.documents (tenant_id, application_id, doc_type, s3_key) values (v_t, v_app, 'class_10', 'a');
   insert into app.offers (tenant_id, application_id, programme_id) values (v_t, v_app, v_prog);
@@ -161,15 +161,48 @@ select is((select pg_temp.read('44444444-4444-4444-8444-000000000001', '77777777
 select is((select count(*) from app.audit_log where action = 'privileged_read' and table_name = 'applicant_sensitive'), 3::bigint, 'no refused call is logged as a read');
 select is(pg_temp.val(null, null, $$ select api.get_applicant_sensitive('77777777-7777-4777-8777-000000000001')::text $$), 'error:42501', 'the anon role cannot call it at all');
 
+-- ---- the accessibility flag on a lead record (R2-M2) -----------------------------------------------------------------------------
+-- A counsellor may read "needs accessibility support" of their own lead and nothing else of the sensitive record.
+update app.applicant_sensitive set needs_support = true where lead_id = '77777777-7777-4777-8777-000000000001';
+update app.leads set owner_id = null where id = '77777777-7777-4777-8777-000000000003';
+create function pg_temp.flag(p_sub uuid, p_lead uuid, p_aal text default 'aal2') returns text
+language sql as $fn$ select pg_temp.val(p_sub, p_aal, format('select api.accessibility_support(%L)::text', p_lead)) $fn$;
+select is(pg_temp.flag('44444444-4444-4444-8444-000000000006', '77777777-7777-4777-8777-000000000001')::jsonb, '{"granted": true, "code": "ok", "needs_support": true}'::jsonb,
+  'the counsellor who owns the lead reads the flag, and the answer holds nothing else');
+select is(
+  (select string_agg(concat_ws(' ', action, table_name, row_id, array_to_string(fields, ',')), '; ') from app.audit_log
+    where actor_id = '44444444-4444-4444-8444-000000000006' and action = 'privileged_read'),
+  'privileged_read applicant_sensitive 77777777-7777-4777-8777-000000000001 needs_support',
+  'one call, one privileged_read row');
+select is(
+  (select string_agg(pg_temp.flag(u::uuid, '77777777-7777-4777-8777-000000000001')::jsonb ->> 'needs_support', ',') from unnest(array[
+    '44444444-4444-4444-8444-000000000001', '44444444-4444-4444-8444-000000000009', '44444444-4444-4444-8444-000000000010']) u),
+  'true,true,true', 'director, scrutiny and merit officers, with the full sensitive grant, read it');
+select is(pg_temp.flag('55555555-5555-4555-8555-000000000001', '77777777-7777-4777-8777-000000000001', null)::jsonb ->> 'needs_support', 'true', 'and the applicant their own');
+select is(pg_temp.flag('44444444-4444-4444-8444-000000000001', '77777777-7777-4777-8777-000000000003')::jsonb ->> 'needs_support', 'false', 'nothing answered is no');
+select is(
+  (select string_agg(pg_temp.flag(u::uuid, '77777777-7777-4777-8777-000000000001')::jsonb ->> 'code', ',') from unnest(array[
+    '44444444-4444-4444-8444-000000000004', '44444444-4444-4444-8444-000000000011']) u),
+  'no_access,no_access', 'the team leader and accounts, whose grant is limited, are refused');
+select is(pg_temp.flag('44444444-4444-4444-8444-000000000006', '77777777-7777-4777-8777-000000000003')::jsonb,
+  '{"granted": false, "code": "no_access"}'::jsonb, 'a counsellor who does not own the lead gets no answer');
+select is(pg_temp.flag('44444444-4444-4444-8444-000000000006', '77777777-7777-4777-8777-000000000002')::jsonb ->> 'code', 'no_access', 'nor for their own lead once it is restricted');
+select is(pg_temp.flag('44444444-4444-4444-8444-000000000006', '77777777-7777-4777-8777-000000000001', 'aal1')::jsonb ->> 'code', 'no_access', 'nor without the second factor');
+select is(pg_temp.flag('55555555-5555-4555-8555-000000000003', '77777777-7777-4777-8777-000000000001', null)::jsonb ->> 'code', 'no_access', 'nor a parent linked by an adult applicant');
+select is(pg_temp.flag(null, '77777777-7777-4777-8777-000000000001', null), 'error:42501', 'anonymous cannot call it');
+select is(
+  (select count(*)::int from app.audit_log where actor_id = '44444444-4444-4444-8444-000000000006' and action = 'access_denied' and detail ->> 'kind' = 'sensitive_read'),
+  4, 'every refusal of the counsellor is in the log (one of them from before)');
+
 -- ---- no other reader of a P3 row -----------------------------------------------------------------------------------------------
 -- R2-M4's document functions: open_document hands out a file and audits it. The others are the owner's own rows (no key in
 -- my_documents), the upload steps, and the service jobs, whose every write is in the log.
 select is(
-  (select string_agg(n.nspname || '.' || p.proname, ',' order by n.nspname, p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  (select string_agg(n.nspname || '.' || p.proname, ',' order by n.nspname || '.' || p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('api', 'app') and p.prosrc ~* 'app\.(applicant_sensitive|guardians|documents|merit_list_entries|waitlist_entries|seat_allocations)\M'),
   'api.document_upload_opened,api.finish_document,api.get_applicant_sensitive,api.my_upload,api.open_document,api.start_document,'
-  || 'app.document_day_full,app.document_refusal,app.my_documents_impl,app.svc_digilocker_document_impl,app.svc_document_result_impl,app.svc_documents_to_scan_impl',
-  'only these functions read a P3 table of R2: a new one must be audited and added here');
+  || 'app.applicant_needs_support,app.application_last_processing,app.application_values,app.applications_impl,app.clear_guardian_contact,app.document_day_full,app.document_refusal,app.my_documents_impl,app.svc_digilocker_document_impl,app.svc_document_result_impl,app.svc_documents_to_scan_impl,app.write_application_fields',
+  'of the functions that name a P3 table of R2, only get_applicant_sensitive and open_document give staff what is in one, and both are audited; the other document functions are named above. application_last_processing returns a date and clear_guardian_contact empties two columns. application_values and write_application_fields serve the application form: only api functions that have checked app.owns_profile call them, a person reading their own values is audited by get_my_application, and nothing goes to staff. applicant_needs_support is one yes or no and applications_impl only filters on the category: api.accessibility_support and api.list_applications check the grant first and write the privileged_read row. A new one must be audited or added here with its reason');
 
 select * from finish();
 rollback;

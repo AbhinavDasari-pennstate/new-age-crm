@@ -21,3 +21,9 @@ describe("the words for a person who withdrew the counselling contact", () => {
     expect(fill(text("hi", "callsOff"), { date: "x" })).not.toMatch(/[{}]/);
   });
 });
+
+describe("the words for a merge of a profile that has an application", () => {
+  it("has a sentence of its own, in both languages", () => {
+    for (const lang of ["en", "hi"] as const) expect(errorNotice("has_application", lang)).not.toBe(errorNotice("no_such_code", lang));
+  });
+});

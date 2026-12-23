@@ -78,6 +78,12 @@ describe("loadModel on rbac.yaml", () => {
     expect(m?.ops.select.notSelf).toEqual([]);
   });
 
+  it("reads owns_profile, and refuses it on a table that has no lead to own (R2-M2)", () => {
+    expect(parseRule("owns_profile", "x").terms).toEqual([{ type: "owns_profile" }]);
+    expect(() => loadModel(mutate("insert: none", "insert: owns_profile").replace("    scope: lead\n", "").replace("select: perm:lead.read", "select: none"))).toThrow(/leads\.insert: owns_profile needs a table scope/);
+    expect(loadModel(mutate("insert: none", "insert: owns_profile")).tables[0]?.ops.insert.terms).toEqual([{ type: "owns_profile" }]);
+  });
+
   it("keeps the OTP counters and lockouts away from every caller", () => {
     for (const name of ["otp_requests", "otp_lockouts"]) {
       const t = model.tables.find((x) => x.name === name);
@@ -132,7 +138,7 @@ describe("loadModel on rbac.yaml", () => {
       }
     }
     // The 28 tables of the base, plus the parent starts and the three tables of the turning-18 handover (R1-M7), the four of My Day, imports and push (R1-M9), the four of messaging (R1-M10) and the three of privacy (R1-M12). R2-M1 adds nineteen.
-    expect(model.tables).toHaveLength(67);
+    expect(model.tables).toHaveLength(68);
   });
 
   it("lists only nav items whose permission the role holds", () => {
