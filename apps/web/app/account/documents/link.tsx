@@ -11,7 +11,7 @@ export async function DocumentsLink({ session, lang }: { session: SessionData; l
   if (!mine?.applications.length) return null;
   return (
     <MarginRow columnClassName="pt-3">
-      <a href={lang === "hi" ? "/account/documents?lang=hi" : "/account/documents"} className="inline-flex min-h-11 items-center text-lead font-semibold text-pri underline underline-offset-4">
+      <a href={lang === "hi" ? "/account/documents?lang=hi" : "/account/documents"} className="inline-flex min-h-11 min-w-11 items-center text-lead font-semibold text-pri underline underline-offset-4">
         {copy(lang).link}
       </a>
     </MarginRow>
