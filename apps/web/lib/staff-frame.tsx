@@ -129,8 +129,9 @@ export const canOpenOverview = (roles: string[]): boolean => hasItem(roles, "ove
 /** The roles whose home in rbac.yaml is the Overview (the director and the leadership viewer): it is the first button on Staff home. */
 export const overviewIsHome = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.home === "overview");
 
-/** The roles whose home is the list of applications (scrutiny, merit and offers): Staff home has nothing for them. */
-export const applicationsAreHome = (roles: string[]): boolean => roles.length > 0 && roles.every((r) => navByRole[r]?.home === "applications");
+/** The roles whose home is the list of applications or the scrutiny queue (scrutiny, merit and offers): Staff home has nothing for them. */
+// ponytail: the scrutiny page is not built yet, so both land on the list of applications; its own landing comes with the page.
+export const applicationsAreHome = (roles: string[]): boolean => roles.length > 0 && roles.every((r) => ["applications", "document_scrutiny"].includes(navByRole[r]?.home ?? ""));
 
 export const canAddLead = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "TL", "CNS", "TC"].includes(r));
 

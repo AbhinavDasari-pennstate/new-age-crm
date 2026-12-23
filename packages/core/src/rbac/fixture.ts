@@ -63,6 +63,7 @@ export const ID = {
   application: { a1: uuid("b", 201), a3: uuid("b", 203), a4: uuid("b", 204), aX: uuid("b", 205) },
   history: { h1: uuid("b", 211), h3: uuid("b", 213), h4: uuid("b", 214), hX: uuid("b", 215) },
   document: { d1: uuid("b", 221), d1c: uuid("b", 222), d3: uuid("b", 223), d4i: uuid("b", 224), dX: uuid("b", 225), d1o: uuid("b", 226) },
+  deficiency: { q1: uuid("b", 371), q1c: uuid("b", 372), q3: uuid("b", 373), q4i: uuid("b", 374), qX: uuid("b", 375), q1o: uuid("b", 376) },
   fileDeletion: { fd1: uuid("b", 227), fdX: uuid("b", 228) },
   offer: { o1: uuid("b", 231), o3: uuid("b", 233), o4: uuid("b", 234), oX: uuid("b", 235) },
   payment: { p1: uuid("b", 241), p3: uuid("b", 243), p4: uuid("b", 244), pX: uuid("b", 245) },
@@ -484,6 +485,14 @@ function r2Rows(rows: Record<string, Row[]>, t: (k: TenantKey) => string): void 
     document("DX", ID.document.dX, "T2", ID.application.aX, "class_10"),
     document("D1O", ID.document.d1o, "T1", ID.application.a1, "oci_card"),
   ];
+  // R2-M5: what the applicant is asked for, one beside each file above: the sensitive ones ask for the sensitive grant too.
+  const asked = (label: string, id: string, tenant: TenantKey, app: string, type: string) => row(label, id, tenant, { application_id: app, doc_type: type, reason_code: "missing" });
+  rows.deficiencies = [
+    asked("Q1", ID.deficiency.q1, "T1", ID.application.a1, "class_10"), asked("Q1C", ID.deficiency.q1c, "T1", ID.application.a1, "category_certificate"),
+    asked("Q3", ID.deficiency.q3, "T1", ID.application.a3, "class_12"), asked("Q4I", ID.deficiency.q4i, "T1", ID.application.a4, "income_certificate"),
+    asked("QX", ID.deficiency.qX, "T2", ID.application.aX, "class_10"),
+    asked("Q1O", ID.deficiency.q1o, "T1", ID.application.a1, "oci_card"),
+  ];
   const offer = (label: string, id: string, tenant: TenantKey, app: string, programme: string) => row(label, id, tenant, { application_id: app, programme_id: programme, category_seat: "sc" });
   rows.offers = [
     offer("O1", ID.offer.o1, "T1", ID.application.a1, ID.p1), offer("O3", ID.offer.o3, "T1", ID.application.a3, ID.p2),
@@ -526,7 +535,7 @@ function r2Rows(rows: Record<string, Row[]>, t: (k: TenantKey) => string): void 
   rows.application_forms = [row("AF1", ID.applicationForm.af1, "T1", { programme_id: ID.p1, definition: emptyForm }), row("AFX", ID.applicationForm.afX, "T2", { programme_id: ID.pX, definition: emptyForm })];
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions", "fee_schedules", "fee_items", "refund_policies", "seat_matrix", "applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "documents", "offers", "payments", "refunds", "merit_lists", "merit_list_entries", "waitlist_entries", "seat_allocations", "erp_handovers", "application_forms", "file_deletions"];
+export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions", "fee_schedules", "fee_items", "refund_policies", "seat_matrix", "applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "documents", "deficiencies", "offers", "payments", "refunds", "merit_lists", "merit_list_entries", "waitlist_entries", "seat_allocations", "erp_handovers", "application_forms", "file_deletions"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";

@@ -2,7 +2,7 @@
 -- reason, and then the one checked transition, draft to submitted: one number, one history row, hidden answers removed, the
 -- form versions kept. After it, what the person's later drafts may and may not change, and who may not submit at all.
 begin;
-select plan(54);
+select plan(56);
 
 -- Runs one statement as an account holder (or anon) and returns its one value.
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text
@@ -155,9 +155,9 @@ select pg_temp.save('{"category":"gen","accessibility_support":"no"}');
 create temp table sent as select pg_temp.submit() as j;
 select is((select j ->> 'submitted' || ' ' || (j ->> 'code') from sent), 'true ok', 'a complete draft is sent');
 select matches((select j ->> 'application_number' from sent), '^NA-A[0-9]{2}-[0-9]{6}$', 'it gets its number');
-select is(pg_temp.state(), 'submitted|' || (select j ->> 'application_number' from sent) || '|false|1|1', 'submitted, with the form version and one history row');
+select is(pg_temp.state(), 'under_scrutiny|' || (select j ->> 'application_number' from sent) || '|false|1|2', 'submitted, with the form version and one history row');
 select is(
-  (select concat_ws(' ', from_status, to_status, (actor_id = pg_temp.holder(1))::text) from app.application_status_history), 'draft submitted true', 'by the owner');
+  (select concat_ws(' ', from_status, to_status, (actor_id = pg_temp.holder(1))::text) from app.application_status_history where to_status = 'submitted'), 'draft submitted true', 'by the owner');
 select is(
   (select concat_ws('|', coalesce(category_certificate_no_enc::text, '-'), coalesce(pwd_type_enc::text, '-'), passport_no_enc::text, category) from app.applicant_sensitive),
   '-|-|\x03|gen', 'answers to questions that no longer show are removed; the one that shows stays');
@@ -166,7 +166,7 @@ select is((select sent_keys::text from app.applications where id = pg_temp.app()
   'the application keeps which facts of the person it was sent with');
 select is(pg_temp.submit(), jsonb_build_object('submitted', false, 'code', 'already_submitted', 'application_number', (select j ->> 'application_number' from sent)),
   'a second submit answers with the same number');
-select is(pg_temp.state(), 'submitted|' || (select j ->> 'application_number' from sent) || '|false|1|1', 'and writes nothing');
+select is(pg_temp.state(), 'under_scrutiny|' || (select j ->> 'application_number' from sent) || '|false|1|2', 'and writes nothing');
 select is(pg_temp.save('{"q_essay000":"changed"}') ->> 'code', 'already_submitted', 'no save after it');
 select is(pg_temp.val(pg_temp.holder(1), format('select (api.set_programme_choices(%L, %L::uuid[]))->>''code''', pg_temp.app(), array[pg_temp.prog(2)])), 'already_submitted', 'nor other programmes');
 
@@ -198,7 +198,22 @@ select is((select concat_ws('|', form_answers ? 'q_whyus000', form_answers ->> '
   'an answer to a question its forms no longer ask is removed');
 select is((select passport_no_enc::text from app.applicant_sensitive), '\x03', 'a fact of the person that another application was sent with stays, though this form hides it');
 select is((select concat_ws('|', coalesce(occupation, '-')) from app.guardians where relation = 'guardian'), '-', 'a hidden answer no application was ever sent with is removed');
-select is((select count(distinct application_number) from app.applications where status = 'submitted'), 2::bigint, 'two numbers');
+select is((select count(distinct application_number) from app.applications where status = 'under_scrutiny'), 2::bigint, 'two numbers');
+
+-- ---- the application fee ------------------------------------------------------------------------------------------------------
+-- No fee (no schedule, above): it went straight to scrutiny, with its own history row.
+select is((select concat_ws(' ', from_status, to_status, reason, (actor_id = pg_temp.holder(1))::text) from app.application_status_history where application_id = pg_temp.app() and to_status = 'under_scrutiny'),
+  'submitted under_scrutiny no_application_fee true', 'an application with no fee moves to scrutiny as it is sent');
+insert into app.fee_schedules (id, tenant_id, name) values ('ffffffff-ffff-4fff-8fff-000000000001', '11111111-1111-4111-8111-000000000001', 'With a fee'), ('ffffffff-ffff-4fff-8fff-000000000002', '11111111-1111-4111-8111-000000000001', 'Nil fee');
+insert into app.fee_items (tenant_id, fee_schedule_id, kind, amount_paise) values
+  ('11111111-1111-4111-8111-000000000001', 'ffffffff-ffff-4fff-8fff-000000000001', 'application_fee', 50000),
+  ('11111111-1111-4111-8111-000000000001', 'ffffffff-ffff-4fff-8fff-000000000002', 'application_fee', 0),
+  ('11111111-1111-4111-8111-000000000001', 'ffffffff-ffff-4fff-8fff-000000000002', 'admission_fee', 50000);
+insert into app.intakes (id, tenant_id, academic_year, opens_on, fee_schedule_id) values
+  (pg_temp.intake(8), '11111111-1111-4111-8111-000000000001', '2040-41', current_date - 1, 'ffffffff-ffff-4fff-8fff-000000000001'),
+  (pg_temp.intake(9), '11111111-1111-4111-8111-000000000001', '2041-42', current_date - 1, 'ffffffff-ffff-4fff-8fff-000000000002');
+select is((select app.no_application_fee(pg_temp.intake(8))::text || ' ' || app.no_application_fee(pg_temp.intake(9))::text), 'false true',
+  'a fee above zero is waited for; a nil fee, or only other fees, is not');
 
 -- A third draft: what the second was sent with is locked now, until that application is deleted.
 insert into app.intakes (id, tenant_id, academic_year, opens_on) values (pg_temp.intake(5), '11111111-1111-4111-8111-000000000001', '2030-31', current_date - 1);

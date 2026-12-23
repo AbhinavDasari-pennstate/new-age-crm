@@ -594,6 +594,12 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.documents set updated_at = now()",
     deleteSql: `delete from app.documents where id = '${ID.document.d1}'`, deleteRowId: ID.document.d1,
   },
+  deficiencies: {
+    selectMode: "ids", selectSql: "select id from app.deficiencies",
+    insertSql: `insert into app.deficiencies (tenant_id, application_id, doc_type, reason_code) values ('${tid("T1")}', '${ID.application.a1}', 'photo', 'missing')`, insertRow: { tenant: T1, cols: { application_id: ID.application.a1, doc_type: "photo" } },
+    updateSql: "update app.deficiencies set updated_at = now()",
+    deleteSql: `delete from app.deficiencies where id = '${ID.deficiency.q1}'`, deleteRowId: ID.deficiency.q1,
+  },
   offers: {
     selectMode: "ids", selectSql: "select id from app.offers",
     insertSql: `insert into app.offers (tenant_id, application_id, programme_id) values ('${tid("T1")}', '${ID.application.a1}', '${ID.p1}')`, insertRow: { tenant: T1, cols: {} },

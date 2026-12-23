@@ -849,6 +849,18 @@ tables:
     insert: owns_profile
     update: owns_profile
     delete: none
+  # R2-M5: what the applicant is asked to send again. Read as the files are; only the officer's functions write it.
+  deficiencies:
+    class: P3
+    scope: application_child
+    sensitive:
+      column: doc_type
+      values: [category_certificate, income_certificate, pwd_certificate, passport, transfer_certificate, oci_card]
+      permission: pii.sensitive.view
+    select: perm:documents.view + mfa
+    insert: none
+    update: none
+    delete: none
   # The offer names the category seat: the officers who issue offers, and the people who pay them.
   offers:
     class: P2
@@ -925,6 +937,9 @@ nav_items:
   - id: applications
     label: Applications
     permission: application.manage
+  - id: document_scrutiny
+    label: Document Scrutiny
+    permission: documents.verify
   - id: duplicates
     label: Duplicates
     permission: lead.merge
@@ -1011,12 +1026,12 @@ nav:
     items: [my_day, leads, follow_ups, applications, inbox, identity_checks]
     mobile: [my_day, leads, inbox, follow_ups]
   SCR:
-    home: applications
-    items: [applications]
-    mobile: [applications]
+    home: document_scrutiny
+    items: [document_scrutiny, applications]
+    mobile: [document_scrutiny, applications]
   MOF:
     home: applications
-    items: [applications]
+    items: [applications, document_scrutiny]
     mobile: [applications]
   TC:
     home: my_day
