@@ -1,4 +1,5 @@
 import { rpc } from "@newage/core/auth";
+import { documentsRuntime, runDocumentScan } from "@newage/core/documents";
 import { messagingRuntime } from "@newage/core/messaging";
 import { initServerObservability } from "@newage/core/observability-node";
 import { createAlertWatcher } from "./audit-alerts";
@@ -121,6 +122,24 @@ if (name) {
     };
     look();
     setInterval(look, 60_000);
+  }
+  // The document scan (R2-M4), every 10 seconds. There is no store or scanner outside dev and test yet, so it is off there.
+  if (baseUrl && serviceKey) {
+    const documents = documentsRuntime(process.env);
+    if (documents) {
+      jobs += 1;
+      const scan = overviewTick(
+        () => runDocumentScan({ ...documents, baseUrl, serviceKey, log: obs.log }),
+        ({ clean, infected, refused, error: errored, waiting, failed, deleted }) => {
+          if (clean + infected + refused + errored + failed + deleted > 0) obs.log.info("documents.scan_done", { clean, infected, refused, errored, waiting, failed, deleted });
+        },
+        (err: unknown) => obs.log.error("documents.scan_failed", { err }),
+      );
+      scan();
+      setInterval(scan, 10_000);
+    } else {
+      obs.log.info("documents.off");
+    }
   }
   obs.log.info("worker.started", { count: jobs });
 }

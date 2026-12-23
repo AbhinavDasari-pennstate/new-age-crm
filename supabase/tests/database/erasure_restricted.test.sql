@@ -315,6 +315,9 @@ insert into classified (fn, how) values
   ('my_day_summary', 'policy'), ('team_strip', 'policy'), ('nba_dismissal_counts', 'policy'),
   -- The applicant's sensitive record (R2-M1): p3_read_audit.test.sql reads a restricted profile's and is refused.
   ('get_applicant_sensitive', 'elsewhere'),
+  -- The applicant's own files (R2-M4): documents_write.test.sql runs each of them for a restricted and for a frozen profile, and documents_scan.test.sql the DigiLocker one.
+  ('my_documents', 'elsewhere'), ('start_document', 'elsewhere'), ('document_upload_opened', 'elsewhere'), ('my_upload', 'elsewhere'),
+  ('finish_document', 'elsewhere'), ('open_document', 'elsewhere'), ('svc_digilocker_document', 'elsewhere'),
   -- Match contact indexes, which an approval clears (as the enquiry path does).
   ('existing_contacts', 'by index'), ('svc_apply_inbound_message', 'by index'), ('queue_reply', 'by index'),
   -- The turning-18 handover works on an open case, and an approved erasure deletes the case (erasure_handover.test.sql); the checks are on the case.
@@ -365,7 +368,10 @@ insert into classified (fn, how) values
   ('publish_nba_rules', 'no profile'), ('save_push_subscription', 'no profile'), ('save_template', 'no profile'), ('set_parent_path', 'no profile'),
   ('svc_claim_inbound', 'no profile'), ('svc_expire_imports', 'no profile'), ('svc_fail_event', 'no profile'), ('svc_finish_event', 'no profile'), ('svc_mark_failed', 'no profile'),
   ('svc_mark_sent', 'no profile'), ('svc_apply_status', 'no profile'), ('svc_otp_mark_whatsapp', 'no profile'), ('svc_otp_via', 'no profile'), ('svc_purge_unknown_senders', 'no profile'),
-  ('svc_push_forget', 'no profile'), ('svc_push_targets', 'no profile'), ('svc_store_inbound_events', 'no profile'), ('svc_system_template', 'no profile');
+  ('svc_push_forget', 'no profile'), ('svc_push_targets', 'no profile'), ('svc_store_inbound_events', 'no profile'), ('svc_system_template', 'no profile'),
+  -- R2-M4: document setup, and the scan and deletion queues, which hand the worker random file keys.
+  ('document_settings', 'no profile'), ('set_digilocker_documents', 'no profile'), ('set_required_documents', 'no profile'),
+  ('svc_documents_to_scan', 'no profile'), ('svc_document_result', 'no profile'), ('svc_files_to_delete', 'no profile'), ('svc_file_deleted', 'no profile');
 
 select is(
   (select string_agg(p.proname::text, ',' order by p.proname) from pg_proc p where p.pronamespace = 'api'::regnamespace and p.proname not in (select fn from classified)),

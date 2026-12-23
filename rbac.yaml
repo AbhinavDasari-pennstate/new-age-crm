@@ -755,6 +755,14 @@ tables:
     insert: none
     update: none
     delete: none
+  # R2-M4: keys waiting to be removed from the file store. A trigger on documents writes them and the worker reads them
+  # through the service functions, so no token reads or writes a row.
+  file_deletions:
+    class: P1
+    select: none
+    insert: none
+    update: none
+    delete: none
   # R2-M1 (blueprint 2.3, 4.3, 4.4). Nothing writes these yet: each later milestone adds its write rule with its function.
   fee_schedules:
     class: P0
@@ -834,11 +842,12 @@ tables:
     scope: application_child
     sensitive:
       column: doc_type
-      values: [category_certificate, income_certificate, pwd_certificate, passport, transfer_certificate]
+      values: [category_certificate, income_certificate, pwd_certificate, passport, transfer_certificate, oci_card]
       permission: pii.sensitive.view
     select: perm:documents.view + mfa
-    insert: none
-    update: none
+    # R2-M4: only the account that owns the profile adds or changes a file. Staff and a linked parent do not.
+    insert: owns_profile
+    update: owns_profile
     delete: none
   # The offer names the category seat: the officers who issue offers, and the people who pay them.
   offers:

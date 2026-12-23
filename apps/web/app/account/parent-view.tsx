@@ -94,7 +94,7 @@ const COPY: Record<Lang, Copy> = {
 const noteFor = (w: string | undefined, c: Copy): { tone: "ok" | "warn"; text: string } | null =>
   w === "done" ? { tone: "ok", text: c.withdrawnNow } : w === "not_given" ? { tone: "warn", text: c.notGiven } : w === "denied" ? { tone: "warn", text: c.denied } : w === "failed" ? { tone: "warn", text: c.unavailable } : null;
 
-export function ParentAccount({ lang, me, child, added, withdraw, appUrl, admissions, application }: { lang: Lang; me: MyProfiles; child: string | undefined; added: string | undefined; withdraw: string | undefined; appUrl: string; admissions: Admissions | null; application: ReactNode }) {
+export function ParentAccount({ lang, me, child, added, withdraw, appUrl, admissions, application, documents }: { lang: Lang; me: MyProfiles; child: string | undefined; added: string | undefined; withdraw: string | undefined; appUrl: string; admissions: Admissions | null; application: ReactNode; documents: ReactNode }) {
   const c = COPY[lang];
   const owned = me.profiles.filter((p): p is OwnedProfile => p.role === "owner");
   const linked = me.profiles.filter((p): p is LinkedProfile => p.role === "adult_linked");
@@ -224,6 +224,7 @@ export function ParentAccount({ lang, me, child, added, withdraw, appUrl, admiss
           ))}
         </>
       ) : null}
+      {documents}
       {linked.length > 0 ? (
         <>
           <MarginHeading>{c.linkedTitle}</MarginHeading>

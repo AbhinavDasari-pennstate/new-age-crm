@@ -13,6 +13,7 @@ import { openValues } from "../../../../lib/apply-save";
 import type { AppView } from "../../../../lib/apply-view";
 import { admissionsContact } from "../../../../lib/config";
 import { fmtLong } from "../../../../lib/dates";
+import { copy } from "../../../../lib/documents-copy";
 import type { Lang } from "../../../../lib/messages";
 import { AdmissionsLinks, H1, Say } from "../../../../lib/page-bits";
 
@@ -41,6 +42,22 @@ function copyFor(lang: Lang): AutosaveCopy {
 const pathOf = (view: AppView): string => `/account/application/${view.application.id}`;
 const withLang = (path: string, lang: Lang): string => (lang === "hi" ? `${path}${path.includes("?") ? "&" : "?"}lang=hi` : path);
 
+/** The agreement an application needs and does not have: never given, withdrawn, or the parent's, which ended at 18. */
+function Agree({ view, notice, lang }: { view: AppView; notice: Awaited<ReturnType<typeof applicationNotice>>; lang: Lang }) {
+  if (!notice) return <p className="my-2 text-lead">{at(lang, "unavailable")}</p>;
+  return (
+    <form method="post" action="/api/v1/application/consent" className="mt-2">
+      <input type="hidden" name="lang" value={lang} />
+      <input type="hidden" name="app" value={view.application.id} />
+      <input type="hidden" name="lead" value={view.application.lead_id} />
+      <ApplicationNotice lang={lang} notice={notice} />
+      <Button variant="primary" wide type="submit">
+        {at(lang, "continueButton")}
+      </Button>
+    </form>
+  );
+}
+
 export default async function ApplicationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Search }) {
   const [{ id }, q] = await Promise.all([params, searchParams]);
   const { session, lang } = await applicant(q.lang);
@@ -60,6 +77,8 @@ export default async function ApplicationPage({ params, searchParams }: { params
     </a>
   );
 
+  const notice = view.consent ? null : await applicationNotice(lang, await isParent(session));
+
   if (view.application.status === "submitted") {
     return (
       <ApplyFrame {...frame} query={{}}>
@@ -76,6 +95,13 @@ export default async function ApplicationPage({ params, searchParams }: { params
             ))}
           </ul>
         </MarginRow>
+        {view.consent ? null : (
+          <MarginRow columnClassName="pb-4">
+            {say}
+            <Say tone="warn">{copy(lang).consentNeeded}</Say>
+            <Agree view={view} notice={notice} lang={lang} />
+          </MarginRow>
+        )}
         <Answers view={view} values={values} unreadable={unreadable} lang={lang} />
         <MarginRow columnClassName="pt-3">{toAccount}</MarginRow>
       </ApplyFrame>
@@ -109,25 +135,12 @@ export default async function ApplicationPage({ params, searchParams }: { params
   }
 
   if (!view.consent) {
-    const notice = await applicationNotice(lang, await isParent(session));
     return (
       <ApplyFrame {...frame} query={{}}>
         <MarginRow>
           <H1>{notice?.title ?? at(lang, "application")}</H1>
           {say}
-          {notice ? (
-            <form method="post" action="/api/v1/application/consent" className="mt-2">
-              <input type="hidden" name="lang" value={lang} />
-              <input type="hidden" name="app" value={view.application.id} />
-              <input type="hidden" name="lead" value={view.application.lead_id} />
-              <ApplicationNotice lang={lang} notice={notice} />
-              <Button variant="primary" wide type="submit">
-                {at(lang, "continueButton")}
-              </Button>
-            </form>
-          ) : (
-            <p className="my-2 text-lead">{at(lang, "unavailable")}</p>
-          )}
+          <Agree view={view} notice={notice} lang={lang} />
           {toAccount}
         </MarginRow>
       </ApplyFrame>

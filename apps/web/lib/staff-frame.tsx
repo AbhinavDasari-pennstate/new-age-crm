@@ -60,9 +60,9 @@ const SHELL_HI: StaffShellLabels = {
   ask: "New Age से पूछें",
 };
 
-const FRAME: Record<Lang, { shell: StaffShellLabels; home: string; staffHome: string; setup: string; users: string; programmes: string; claims: string; claimsShort: string; people: string; parentPath: string; noRole: string; language: string; signOut: string }> = {
-  en: { shell: staffShellLabels, home: "Home", staffHome: "Staff home", setup: "Setup", users: "Users and Roles", programmes: "Programmes and Intakes", claims: "Identity checks", claimsShort: "Identity", people: "People", parentPath: "Parent-led enquiries", noRole: "No role yet", language: "Language", signOut: "Sign out on this device" },
-  hi: { shell: SHELL_HI, home: "होम", staffHome: "स्टाफ़ होम", setup: "सेटअप", users: "उपयोगकर्ता और भूमिकाएँ", programmes: "कार्यक्रम और सत्र", claims: "पहचान की जाँच", claimsShort: "पहचान", people: "लोग", parentPath: "अभिभावक की ओर से पूछताछ", noRole: "अभी कोई भूमिका नहीं", language: "भाषा", signOut: "इस डिवाइस पर साइन आउट करें" },
+const FRAME: Record<Lang, { shell: StaffShellLabels; home: string; staffHome: string; setup: string; users: string; programmes: string; claims: string; claimsShort: string; people: string; parentPath: string; documents: string; noRole: string; language: string; signOut: string }> = {
+  en: { shell: staffShellLabels, home: "Home", staffHome: "Staff home", setup: "Setup", users: "Users and Roles", programmes: "Programmes and Intakes", claims: "Identity checks", claimsShort: "Identity", people: "People", parentPath: "Parent-led enquiries", documents: "Documents", noRole: "No role yet", language: "Language", signOut: "Sign out on this device" },
+  hi: { shell: SHELL_HI, home: "होम", staffHome: "स्टाफ़ होम", setup: "सेटअप", users: "उपयोगकर्ता और भूमिकाएँ", programmes: "कार्यक्रम और सत्र", claims: "पहचान की जाँच", claimsShort: "पहचान", people: "लोग", parentPath: "अभिभावक की ओर से पूछताछ", documents: "दस्तावेज़", noRole: "अभी कोई भूमिका नहीं", language: "भाषा", signOut: "इस डिवाइस पर साइन आउट करें" },
 };
 
 export const frameText = (lang: Lang) => FRAME[lang];
@@ -177,6 +177,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   const programmes: NavItem[] = canSetup(roles) ? [{ label: t.programmes, href: "/staff/setup", icon: "doc" as const }] : [];
   // Whether a college lets parents start an enquiry is a Setup setting, so it sits with the people who can open Setup.
   const parentPath: NavItem[] = canSetup(roles) ? [{ label: t.parentPath, href: "/staff/setup/parent-path", icon: "lock" as const }] : [];
+  const documents: NavItem[] = canSetup(roles) ? [{ label: t.documents, href: "/staff/setup/documents", icon: "doc" as const }] : [];
   const people: NavItem[] = canCheckIdentity(roles) ? [{ label: t.claims, href: "/staff/claims", icon: "user" as const }] : [];
   const groups: NavGroup[] = [
     { label: t.home, items: [...item("overview"), ...item("my_day"), ...(applicationsAreHome(roles) ? [] : [{ label: t.staffHome, href: "/staff", icon: "home" as const }])] },
@@ -184,7 +185,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
     { label: ptext(lang, "groupPrivacy"), items: ["consent_requests", "erasure_approvals", "retention_periods"].flatMap(privacy) },
     { label: ctext(lang, "groupAudit"), items: ["breach_register", "audit_log"].flatMap(compliance) },
     { label: t.people, items: people },
-    { label: t.setup, items: [...programmes, ...["application_forms", "stages_rules", "nba_rules", "templates"].flatMap(item), ...parentPath, ...["users_roles"].flatMap(item)] },
+    { label: t.setup, items: [...programmes, ...["application_forms", "stages_rules", "nba_rules", "templates"].flatMap(item), ...parentPath, ...documents, ...["users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
   // The phone bar holds up to five places with one short word each: Home, Overview, My Day, Leads, Inbox, Follow-ups, Identity checks, Setup and Users. Applications
   // is there for the roles whose mobile list names it (scrutiny, merit and offers). Overview

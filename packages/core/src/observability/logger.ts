@@ -53,6 +53,9 @@ const FIELDS: Record<string, Kind> = {
   count: int(0, 1_000_000),
   rows: int(0, 1_000_000),
   attempt: int(0, 1000),
+  // The document scan (R2-M4): how many files of one pass ended which way.
+  clean: int(0, 1_000_000), infected: int(0, 1_000_000), refused: int(0, 1_000_000), errored: int(0, 1_000_000), waiting: int(0, 1_000_000),
+  failed: int(0, 1_000_000), deleted: int(0, 1_000_000),
   bytes: int(0, 2_147_483_647),
   // An error: only its class and its code are kept, never its message.
   err: { kind: "err" },

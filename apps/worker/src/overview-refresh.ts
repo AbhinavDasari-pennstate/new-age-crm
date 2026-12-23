@@ -15,8 +15,8 @@ export async function runOverviewRefresh(d: OverviewRefreshDeps): Promise<Overvi
   return rpc<OverviewRefresh>(cfg, "svc_refresh_overview", {});
 }
 
-/** A tick that never overlaps itself: a refresh still running when the next one is due is left to finish, and the next one is skipped. */
-export function overviewTick(run: () => Promise<OverviewRefresh>, onDone: (r: OverviewRefresh) => void, onError: (e: unknown) => void): () => void {
+/** A tick that never overlaps itself: a run still going when the next one is due is left to finish, and the next one is skipped. The document scan uses it too. */
+export function overviewTick<T = OverviewRefresh>(run: () => Promise<T>, onDone: (r: T) => void, onError: (e: unknown) => void): () => void {
   let running = false;
   return () => {
     if (running) return;

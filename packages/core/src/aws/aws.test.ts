@@ -2,7 +2,7 @@ import { DecryptCommand, GenerateDataKeyCommand, KMSClient } from "@aws-sdk/clie
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, NoSuchKey, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { s3ImportStore } from "../imports/store";
-import { auditStore, AwsConfigError, importS3, kmsApi } from "./index";
+import { auditStore, AwsConfigError, documentLinks, importS3, kmsApi } from "./index";
 
 // The real SDK command classes go into a fake `send`, so a wrong field name fails here and nothing ever calls AWS.
 type Sent = { command: unknown; region: string };
@@ -16,7 +16,10 @@ function fakeSend(client: typeof S3Client | typeof KMSClient, answer: (command: 
   return sent;
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 const ENV = { AWS_REGION: "ap-south-1", DOCUMENTS_BUCKET: "docs-bucket", AUDIT_BUCKET: "audit-bucket" };
 
@@ -93,6 +96,39 @@ describe("importS3", () => {
       { Bucket: "docs-bucket", Prefix: "imports/r/" },
       { Bucket: "docs-bucket", Prefix: "imports/r/", ContinuationToken: "n" },
     ]);
+  });
+});
+
+// Signing is arithmetic on the machine: with made-up credentials these links are built in full and nothing is sent.
+describe("documentLinks", () => {
+  const KEY = "quarantine/0b5b1c9e-6a1f-4c3e-9a47-3f1f6a0f9d11";
+  const links = () => {
+    vi.stubEnv("AWS_ACCESS_KEY_ID", "made-up-id");
+    vi.stubEnv("AWS_SECRET_ACCESS_KEY", "made-up-secret");
+    return documentLinks(ENV);
+  };
+  const parsed = (link: string) => {
+    const url = new URL(link);
+    return { at: `${url.protocol}//${url.host}${url.pathname}`, query: Object.fromEntries(url.searchParams) };
+  };
+
+  it("signs an upload link for one part of exactly that length, good for 60 seconds, that asks the browser for no checksum", async () => {
+    const { at, query } = parsed(await links().putPart(KEY, "u1", 2, 7));
+    expect(at).toBe(`https://docs-bucket.s3.ap-south-1.amazonaws.com/${KEY}`);
+    expect(query).toMatchObject({ "X-Amz-Expires": "60", partNumber: "2", uploadId: "u1" });
+    expect(query["X-Amz-SignedHeaders"]?.split(";")).toEqual(["content-length", "host"]);
+    expect(Object.keys(query).filter((name) => name.toLowerCase().includes("checksum"))).toEqual([]);
+  });
+
+  it("signs a read link, good for 60 seconds, that answers with the content type asked for", async () => {
+    const { at, query } = parsed(await links().get(KEY, "image/jpeg"));
+    expect(at).toBe(`https://docs-bucket.s3.ap-south-1.amazonaws.com/${KEY}`);
+    expect(query).toMatchObject({ "X-Amz-Expires": "60", "response-content-type": "image/jpeg" });
+  });
+
+  it("refuses at once another region or a missing bucket", () => {
+    expect(() => documentLinks({ ...ENV, AWS_REGION: "us-east-1" })).toThrow("AWS_REGION must be ap-south-1");
+    expect(() => documentLinks({ AWS_REGION: "ap-south-1" })).toThrow("Missing configuration: DOCUMENTS_BUCKET");
   });
 });
 

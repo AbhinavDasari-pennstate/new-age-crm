@@ -195,11 +195,14 @@ select is(
   4, 'every refusal of the counsellor is in the log (one of them from before)');
 
 -- ---- no other reader of a P3 row -----------------------------------------------------------------------------------------------
+-- R2-M4's document functions: open_document hands out a file and audits it. The others are the owner's own rows (no key in
+-- my_documents), the upload steps, and the service jobs, whose every write is in the log.
 select is(
   (select string_agg(n.nspname || '.' || p.proname, ',' order by n.nspname || '.' || p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname in ('api', 'app') and p.prosrc ~* 'app\.(applicant_sensitive|guardians|documents|merit_list_entries|waitlist_entries|seat_allocations)\M'),
-  'api.get_applicant_sensitive,app.applicant_needs_support,app.application_last_processing,app.application_values,app.applications_impl,app.clear_guardian_contact,app.write_application_fields',
-  'of the functions that name a P3 table of R2, only get_applicant_sensitive returns a value of one, and it is audited: application_last_processing returns a date and clear_guardian_contact empties two columns. application_values and write_application_fields serve the application form: only api functions that have checked app.owns_profile call them, a person reading their own values is audited by get_my_application, and nothing goes to staff. applicant_needs_support is one yes or no and applications_impl only filters on the category: api.accessibility_support and api.list_applications check the grant first and write the privileged_read row. A new one must be audited or added here with its reason');
+  'api.document_upload_opened,api.finish_document,api.get_applicant_sensitive,api.my_upload,api.open_document,api.start_document,'
+  || 'app.applicant_needs_support,app.application_last_processing,app.application_values,app.applications_impl,app.clear_guardian_contact,app.document_day_full,app.document_refusal,app.my_documents_impl,app.svc_digilocker_document_impl,app.svc_document_result_impl,app.svc_documents_to_scan_impl,app.write_application_fields',
+  'of the functions that name a P3 table of R2, only get_applicant_sensitive and open_document give staff what is in one, and both are audited; the other document functions are named above. application_last_processing returns a date and clear_guardian_contact empties two columns. application_values and write_application_fields serve the application form: only api functions that have checked app.owns_profile call them, a person reading their own values is audited by get_my_application, and nothing goes to staff. applicant_needs_support is one yes or no and applications_impl only filters on the category: api.accessibility_support and api.list_applications check the grant first and write the privileged_read row. A new one must be audited or added here with its reason');
 
 select * from finish();
 rollback;
