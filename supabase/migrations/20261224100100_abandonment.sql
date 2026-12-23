@@ -146,15 +146,16 @@ begin
             'system', v_now, v_now);
     v_tasks := v_tasks + 1;
 
-    -- The first template that may go: WhatsApp, then SMS, then email, the language of the application notice before English.
+    -- The first template that may go. A message the person can read matters more than the channel: WhatsApp, SMS, email in the language
+    -- of their application notice, and only when none of those may go, the same order in the other language.
     select n.language into v_lang from app.consents c join app.consent_notices n on n.id = c.notice_id
       where c.lead_id = l.id and c.purpose = 'application_processing' order by c.seq desc limit 1;
     v_send := null;
     v_reason := 'no_template';
     for t in
       select x.id from app.templates x
-      where x.tenant_id = v_tenant and x.system_use = 'draft_reminder' and x.active and x.language in (v_lang, 'en')
-      order by array_position(array['whatsapp', 'sms', 'email'], x.channel), x.language <> v_lang, x.id
+      where x.tenant_id = v_tenant and x.system_use = 'draft_reminder' and x.active
+      order by x.language is distinct from v_lang, array_position(array['whatsapp', 'sms', 'email'], x.channel), x.id
     loop
       v_reason := app.send_block_reason(l.id, t.id, v_now);
       if v_reason is null then

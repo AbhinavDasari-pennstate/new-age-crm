@@ -7,7 +7,7 @@
 --   D. the send is checked again as it leaves
 --   E. a sent application, an unowned lead, the template rules, the limits of the service role
 begin;
-select plan(71);
+select plan(73);
 
 create function pg_temp.val(p_stmt text, p_role text default 'service_role', p_sub uuid default null) returns text
 language plpgsql as $fn$
@@ -171,13 +171,17 @@ select is((select count(*) from app.abandoned_drafts where application_id >= pg_
 update app.intakes set closes_on = '2027-03-09' where id = 'eeeeeeee-eeee-4eee-8eee-000000000002';
 select is(pg_temp.run('2027-03-09 12:00+00') ->> 'abandoned', '1', 'the intake is judged on the day of p_now: the last day it was open');
 
--- Which template: WhatsApp before SMS before email, the person's language first, then English.
+-- Which template: the person's language before the channel, and WhatsApp before SMS before email.
 select pg_temp.template(2, 'sms', 'en');
 select pg_temp.template(3, 'email', 'en');
 select pg_temp.template(4, 'sms', 'hi');
 select pg_temp.draft(30, '2027-03-20 06:00+00');
 select pg_temp.run('2027-03-22 06:00+00');
 select is((select template_id from app.message_sends where id = (pg_temp.d(30)).send_id), pg_temp.tpl(1), 'WhatsApp comes first');
+select pg_temp.draft(47, '2027-03-20 06:30+00', 'hi');
+select pg_temp.run('2027-03-22 06:30+00');
+select is((select channel || '|' || template_id::text from app.message_sends where id = (pg_temp.d(47)).send_id), 'sms|' || pg_temp.tpl(4)::text,
+  'a Hindi reader gets the Hindi SMS, not the WhatsApp that is in English only');
 update app.templates set active = false where id = pg_temp.tpl(1);
 select pg_temp.draft(31, '2027-03-20 07:00+00');
 select pg_temp.draft(32, '2027-03-20 07:00+00', 'hi');
@@ -200,6 +204,11 @@ update app.templates set active = false where id = pg_temp.tpl(2);
 select pg_temp.draft(36, '2027-03-20 11:00+00');
 select pg_temp.run('2027-03-22 11:00+00');
 select is((pg_temp.d(36)).skip_code || '|' || pg_temp.tasks(36), 'no_template|1', 'no template at all: the task is still made');
+update app.templates set active = true where id = pg_temp.tpl(4);
+select pg_temp.draft(48, '2027-03-20 12:00+00');
+select pg_temp.run('2027-03-22 12:00+00');
+select is((select template_id from app.message_sends where id = (pg_temp.d(48)).send_id), pg_temp.tpl(4), 'the other language works both ways: Hindi for an English reader when nothing else is there');
+update app.templates set active = false where id = pg_temp.tpl(4);
 update app.templates set active = true where id = pg_temp.tpl(1);
 update app.templates set active = true, dlt_template_id = '1107170000000000001' where id = pg_temp.tpl(2);
 
