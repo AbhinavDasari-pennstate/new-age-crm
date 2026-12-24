@@ -244,7 +244,7 @@ export function applicantRpc(e: ApplyEnv, name: string, a: Record<string, unknow
       return {
         granted: true,
         messages: e.apply.messages.filter((m) => m.leadId === lead).sort((x, y) => x.occurred_at.localeCompare(y.occurred_at))
-          .map(({ leadId: _, ...m }) => m),
+          .map((m) => ({ id: m.id, direction: m.direction, kind: m.kind, body_enc: m.body_enc, subject_id: m.subject_id, delivery_status: m.delivery_status, occurred_at: m.occurred_at })),
       };
     case "start_application": {
       const ids = (a.p_programme_ids as string[]) ?? [];
