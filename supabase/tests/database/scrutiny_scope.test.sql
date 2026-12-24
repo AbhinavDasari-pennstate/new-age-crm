@@ -211,8 +211,8 @@ select is(pg_temp.val(pg_temp.uid(105), 'select (count(*) > 0)::text from api.se
 select is(pg_temp.val(pg_temp.uid(109), 'select count(*)::text from api.search_leads()'), '0', 'the scrutiny officer reads none');
 select is(pg_temp.val(pg_temp.uid(110), 'select count(*)::text from api.search_leads()'), '0', 'nor the merit officer');
 select is(pg_temp.val(pg_temp.uid(109), 'select jsonb_array_length(coalesce(api.export_leads_masked() -> ''rows'', ''[]''))::text'), '0', 'the scrutiny officer exports none');
-select is(pg_temp.val(pg_temp.uid(110), 'select jsonb_array_length(coalesce(api.export_leads_masked() -> ''rows'', ''[]''))::text'), '0',
-  'nor the merit officer, who holds the export permission');
+select is(pg_temp.val(pg_temp.uid(110), 'select (x ->> ''granted'') || '' '' || jsonb_array_length(x -> ''rows'') from (select api.export_leads_masked() as x) e'), 'true 0',
+  'the merit officer holds the export permission, is let in, and gets no row');
 
 select * from finish();
 rollback;
