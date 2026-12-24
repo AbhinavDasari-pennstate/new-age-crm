@@ -175,7 +175,7 @@ select is(jsonb_array_length(pg_temp.call(109, 'api.scrutiny_queue(''{}''::jsonb
 -- ---- one application -------------------------------------------------------------------------------------------------------------
 create temp table opened as select pg_temp.open(109, 401, 'class_10') as j;
 select is((select (j -> 'header') - array['programmes'] from opened),
-  jsonb_build_object('id', pg_temp.uid(401), 'application_number', 'APP-401', 'first_name', 'Asha', 'last_name', 'Rao', 'date_of_birth', '2000-01-01', 'academic_year', '2027-28', 'quota', 'general', 'status', 'fee_paid', 'minor', false),
+  jsonb_build_object('id', pg_temp.uid(401), 'lead_id', pg_temp.uid(301), 'application_number', 'APP-401', 'first_name', 'Asha', 'last_name', 'Rao', 'date_of_birth', '2000-01-01', 'academic_year', '2027-28', 'quota', 'general', 'status', 'fee_paid', 'minor', false),
   'the header');
 select is((select string_agg(e ->> 'type' || ':' || coalesce(e ->> 'for', '-') || ':' || (e ->> 'mandatory'), ',' order by n) from opened, jsonb_array_elements(j -> 'documents') with ordinality d(e, n)),
   'class_10:all:true,category_certificate:if_applies:false,income_certificate:if_applies:false,pwd_certificate:if_applies:false,transfer_certificate:-:false,passport:nri_foreign:false,oci_card:nri_foreign:false',
