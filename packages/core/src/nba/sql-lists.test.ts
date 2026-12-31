@@ -9,7 +9,6 @@ import { DEFAULT_RULESET, DISMISS_REASONS, NBA_RULES } from "./index";
 
 const read = (name: string): string => readFileSync(new URL(`../../../../supabase/migrations/${name}`, import.meta.url), "utf8");
 const tables = read("20261219500100_my_day_tables.sql");
-const api = read("20261219500200_my_day_api.sql");
 // R2-M3 added two rules and a setting: the later definitions of the check, the guard and the rules in force are the ones that hold.
 const later = read("20261224120000_my_day_drafts.sql");
 // The reasons a row of an import may be left out for were widened by R1-M13 (an Aadhaar number in the row): the later definition of the guard is the one in force.

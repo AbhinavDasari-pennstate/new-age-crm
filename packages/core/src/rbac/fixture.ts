@@ -82,8 +82,8 @@ export const ID = {
 };
 
 // A valid Next best action rule set and its settings (the database refuses one without every rule once), as SQL literals.
-export const NBA_RULES_SQL = `'[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]'::jsonb`;
-export const NBA_PARAMS_SQL = `'{"call_after_hours":2,"quiet_days":3,"dismiss_days":3}'::jsonb`;
+export const NBA_RULES_SQL = `'[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"chase_fee","enabled":true},{"code":"remind_draft","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]'::jsonb`;
+export const NBA_PARAMS_SQL = `'{"call_after_hours":2,"quiet_days":3,"dismiss_days":3,"remind_days":3}'::jsonb`;
 
 // A valid notice body (the database refuses one without its fields and purposes), as a SQL literal.
 // It carries the section for parents too (R1-M7), so the flow tests can start a child through the real functions: the parent
