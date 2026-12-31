@@ -18,6 +18,7 @@ export function FileView({ src, image, title, failed }: { src: string; image: bo
     // A plain img: a 60 second link to one person's file, which nothing may resize or cache.
     <img ref={picture} src={src} alt={title} onError={() => setBroken(true)} className="max-h-[70vh] w-full rounded-na border border-line bg-paper object-contain lg:max-h-[calc(100dvh-6rem)]" />
   ) : (
-    <iframe src={src} title={title} className="h-[70vh] w-full rounded-na border border-line bg-paper lg:h-[calc(100dvh-6rem)]" />
+    // The viewer's own settings: no thumbnail rail, the page as wide as the frame. They stay through the redirect to the file.
+    <iframe src={`${src}#navpanes=0&view=FitH`} title={title} className="h-[50vh] w-full rounded-na border border-line bg-paper md:h-[70vh] lg:h-[calc(100dvh-6rem)]" />
   );
 }

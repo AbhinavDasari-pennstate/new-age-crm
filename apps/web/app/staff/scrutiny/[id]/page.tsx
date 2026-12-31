@@ -97,10 +97,11 @@ export default async function ScrutinyApplication({ params, searchParams }: { pa
   const nothingToCheck = firstToCheck(documents) === null;
   const toAsk = inQueue && nothingToCheck ? documents.filter(askable) : [];
   const complete = inQueue && page.can_finish;
-  const canVerify = Boolean(file && file.verification_status !== "verified" && (inQueue || header.status === "docs_verified"));
-  const canReject = Boolean(file && file.verification_status !== "rejected" && (inQueue || header.status === "docs_verified"));
-  const primary = canVerify && file?.verification_status === "pending" ? "verify" : complete ? "complete" : "ask";
+  // Without a file store nobody can open a file, so nobody may decide on it. Asking for one still works.
   const store = documentsRuntime(process.env) !== null;
+  const canVerify = Boolean(store && file && file.verification_status !== "verified" && (inQueue || header.status === "docs_verified"));
+  const canReject = Boolean(store && file && file.verification_status !== "rejected" && (inQueue || header.status === "docs_verified"));
+  const primary = canVerify && file?.verification_status === "pending" ? "verify" : complete ? "complete" : "ask";
   const rejectError = ["reason", "words", "aadhaar"].includes(one("error")) ? one("error") : "";
   const hidden = (intent: string, doc?: string) => (
     <>
@@ -121,21 +122,21 @@ export default async function ScrutinyApplication({ params, searchParams }: { pa
     ) : null;
 
   return (
-    <StaffFrame session={session} roles={roles} current="/staff/scrutiny" title={t("navShort")}>
-      <PageHeader title={name} sub={<span className="font-sans break-words">{sub}</span>} margin={since ? <MarginNote strong={fmtDM(since, lang)} /> : undefined} />
-      <Notice done={lines.done} error={changed ?? lines.error} />
+    <StaffFrame session={session} roles={roles} current="/staff/scrutiny" title={name}>
+      <PageHeader title={name} sub={<span className="font-sans break-words">{sub}</span>} margin={since ? <MarginNote strong={fmtDM(since, lang)} /> : undefined} hideTitleOnPhone />
+      <Notice done={lines.done} error={changed ?? lines.error} className="pb-2" />
 
-      <MarginRow columnClassName="pt-2 pb-2 border-t border-line">
+      <MarginRow columnClassName="pt-3 pb-3 border-t border-line">
         {/* Focus lands here after every action, so a press of Enter can decide nothing by accident. */}
-        <h2 id="doc-heading" tabIndex={-1} autoFocus className="w-fit scroll-mt-4 font-serif text-section font-semibold text-pri">
+        <h2 id="doc-heading" tabIndex={-1} autoFocus className="flex w-fit scroll-mt-4 flex-wrap items-baseline gap-x-2 font-serif text-section font-semibold text-pri">
           {entry ? nameOf(entry.type) : t("whatNext")}
-          {entry ? <span className="ml-2 font-sans text-small font-normal text-mut">{stateWords(lang, entry)}</span> : null}
+          {entry ? <span className="font-sans text-small font-normal text-mut">{stateWords(lang, entry)}</span> : null}
         </h2>
       </MarginRow>
 
       <MarginRow columnClassName={entry ? "grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]" : "grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-6"}>
         {entry ? (
-          <section aria-label={t("file")} className="min-w-0 lg:sticky lg:top-3 lg:self-start">
+          <section aria-label={t("file")} className="flex min-w-0 flex-col lg:sticky lg:top-3 lg:self-start">
             {file ? (
               <>
                 {store ? (
@@ -145,7 +146,7 @@ export default async function ScrutinyApplication({ params, searchParams }: { pa
                 )}
                 {file.source === "digilocker" ? <p className="mt-2 text-ok">{file.issuer ? t("issuer", { issuer: file.issuer }) : t("issuerPlain")}</p> : null}
                 {entry.newer ? <p className="mt-1 text-warn">{t("newerToo")}</p> : null}
-                {store ? <a href={`/staff/scrutiny/file/${file.id}`} target="_blank" rel="noopener noreferrer" className={LINK}>{t("openAlone")}</a> : null}
+                {store ? <a href={`/staff/scrutiny/file/${file.id}`} target="_blank" rel="noopener noreferrer" className={`${LINK} self-start max-md:order-first`}>{t("openAlone")}</a> : null}
               </>
             ) : (
               <p className="rounded-na border border-line bg-paper px-4 py-6 text-mut">{t(entry.newer ? "scanning" : "nothingSent")}</p>
@@ -158,7 +159,7 @@ export default async function ScrutinyApplication({ params, searchParams }: { pa
             <ul className={entry ? "border-b border-line" : ""}>
               {documents.map((d) => (
                 <li key={d.type} className="border-t border-line">
-                  <a href={`/staff/scrutiny/${header.id}?doc=${d.type}`} aria-current={d.type === entry?.type ? "true" : undefined} className="flex min-h-11 flex-wrap items-center gap-x-2 py-1 hover:underline">
+                  <a href={`/staff/scrutiny/${header.id}?doc=${d.type}`} aria-current={d.type === entry?.type ? "true" : undefined} className="flex min-h-11 flex-wrap items-center gap-x-2 py-2 hover:underline">
                     <span className={d.type === entry?.type ? "font-semibold text-pri" : "font-semibold"}>{nameOf(d.type)}</span>
                     <span className={`text-note ${d.document?.verification_status === "rejected" ? "text-hot" : "text-mut"}`}>{stateWords(lang, d)}</span>
                   </a>
@@ -196,8 +197,10 @@ export default async function ScrutinyApplication({ params, searchParams }: { pa
               {canVerify ? (
                 <form method="post" action={ACTION} className="flex items-center gap-2">
                   {seen("verify")}
-                  <Button type="submit" variant={primary === "verify" ? "primary" : "secondary"} data-key="v" aria-keyshortcuts="V">{t("verify")}</Button>
-                  <Key letter="V" />
+                  <Button type="submit" variant={primary === "verify" ? "primary" : "secondary"} data-key="v" aria-keyshortcuts="V">
+                    {t("verify")}
+                    <Key letter="V" />
+                  </Button>
                 </form>
               ) : null}
               {canReject ? (
@@ -243,18 +246,20 @@ export default async function ScrutinyApplication({ params, searchParams }: { pa
               <fieldset>
                 <legend className="font-serif text-name font-semibold">{t("askHeading")}</legend>
                 {toAsk.map((d) => (
-                  <label key={d.type} className="flex min-h-11 cursor-pointer items-center gap-3">
+                  <label key={d.type} className="flex min-h-11 cursor-pointer items-center gap-3 py-2">
                     <input type="checkbox" name="types" value={d.type} defaultChecked={toTick(d)} className="size-5 flex-none accent-[var(--na-pri)]" />
-                    <span className="min-w-0 break-words">
+                    <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 break-words">
                       {nameOf(d.type)}
-                      <span className="ml-2 text-note text-mut">{d.document ? reasonName(lang, d.document.rejection_code ?? "other") : t(d.mandatory ? "stateNotSent" : "stateNotSentOptional")}</span>
+                      <span className="text-note text-mut">{d.document ? reasonName(lang, d.document.rejection_code ?? "other") : t(d.mandatory ? "stateNotSent" : "stateNotSentOptional")}</span>
                     </span>
                   </label>
                 ))}
               </fieldset>
               <div className="mt-2 flex items-center gap-2">
-                <Button type="submit" variant={primary === "ask" ? "primary" : "secondary"} data-key="a" aria-keyshortcuts="A">{t("ask")}</Button>
-                <Key letter="A" />
+                <Button type="submit" variant={primary === "ask" ? "primary" : "secondary"} data-key="a" aria-keyshortcuts="A">
+                    {t("ask")}
+                    <Key letter="A" />
+                  </Button>
               </div>
             </form>
           ) : null}
@@ -264,8 +269,10 @@ export default async function ScrutinyApplication({ params, searchParams }: { pa
               {hidden("finish")}
               <p className="mb-2 font-serif text-name font-semibold">{t("completeHeading")}</p>
               <div className="flex items-center gap-2">
-                <Button type="submit" variant={primary === "complete" ? "primary" : "secondary"} data-key="c" aria-keyshortcuts="C">{t("complete")}</Button>
-                <Key letter="C" />
+                <Button type="submit" variant={primary === "complete" ? "primary" : "secondary"} data-key="c" aria-keyshortcuts="C">
+                    {t("complete")}
+                    <Key letter="C" />
+                  </Button>
               </div>
             </form>
           ) : null}
@@ -276,7 +283,7 @@ export default async function ScrutinyApplication({ params, searchParams }: { pa
 
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line pt-2">
             {nextApplication ? (
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-2 text-mut">
                 <a href={`/staff/scrutiny/${nextApplication}`} data-key="n" aria-keyshortcuts="N" className={LINK}>{t("nextApp")}</a>
                 <Key letter="N" />
               </span>
@@ -290,9 +297,9 @@ export default async function ScrutinyApplication({ params, searchParams }: { pa
   );
 }
 
-/** The letter shown beside a button, while letter keys are on (never without JavaScript) and there is a keyboard to press it on. */
+/** The letter shown in a button or beside a link, while letter keys are on (never without JavaScript) and there is a keyboard to press it on. */
 function Key({ letter }: { letter: string }) {
-  return <kbd aria-hidden="true" className="hidden font-sans text-note font-normal text-mut md:[html[data-letter-keys=on]_&]:inline">{letter}</kbd>;
+  return <kbd aria-hidden="true" className="hidden font-sans text-note font-normal md:[html[data-letter-keys=on]_&]:inline">{letter}</kbd>;
 }
 
 function Value({ w, lang }: { w: Written; lang: Lang }) {

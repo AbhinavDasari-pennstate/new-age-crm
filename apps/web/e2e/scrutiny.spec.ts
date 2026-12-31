@@ -77,6 +77,13 @@ test("an officer clears ten documents with the keyboard alone, and the applicant
   await ready(officer, "Class 10 marksheet");
   await expect(officer.getByTitle("Class 10 marksheet, as sent by the applicant")).toBeVisible();
   await expect(officer.getByRole("main")).toContainText("Model Senior Secondary School");
+  await expect(officer.getByTitle("Class 10 marksheet, as sent by the applicant")).toHaveAttribute("src", /#navpanes=0&view=FitH$/);
+  // The name is the page's title, as on the lead record: one headline on a phone, not two.
+  await expect(officer.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(officer.getByRole("heading", { level: 1 })).toHaveText("Meera Rao");
+  // Each letter sits inside the control it presses.
+  await expect(officer.locator('button[data-key="v"] kbd')).toHaveText("V");
+  await expect(officer.locator('summary[data-key="r"] kbd')).toHaveText("R");
   await expectAccessible(officer);
   await lookWhenShooting(officer, info, "scrutiny-pdf");
   await ready(officer, "Class 10 marksheet");
@@ -114,6 +121,10 @@ test("an officer clears ten documents with the keyboard alone, and the applicant
   await ready(officer, "What to do next");
   await expect(officer.getByRole("main")).toContainText("Passport size photograph: rejected.");
   await expect(officer.getByRole("checkbox", { name: /Passport size photograph/ })).toBeChecked();
+  await expect(officer.locator('button[data-key="a"] kbd')).toHaveText("A");
+  // What a document stands at moves to its own line whole, never half beside the name.
+  const why = officer.locator("fieldset label span span");
+  expect(await why.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))).toBeLessThan(1.5);
   await expectAccessible(officer);
   await lookWhenShooting(officer, info, "scrutiny-asking");
   await ready(officer, "What to do next");
@@ -134,6 +145,7 @@ test("an officer clears ten documents with the keyboard alone, and the applicant
   await officer.keyboard.press("v");
   await ready(officer, "What to do next");
   await expect(officer.getByRole("button", { name: "Documents complete" })).toBeVisible();
+  await expect(officer.locator('button[data-key="c"] kbd')).toHaveText("C");
   await lookWhenShooting(officer, info, "scrutiny-ready");
   await ready(officer, "What to do next");
   await officer.keyboard.press("c");
@@ -151,6 +163,7 @@ test("an officer clears ten documents with the keyboard alone, and the applicant
 
   await expect(officer).toHaveURL(/\/staff\/scrutiny\?/);
   await expect(officer.getByRole("main")).toContainText("That was the last one. Nothing is waiting for you.");
+  await expect(officer.getByRole("main").getByText("None", { exact: true })).toBeVisible();
   await lookWhenShooting(officer, info, "scrutiny-empty");
   await officer.goto("/staff/scrutiny?show=waiting");
   await expect(officer.getByRole("main")).toContainText("Meera Rao");

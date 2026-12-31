@@ -47,12 +47,16 @@ describe("the file on the officer's page", () => {
     expect(html).toContain("Files cannot be opened on this server yet. Ask your administrator.");
     expect(html).not.toMatch(/<(iframe|img)\b/);
     expect(html).not.toContain("/staff/scrutiny/file/");
+    // Nobody can open the file, so nobody is offered a decision on it.
+    expect(html).not.toMatch(/data-key="[vr]"/);
   });
 
   it("shows the picture and the link where there is one", async () => {
     vi.stubEnv("APP_ENV", "test");
     const html = await show();
     expect(html).toContain("<img");
+    expect(html).toMatch(/data-key="v"/);
+    expect(html).toMatch(/data-key="r"/);
     expect(html).toContain(`href="/staff/scrutiny/file/${FILE}"`);
     expect(html).not.toContain("Files cannot be opened");
   });

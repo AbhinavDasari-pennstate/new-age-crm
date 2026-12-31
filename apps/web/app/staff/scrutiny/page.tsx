@@ -62,7 +62,7 @@ export default async function ScrutinyQueue({ searchParams }: { searchParams: Pr
   const span = (minutes: number | null) => (minutes === null ? t("noneYet") : spanText(minutes, lang));
   const figures: Figure[] = [
     { value: summary.in_queue, label: t("inQueue"), href: "/staff/scrutiny" },
-    { value: span(summary.oldest_hours === null ? null : summary.oldest_hours * 60), label: t("oldestFigure") },
+    { value: summary.oldest_hours === null ? t("noneWaiting") : span(summary.oldest_hours * 60), label: t("oldestFigure") },
     { value: summary.verified_today, label: t("verifiedToday") },
     { value: summary.deficiencies_today, label: t("askedToday") },
     { value: span(summary.median_minutes), label: t("median") },
