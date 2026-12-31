@@ -21,6 +21,8 @@ export type OverviewData = {
   current: Funnel;
   previous: Funnel;
   alerts: { untouched: number; unassigned: number };
+  // R2-M3: applications left unfinished in the period, and how many of them were sent later.
+  drafts: { abandoned: number; recovered: number };
   bottleneck: Bottleneck[];
 };
 export type DrillRow = {

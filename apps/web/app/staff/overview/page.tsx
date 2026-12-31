@@ -133,6 +133,13 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         );
       })}
 
+      <MarginHeading>{c("draftsTitle")}</MarginHeading>
+      <MarginRow columnClassName="py-1">
+        <p className="text-mut">{c("draftsSub")}</p>
+        <p data-figure="drafts" className="text-name font-semibold">{data.drafts.abandoned > 0 ? `${share(data.drafts.recovered, data.drafts.abandoned)}%` : "-"}</p>
+        <p className="text-note text-mut">{data.drafts.abandoned > 0 ? ofill(c("draftsOf"), { n: fmtCount(data.drafts.recovered), m: fmtCount(data.drafts.abandoned) }) : c("draftsNone")}</p>
+      </MarginRow>
+
       <MarginHeading>{c("alerts")}</MarginHeading>
       <MarginRow columnClassName="py-1">
         <dl className="flex flex-wrap gap-x-8 gap-y-1">

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { clearStages, expectAccessible, resetBackend, seedOverview, seedOverviewEmpty, signInAndEnrol } from "./support/helpers";
+import { lookWhenShooting } from "./support/look";
 
 test.beforeEach(resetBackend);
 
@@ -30,6 +31,17 @@ test("the director reads the funnel, and each figure opens a list of exactly tha
     await expect(page.locator("li[data-ref]")).toHaveCount(Number(n));
     await page.goBack();
   }
+});
+
+// R2-M3: recovered drafts, with the numbers behind the share; a dash when nothing was left unfinished.
+test("the director reads how many unfinished applications were sent later", async ({ page }, info) => {
+  await seedOverview();
+  await signInAndEnrol(page, "director@college.test");
+  await page.goto("/staff/overview");
+  await expect(page.locator('[data-figure="drafts"]')).toHaveText("38%");
+  await expect(page.getByText("3 of 8", { exact: true })).toBeVisible();
+  await expectAccessible(page);
+  await lookWhenShooting(page, info, "overview-recovered-drafts");
 });
 
 // The leadership viewer and the DPO read figures and no row. The DPO signs in here because it holds the same grants.
@@ -166,6 +178,9 @@ test("a period with no enquiries says so, on the Overview and on the pilot repor
   await expect(page.locator('[data-figure="leads"]')).toHaveText("0");
   await expect(page.getByText("No enquiries in this period.")).toBeVisible();
   await expect(page.getByText(/% of enquiries/)).toHaveCount(0);
+  await expect(page.locator('[data-figure="drafts"]')).toHaveText("-");
+  await expect(page.getByText("no drafts left behind")).toBeVisible();
+  await lookWhenShooting(page, test.info(), "overview-no-drafts");
   await expectAccessible(page);
   await page.goto("/staff/overview/pilot");
   await expect(page.locator('[data-status="first-response"]')).toHaveText("No baseline yet");
