@@ -23,7 +23,7 @@ export interface CollegeStackProps extends StackProps {
 export class CollegeStack extends Stack {
   constructor(scope: Construct, id: string, props: CollegeStackProps) {
     super(scope, id, { ...props, env: { account: props.account, region: REGION } });
-    const problems = validateCollege(props.college);
+    const problems = validateCollege(props.college, props.environment);
     if (problems.length > 0) throw new Error(`College ${props.college.id}: ${problems.join("; ")}`);
 
     const { college, environment, account } = props;

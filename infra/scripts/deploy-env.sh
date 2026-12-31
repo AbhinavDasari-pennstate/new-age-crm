@@ -49,8 +49,20 @@ umask 077
 SECRET_FILE="$(mktemp)"
 trap 'rm -f "$SECRET_FILE"' EXIT
 for id in $COLLEGES; do
-  jq -ce --arg id "$id" '.[$id] | select(has("SUPABASE_URL") and has("SUPABASE_ANON_KEY") and has("SUPABASE_SERVICE_ROLE_KEY") and has("DATABASE_URL") and has("LOG_DRAIN_TOKEN") and (.SESSION_SECRET | type == "string" and length >= 32))' <<<"$APP_SECRETS_JSON" >"$SECRET_FILE" \
-    || { echo "APP_SECRETS_JSON has no complete entry for college $id" >&2; exit 1; }
+  # A first deploy is one where the college stack, and so its KMS key, is not there yet. Any answer but a stack's status or
+  # "does not exist" stops here.
+  stack="newage-${id}-${ENVIRONMENT}"
+  first=""
+  if answer="$(aws cloudformation describe-stacks --stack-name "$stack" --query 'Stacks[0].StackStatus' --output text 2>&1)"; then
+    case "$answer" in ROLLBACK_COMPLETE | REVIEW_IN_PROGRESS) first="--first-deploy" ;; esac
+  elif grep -qF "Stack with id ${stack} does not exist" <<<"$answer"; then
+    first="--first-deploy"
+  else
+    echo "could not tell whether stack $stack exists: $answer" >&2
+    exit 1
+  fi
+  # Checks the keys the college's tasks will reference and prints its entry. On a problem it names what is wrong, never a value.
+  pnpm exec tsx infra/src/check-app-secret.ts "$ENVIRONMENT" "$id" ${first:+"$first"} >"$SECRET_FILE" || exit 1
   name="newage/${id}/${ENVIRONMENT}/app"
   if aws secretsmanager describe-secret --secret-id "$name" >/dev/null 2>&1; then
     aws secretsmanager put-secret-value --secret-id "$name" --secret-string "file://${SECRET_FILE}" >/dev/null
