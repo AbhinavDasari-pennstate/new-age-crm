@@ -6,7 +6,6 @@ import { MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin
 import { StatusText } from "../../../components/ui/status-text";
 import { fmtCount } from "../../../lib/count";
 import { fmtDM } from "../../../lib/dates";
-import { listProgrammes } from "../../../lib/leads-api";
 import type { Lang } from "../../../lib/messages";
 import { spanText, UUID, type Queue, type QueueRow, type Summary } from "../../../lib/scrutiny";
 import { noticeLines, st } from "../../../lib/scrutiny-copy";
@@ -54,10 +53,9 @@ export default async function ScrutinyQueue({ searchParams }: { searchParams: Pr
   );
   if (who.kind === "staff" && aalOf(session) !== "aal2") return refusal("mfa_required");
 
-  const [summary, list, programmes] = await Promise.all([
+  const [summary, list] = await Promise.all([
     api<Summary>(session, "scrutiny_summary"),
     api<Queue>(session, "scrutiny_queue", { p_filters: { show, ...(programme ? { programme_id: programme } : {}) }, p_limit: PAGE_SIZE, p_offset: (page - 1) * PAGE_SIZE }),
-    listProgrammes(session),
   ]);
   if (!summary.granted || !list.granted) return refusal((!summary.granted ? summary : (list as { code: string })).code);
 
@@ -103,18 +101,21 @@ export default async function ScrutinyQueue({ searchParams }: { searchParams: Pr
             </nav>
           </MarginRow>
 
-          <MarginRow columnClassName="pt-1 pb-3">
-            <form method="get" action="/staff/scrutiny" className="flex items-end gap-2 sm:max-w-md">
-              {show === "waiting" ? <input type="hidden" name="show" value="waiting" /> : null}
-              <Pick label={t("programme")} name="programme_id" defaultValue={programme} className="min-w-0 flex-1">
-                <option value="">{t("any")}</option>
-                {programmes.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </Pick>
-              <Button type="submit">{t("show")}</Button>
-            </form>
-          </MarginRow>
+          {/* With one programme there is nothing to choose between. */}
+          {summary.programmes.length > 1 ? (
+            <MarginRow columnClassName="pt-1 pb-3">
+              <form method="get" action="/staff/scrutiny" className="flex items-end gap-2 sm:max-w-md">
+                {show === "waiting" ? <input type="hidden" name="show" value="waiting" /> : null}
+                <Pick label={t("programme")} name="programme_id" defaultValue={programme} className="min-w-0 flex-1">
+                  <option value="">{t("any")}</option>
+                  {summary.programmes.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name[lang]}</option>
+                  ))}
+                </Pick>
+                <Button type="submit">{t("show")}</Button>
+              </form>
+            </MarginRow>
+          ) : null}
 
           {list.rows.length === 0 ? (
             <MarginRow columnClassName="py-6">

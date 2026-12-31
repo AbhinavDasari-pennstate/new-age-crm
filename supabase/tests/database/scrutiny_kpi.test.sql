@@ -127,7 +127,8 @@ create function pg_temp.hist(p_app int, p_to text, p_hours numeric) returns void
 create function pg_temp.figures(p_sub int default 109) returns jsonb language sql as $$ select pg_temp.call(p_sub, 'api.scrutiny_summary()') $$;
 
 select is(pg_temp.figures(), jsonb_build_object('granted', true, 'code', 'ok', 'in_queue', 0, 'waiting', 0, 'oldest_hours', null, 'oldest_id', null,
-  'verified_today', 0, 'deficiencies_today', 0, 'median_minutes', null), 'nothing yet: no median and no oldest');
+  'verified_today', 0, 'deficiencies_today', 0, 'median_minutes', null,
+  'programmes', pg_temp.figures() -> 'programmes'), 'nothing yet: no median and no oldest');
 
 -- The queue: 1 (paid 30 hours ago), 2 (in scrutiny 5 hours ago), 3 (waiting: its file is being scanned, 50 hours).
 select pg_temp.person(n, 'P' || n, 'under_scrutiny') from generate_series(1, 3) n;
@@ -136,7 +137,7 @@ select pg_temp.hist(401, 'under_scrutiny', 1);
 select pg_temp.hist(402, 'under_scrutiny', 5);
 select pg_temp.hist(403, 'under_scrutiny', 50);
 select pg_temp.file(531, 403, 'class_10', 'pending');
-select is(pg_temp.figures() - array['oldest_id', 'granted', 'code', 'verified_today', 'deficiencies_today', 'median_minutes'],
+select is(pg_temp.figures() - array['oldest_id', 'granted', 'code', 'verified_today', 'deficiencies_today', 'median_minutes', 'programmes'],
   '{"in_queue":2,"waiting":1,"oldest_hours":30}'::jsonb, 'two in the queue, one waiting; the oldest in the queue is 30 hours old, from when it was paid');
 select is(pg_temp.figures() ->> 'oldest_id', pg_temp.uid(401)::text, 'and it is named');
 

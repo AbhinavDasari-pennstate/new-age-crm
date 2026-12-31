@@ -1,7 +1,7 @@
 -- R2-M5: who may scrutinise what (blueprint 4.2 to 4.4, 7.13). An officer works only the applications of their programmes that
 -- are waiting for scrutiny; a counsellor never learns a category from any of it; no scrutiny or merit officer reads an enquiry.
 begin;
-select plan(48);
+select plan(49);
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text
 language plpgsql as $fn$
 declare v text; v_state text;
@@ -152,6 +152,8 @@ select is(pg_temp.ids(pg_temp.queue(109, jsonb_build_object('programme_id', pg_t
 select is((select pg_temp.call(105, 'api.scrutiny_summary()') ->> 'code'), 'no_access', 'a counsellor gets no figures');
 select is((select pg_temp.call(109, 'api.scrutiny_summary()') ->> 'in_queue'), '2', 'an officer''s figures count their own queue');
 select is((select pg_temp.call(113, 'api.scrutiny_summary()') ->> 'in_queue'), '1', 'and the other officer''s theirs');
+select is(pg_temp.call(109, 'api.scrutiny_summary()') -> 'programmes', jsonb_build_array(jsonb_build_object('id', pg_temp.uid(11), 'name', jsonb_build_object('en', 'BSc Computing', 'hi', 'BSc Computing'))),
+  'an officer of one programme gets that one for the filter, and not the other');
 
 -- ---- one application -----------------------------------------------------------------------------------------------------------
 select is(pg_temp.open(109, 401) ->> 'granted', 'true', 'the officer opens one of their queue');

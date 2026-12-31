@@ -17,6 +17,8 @@ export type ScrutinySeed = {
   cases: (Partial<FakeCase> & { hoursAgo?: number; application: Partial<FakeApplication>; documents?: Partial<FakeDocument>[] })[];
   /** What raise_deficiency answers for the message: "queued", or why none went. */
   message?: string;
+  /** The names of the programmes the officer works; all of the college's when left out. */
+  mine?: string[];
 };
 type Decided = FakeDocument & { rejectionCode?: string | null; decidedAt?: string | null; decidedBy?: string | null };
 
@@ -25,18 +27,21 @@ let asked: FakeDeficiency[] = [];
 /** One entry for each audit row the real functions would write for a look. */
 let looks: { fn: string; type: string | null; applicationId?: string; documentId?: string }[] = [];
 let message = "no_template";
+let mine: string[] | null = null;
 
 export function resetScrutiny(): void {
   cases = new Map();
   asked = [];
   looks = [];
   message = "no_template";
+  mine = null;
 }
 export const scrutinyState = () => ({ cases: Object.fromEntries(cases), asked, looks });
 
 /** `applicant` is the signed-in person the spec set up; an application that names no owner is someone else's. */
 export function seedScrutiny(seed: ScrutinySeed, applicant: string): void {
   message = seed.message ?? message;
+  mine = seed.mine ?? mine;
   for (const c of seed.cases) {
     const application = { id: randomUUID(), owner: applicant, ...c.application };
     seedDocuments({ applications: [application] }, applicant);
@@ -129,6 +134,7 @@ export function scrutinyRpc(name: string, args: Record<string, unknown>, who: Of
       oldest_hours: inQueue[0] ? Math.floor((Date.now() - Date.parse(inQueue[0].since)) / 3600_000) : null, oldest_id: inQueue[0]?.id ?? null,
       verified_today: decided.filter((d) => cases.has(d.applicationId) && d.verification === "verified" && today(d.decidedAt)).length,
       deficiencies_today: asked.filter((q) => today(q.raisedAt)).length, median_minutes: null,
+      programmes: programmes.filter((p) => !mine || mine.includes(p.name)).sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ id: p.id, name: { en: p.name, hi: p.name_hi ?? p.name } })),
     });
   }
 

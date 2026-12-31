@@ -72,8 +72,8 @@ export type Case = {
 const CLASS = { board: "CBSE", school: "Model Senior Secondary School", year: "2026", percentage: "91.40" };
 
 /** Seeds the applications; the sealed values named in `sealed` are sealed for the profile the application belongs to. */
-export async function seedCases(cases: Case[], opts: { message?: string } = {}): Promise<void> {
-  const seed: ScrutinySeed = { message: opts.message, cases: [] };
+export async function seedCases(cases: Case[], opts: { message?: string; mine?: string[] } = {}): Promise<void> {
+  const seed: ScrutinySeed = { message: opts.message, mine: opts.mine, cases: [] };
   for (const c of cases) {
     const leadId = randomUUID();
     const typed: Record<string, Record<string, unknown>> = {
@@ -98,6 +98,6 @@ export async function seedCases(cases: Case[], opts: { message?: string } = {}):
   await fetch(`${FAKE}/__test/scrutiny-seed`, { method: "POST", body: JSON.stringify(seed) });
 }
 
-export const scrutinyState = async (): Promise<{ looks: { fn: string; type: string | null }[]; asked: { type: string; open: boolean }[] }> =>
+export const scrutinyState = async (): Promise<{ looks: { fn: string; type: string | null }[]; asked: { type: string; open: boolean }[]; cases: Record<string, { status: string }> }> =>
   (await fetch(`${FAKE}/__test/scrutiny-state`)).json() as never;
 export const decidedByAnother = (documentId: string, status: "verified" | "rejected") => fetch(`${FAKE}/__test/scrutiny-decided?document=${documentId}&status=${status}`);

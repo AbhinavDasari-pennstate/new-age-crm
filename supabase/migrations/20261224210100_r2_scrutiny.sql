@@ -337,9 +337,9 @@ as $$
   join app.intakes i on i.id = a.intake_id
 $$;
 
--- Counts only. Today is the day in India. The last three count by the caller's programmes whatever the status, because a
--- finished application has left the queue. The median: minutes from the first moment it could be scrutinised to the first
--- "documents verified", for those finished in the last 7 days.
+-- Counts, and the caller's programmes for the queue's filter. Today is the day in India. The last three counts go by the
+-- caller's programmes whatever the status, because a finished application has left the queue. The median: minutes from the
+-- first moment it could be scrutinised to the first "documents verified", for those finished in the last 7 days.
 create function app.scrutiny_summary_impl()
 returns jsonb
 language sql
@@ -380,7 +380,9 @@ as $$
     'verified_today', (select count(*) from app.documents d, today t where d.application_id in (select id from mine) and d.deleted_at is null
                         and d.verification_status = 'verified' and d.decided_at >= t.at),
     'deficiencies_today', (select count(*) from app.deficiencies d, today t where d.application_id in (select id from mine) and d.raised_at >= t.at),
-    'median_minutes', (select round(percentile_cont(0.5) within group (order by minutes)::numeric) from took))
+    'median_minutes', (select round(percentile_cont(0.5) within group (order by minutes)::numeric) from took),
+    'programmes', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', jsonb_build_object('en', p.name, 'hi', coalesce(p.name_hi, p.name))) order by p.name, p.id), '[]')
+                   from app.programmes p where p.tenant_id = app.tenant_id() and p.id = any (app.scrutiny_programmes())))
 $$;
 
 -- ---- one application ----------------------------------------------------------------------------------------------------

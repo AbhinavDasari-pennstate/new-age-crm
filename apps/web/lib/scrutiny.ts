@@ -19,6 +19,8 @@ export type QueueRow = {
 export type Queue = Refused | { granted: true; code: "ok"; total: number; rows: QueueRow[] };
 export type Summary = Refused | {
   granted: true; code: "ok"; in_queue: number; waiting: number; oldest_hours: number | null; oldest_id: string | null; verified_today: number; deficiencies_today: number; median_minutes: number | null;
+  /** The caller's own programmes, by name, for the queue's filter. */
+  programmes: { id: string; name: Words }[];
 };
 
 export type ScrutinyFile = {
