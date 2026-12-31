@@ -5,8 +5,10 @@ import { parseLang } from "../../../../../../lib/messages";
 import { sameOrigin, to, withQuery } from "../../../../../../lib/http";
 import { readCappedForm } from "../../../../../../lib/read-capped";
 import { otpService } from "../../../../../../lib/services";
-import { newSessionData, nowSeconds, OTP_COOKIE, setSession, setShortCookie } from "../../../../../../lib/session-server";
+import { newSessionData, nowSeconds, OTP_COOKIE, RESUME_COOKIE, setSession, setShortCookie } from "../../../../../../lib/session-server";
 import { openValue } from "../../../../../../lib/signed";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   let cfg;
@@ -36,8 +38,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
   if (!result.ok) return result.reason === "locked" ? back("locked", result.retryAfterSeconds) : back("invalid");
 
-  const res = to(cfg.appUrl, "/account");
+  // Signed out on a reminder link: back to it. Only an application id is ever put in the address.
+  const kept = openValue<string>(req.cookies.get(RESUME_COOKIE)?.value, cfg.sessionSecret, "resume", now);
+  const resume = typeof kept === "string" && UUID.test(kept) ? kept : null;
+  const res = to(cfg.appUrl, resume ? `/account/resume/${resume}` : "/account");
   setSession(res, newSessionData("applicant", result.session, now, { lang }), cfg);
   setShortCookie(res, OTP_COOKIE, "", 0, "/", cfg);
+  if (req.cookies.has(RESUME_COOKIE)) setShortCookie(res, RESUME_COOKIE, "", 0, "/", cfg);
   return res;
 }

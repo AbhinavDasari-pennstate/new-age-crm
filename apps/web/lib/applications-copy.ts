@@ -34,7 +34,7 @@ const C = {
   yes: ["Yes", "हाँ"],
   no: ["No", "नहीं"],
   apply: ["Apply filters", "फ़िल्टर लगाएँ"],
-  clear: ["Clear", "हटाएँ"],
+  clear: ["Clear", "साफ़ करें"],
   none: ["No applications yet.", "अभी कोई आवेदन नहीं है।"],
   noNumberMatch: ["No application has this number or reference.", "इस संख्या या संदर्भ का कोई आवेदन नहीं मिला।"],
   noMatch: ["No applications match these filters.", "इन फ़िल्टर से कोई आवेदन नहीं मिला।"],

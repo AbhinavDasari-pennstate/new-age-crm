@@ -9,7 +9,7 @@
 -- The restriction here is set by a bare update, with the contact index and owner left in place, so the test proves the policies and
 -- helpers do the hiding, not the clearing of columns that the approval also does.
 begin;
-select plan(84);
+select plan(87);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -160,7 +160,12 @@ insert into probes (label, sub, aal, stmt) values
   -- R2-M2: the staff list of applications, its counts and the accessibility flag on the lead record.
   ('list_applications', '44444444-4444-4444-8444-000000000001', 'aal2', $$select count(*)::text from jsonb_array_elements(api.list_applications() -> 'rows') r where r ->> 'id' = 'abababab-abab-4bab-8bab-000000000001'$$),
   ('application_counts', '44444444-4444-4444-8444-000000000001', 'aal2', $$select coalesce(api.application_counts() -> 'counts' ->> 'draft', '0')$$),
-  ('accessibility_support', '44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.accessibility_support('77777777-7777-4777-8777-000000000001'))->>'granted'$$);
+  ('accessibility_support', '44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.accessibility_support('77777777-7777-4777-8777-000000000001'))->>'granted'$$),
+  -- R2-M3: the portal. The person's messages, and removing a linked parent (nobody is linked, so it says so).
+  ('my_messages', '55555555-5555-4555-8555-000000000001', 'aal1', $$select coalesce(r ->> 'code', 'ok') from (select api.my_messages('77777777-7777-4777-8777-000000000001') as r) x$$),
+  ('remove_parent_link', '55555555-5555-4555-8555-000000000001', 'aal1', $$select r ->> 'code' from (select api.remove_parent_link('77777777-7777-4777-8777-000000000001') as r) x$$),
+  -- Nobody may read it here (the owner is not a linked parent); adult_linked_parent.test.sql shows the one who may, and each state that hides the profile.
+  ('linked_profile', '55555555-5555-4555-8555-000000000001', 'aal1', $$select api.linked_profile('77777777-7777-4777-8777-000000000001') ->> 'code'$$);
 
 -- The same call on a profile of the same shape that is never restricted, so a probe that answers "nothing" because it is built wrong
 -- cannot pass: the control L2 must show up in the probes that name a profile. (Probes that count what the caller may see in all are
@@ -213,6 +218,9 @@ begin
 end
 $do$;
 
+select is((select before_seen || ',' || after_seen from probes where label = 'my_messages'), 'ok,no_access', 'my_messages: the person''s own messages, and not once restricted');
+select is((select before_seen || ',' || after_seen from probes where label = 'remove_parent_link'), 'none,no_access', 'remove_parent_link: nothing to remove, and not once restricted');
+select is((select before_seen || ',' || after_seen from probes where label = 'linked_profile'), 'no_access,no_access', 'linked_profile: not for the owner, before or after');
 select is((select after_seen from probes where label = 'list_leads'), '0', 'after: L1 is not in the list');
 select is((select after_seen from probes where label = 'search_leads'), '0', 'after: nor in the search');
 select is((select after_seen from probes where label = 'search_leads by name'), '0', 'after: nor found by name');
@@ -353,6 +361,10 @@ insert into classified (fn, how) values
   ('application_options', 'exercised'), ('start_application', 'exercised'), ('set_programme_choices', 'exercised'), ('get_my_application', 'exercised'),
   ('save_application_fields', 'exercised'), ('submit_application', 'exercised'), ('my_applications', 'exercised'),
   ('list_applications', 'exercised'), ('application_counts', 'exercised'), ('accessibility_support', 'exercised'),
+  ('my_messages', 'exercised'), ('remove_parent_link', 'exercised'), ('linked_profile', 'exercised'),
+  -- R2-M3: the abandonment job takes live profiles only; abandonment.test.sql runs it beside a restricted and a frozen profile, and shows
+  -- neither gets a row, a task or a message and that a queued reminder is cancelled when the profile is restricted afterwards.
+  ('svc_abandonment_run', 'elsewhere'),
   -- Functions about staff, setup, sign-in, the audit log, public pages and the service jobs: they read no profile.
   ('audit_ship_batch', 'no profile'), ('audit_ship_commit', 'no profile'), ('claim_staff_access', 'no profile'), ('decide_membership_grant', 'no profile'),
   ('delete_assignment_rule', 'no profile'), ('delete_saved_view', 'no profile'), ('grant_membership', 'no profile'), ('invite_staff', 'no profile'),

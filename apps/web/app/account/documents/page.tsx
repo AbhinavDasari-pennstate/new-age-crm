@@ -1,4 +1,5 @@
 import { Button } from "../../../components/ui/button";
+import { PortalLinks } from "../../../components/portal/links";
 import { MarginHeading, MarginRow } from "../../../components/ui/margin";
 import { DIGILOCKER_TYPES, documentsRuntime } from "@newage/core/documents";
 import { admissionsContact, baseConfig } from "../../../lib/config";
@@ -41,6 +42,7 @@ export default async function Documents({ searchParams }: { searchParams: Search
   const notRemoved = { too_late: c.remove.too_late, closed: c.remove.closed, denied: c.remove.denied, remove_failed: c.remove.failed }[q.error ?? ""];
   return (
     <SignInFrame lang={lang} path="/account/documents" explicitLang>
+      <PortalLinks lang={lang} />
       <MarginRow>
         <H1>{c.title}</H1>
         {asked > 0 ? <p className="mt-1 text-lead font-semibold">{c.asked.count(asked)}</p> : null}

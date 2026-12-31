@@ -13,7 +13,7 @@ import { StaffFrame, staffLang } from "../../../../lib/staff-frame";
 export const dynamic = "force-dynamic";
 
 type Who = { kind: string; roles?: string[] };
-const PARAMS = ["call_after_hours", "quiet_days", "dismiss_days"] as const;
+const PARAMS = ["call_after_hours", "quiet_days", "remind_days", "dismiss_days"] as const;
 const REASONS = ["already_done", "wrong_time", "not_relevant", "asked_not_to_contact", "other"] as const;
 
 export default async function NextBestAction({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
@@ -58,7 +58,7 @@ export default async function NextBestAction({ searchParams }: { searchParams: P
         ))}
         <MarginRow columnClassName="border-t border-line pt-3 pb-1">
           <p className="mb-2 font-semibold">{c("nbaSettings")}</p>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid items-end gap-3 sm:grid-cols-2">
             {PARAMS.map((k) => (
               <TextBox key={k} label={c(`param_${k}` as MyDayKey)} name={k} type="number" inputMode="numeric" min={1} max={k === "call_after_hours" ? 72 : 30} step={1} defaultValue={active.params[k]} required />
             ))}

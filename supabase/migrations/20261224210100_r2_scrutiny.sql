@@ -76,13 +76,16 @@ alter table app.documents enable always trigger documents_answer_deficiency;
 -- The college writes and registers its own message. It names no document, so it has no variable.
 alter table app.templates drop constraint templates_system_use_check;
 alter table app.templates add constraint templates_system_use_check
-  check (system_use is null or system_use in ('unknown_sender_reply', 'otp_fallback', 'breach_notice', 'document_deficiency'));
+  check (system_use is null or system_use in ('unknown_sender_reply', 'otp_fallback', 'breach_notice', 'draft_reminder', 'document_deficiency'));
 alter table app.templates drop constraint templates_system_use;
+-- The link slot is filled only for the reminder the job queues (20261224100000), so no other text may carry it.
 alter table app.templates add constraint templates_system_use check (
-  case system_use
+  (position('{{resume}}' in body) > 0) = (system_use is not distinct from 'draft_reminder')
+  and case system_use
     when 'unknown_sender_reply' then category = 'utility' and channel in ('whatsapp', 'sms') and variable_count = 0
     when 'otp_fallback' then category = 'authentication' and channel = 'whatsapp' and variable_count = 1
     when 'breach_notice' then category = 'utility' and channel in ('sms', 'email') and variable_count = 5
+    when 'draft_reminder' then category = 'utility' and consent_purpose = 'application_processing' and variable_count = 0
     when 'document_deficiency' then category = 'utility' and consent_purpose = 'application_processing' and variable_count = 0
     else true
   end

@@ -25,7 +25,21 @@ export type ProgrammeRef = { id: string; name: Words; level: string };
 export type Application = {
   id: string;
   lead_id: string;
-  status: "draft" | "submitted";
+  /** As the applicant is told it (app.applicant_status): a decision reads as under_review. */
+  status:
+    | "draft"
+    | "submitted"
+    | "fee_paid"
+    | "under_scrutiny"
+    | "docs_verified"
+    | "under_review"
+    | "offer_issued"
+    | "accepted"
+    | "fee_received"
+    | "checks_complete"
+    | "admission_confirmed"
+    | "erp_handover_acknowledged"
+    | "withdrawn";
   application_number: string | null;
   intake_id: string;
   academic_year: string;
@@ -36,7 +50,16 @@ export type Application = {
 export type AppView = { application: Application; consent: boolean; open: boolean; sections: AppSection[]; missing: { section: string; key: string }[]; resume_key: string | null };
 export type ViewAnswer = ({ granted: true } & AppView) | { granted: false; code: string };
 
-export type MyApplication = Omit<Application, "intake_id"> & { resume_key: string | null; resume_section: string | null };
+export type MyApplication = Omit<Application, "intake_id"> & {
+  resume_key: string | null;
+  resume_section: string | null;
+  /** The intake's schedule has an application fee. */
+  fee_charged: boolean;
+  dates: Record<
+    "enquired_at" | "verified_at" | "submitted_at" | "fee_paid_at" | "documents_at" | "offer_at" | "accepted_at" | "fee_received_at" | "checks_at" | "confirmed_at" | "withdrawn_at" | "offer_expires_at",
+    string | null
+  >;
+};
 export type Options = {
   granted: true;
   consent: boolean;

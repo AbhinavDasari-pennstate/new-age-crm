@@ -30,8 +30,10 @@ export type TimelineLine = {
 export type FollowUpRow = {
   id: string; subject_id: string; lead_id: string; lead_name: string; enquiry_ref: string; stage: string; phone_masked: string | null; due_at: string;
   status: string; assignee_id: string | null; assignee_name: string | null; note_enc: string | null; completed_at: string | null;
+  // application_draft: the task the reminder job made for an unfinished application (R2-M3).
+  kind: string;
 };
-export type LeadFollowUp = Omit<FollowUpRow, "lead_id" | "lead_name" | "enquiry_ref" | "stage" | "phone_masked">;
+export type LeadFollowUp = Omit<FollowUpRow, "lead_id" | "lead_name" | "enquiry_ref" | "stage" | "phone_masked" | "kind">;
 export type FollowUpSummary = { overdue: number; today: number; upcoming: number; done_today: number; due_30d: number; on_time_30d: number };
 export type Stage = { id: string; code: string; name_en: string; name_hi: string; position: number; kind: "open" | "qualified" | "closed"; sub_reasons: { code: string; name_en: string; name_hi: string }[]; active: boolean; target_days: number | null };
 export type Assignee = { id: string; name: string; team_id: string; team_name: string };

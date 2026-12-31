@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { FAKE } from "./support/env";
 import { backendState, expectAccessible, resetBackend, seedMyDay, signInAndEnrol } from "./support/helpers";
+import { lookWhenShooting } from "./support/look";
 
 test.beforeEach(async () => {
   await resetBackend();
@@ -63,6 +65,24 @@ test("a dismissal stores the reason, moves on to the next rule, and the lead lea
   expect(state.myday.dismissals.map((d) => `${d.rule}:${d.reason}`)).toEqual(["call_new:not_relevant", "quiet:already_done"]);
   await expect(page.getByText("Divya Menon")).toHaveCount(0);
   expect(await queue(page)).toEqual(["# Overdue", "Vikram Shah", "Asha Rao", "# Due today", "Imran Khan", "# No contact in 3 days", "Neha Iyer"]);
+});
+
+// R2-M3: an application left unfinished and an admission fee due are a group of their own, and the reminder job's follow-up says what it is.
+test("drafts and fees are their own group, and the job's follow-up says what it is", async ({ page }, info) => {
+  await fetch(`${FAKE}/__test/myday-drafts`);
+  await signInAndEnrol(page, "ravi@college.test");
+  await page.goto("/staff/my-day");
+  expect(await queue(page)).toEqual(["# Overdue", "Vikram Shah", "Asha Rao", "# Due today", "Imran Khan", "# Drafts and fees", "Divya Menon", "Karan Patel", "# No contact in 3 days", "Neha Iyer"]);
+  await expect(page.getByRole("button", { name: /Imran Khan.*Application draft left unfinished\. Follow-up due today/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Karan Patel.*Application not finished, not touched for 5 days\./ })).toBeVisible();
+  await page.getByRole("button", { name: /Divya Menon/ }).click();
+  await expect(page.getByText(/Admission fee not paid, due /).first()).toBeVisible();
+  await expectAccessible(page);
+  await lookWhenShooting(page, info, "my-day-drafts");
+
+  await page.goto("/staff/follow-ups?view=today");
+  await expect(page.getByText("Application draft left unfinished")).toBeVisible();
+  await lookWhenShooting(page, info, "follow-ups-draft-task");
 });
 
 // Opening Not now leaves the four buttons where they are; the reasons open under the whole row, lined up with Call now.

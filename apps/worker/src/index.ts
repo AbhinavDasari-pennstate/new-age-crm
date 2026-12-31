@@ -1,5 +1,6 @@
 import { rpc } from "@newage/core/auth";
 import { documentsRuntime, runDocumentScan } from "@newage/core/documents";
+import { ABANDONMENT_EVERY_MS, runAbandonment } from "./abandonment";
 import { messagingRuntime } from "@newage/core/messaging";
 import { initServerObservability } from "@newage/core/observability-node";
 import { createAlertWatcher } from "./audit-alerts";
@@ -101,6 +102,21 @@ if (name) {
     };
     assign();
     setInterval(assign, 60_000);
+
+    // Abandonment recovery (R2-M3), every 15 minutes. Two runs at once are safe: the database gives each draft to one of them.
+    jobs += 1;
+    const recover = (): void => {
+      runAbandonment({ baseUrl, serviceKey }).then(
+        (r) => {
+          obs.log.info("abandonment.drafts", { count: r.abandoned });
+          obs.log.info("abandonment.tasks", { count: r.tasks });
+          obs.log.info("abandonment.reminders", { count: r.reminders });
+        },
+        (e: unknown) => obs.log.error("abandonment.failed", { error: e instanceof Error ? e.name : "error" }),
+      );
+    };
+    recover();
+    setInterval(recover, ABANDONMENT_EVERY_MS);
 
     // The Overview's snapshot (R1-M15), every 15 minutes. A refresh still running when the next is due is left to finish.
     jobs += 1;

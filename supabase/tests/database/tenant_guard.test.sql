@@ -165,8 +165,8 @@ insert into app.import_runs (tenant_id, source) values
   ('11111111-1111-4111-8111-000000000001', 'Home fair'),
   ('11111111-1111-4111-8111-000000000002', 'Other fair');
 insert into app.nba_rule_sets (tenant_id, version, rules, params) values
-  ('11111111-1111-4111-8111-000000000001', 1, '[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]', '{"call_after_hours":2,"quiet_days":3,"dismiss_days":3}'),
-  ('11111111-1111-4111-8111-000000000002', 1, '[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]', '{"call_after_hours":2,"quiet_days":3,"dismiss_days":3}');
+  ('11111111-1111-4111-8111-000000000001', 1, '[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"chase_fee","enabled":true},{"code":"remind_draft","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]', '{"call_after_hours":2,"quiet_days":3,"dismiss_days":3,"remind_days":3}'),
+  ('11111111-1111-4111-8111-000000000002', 1, '[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"chase_fee","enabled":true},{"code":"remind_draft","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]', '{"call_after_hours":2,"quiet_days":3,"dismiss_days":3,"remind_days":3}');
 insert into app.nba_dismissals (tenant_id, lead_id, staff_id, rule_code, rule_version, reason) values
   ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', '44444444-4444-4444-8444-000000000006', 'quiet', 0, 'other'),
   ('11111111-1111-4111-8111-000000000002', '77777777-7777-4777-8777-000000000002', '44444444-4444-4444-8444-000000000006', 'quiet', 0, 'other');
@@ -250,6 +250,7 @@ begin
     insert into app.academic_records (tenant_id, lead_id, kind) values (v_t, v_lead, 'class_12');
     insert into app.applications (tenant_id, lead_id, intake_id, programme_ids, status) values (v_t, v_lead, v_intake, array[v_prog], 'under_scrutiny') returning id into v_app;
     insert into app.application_status_history (tenant_id, application_id, to_status) values (v_t, v_app, 'under_scrutiny');
+    insert into app.abandoned_drafts (application_id, tenant_id, lead_id, abandoned_at) values (v_app, v_t, v_lead, now());
     insert into app.documents (tenant_id, application_id, doc_type, s3_key) values (v_t, v_app, 'class_10', 'guard');
     insert into app.deficiencies (tenant_id, application_id, doc_type, reason_code) values (v_t, v_app, 'class_10', 'missing');
     insert into app.offers (tenant_id, application_id, programme_id) values (v_t, v_app, v_prog);
@@ -272,7 +273,7 @@ select ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.reln
 select is(
   (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r'
-   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'parent_starts', 'handover_cases', 'handover_notices', 'consent_supersessions', 'templates', 'conversations', 'message_sends', 'inbound_events', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views', 'import_runs', 'nba_rule_sets', 'nba_dismissals', 'push_subscriptions', 'privacy_requests', 'retention_policies', 'privacy_notices', 'processing_agreements', 'breach_register', 'breach_notifications', 'breach_affected', 'fee_schedules', 'fee_items', 'refund_policies', 'seat_matrix', 'applicants', 'applicant_sensitive', 'guardians', 'academic_records', 'applications', 'application_status_history', 'documents', 'deficiencies', 'offers', 'payments', 'refunds', 'merit_lists', 'merit_list_entries', 'waitlist_entries', 'seat_allocations', 'erp_handovers', 'application_forms', 'file_deletions')),
+   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'parent_starts', 'handover_cases', 'handover_notices', 'consent_supersessions', 'templates', 'conversations', 'message_sends', 'inbound_events', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views', 'import_runs', 'nba_rule_sets', 'nba_dismissals', 'push_subscriptions', 'privacy_requests', 'retention_policies', 'privacy_notices', 'processing_agreements', 'breach_register', 'breach_notifications', 'breach_affected', 'fee_schedules', 'fee_items', 'refund_policies', 'seat_matrix', 'applicants', 'applicant_sensitive', 'guardians', 'academic_records', 'applications', 'application_status_history', 'documents', 'deficiencies', 'offers', 'payments', 'refunds', 'merit_lists', 'merit_list_entries', 'waitlist_entries', 'seat_allocations', 'erp_handovers', 'application_forms', 'abandoned_drafts', 'file_deletions')),
   null, 'every tenant table is covered by the fixture above'
 );
 

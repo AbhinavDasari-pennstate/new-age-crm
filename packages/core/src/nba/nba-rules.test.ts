@@ -12,6 +12,30 @@ const D = 24 * H;
 const facts = (over: Partial<LeadFacts> = {}): LeadFacts => ({ verifiedAt: ago(5 * D), createdAt: ago(5 * D), lastContactAt: ago(1 * H), nextDueAt: null, ...over });
 const set = (over: Partial<RuleSet> = {}): RuleSet => ({ ...DEFAULT_RULESET, version: 1, ...over });
 
+describe("the two R2 rules", () => {
+  it("remind_draft: an application left untouched for the set days (3 by default)", () => {
+    expect(suggest(facts({ draftSince: ago(3 * D) }), set(), NOW, [])).toMatchObject({ rule: "remind_draft", days: 3 });
+    expect(suggest(facts({ draftSince: ago(3 * D - H) }), set(), NOW, [])).toBeNull();
+    expect(suggest(facts({ draftSince: ago(1 * D) }), set({ params: { ...DEFAULT_RULESET.params, remind_days: 1 } }), NOW, [])).toMatchObject({ rule: "remind_draft", days: 1 });
+  });
+
+  it("chase_fee: an unpaid admission fee due by the end of tomorrow in India, and it comes before the draft", () => {
+    // NOW is 12:00 IST on the 19th: the end of the 20th is 18:30 UTC on the 20th.
+    expect(suggest(facts({ feeDueAt: "2026-12-20T18:29:00Z", draftSince: ago(9 * D) }), set(), NOW, [])).toMatchObject({ rule: "chase_fee" });
+    expect(suggest(facts({ feeDueAt: ago(2 * D) }), set(), NOW, [])).toMatchObject({ rule: "chase_fee" });
+    expect(suggest(facts({ feeDueAt: "2026-12-20T18:30:00Z" }), set(), NOW, [])).toBeNull();
+  });
+
+  it("drafts and fees are group 3, after a follow-up and before quiet, and only while the rule is on", () => {
+    const f = { nextDueAt: null, lastContactAt: ago(10 * D), createdAt: ago(10 * D), draftSince: ago(5 * D) };
+    expect(groupOf(f, NOW, DEFAULT_RULESET)).toBe(3);
+    expect(groupOf({ ...f, draftSince: null, feeDueAt: ahead(H) }, NOW, DEFAULT_RULESET)).toBe(3);
+    expect(groupOf({ ...f, nextDueAt: ago(H) }, NOW, DEFAULT_RULESET)).toBe(1);
+    const off = { ...DEFAULT_RULESET, rules: DEFAULT_RULESET.rules.map((r) => (r.code === "remind_draft" ? { ...r, enabled: false } : r)) };
+    expect(groupOf(f, NOW, off)).toBe(4);
+  });
+});
+
 describe("each R1 rule fires on its fixture", () => {
   it("follow_up_overdue: an open follow-up is past its time", () => {
     expect(suggest(facts({ nextDueAt: ago(2 * H) }), set(), NOW, [])).toMatchObject({ rule: "follow_up_overdue", version: 1 });
@@ -41,7 +65,7 @@ describe("each R1 rule fires on its fixture", () => {
 });
 
 describe("version order", () => {
-  // Overdue, never contacted for ages and verified long ago: three of the four rules match (an overdue follow-up is not also due today).
+  // Overdue, never contacted for ages and verified long ago: three of the rules match (an overdue follow-up is not also due today).
   const all = facts({ nextDueAt: ago(1 * H), lastContactAt: null, verifiedAt: ago(9 * D), createdAt: ago(9 * D) });
 
   it("the code default is version 0 and lists every rule once", () => {
@@ -96,7 +120,7 @@ describe("dismissals", () => {
 });
 
 describe("parseRuleSet", () => {
-  const ok = { rules: NBA_RULES.map((c) => ({ code: c, enabled: true })), params: { call_after_hours: 2, quiet_days: 3, dismiss_days: 3 } };
+  const ok = { rules: NBA_RULES.map((c) => ({ code: c, enabled: true })), params: { call_after_hours: 2, quiet_days: 3, dismiss_days: 3, remind_days: 3 } };
 
   it("accepts every rule once with the params in range", () => {
     expect(parseRuleSet(ok)).toEqual(ok);
@@ -104,7 +128,8 @@ describe("parseRuleSet", () => {
 
   it.each([
     ["a rule missing", { ...ok, rules: ok.rules.slice(1) }],
-    ["a rule twice", { ...ok, rules: [ok.rules[0], ...ok.rules.slice(0, 3)] }],
+    ["a setting missing", { ...ok, params: { call_after_hours: 2, quiet_days: 3, dismiss_days: 3 } }],
+    ["a rule twice", { ...ok, rules: [ok.rules[0], ...ok.rules.slice(0, -1)] }],
     ["an unknown rule", { ...ok, rules: [{ code: "ai_score", enabled: true }, ...ok.rules.slice(1)] }],
     ["hours out of range", { ...ok, params: { ...ok.params, call_after_hours: 0 } }],
     ["days out of range", { ...ok, params: { ...ok.params, quiet_days: 31 } }],
@@ -120,12 +145,12 @@ describe("the queue", () => {
   const q = (over: Partial<Parameters<typeof groupOf>[0]> = {}) => ({ nextDueAt: null, lastContactAt: ago(1 * H), createdAt: ago(10 * D), ...over });
 
   it("puts overdue first, then due today, then no contact in 3 days, and leaves the rest out", () => {
-    expect(groupOf(q({ nextDueAt: ago(H) }), NOW, 3)).toBe(1);
-    expect(groupOf(q({ nextDueAt: ahead(2 * H) }), NOW, 3)).toBe(2);
-    expect(groupOf(q({ lastContactAt: ago(4 * D) }), NOW, 3)).toBe(3);
-    expect(groupOf(q({ nextDueAt: ahead(2 * D), lastContactAt: ago(4 * D) }), NOW, 3)).toBe(3);
-    expect(groupOf(q({ nextDueAt: ahead(2 * D) }), NOW, 3)).toBeNull();
-    expect(groupOf(q(), NOW, 3)).toBeNull();
+    expect(groupOf(q({ nextDueAt: ago(H) }), NOW, DEFAULT_RULESET)).toBe(1);
+    expect(groupOf(q({ nextDueAt: ahead(2 * H) }), NOW, DEFAULT_RULESET)).toBe(2);
+    expect(groupOf(q({ lastContactAt: ago(4 * D) }), NOW, DEFAULT_RULESET)).toBe(4);
+    expect(groupOf(q({ nextDueAt: ahead(2 * D), lastContactAt: ago(4 * D) }), NOW, DEFAULT_RULESET)).toBe(4);
+    expect(groupOf(q({ nextDueAt: ahead(2 * D) }), NOW, DEFAULT_RULESET)).toBeNull();
+    expect(groupOf(q(), NOW, DEFAULT_RULESET)).toBeNull();
   });
 
   it("orders by group, then follow-up due time, then enquiry age (oldest first); a lead with no follow-up comes after the ones with one", () => {

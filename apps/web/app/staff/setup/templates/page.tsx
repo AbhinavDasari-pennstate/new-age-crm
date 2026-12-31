@@ -71,6 +71,8 @@ export default async function Templates({ searchParams }: { searchParams: Promis
         </Pick>
         {!only || only === "email" ? <TextBox label={c("tplSubject")} name="subject" defaultValue={v.subject} maxLength={200} className="sm:col-span-2" /> : null}
         <TextArea label={c("tplBody")} hint={c("tplBodyHint")} name="body" defaultValue={v.body} required maxLength={1600} className="sm:col-span-2" lang={v.language || lang} />
+        {/* Said only when the reminder is the chosen use; CSS alone, the form needs no script. */}
+        <p className="hidden text-note text-mut [form:has(option[value$=reminder]:checked)_&]:block sm:col-span-2">{c("tplResumeHint")}</p>
         {!only || only === "sms" ? (
           <>
             <TextBox label={c("tplDltId")} name="dlt_template_id" defaultValue={v.dlt_template_id} inputMode="numeric" pattern="[0-9]{10,25}" autoComplete="off" />
@@ -98,6 +100,7 @@ export default async function Templates({ searchParams }: { searchParams: Promis
           <option value="unknown_sender_reply">{c("sysUnknown")}</option>
           <option value="otp_fallback">{c("sysOtp")}</option>
           <option value="breach_notice">{c("sysBreach")}</option>
+          <option value="draft_reminder">{c("sysDraft")}</option>
           <option value="document_deficiency">{c("sysDocuments")}</option>
         </Pick>
         <label className="flex min-h-11 items-end gap-2 pb-2 text-body">

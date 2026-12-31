@@ -38,6 +38,12 @@ const C = {
   qualifiedAsk: ["The administrator marks it in Stages and Rules.", "प्रशासक इसे चरण और नियम में चिह्नित करता है।"],
   noStagesYet: ["No stages are set up yet.", "अभी कोई चरण नहीं बना।"],
 
+  // applications left unfinished (R2-M3)
+  draftsTitle: ["Recovered drafts", "बाद में पूरे हुए आवेदन"],
+  draftsSub: ["Applications left unfinished in this period that were sent later.", "इस अवधि में अधूरे छूटे आवेदन जो बाद में भेजे गए।"],
+  draftsOf: ["{n} of {m}", "{m} में से {n}"],
+  draftsNone: ["No applications were left unfinished in this period.", "इस अवधि में कोई आवेदन अधूरा नहीं छूटा।"],
+
   // what needs a look
   alerts: ["Needs a look", "ध्यान दें"],
   aUntouched: ["Waiting over a day for a first call or message", "पहले फ़ोन या संदेश के लिए एक दिन से ज़्यादा से इंतज़ार में"],

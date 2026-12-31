@@ -98,7 +98,7 @@ export function handedOverEnquiry(st: State, sub: string | undefined): unknown {
   const c = fp.children.find((x) => x.handedTo === sub);
   if (!c) return undefined;
   const o = owner(st, c);
-  return { lead_id: o.lead_id, enquiry_ref: o.enquiry_ref, first_name: o.first_name, contact_masked: o.contact_masked, programmes: o.programmes, parent_linked: true, consents: (o.consents as { purpose: string; state: string }[]).map((k) => ({ ...k, notice_version: 1 })) };
+  return { lead_id: o.lead_id, enquiry_ref: o.enquiry_ref, first_name: o.first_name, contact_masked: o.contact_masked, programmes: o.programmes, parent_linked: c.formerParent !== null, consents: (o.consents as { purpose: string; state: string }[]).map((k) => ({ ...k, notice_version: 1 })) };
 }
 
 const audit = (action: string, actor: string | undefined, leadId: string | null): void => {
@@ -209,6 +209,18 @@ export function accountParentRpc(st: State, name: string, args: Record<string, u
   switch (name) {
     case "my_profiles":
       return ok(myProfiles(st, who.sub));
+    case "linked_profile": {
+      const c = fp.children.find((x) => x.leadId === args.p_lead_id && x.formerParent === who.sub);
+      if (!c) return ok({ granted: false, code: "no_access" });
+      return ok({ granted: true, first_name: c.firstName, last_name: c.lastName, enquiry_ref: c.ref, fees_due: [], payments: [], offers: [], ...st.apply.linked[c.leadId] });
+    }
+    case "remove_parent_link": {
+      const c = fp.children.find((x) => x.leadId === args.p_lead_id && x.handedTo === who.sub);
+      if (!c) return ok({ removed: false, code: "no_access" });
+      const had = c.formerParent !== null;
+      c.formerParent = null;
+      return ok({ removed: had, code: had ? "ok" : "none" });
+    }
     case "withdraw_consent": {
       // A parent withdraws for a child they own. Anything else is the adult enquiry's, which the caller answers.
       const c = fp.children.find((x) => x.leadId === args.p_lead_id && x.ownerId === who.sub && x.handedTo === null);

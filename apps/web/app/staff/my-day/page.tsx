@@ -31,6 +31,8 @@ function sentence(s: Suggestion | null, row: MyDayRow, lang: Lang): string {
     // From two days on, hours stop being a useful number ("52 hours ago").
     case "call_new": return (s.hours ?? 0) >= 48 ? mfill(c("sugCallNewDays"), { d: Math.floor((s.hours ?? 0) / 24) }) : mfill(c("sugCallNew"), { h: s.hours ?? 0 });
     case "quiet": return mfill(c("sugQuiet"), { d: s.days ?? 0 });
+    case "chase_fee": return mfill(c("sugChaseFee"), { date: row.fee_due_at ? fmtDM(row.fee_due_at, lang) : "" });
+    case "remind_draft": return mfill(c("sugRemindDraft"), { d: s.days ?? 0 });
   }
 }
 
@@ -46,9 +48,9 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
   const push = vapidPublicKey();
 
   // A lead whose only suggestion was set aside, and that nothing else suggests, leaves the page until the setting-aside runs out.
-  const hidden = { 1: 0, 2: 0, 3: 0 };
+  const hidden = { 1: 0, 2: 0, 3: 0, 4: 0 };
   const rows = (day?.rows ?? []).flatMap((row) => {
-    const s = day ? suggest({ verifiedAt: row.verified_at, createdAt: row.created_at, lastContactAt: row.last_contact_at, nextDueAt: row.next_due_at }, day.rules, now, row.dismissed) : null;
+    const s = day ? suggest({ verifiedAt: row.verified_at, createdAt: row.created_at, lastContactAt: row.last_contact_at, nextDueAt: row.next_due_at, draftSince: row.draft_since, feeDueAt: row.fee_due_at }, day.rules, now, row.dismissed) : null;
     const setAside = row.dismissed.some((d) => now.getTime() - Date.parse(d.at) < (day?.rules.params.dismiss_days ?? 0) * DAY);
     if (s === null && setAside) {
       hidden[row.g]++;
@@ -56,19 +58,25 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
     }
     return [{ row, s }];
   });
-  const counts = day ? { 1: day.counts.overdue - hidden[1], 2: day.counts.today - hidden[2], 3: day.counts.quiet - hidden[3] } : { 1: 0, 2: 0, 3: 0 };
-  const groups: { g: 1 | 2 | 3; title: string }[] = [
+  const counts = day ? { 1: day.counts.overdue - hidden[1], 2: day.counts.today - hidden[2], 3: day.counts.drafts - hidden[3], 4: day.counts.quiet - hidden[4] } : { 1: 0, 2: 0, 3: 0, 4: 0 };
+  const groups: { g: 1 | 2 | 3 | 4; title: string }[] = [
     { g: 1, title: c("mdOverdue") },
     { g: 2, title: c("mdToday") },
-    { g: 3, title: mfill(c("mdQuiet"), { d: day?.rules.params.quiet_days ?? 3 }) },
+    { g: 3, title: c("mdDrafts") },
+    { g: 4, title: mfill(c("mdQuiet"), { d: day?.rules.params.quiet_days ?? 3 }) },
   ];
   // The row to start with and the one that opens: never a person who took back the counselling contact (the line says why, the row stays in its group).
   const first = rows.find((x) => !x.row.contact_withdrawn_at);
   const shown = rows.length;
-  const waiting = day ? counts[1] + counts[2] + counts[3] - shown : 0;
+  const waiting = day ? counts[1] + counts[2] + counts[3] + counts[4] - shown : 0;
 
-  const margin = ({ row }: { row: MyDayRow }) => {
+  const margin = ({ row, s }: { row: MyDayRow; s: Suggestion | null }) => {
     if (row.g === 3) {
+      // The date the suggestion rests on; a fee comes first when both are there.
+      const fee = s?.rule !== "remind_draft" && row.fee_due_at !== null;
+      return <MarginNote strong={fmtDM((fee ? row.fee_due_at : row.draft_since) as string, lang)}>{c(fee ? "marginFeeDue" : "marginDraft")}</MarginNote>;
+    }
+    if (row.g === 4) {
       const at = row.last_contact_at ?? row.created_at;
       return <MarginNote strong={fmtDM(at, lang)}>{row.last_contact_at ? c("marginLastContact") : c("marginEnquiry")}</MarginNote>;
     }
@@ -183,7 +191,7 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
                       value={x.row.lead_id}
                       margin={margin(x)}
                       name={fullName(x.row)}
-                      line={x.row.contact_withdrawn_at ? c("sugNothing") : sentence(x.s, x.row, lang)}
+                      line={[x.row.task_kind === "application_draft" && (x.row.g === 1 || x.row.g === 2) ? c("taskDraft") : null, x.row.contact_withdrawn_at ? c("sugNothing") : sentence(x.s, x.row, lang)].filter(Boolean).join(" ")}
                       context={x.row.programmes ?? undefined}
                       detail={[x.row.phone_masked, x.row.enquiry_ref].filter(Boolean).join(" · ")}
                       actions={actions(x)}

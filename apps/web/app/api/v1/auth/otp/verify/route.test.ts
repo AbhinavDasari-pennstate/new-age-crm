@@ -31,6 +31,21 @@ describe("POST /api/v1/auth/otp/verify", () => {
     expect(JSON.parse(Buffer.from(sealed.split(".")[0] ?? "", "base64url").toString())).toMatchObject({ kind: "applicant", sub: "u1", refreshToken: "r1", lang: "hi" });
   });
 
+  it("goes back to the reminder link it came from, once, and only to an application id", async () => {
+    const ID = "0f6f3b9a-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
+    const resume = (v: unknown, secs = 600, purpose = "resume") => `na_resume=${sealValue(v, ENV.SESSION_SECRET ?? "", purpose, Math.floor(Date.now() / 1000) + secs)}`;
+    const go = async (kept: string) => {
+      vi.stubGlobal("fetch", fakeFetch({ svc_otp_verify_status: { json: { locked: false } }, "/auth/v1/verify": { json: session }, svc_otp_record_verify: { json: { locked: false } } }).fetch);
+      return POST(post({ code: "123456" }, { cookie: `${cookie()}; ${kept}` }));
+    };
+    const res = await go(resume(ID));
+    expect(res.headers.get("location")).toBe(`https://app.test/account/resume/${ID}`);
+    expect(res.headers.getSetCookie().find((c) => c.startsWith("na_resume="))).toContain("Max-Age=0");
+    for (const kept of [resume("//evil.test"), resume(`${ID}/../../x`), resume(ID, -5), resume(ID, 600, "otp"), "na_resume=junk"]) {
+      expect((await go(kept)).headers.get("location")).toBe("https://app.test/account");
+    }
+  });
+
   it("answers a wrong code with the same sentence and counts it, no cookie", async () => {
     const f = fakeFetch({ svc_otp_verify_status: { json: { locked: false } }, "/auth/v1/verify": { status: 403, json: {} }, svc_otp_record_verify: (c) => ({ json: { locked: false, _p: JSON.parse(c.body) } }) });
     vi.stubGlobal("fetch", f.fetch);

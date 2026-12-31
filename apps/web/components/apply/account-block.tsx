@@ -1,19 +1,25 @@
 import { at } from "../../lib/apply-copy";
 import type { MyApplication, OptionsAnswer } from "../../lib/apply-view";
 import type { Admissions } from "../../lib/config";
-import { fmtLong } from "../../lib/dates";
+import { withQuery } from "../../lib/http";
 import type { Lang } from "../../lib/messages";
 import { AdmissionsLinks } from "../../lib/page-bits";
 import { Button } from "../ui/button";
 import { MarginHeading, MarginRow } from "../ui/margin";
+import { ApplicationSteps, needsAgreement } from "./steps";
 
 // The application part of the account page: one person's own applications, or one child's, and the way to start one.
 
-const to = (path: string, lang: Lang): string => (lang === "hi" ? `${path}${path.includes("?") ? "&" : "?"}lang=hi` : path);
-const resume = (a: MyApplication, lang: Lang): string =>
-  `${to(`/account/application/${a.id}${a.resume_section ? `?s=${a.resume_section}` : ""}`, lang)}${a.resume_key && a.resume_section ? `#f-${a.resume_key}` : ""}`;
+type Data = { mine: MyApplication[]; options: OptionsAnswer } | null;
 
-export function ApplicationBlock({ lang, leadId, child = false, data, admissions }: { lang: Lang; leadId: string; child?: boolean; data: { mine: MyApplication[]; options: OptionsAnswer } | null; admissions: Admissions | null }) {
+/** The application whose documents step carries the page's one link to Documents, when the steps of this profile are shown. */
+export const carriesDocuments = (data: Data, leadId: string): string | null => data?.mine.find((a) => a.lead_id === leadId && a.status !== "withdrawn")?.id ?? null;
+
+/** Whether what a person who just took a consent back needs is on the page itself: "Read and agree" shows, and the college may still answer them. */
+export const agreeBelow = (data: Data, who: { leadId: string; consents: { purpose: string; state: string }[] }): boolean =>
+  who.consents.some((k) => k.purpose === "counselling_contact" && k.state === "given") && !!data?.mine.some((a) => a.lead_id === who.leadId && needsAgreement(a, data.options));
+
+export function ApplicationBlock({ lang, leadId, child = false, data, admissions, documents = false }: { lang: Lang; leadId: string; child?: boolean; data: Data; admissions: Admissions | null; documents?: boolean }) {
   const heading = <MarginHeading>{at(lang, child ? "childApplication" : "yourApplication")}</MarginHeading>;
   if (!data) {
     return (
@@ -26,6 +32,7 @@ export function ApplicationBlock({ lang, leadId, child = false, data, admissions
     );
   }
   const mine = data.mine.filter((a) => a.lead_id === leadId);
+  const carrier = carriesDocuments(data, leadId);
   const options = data.options.granted ? data.options : null;
   const taken = new Set(mine.map((a) => a.academic_year));
   const canStart = !mine.some((a) => a.status === "draft") && !!options && options.programmes.length > 0 && options.intakes.some((i) => !taken.has(i.academic_year));
@@ -33,37 +40,22 @@ export function ApplicationBlock({ lang, leadId, child = false, data, admissions
     <>
       {heading}
       {mine.map((a) => (
-        <MarginRow key={a.id} columnClassName="pb-2">
-          {a.status === "submitted" ? (
-            <>
-              <p className="text-body text-mut">{at(lang, "sentAs")}</p>
-              <p className="text-[18px] leading-[1.4] font-semibold tabular-nums" data-testid="application-number">
-                {a.application_number}
-              </p>
-              {a.submitted_at ? <p className="text-body text-mut">{at(lang, "sentOn", { date: fmtLong(a.submitted_at, lang) })}</p> : null}
-            </>
-          ) : null}
-          <ul className="list-disc pl-5 text-lead">
-            {a.programmes.map((p) => (
-              <li key={p.id}>{p.name[lang]}</li>
-            ))}
-          </ul>
-          {a.status === "draft" ? (
-            <Button variant="primary" asChild wrap className="mt-2">
-              <a href={resume(a, lang)}>{at(lang, "resume")}</a>
-            </Button>
-          ) : (
-            <a className="inline-flex min-h-11 min-w-11 items-center font-semibold text-pri underline underline-offset-4" href={to(`/account/application/${a.id}`, lang)}>
-              {at(lang, "read")}
-            </a>
-          )}
-        </MarginRow>
+        <div key={a.id} className="pb-2">
+          <MarginRow>
+            <ul className="list-disc pl-5 text-lead">
+              {a.programmes.map((p) => (
+                <li key={p.id}>{p.name[lang]}</li>
+              ))}
+            </ul>
+          </MarginRow>
+          <ApplicationSteps a={a} lang={lang} options={data.options} admissions={admissions} documents={documents && a.id === carrier ? withQuery("/account/documents", { lang }) : null} />
+        </div>
       ))}
       {canStart ? (
         <MarginRow>
           {mine.length === 0 ? <p className="mb-2 text-lead">{at(lang, "notStarted")}</p> : null}
           <Button variant="primary" asChild wrap>
-            <a href={to(`/account/apply?lead=${leadId}`, lang)}>{at(lang, "start")}</a>
+            <a href={withQuery("/account/apply", { lead: leadId, lang })}>{at(lang, "start")}</a>
           </Button>
         </MarginRow>
       ) : mine.length === 0 ? (

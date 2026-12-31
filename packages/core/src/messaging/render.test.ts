@@ -44,6 +44,15 @@ describe("renderBody", () => {
     expect(() => renderBody({ channel: "email", body: "Stop: {{withdraw}}", variable_count: 0 }, [], null, "javascript:alert(1)")).toThrow(expect.objectContaining({ code: "no_withdraw_link" }));
     expect(() => renderBody({ channel: "email", body: "Stop: {{withdraw}}", variable_count: 0 }, [], null, "https://x.example/a b")).toThrow(expect.objectContaining({ code: "no_withdraw_link" }));
   });
+  it("fills the slot of the link back to an unfinished application, which is not a value", () => {
+    const link = "https://college.example/account/resume/0f0f0f0f-0000-4000-8000-000000000001?lang=hi";
+    expect(renderBody({ channel: "sms", body: "Go on, {#var#}: {{resume}}", variable_count: 1 }, ["Asha"], null, null, link)).toBe(`Go on, Asha: ${link}`);
+    expect(renderBody({ channel: "email", body: "{{resume}} Ref {{ref}}", variable_count: 0 }, [], "NA-27-000123", null, link)).toBe(`${link} Ref NA-27-000123`);
+    expect(() => renderBody({ channel: "email", body: "{{resume}}", variable_count: 0 }, [])).toThrow(expect.objectContaining({ code: "no_resume_link" }));
+    expect(() => renderBody({ channel: "email", body: "{{resume}}", variable_count: 0 }, [], null, null, "javascript:alert(1)")).toThrow(expect.objectContaining({ code: "no_resume_link" }));
+    expect(renderBody({ channel: "whatsapp", body: "Hi {{1}}: {{resume}}", variable_count: 1 }, ["{{resume}}"], null, null, link)).toBe(`Hi {{resume}}: ${link}`);
+    expect(previewBody({ channel: "email", body: "Go on: {{resume}}" }, null)).toBe("Go on: [application link]");
+  });
   it("does not let a value put the withdraw slot into the text", () => {
     expect(renderBody({ channel: "whatsapp", body: "Hi {{1}}. Stop: {{withdraw}}", variable_count: 1 }, ["{{withdraw}}"], null, "https://x.example/w")).toBe("Hi {{withdraw}}. Stop: https://x.example/w");
   });

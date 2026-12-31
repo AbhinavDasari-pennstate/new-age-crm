@@ -8,11 +8,13 @@ import { api } from "./session-server";
 
 export type MyDayRow = {
   lead_id: string; enquiry_ref: string; first_name: string | null; last_name: string | null; phone_masked: string | null; stage: string; programmes: string | null;
-  g: 1 | 2 | 3; next_due_at: string | null; task_id: string | null; last_contact_at: string | null; verified_at: string | null; created_at: string; dismissed: DismissedRule[];
+  g: 1 | 2 | 3 | 4; next_due_at: string | null; task_id: string | null; last_contact_at: string | null; verified_at: string | null; created_at: string; dismissed: DismissedRule[];
   // When the person took back "Contact me about my enquiry", else null: Call now gives way to a line.
   contact_withdrawn_at: string | null;
+  // R2-M3: the kind of the earliest follow-up, when an unfinished application was last touched, and when an unpaid admission fee is due.
+  task_kind: string | null; draft_since: string | null; fee_due_at: string | null;
 };
-export type MyDay = { rules: RuleSet; counts: { overdue: number; today: number; quiet: number }; rows: MyDayRow[] };
+export type MyDay = { rules: RuleSet; counts: { overdue: number; today: number; drafts: number; quiet: number }; rows: MyDayRow[] };
 export type MySummary = { overdue: number; due_today: number; new_waiting: number; first_response_minutes: number | null };
 export type TeamMember = { staff_id: string; name: string; overdue: number; first_response_minutes: number | null };
 

@@ -1,4 +1,5 @@
 import { Notice } from "../../../components/leads/notice";
+import { PortalLinks } from "../../../components/portal/links";
 import { Pick, TextArea } from "../../../components/leads/field";
 import { Button } from "../../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow } from "../../../components/ui/margin";
@@ -39,6 +40,7 @@ export default async function AccountPrivacy({ searchParams }: { searchParams: S
 
   return (
     <SignInFrame lang={lang} path="/account/privacy" explicitLang>
+      <PortalLinks lang={lang} current="/account/privacy" />
       <MarginRow>
         <h1 className="mt-1.5 font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]">{t("myTitle")}</h1>
         <p className="mt-1 mb-1 text-lead text-mut">{t("mySub")}</p>
