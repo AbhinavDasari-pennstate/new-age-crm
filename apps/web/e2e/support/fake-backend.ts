@@ -144,6 +144,7 @@ export type State = {
   glitchtip: StoredEnvelope[];
   logouts: string[];
   invites: unknown[];
+  added: { userId: string; membership_id: string; role: unknown; team_id: null; valid_to: null; programmes: { id: string; name: string }[] }[];
   leads: LeadsState;
   privacy: PrivacyState;
   compliance: ComplianceState;
@@ -152,7 +153,7 @@ export type State = {
 };
 // A spec moves the sign-in gate's clock forward instead of waiting out the resend cooldown.
 let skewMs = 0;
-const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], analytics: [], glitchtip: [], logouts: [], invites: [], leads: freshLeads(), privacy: freshPrivacy(), compliance: freshCompliance(), forms: {}, apply: freshApply() });
+const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], analytics: [], glitchtip: [], logouts: [], invites: [], added: [], leads: freshLeads(), privacy: freshPrivacy(), compliance: freshCompliance(), forms: {}, apply: freshApply() });
 let st = fresh();
 
 function tokens(user: { id: string; email: string }, aal: "aal1" | "aal2", provider: string, refreshToken?: string) {
@@ -281,7 +282,7 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   }
   if (name === "whoami") return json(res, 200, isStaff ? { kind: "staff", id: c.sub, aal: c.aal, roles: account.roles, teams: [] } : { kind: "none", aal: c.aal });
   if (!isStaff) return fail(res, 403, "42501", "user.manage required");
-  if (name === "list_staff") return json(res, 200, PEOPLE.map((p) => ({ ...p, work_email: aal2 ? p.work_email : mask(p.work_email), mfa_enrolled: st.factors.some((f) => f.userId === p.id && f.status === "verified") })));
+  if (name === "list_staff") return json(res, 200, PEOPLE.map((p) => ({ ...p, roles: [...p.roles, ...st.added.filter((r) => r.userId === p.id)], work_email: aal2 ? p.work_email : mask(p.work_email), mfa_enrolled: st.factors.some((f) => f.userId === p.id && f.status === "verified") })));
   if (name === "staff_mfa_summary") return json(res, 200, { active: PEOPLE.length, without_mfa: PEOPLE.filter((p) => !st.factors.some((f) => f.userId === p.id && f.status === "verified")).length });
   if (name === "list_membership_grants") return json(res, 200, []);
   // Reading the lists needs a staff account only; changing them needs the second factor (like the real functions).
@@ -311,6 +312,14 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
     };
     st.programmes = [...st.programmes.filter((x) => x.id !== row.id), row];
     return json(res, 200, row.id);
+  }
+  // As api.staff_queue does: a scrutiny or merit role needs a programme of this college.
+  const needsProgrammes = ["SCR", "MOF"].includes(String(args.p_role_code));
+  const chosen = st.programmes.filter((x) => ((args.p_programme_ids ?? []) as string[]).includes(x.id)).map((x) => ({ id: x.id, name: x.name }));
+  if ((name === "invite_staff" || name === "grant_membership") && needsProgrammes && chosen.length === 0) return fail(res, 400, "22023", "programmes required");
+  if (name === "grant_membership") {
+    st.added.push({ userId: String(args.p_staff_user_id), membership_id: `00000000-0000-4000-8000-0000000000e${st.added.length + 1}`, role: args.p_role_code, team_id: null, valid_to: null, programmes: chosen });
+    return json(res, 200, { grant_id: "00000000-0000-4000-8000-0000000000d2", status: "applied" });
   }
   if (name === "invite_staff") {
     st.invites.push(args);

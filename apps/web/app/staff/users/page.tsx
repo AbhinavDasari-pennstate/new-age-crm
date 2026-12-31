@@ -9,16 +9,17 @@ import { userActionError, userDone, type Lang } from "../../../lib/messages";
 import { SelectField } from "../../../lib/select-field";
 import { api, requireSession } from "../../../lib/session-server";
 import { roleName, StaffFrame, staffLang } from "../../../lib/staff-frame";
+import { PROGRAMME_ROLES } from "../../../lib/user-actions";
 
 export const dynamic = "force-dynamic";
 
-type Staff = { id: string; name: string; work_email: string; status: string; roles: { membership_id: string; role: string; valid_to: string | null }[]; mfa_enrolled: boolean; deleted_at: string | null };
-type Grant = { id: string; target_email: string; target_name: string | null; role_code: string; second_approval_required: boolean; requested_by: string; status: string };
+type Staff = { id: string; name: string; work_email: string; status: string; roles: { membership_id: string; role: string; valid_to: string | null; programmes?: Named[] }[]; mfa_enrolled: boolean; deleted_at: string | null };
+type Grant = { id: string; target_email: string; target_name: string | null; role_code: string; second_approval_required: boolean; requested_by: string; status: string; programmes?: Named[] };
+type Named = { id: string; name: string };
+type Programme = { id: string; name: string; name_hi: string | null };
 type Who = { kind: string; aal: string; roles?: string[] };
 
-// ponytail: SCR and MOF are not offered here because this page cannot set their programmes or queue, so they
-// would see an empty list. Offer them once it can (R2-M5).
-const STAFF_ROLES = Object.keys(navByRole).filter((c) => !["APL", "GRD", "SCR", "MOF"].includes(c));
+const STAFF_ROLES = Object.keys(navByRole).filter((c) => !["APL", "GRD"].includes(c));
 
 const COPY = {
   en: {
@@ -56,6 +57,10 @@ const COPY = {
     choosePerson: "Choose a person",
     roleToAdd: "Role to add",
     send: "Request",
+    programmes: "Programmes",
+    programmesHint: (roles: string) => `Only for ${roles}. Choose at least one.`,
+    or: " and ",
+    noProgrammes: "No programmes yet. Add one in Setup first.",
   },
   hi: {
     title: "उपयोगकर्ता और भूमिकाएँ",
@@ -92,6 +97,10 @@ const COPY = {
     choosePerson: "व्यक्ति चुनें",
     roleToAdd: "जोड़ने वाली भूमिका",
     send: "अनुरोध करें",
+    programmes: "कार्यक्रम",
+    programmesHint: (roles: string) => `सिर्फ़ ${roles} के लिए। कम से कम एक चुनें।`,
+    or: " और ",
+    noProgrammes: "अभी कोई कार्यक्रम नहीं है। पहले सेटअप में जोड़ें।",
   },
 } satisfies Record<Lang, unknown>;
 
@@ -106,6 +115,32 @@ function One({ action, label, text, fields }: { action: string; label: string; t
         {text}
       </Button>
     </form>
+  );
+}
+
+// The programmes of a scrutiny or merit role. Always in the page, so it works without JavaScript; globals.css shows it
+// once such a role is chosen.
+function ProgrammeChoice({ id, programmes, lang, error }: { id: string; programmes: Programme[]; lang: Lang; error: string | null }) {
+  const c = COPY[lang];
+  return (
+    <fieldset className="role-programmes" aria-describedby={error ? `${id}-hint ${id}-error` : `${id}-hint`}>
+      <legend className="mb-1 text-lead font-semibold">{c.programmes}</legend>
+      <p id={`${id}-hint`} className="text-small text-mut">
+        {c.programmesHint(PROGRAMME_ROLES.map((r) => roleName(r, lang)).join(c.or))}
+      </p>
+      {programmes.length === 0 ? <p className="mt-1 text-body">{c.noProgrammes}</p> : null}
+      {programmes.map((p) => (
+        <label key={p.id} className="flex min-h-11 cursor-pointer items-center gap-3 text-body">
+          <input type="checkbox" name="programme" value={p.id} className="size-5 flex-none accent-[var(--na-pri)]" />
+          <span className="min-w-0 break-words">{(lang === "hi" && p.name_hi) || p.name}</span>
+        </label>
+      ))}
+      {error ? (
+        <p id={`${id}-error`} className="mt-1 text-small font-semibold text-hot">
+          {error}
+        </p>
+      ) : null}
+    </fieldset>
   );
 }
 
@@ -132,7 +167,7 @@ const RoleOptions = ({ placeholder }: { placeholder: string }) => (
   </>
 );
 
-export default async function Users({ searchParams }: { searchParams: Promise<{ error?: string; done?: string }> }) {
+export default async function Users({ searchParams }: { searchParams: Promise<{ error?: string; done?: string; on?: string; role?: string }> }) {
   const q = await searchParams;
   const session = await requireSession("staff");
   const lang = staffLang(session);
@@ -146,6 +181,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
       api<Staff[]>(session, "list_staff"),
       api<{ active: number; without_mfa: number }>(session, "staff_mfa_summary"),
       api<Grant[]>(session, "list_membership_grants"),
+      api<Programme[]>(session, "list_programmes"),
     ]);
   } catch (e) {
     if (e instanceof ApiError && e.code === "42501") {
@@ -162,7 +198,10 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
     }
     throw e;
   }
-  const [staff, summary, grants] = loaded;
+  const [staff, summary, grants, programmes] = loaded;
+  // A form that came back for its programmes keeps its role. Only a role this page offers is read from the address.
+  const returned = (form: string) => (q.error === "programmes" && q.on === form && PROGRAMME_ROLES.includes(q.role ?? "") ? q.role! : "");
+  const named = (list: Named[] | undefined) => (list ?? []).map((p) => programmes.find((x) => x.id === p.id)).map((p, i) => (p && lang === "hi" && p.name_hi) || list![i]!.name).join(", ");
   const open = grants.filter((g) => g.status === "pending" || g.status === "approved");
   const done = userDone(q.done, lang);
   const error = userActionError(q.error, lang);
@@ -208,12 +247,18 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                 <p className="text-small lg:pt-0.5">
                   {s.roles.length === 0
                     ? c.noRole
-                    : s.roles.map((r) => (
-                        <span key={r.membership_id} className="mr-3 inline-block">
-                          <b className="mr-2 font-semibold">{roleName(r.role)}</b>
-                          {full ? <One action="revoke" label={c.endFor(roleName(r.role), s.name)} text={c.end} fields={{ membership_id: r.membership_id }} /> : null}
-                        </span>
-                      ))}
+                    : s.roles.map((r) => {
+                        const held = named(r.programmes);
+                        // Two roles of one kind differ only by their programmes, so "End" says them too.
+                        const role = held ? `${roleName(r.role)} (${held})` : roleName(r.role);
+                        return (
+                          <span key={r.membership_id} className={held ? "block" : "mr-3 inline-block"}>
+                            <b className="mr-2 font-semibold">{roleName(r.role)}</b>
+                            {held ? <span className="mr-2 text-mut">{held}</span> : null}
+                            {full ? <One action="revoke" label={c.endFor(role, s.name)} text={c.end} fields={{ membership_id: r.membership_id }} /> : null}
+                          </span>
+                        );
+                      })}
                 </p>
                 <div className="lg:justify-self-end">
                   {full && s.id !== session.sub && !s.deleted_at ? <One action="offboard" label={c.closeFor(s.name)} text={c.close} fields={{ staff_user_id: s.id }} /> : null}
@@ -233,7 +278,8 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
         <ul>
           {open.map((g) => {
             const target = g.target_name ?? g.target_email;
-            const role = roleName(g.role_code);
+            const held = named(g.programmes);
+            const role = held ? `${roleName(g.role_code)} (${held})` : roleName(g.role_code);
             return (
               <li key={g.id}>
                 <MarginRow margin={<MarginNote strong={c.request[g.status] ?? g.status} />} marginClassName="pt-[9px]" columnClassName="border-t border-rule py-2">
@@ -266,9 +312,10 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                 <input type="hidden" name="action" value="invite" />
                 <Input type="email" name="email" label={c.email} autoComplete="off" required />
                 <Input name="name" label={c.name} autoComplete="off" required />
-                <SelectField name="role" label={c.role} required defaultValue="">
+                <SelectField name="role" label={c.role} required defaultValue={returned("invite")}>
                   <RoleOptions placeholder={c.chooseRole} />
                 </SelectField>
+                <ProgrammeChoice id="invite-programmes" programmes={programmes} lang={lang} error={returned("invite") ? error : null} />
                 <Button variant="primary" type="submit">
                   {c.invite}
                 </Button>
@@ -289,9 +336,10 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                       </option>
                     ))}
                 </SelectField>
-                <SelectField name="role" label={c.roleToAdd} required defaultValue="">
+                <SelectField name="role" label={c.roleToAdd} required defaultValue={returned("grant")}>
                   <RoleOptions placeholder={c.chooseRole} />
                 </SelectField>
+                <ProgrammeChoice id="grant-programmes" programmes={programmes} lang={lang} error={returned("grant") ? error : null} />
                 <Button variant="primary" type="submit">
                   {c.send}
                 </Button>

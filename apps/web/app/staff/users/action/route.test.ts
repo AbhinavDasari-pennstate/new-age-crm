@@ -30,6 +30,13 @@ describe("POST /staff/users/action", () => {
     vi.stubGlobal("fetch", fakeFetch({ offboard_staff: { status: 403, json: { code: "42501", message: "no one changes their own access" } } }).fetch);
     expect((await POST(post({ action: "offboard", staff_user_id: U }))).headers.get("location")).toBe("https://app.test/staff/users?error=self");
   });
+  it("sends an empty programme choice back to its form with the role kept, and calls nothing", async () => {
+    const f = fakeFetch({});
+    vi.stubGlobal("fetch", f.fetch);
+    expect((await POST(post({ action: "invite", email: "a@b.in", role: "SCR" }))).headers.get("location")).toBe("https://app.test/staff/users?error=programmes&on=invite&role=SCR");
+    expect((await POST(post({ action: "grant", staff_user_id: U, role: "MOF" }))).headers.get("location")).toBe("https://app.test/staff/users?error=programmes&on=grant&role=MOF");
+    expect(f.calls).toEqual([]);
+  });
   it("refuses another site, a missing or applicant session, and an action it does not know", async () => {
     const f = fakeFetch({});
     vi.stubGlobal("fetch", f.fetch);

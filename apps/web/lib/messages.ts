@@ -90,6 +90,7 @@ const USER_ACTION: Record<string, Pair> = {
   domain: ["That email address is not one of your college's domains.", "यह ईमेल पता आपके कॉलेज के डोमेन में नहीं है।"],
   role: ["That role is not one a staff member can hold.", "यह भूमिका स्टाफ़ को नहीं दी जा सकती।"],
   staff: ["That person is not active staff.", "यह व्यक्ति सक्रिय स्टाफ़ नहीं है।"],
+  programmes: ["Choose at least one programme for this role.", "इस भूमिका के लिए कम से कम एक कार्यक्रम चुनें।"],
   decided: ["That request was already decided.", "इस अनुरोध पर पहले ही फ़ैसला हो चुका है।"],
   expired: ["That request ran out of time. Ask for it again.", "इस अनुरोध का समय निकल गया। दोबारा अनुरोध करें।"],
   duplicate: ["That person already has an open invitation for this role.", "इस व्यक्ति के लिए इस भूमिका का निमंत्रण पहले से खुला है।"],
