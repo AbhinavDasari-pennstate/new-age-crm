@@ -269,7 +269,7 @@ Staff pages: My Day (`/staff/my-day`, for the director, team leader, counsellor 
 
 **What an import does.** The sheet is read in memory. A row passes the date of birth gate first: a row with no adult date of birth is counted by its row number and dropped on the spot, so a minor's name, number and date never reach encryption, the kept file, the report or a log. The dry run (nothing saved) shows the counts; on the person's go, each kept row is made through `api.create_lead`, the way any lead is (duplicate pairs, the enquiry reference, the assignment rules). Every imported lead is `marketing_blocked` until consent is recorded. The uploaded file is deleted as soon as the check has kept the adult rows, and the kept file when the import ends; a run left open is closed by `api.svc_expire_imports(hours)` (default 24), which returns the run ids so the worker can delete their files; that job is not on a timer yet. The error file holds a row number and a reason, nothing else. The upload is read with a size cap (`IMPORT_LIMITS.maxBytes`, 5 MB, plus the form's own bytes) through `lib/read-capped.ts`, so an oversize body is refused with 413 before it is held whole.
 
-**My Day.** One ranked list: follow-ups overdue, then due today, then leads with no contact for the set number of days; inside each group by follow-up due time, then enquiry age. There is no lead score before R5. Each row shows one suggestion from the Next best action rules (the first enabled rule, in the college's order, that fits and has not been set aside). "Not now" stores one reason from a fixed list; "Snooze" moves the follow-up a day on. The administrator publishes a new order and the three settings as the next version (old versions stay); Setup shows how often each rule was set aside and why, as counts only.
+**My Day.** One ranked list: follow-ups overdue, then due today, then drafts and fees (R2-M3: an application left unfinished, an admission fee due by the end of tomorrow), then leads with no contact for the set number of days; inside each group by follow-up due time, then enquiry age. There is no lead score before R5. Each row shows one suggestion from the Next best action rules (the first enabled rule, in the college's order, that fits and has not been set aside). "Not now" stores one reason from a fixed list; "Snooze" moves the follow-up a day on. The administrator publishes a new order and the four settings as the next version (old versions stay); Setup shows how often each rule was set aside and why, as counts only.
 
 **Settings added.** Both are optional. `VAPID_PUBLIC_KEY`: the public half of the college's Web Push key pair, 87 characters of base64url (an uncompressed P-256 point). Without it the reminders control is not shown. The private half belongs to the worker that sends and is never an app setting. Leave `VAPID_PUBLIC_KEY` unset until the push sender ships; a device that turns reminders on before then never gets one. `IMPORT_STORE_DIR`: the folder where an uploaded sheet waits; default a folder in the system temp directory. Only `APP_ENV` `dev` and `test` use a folder. In staging and production the Imports page says imports are not switched on for the college (and the staff home hides its button) until the S3 store is wired (the store sits behind an interface, `ImportStore`, with a folder and an in-memory implementation today).
 
@@ -403,6 +403,36 @@ POST documents/open    -->   the row rule and an audit row, then a 60 s link
 **Tests.** pgTAP: `documents_write`, `documents_scan`, `purge` and the generated matrix. Vitest: `packages/core/src/documents`, `apps/web/lib/documents.test.ts` and the route tests. Playwright: `documents`, `resumable-upload` (goes offline in the middle and carries on), `digilocker-documents`, `documents-setup`. Through PostgREST (`pnpm test:flows`): `malware.int.test.ts` (the EICAR test file never reaches `documents/`), `signed-url.int.test.ts` (a link ends at 60 seconds).
 
 **Not verified yet.** Real S3, a real scanner and the real DigiLocker (its two calls are our own contract; no partner approval exists); a real phone on a slow network, Safari and HEIC photos; the Hindi copy by a native reader.
+
+## Applicant portal and abandonment recovery (R2-M3)
+
+**What is built.** An applicant, or the verified parent of one under 18, sees where each application stands and what to do next at `/account`, and reads the college's messages at `/account/messages`. A parent linked by an adult sees fees due, payments and the offer, and nothing else. A draft left for 48 hours gets one reminder and one counsellor task.
+
+| Piece | Where |
+|---|---|
+| The steps, the messages, the linked parent's view and ending it (`api.my_applications`, `api.my_messages`, `api.linked_profile`, `api.remove_parent_link`), the R2 rows of the access file | `20261224110000_portal.sql`; `apps/web/lib/application-steps.ts`, `apps/web/components/apply/steps.tsx`, `apps/web/components/portal`, `apps/web/lib/portal-copy.ts` |
+| The abandonment job, its table `app.abandoned_drafts`, the check as a reminder leaves | `20261224100000` to `20261224100300`; `apps/worker/src/abandonment.ts`, started by `apps/worker/src/index.ts` every 15 minutes |
+| Where a reminder link lands | `apps/web/app/account/resume/[id]/route.ts`, through `apps/web/proxy.ts` when signed out |
+| "Remind" and "Chase" on My Day, "Recovered drafts" on the Overview, the reminder text in Templates | `20261224120000` and up; `packages/core/src/nba` |
+
+**What an applicant is told.** Shortlisted, waitlisted and rejected all read as Review: a decision is not published by a status leaking out before the college says it (`app.applicant_status`). There is no page to pay on yet, so a fee step says what is due and to ask the admissions office.
+
+**The reminder**
+- It is a service message under the consent to application processing, never marketing. The database refuses a `draft_reminder` template with another category or consent, or without the `{{resume}}` link, and refuses that link in any other text.
+- One row in `app.abandoned_drafts` per draft is the guarantee: one task and one reminder, ever, also when the person comes back and leaves again.
+- Neither is made when the application consent is not in force, the person took back "Contact me", a turning 18 handover is open, or the lead is closed. A restricted, frozen, merged or deleted profile is not counted at all.
+- The language comes first (the one the person read the consent notice in), then WhatsApp, SMS, email. The other language only when none of those may go.
+- Nothing leaves between 21:00 and 09:00 India time: it is scheduled outside those hours, and the queue keeps it until 09:00 if it is asked for later than planned.
+- It is checked again as it leaves: a draft touched, sent or removed since then, a withdrawal, a handover, or three days past its time, and it is cancelled.
+- The link is `/account/resume/<application id>`: no name, no number, no answer. Signed out, it goes through sign-in and then to the section and field the draft was left at.
+
+**Before a reminder can go out.** The administrator enters the college's own registered text in Setup, Templates, with the use "Unfinished application reminder", once per channel and language. None is seeded. Without one the counsellor still gets the task.
+
+**The recovered drafts figure** is the drafts that were left and later sent, over the drafts that were left, for those left inside the chosen dates and inside the caller's own scope.
+
+**Tests.** pgTAP: `abandonment`, `adult_linked_parent`, `portal_reads`, `my_day_drafts`, `recovered_drafts`, and additions to `privacy_requests` and `erasure_restricted`. Vitest: `application-steps.test.ts`, `nba-rules.test.ts`, the reminder slot in `packages/core/src/messaging`, `abandonment.test.ts` in the worker. Playwright: `portal-steps`, `portal-messages`, `linked-parent`, `reminder-link`, `my-day`, `nba-rules`, `overview`, `messaging`. Through PostgREST: `abandonment.int.test.ts` (`pnpm test:int:messaging`), with a fake clock.
+
+**Not verified yet.** A real provider and a registered reminder text; the Hindi copy by a native reader.
 
 ## Logs, errors and analytics (R1-M2)
 
