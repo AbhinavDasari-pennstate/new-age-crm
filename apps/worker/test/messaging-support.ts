@@ -139,7 +139,7 @@ export const onCycleError = (step: string, err: unknown): void => {
 /**
  * A person who enquired the way the web does: a sign-in account on the stack's own auth, one profile holding a phone, and the consent to be contacted
  * (api.svc_adult_enquiry, with the contact protected the way the app does). The account's token is minted as the others are, so the person can
- * withdraw. The notice is the fixture's, which lists counselling_contact.
+ * withdraw. The notice is the newest one, as the form shows it (deficiency.int.test.ts publishes one; the fixture's is refused after that).
  */
 export async function enquire(keys: { env: Envelope; bidx: BlindIndexer }, phone: string = freshNumber()): Promise<{ leadId: string; phone: string; token: string }> {
   const signUp = await fetch(`${apiUrl}/auth/v1/signup`, {
@@ -151,11 +151,12 @@ export async function enquire(keys: { env: Envelope; bidx: BlindIndexer }, phone
   const userId = account.user?.id ?? account.id;
   if (!signUp.ok || !userId) throw new Error(`the stack's sign-up answered ${signUp.status}`);
   const leadId = randomUUID();
+  const notice = (await rpc<{ id: string }>(tokens.service, "public_notice", { p_lang: "en" })).json.id;
   // The same writer the web's enquiry uses, so the contact reaches the database as the application protects it.
   const writer = new PostgrestEnquiryWriter({ baseUrl: apiUrl, serviceKey: tokens.service, fetch: (url, init) => fetch(url, { ...init, headers: { ...(init?.headers as Record<string, string>), apikey: anonKey } }) });
   const out = await writer.createAdultEnquiry({
     userId, leadId, contact: await new EnvelopeContactProtector(keys.env, keys.bidx).protect(leadId, { phone }),
-    draft: { firstName: "Int", lastName: "Enquirer", state: "Kerala", programmeId: null, dob: "2000-01-01", channel: "sms", contact: phone, purposes: ["counselling_contact"], noticeId: ID.notice.n1, source: "web_enquiry" },
+    draft: { firstName: "Int", lastName: "Enquirer", state: "Kerala", programmeId: null, dob: "2000-01-01", channel: "sms", contact: phone, purposes: ["counselling_contact"], noticeId: notice, source: "web_enquiry" },
   });
   if (out.status !== "created") throw new Error(`the adult enquiry answered ${out.status}`);
   return { leadId, phone, token: mint({ aud: "authenticated", role: "authenticated", sub: userId, aal: "aal1", iat: now, exp: now + 1700 }) };
