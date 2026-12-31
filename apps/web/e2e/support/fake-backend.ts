@@ -18,6 +18,7 @@ import { freshPrivacy, privacyRpc, privacyService, type PrivacyState } from "./f
 import { mydayRpc, seedMyDay } from "./fake-myday";
 import { emptyOverview, overviewRpc, seedOverview } from "./fake-overview";
 import { digilockerGateway, documentSettingsRpc, documentsRpc, documentsService, documentsState, resetDocuments, seedDocuments, type DocumentSeed } from "./fake-documents";
+import { decideBehindTheirBack, resetScrutiny, scrutinyRpc, scrutinyState, seedScrutiny, type ScrutinySeed } from "./fake-scrutiny";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
 const ACCOUNTS: Record<string, Account> = {
@@ -242,6 +243,8 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   if (bearer === ANON_KEY || !bearer) return fail(res, 401, "42501", "permission denied");
   const c = claimsOf(auth);
   const holder = { sub: c.sub, roles: Object.values(ACCOUNTS).find((a) => a.id === c.sub)?.roles ?? [], aal: c.aal, isStaff: Object.values(ACCOUNTS).some((a) => a.id === c.sub && a.staff) };
+  const scrutiny = scrutinyRpc(name, args, holder, st.programmes);
+  if (scrutiny) return json(res, scrutiny.status, scrutiny.body);
   const docs = documentsRpc(name, args, c.sub ?? "") ?? documentSettingsRpc(name, args, holder, st.programmes);
   if (docs) return json(res, docs.status, docs.body);
   const mine = accountParentRpc(st, name, args, holder);
@@ -324,7 +327,7 @@ const server = createServer(async (req, res) => {
   try {
     if (path === "/__health") return json(res, 200, { ok: true });
     if (path === "/__test/advance") { skewMs += Number(url.searchParams.get("ms") ?? 0); return json(res, 200, { ok: true }); }
-    if (path === "/__test/reset") { st = fresh(); stashed = null; resetParent(); resetDocuments(); digilocker = { name: "Meera Rao", dob: "1980-01-01" }; digilockerDeclines = false; return json(res, 200, { ok: true }); }
+    if (path === "/__test/reset") { st = fresh(); stashed = null; resetParent(); resetDocuments(); resetScrutiny(); digilocker = { name: "Meera Rao", dob: "1980-01-01" }; digilockerDeclines = false; return json(res, 200, { ok: true }); }
     // The college records its lawyer sign-off (and, optionally, a DigiLocker approval), as Setup does; with no sign-off the parent path is closed.
     if (path === "/__test/parent-path") { setPath(url.searchParams.get("signoff") || null, url.searchParams.get("digilocker") || null); return json(res, 200, { ok: true }); }
     // What the daily turning-18 job does for one child, so a spec need not wait eighteen years.
@@ -370,6 +373,9 @@ const server = createServer(async (req, res) => {
     }
     // Applications and their documents for a spec. They are the first enquirer's unless the seed names an owner.
     if (path === "/__test/documents-seed") { seedDocuments(JSON.parse((await body(req)) || "{}") as DocumentSeed, st.enquiries[0]?.userId ?? ""); return json(res, 200, { ok: true }); }
+    if (path === "/__test/scrutiny-seed") { seedScrutiny(JSON.parse((await body(req)) || "{}") as ScrutinySeed, st.enquiries[0]?.userId ?? ""); return json(res, 200, { ok: true }); }
+    if (path === "/__test/scrutiny-state") return json(res, 200, scrutinyState());
+    if (path === "/__test/scrutiny-decided") return json(res, 200, { ok: decideBehindTheirBack(url.searchParams.get("document") ?? "", url.searchParams.get("status") === "rejected" ? "rejected" : "verified") });
     if (path === "/__test/documents-state") return json(res, 200, documentsState());
     if (path === "/__test/inbox-seed") {
       // Profiles and threads for a spec: the text of each message is already encrypted by the spec, bound to its conversation.

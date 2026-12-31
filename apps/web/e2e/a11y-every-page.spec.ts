@@ -8,6 +8,7 @@ import { seed } from "./support/documents";
 import { APP, SESSION_SECRET } from "./support/env";
 import { backendState, expectAccessible, openParentPath, resetBackend, seedApplications, seedMyDay, seedOverview, signInAndEnrol, signInAsStaff, turnEighteen } from "./support/helpers";
 import { PARENT_CONV, seedParentWithTwoChildren } from "./support/inbox";
+import { picture, seedCases, signInOfficer } from "./support/scrutiny";
 import { askForCode, childDetails, consent, declareAdult, enterCode, LINK } from "./support/parent";
 
 test.beforeEach(resetBackend);
@@ -106,6 +107,8 @@ async function visit(page: Page, path: string) {
     case "/programmes/[slug]":
       path = "/programmes/bsc-physics";
       break;
+    case "/staff/scrutiny/[id]":
+      return page.getByRole("link", { name: "Start with the oldest" }).click();
     case "/staff/leads/[id]":
       return page.getByRole("link", { name: /Asha Rao/ }).click();
     case "/staff/inbox/[id]":
@@ -131,6 +134,10 @@ for (const colorScheme of ["light", "dark"] as const) {
       if (group === "director") await seedOverview();
       if (group === "director") await seedApplications();
       if (group === "dpo") await makePrivacyRequest(page);
+      if (group === "officer") {
+        await seedCases([{ name: "Asha Verma", number: "NA-27-000102", hoursAgo: 30, documents: [{ type: "class_10", bytes: await picture(page, ["Marks"]) }] }]);
+        await signInOfficer(page);
+      }
       if (["admin", "director", "ravi", "dpo"].includes(group)) await signInAndEnrol(page, `${group}@college.test`);
 
       for (const path of paths) {
