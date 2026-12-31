@@ -549,7 +549,7 @@ begin
 end
 $$;
 
--- One task for each document asked for, and one message for the call. The message is the college's first template that may
+-- One task for each document asked for, and at most one message waiting for the application. The message is the college's first template that may
 -- go: the language of the person's application notice, then WhatsApp, SMS, email, then the other language.
 create function app.raise_deficiency_impl(p_application_id uuid, p_types text[])
 returns jsonb
@@ -571,6 +571,9 @@ declare
   v_template uuid;
   v_why text := 'no_template';
   v_send uuid;
+  v_waiting app.message_sends;
+  v_blocked text;
+  v_dead uuid[] := '{}';
 begin
   if v_code is not null then
     return jsonb_build_object('status', v_code);
@@ -581,6 +584,21 @@ begin
     return jsonb_build_object('status', 'bad_input');
   end if;
   select * into v_app from app.applications a where a.id = p_application_id;
+  -- One waiting message is enough: it names no document, so it is true of whatever is open when it leaves. One that would no
+  -- longer leave is closed here with its reason, and does not stand for a new one.
+  for v_waiting in
+    select s.* from app.message_sends s
+    where s.status = 'queued' and s.id in (select q.send_id from app.deficiencies q where q.application_id = p_application_id)
+    for update
+  loop
+    v_blocked := app.queued_send_block_reason(v_waiting, now());
+    if v_blocked is null then
+      v_send := v_waiting.id;
+    else
+      update app.message_sends set status = 'cancelled', cancel_code = v_blocked, updated_at = now() where id = v_waiting.id;
+      v_dead := v_dead || v_waiting.id;
+    end if;
+  end loop;
   for v_type in select distinct x.t from unnest(p_types) x(t) order by 1 loop
     -- Not for a file that is verified, undecided or being scanned.
     continue when exists (
@@ -611,7 +629,7 @@ begin
   where c.lead_id = v_app.lead_id and c.purpose = 'application_processing' order by c.seq desc limit 1;
   for v_template in
     select t.id from app.templates t
-    where t.tenant_id = v_app.tenant_id and t.system_use = 'document_deficiency' and t.active
+    where t.tenant_id = v_app.tenant_id and t.system_use = 'document_deficiency' and t.active and v_send is null
     order by t.language is distinct from v_lang, array_position(array['whatsapp', 'sms', 'email'], t.channel), t.id
   loop
     v_why := app.send_block_reason(v_app.lead_id, v_template);
@@ -620,7 +638,8 @@ begin
       exit;
     end if;
   end loop;
-  update app.deficiencies set send_id = v_send, send_code = case when v_send is null then v_why end where id = any (v_ids);
+  update app.deficiencies set send_id = v_send, send_code = case when v_send is null then v_why end
+  where id = any (v_ids) or (application_id = p_application_id and resolved_at is null and send_id = any (v_dead));
   return jsonb_build_object('status', 'raised', 'count', cardinality(v_ids), 'message', case when v_send is null then v_why else 'queued' end);
 end
 $$;

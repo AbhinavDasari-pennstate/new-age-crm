@@ -1,7 +1,7 @@
 -- R2-M5: scrutiny from the first decision to "documents complete" (blueprint 7.13): what an application waits for, every code of
 -- every function, what is mandatory, the applicant's task, the message, taking a file back, history and audit.
 begin;
-select plan(103);
+select plan(120);
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text
 language plpgsql as $fn$
 declare v text; v_state text;
@@ -335,6 +335,47 @@ select is((select string_agg(coalesce(app.documents_shut(pg_temp.uid(n)), 'open'
 -- the retention clock counts the applicant's tasks
 update app.deficiencies set updated_at = now() + interval '1 day' where application_id = pg_temp.uid(406);
 select is(app.application_last_processing(pg_temp.uid(306)), now() + interval '1 day', 'a task is processing about the person');
+
+-- ---- a waiting message is checked as it leaves --------------------------------------------------------------------------------
+select pg_temp.person(n, 'Gita ' || n, 'under_scrutiny') from generate_series(7, 14) n;
+create function pg_temp.sends(p_n int) returns text language sql as $$
+  select coalesce(string_agg(status || coalesce(':' || cancel_code, ''), ',' order by status, cancel_code), '') from app.message_sends where lead_id = pg_temp.uid(300 + p_n) $$;
+-- Why the one waiting message would not leave now.
+create function pg_temp.why(p_n int) returns text language sql as $$
+  select coalesce(app.queued_send_block_reason(s, now()), 'goes') from app.message_sends s where s.lead_id = pg_temp.uid(300 + p_n) and s.status = 'queued' $$;
+select pg_temp.ask(109, 407, array['photo']);
+select pg_temp.ask(109, 408, array['class_10', 'photo']);
+select pg_temp.ask(109, n, array['photo']) from generate_series(409, 412) n;
+select pg_temp.file(571, 407, 'photo');
+select pg_temp.file(581, 408, 'photo');
+select is(pg_temp.why(7), 'nothing_asked', 'the file came before the message left: nothing is asked for any more');
+select is(pg_temp.why(8), 'goes', 'one of two is still asked for: it goes');
+select is(pg_temp.dropit(109, 409, 'photo') || ' ' || pg_temp.why(9), 'dropped nothing_asked', 'the college no longer needs it');
+update app.applications set status = 'accepted' where id = pg_temp.uid(410);
+select is(pg_temp.why(10), 'nothing_asked', 'the application has left scrutiny');
+update app.applications set status = 'fee_paid' where id = pg_temp.uid(410);
+select is(pg_temp.why(10), 'goes', 'a paid one is still in it');
+update app.applications set deleted_at = now() where id = pg_temp.uid(410);
+select is(pg_temp.why(10), 'nothing_asked', 'or it was removed');
+update app.leads set restricted_at = now(), erasure_state = 'restricted', erase_after = current_date + 400 where id = pg_temp.uid(311);
+select is(pg_temp.sends(11) in ('queued', 'cancelled:lead_unavailable'), true, 'a restricted profile');
+select is(coalesce(pg_temp.why(11), 'lead_unavailable'), 'lead_unavailable', 'is not written to');
+insert into app.consents (tenant_id, lead_id, purpose, withdrawn_at, notice_id, channel) values (pg_temp.uid(1), pg_temp.uid(312), 'application_processing', now(), pg_temp.uid(91), 'portal');
+select is(coalesce(pg_temp.why(12), 'withdrawn'), 'withdrawn', 'nor a consent taken back after it was queued');
+select is(pg_temp.ask(109, 413, array['class_10']) ->> 'message', 'queued', 'asked once');
+select is(pg_temp.ask(109, 413, array['class_10', 'photo']), '{"status":"raised","count":1,"message":"queued"}'::jsonb, 'and again while that message waits');
+select is(pg_temp.sends(13), 'queued', 'one message waits, not two');
+select is((select count(distinct send_id) || ' ' || count(*) from app.deficiencies where application_id = pg_temp.uid(413)), '1 2', 'and both tasks name it');
+select is(pg_temp.dropit(109, 413, 'class_10') || ' ' || pg_temp.why(13), 'dropped goes', 'so it goes while the second is asked for');
+-- A waiting message that would not leave does not stand for a new one.
+select pg_temp.ask(109, 414, array['class_10']);
+select pg_temp.dropit(109, 414, 'class_10');
+select pg_temp.ask(109, 414, array['photo']);
+select is(pg_temp.sends(14), 'cancelled:nothing_asked,queued', 'the dead one is closed and one new one waits');
+select api.svc_claim_sends(100);
+select is(pg_temp.sends(7), 'cancelled:nothing_asked', 'the worker does not send what is no longer asked');
+
+select is(to_regprocedure('app.no_application_fee(uuid)'), null, 'one rule says what an application costs: app.application_fee');
 
 -- two officers, one application
 select is(pg_temp.queue(109) ->> 'granted', 'true', 'the queue still answers');

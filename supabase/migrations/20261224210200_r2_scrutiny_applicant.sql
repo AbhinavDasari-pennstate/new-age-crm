@@ -112,26 +112,10 @@ grant execute on function api.remove_document(uuid) to authenticated;
 
 -- ---- sending without a fee ------------------------------------------------------------------------------------------------
 
--- No live fee schedule of the intake asks an application fee above zero.
-create function app.no_application_fee(p_intake_id uuid)
-returns boolean
-language sql
-stable
-set search_path = ''
-as $$
-  select not exists (
-    select 1 from app.intakes i
-    join app.fee_schedules s on s.id = i.fee_schedule_id and s.tenant_id = i.tenant_id and s.deleted_at is null
-    join app.fee_items f on f.fee_schedule_id = s.id and f.tenant_id = s.tenant_id and f.deleted_at is null
-    where i.id = p_intake_id and f.kind = 'application_fee' and f.amount_paise > 0)
-$$;
-revoke all on function app.no_application_fee(uuid) from public;
-grant execute on function app.no_application_fee(uuid) to app_owner;
-
 -- The ones already sent with no fee to wait for. "submitted" now always means waiting for the fee.
 with moved as (
   update app.applications a set status = 'under_scrutiny', updated_at = now()
-  where a.status = 'submitted' and a.deleted_at is null and app.no_application_fee(a.intake_id)
+  where a.status = 'submitted' and a.deleted_at is null and app.application_fee(a.intake_id) = 0
   returning a.id, a.tenant_id
 )
 insert into app.application_status_history (tenant_id, application_id, from_status, to_status, reason)
@@ -205,7 +189,7 @@ begin
     form_ids = v_form_ids, sent_keys = v_keys where a.id = p_application_id;
   insert into app.application_status_history (tenant_id, application_id, from_status, to_status, actor_id, created_by)
   values (v_app.tenant_id, p_application_id, 'draft', 'submitted', app.uid(), app.uid());
-  if app.no_application_fee(v_app.intake_id) then
+  if app.application_fee(v_app.intake_id) = 0 then
     update app.applications a set status = 'under_scrutiny', updated_at = now() where a.id = p_application_id;
     insert into app.application_status_history (tenant_id, application_id, from_status, to_status, actor_id, reason, created_by)
     values (v_app.tenant_id, p_application_id, 'submitted', 'under_scrutiny', app.uid(), 'no_application_fee', app.uid());

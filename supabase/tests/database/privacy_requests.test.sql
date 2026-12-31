@@ -5,7 +5,7 @@
 --   D. identification: a right enquiry reference and code is accepted, a wrong pair is refused and recorded as access_denied without
 --      the reference; only the service role can ask, and only for a DPO.
 begin;
-select plan(100);
+select plan(102);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -236,6 +236,18 @@ select is((select d -> 'held_not_included' from export_r2), '["category", "docum
 select is((select d::text ~ 'zz-|management|secret-category|cafe|beef|f00d|d00d|pay_zz|\\\\x' from export_r2), false, 'and no value of it, no contact and no ciphertext is in the file');
 select is((select d::text like '%obc_ncl%' or d::text like '%"st"%' from export_r2), false, 'no category anywhere');
 select is(pg_temp.val('55555555-5555-4555-8555-000000000002', 'aal1', $$select (api.privacy_export('77777777-7777-4777-8777-000000000001'))->>'code'$$), 'no_access', 'another account still cannot export it');
+
+-- R2-M5: what the college asked the person for is about them, a sensitive type named too: it is their own file.
+insert into app.deficiencies (tenant_id, application_id, doc_type, reason_code, note, raised_at, resolved_at, resolution) values
+  ('11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000009', 'category_certificate', 'unclear', 'The stamp cannot be read.', '2027-06-02 04:00+00', null, null),
+  ('11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000009', 'class_12', 'missing', null, '2027-06-01 04:00+00', '2027-06-03 04:00+00', 'sent');
+create temp table export_r2m5 as select (pg_temp.val('55555555-5555-4555-8555-000000000001', 'aal1', $$select (api.privacy_export('77777777-7777-4777-8777-000000000001'))::text$$))::jsonb -> 'data' as d;
+select is((select d -> 'document_requests' from export_r2m5),
+  jsonb_build_array(
+    jsonb_build_object('type', 'class_12', 'reason_code', 'missing', 'note', null, 'asked_at', '2027-06-01T04:00:00+00:00'::timestamptz, 'closed_at', '2027-06-03T04:00:00+00:00'::timestamptz),
+    jsonb_build_object('type', 'category_certificate', 'reason_code', 'unclear', 'note', 'The stamp cannot be read.', 'asked_at', '2027-06-02T04:00:00+00:00'::timestamptz, 'closed_at', null)),
+  'what was asked for, when, why, and whether it is closed');
+select is((select d::text like '%raised_by%' or d::text like '%send_%' from export_r2m5), false, 'and nothing of who asked or how the message went');
 
 select * from finish();
 rollback;

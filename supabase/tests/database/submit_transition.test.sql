@@ -212,7 +212,7 @@ insert into app.fee_items (tenant_id, fee_schedule_id, kind, amount_paise) value
 insert into app.intakes (id, tenant_id, academic_year, opens_on, fee_schedule_id) values
   (pg_temp.intake(8), '11111111-1111-4111-8111-000000000001', '2040-41', current_date - 1, 'ffffffff-ffff-4fff-8fff-000000000001'),
   (pg_temp.intake(9), '11111111-1111-4111-8111-000000000001', '2041-42', current_date - 1, 'ffffffff-ffff-4fff-8fff-000000000002');
-select is((select app.no_application_fee(pg_temp.intake(8))::text || ' ' || app.no_application_fee(pg_temp.intake(9))::text), 'false true',
+select is((select app.application_fee(pg_temp.intake(8))::text || ' ' || app.application_fee(pg_temp.intake(9))::text), '50000 0',
   'a fee above zero is waited for; a nil fee, or only other fees, is not');
 
 -- A third draft: what the second was sent with is locked now, until that application is deleted.
