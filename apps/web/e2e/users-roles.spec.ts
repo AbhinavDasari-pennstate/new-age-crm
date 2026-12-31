@@ -27,18 +27,43 @@ test("a scrutiny officer is invited with programmes, and an empty choice is refu
   await expect(programmes).toContainText("Only for Scrutiny Officer and Merit and Offers Officer. Choose at least one.");
   await form.getByLabel("College email address").fill("new.officer@college.test");
   await form.getByLabel("Name", { exact: true }).fill("New Officer");
+  // Nothing is posted, so nothing typed is lost: the browser says why on the first box.
+  // Found by name, not by role: the choice is hidden for other roles.
+  const first = form.locator('input[name="programme"]').first();
+  const why = () => first.evaluate((el: HTMLInputElement) => el.validationMessage);
+  await expect.poll(why).toBe("Choose at least one programme for this role.");
   await form.getByRole("button", { name: "Invite" }).click();
-  await expect(page).toHaveURL(/error=programmes/);
+  await expect(first).toBeFocused();
+  await expect(page).toHaveURL(/\/staff\/users$/);
+  await expect(form.getByLabel("College email address")).toHaveValue("new.officer@college.test");
+  await expect(form.getByLabel("Name", { exact: true })).toHaveValue("New Officer");
+  // Another role, and the box asks for nothing.
+  await form.getByLabel("Role", { exact: true }).selectOption("CNS");
+  await expect.poll(why).toBe("");
+  await form.getByLabel("Role", { exact: true }).selectOption("SCR");
+  await programmes.getByRole("checkbox").nth(1).check();
+  await expect.poll(why).toBe("");
+  await programmes.getByRole("checkbox").nth(1).uncheck();
+  await expect.poll(why).not.toBe("");
+  // The second form holds it too.
+  const grant = page.locator("form", { has: page.getByRole("button", { name: "Request" }) });
+  await grant.getByLabel("Role to add").selectOption("MOF");
+  await expect.poll(() => grant.getByRole("checkbox").first().evaluate((el: HTMLInputElement) => el.validationMessage)).not.toBe("");
+  expect((await backendState()).invites).toHaveLength(0);
+
+  // The server's refusal, which a browser without JavaScript gets.
+  await page.goto("/staff/users?error=programmes&on=invite&role=SCR");
   await expect(page.getByRole("status")).toContainText("Choose at least one programme for this role.");
   await expect(programmes).toBeVisible();
   await expect(programmes).toHaveAccessibleDescription(/Choose at least one programme for this role\./);
-  expect((await backendState()).invites).toHaveLength(0);
   await expectFits(page);
   await lookWhenShooting(page, info, "users-programmes-missing");
+  await page.goto("/staff/users");
+  await form.getByLabel("Role", { exact: true }).selectOption("SCR");
 
   await form.getByLabel("College email address").fill("new.officer@college.test");
   await form.getByLabel("Name", { exact: true }).fill("New Officer");
-  await programmes.getByRole("checkbox").first().check();
+  await first.check();
   await programmes.getByRole("checkbox").nth(1).check();
   await form.getByRole("button", { name: "Invite" }).click();
   await expect(page.getByRole("status")).toContainText("Invitation recorded.");
@@ -62,6 +87,9 @@ test("a person with two scrutiny roles shows both with their programmes, and End
   for (const n of names.slice(0, 2)) await expect(page.getByRole("button", { name: `End Scrutiny Officer (${n}) for Ravi Counsellor` })).toBeVisible();
   await expectFits(page);
   await lookWhenShooting(page, info, "users-two-scrutiny-roles");
+  await page.goto("/staff/users?lang=hi");
+  await expect(page.getByRole("listitem").filter({ hasText: "Ravi Counsellor" }).locator("b").filter({ hasText: "जाँच अधिकारी" })).toHaveCount(2);
+  await expect(page.getByLabel("भूमिका", { exact: true }).locator('option[value="CNS"]')).toHaveText("प्रवेश काउंसलर");
 });
 
 // The choice is in the page without JavaScript too: :has shows it, and the server refuses an empty one.
@@ -72,6 +100,11 @@ test.describe("without JavaScript", () => {
     const form = page.locator("form", { has: page.getByRole("button", { name: "Invite" }) });
     await form.getByLabel("Role", { exact: true }).selectOption("MOF");
     await expect(form.getByRole("group", { name: "Programmes" })).toBeVisible();
+    await form.getByLabel("College email address").fill("merit2@college.test");
+    await form.getByLabel("Name", { exact: true }).fill("Merit Two");
+    // Without the script the server refuses an empty choice.
+    await form.getByRole("button", { name: "Invite" }).click();
+    await expect(page.getByRole("status")).toContainText("Choose at least one programme for this role.");
     await form.getByLabel("College email address").fill("merit2@college.test");
     await form.getByLabel("Name", { exact: true }).fill("Merit Two");
     await form.getByRole("group", { name: "Programmes" }).getByRole("checkbox").first().check();

@@ -10,6 +10,7 @@ import { SelectField } from "../../../lib/select-field";
 import { api, requireSession } from "../../../lib/session-server";
 import { roleName, StaffFrame, staffLang } from "../../../lib/staff-frame";
 import { PROGRAMME_ROLES } from "../../../lib/user-actions";
+import { ProgrammeRequired } from "./programme-required";
 
 export const dynamic = "force-dynamic";
 
@@ -135,6 +136,7 @@ function ProgrammeChoice({ id, programmes, lang, error }: { id: string; programm
           <span className="min-w-0 break-words">{(lang === "hi" && p.name_hi) || p.name}</span>
         </label>
       ))}
+      <ProgrammeRequired roles={PROGRAMME_ROLES} message={userActionError("programmes", lang) ?? ""} />
       {error ? (
         <p id={`${id}-error`} className="mt-1 text-small font-semibold text-hot">
           {error}
@@ -154,14 +156,14 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-const RoleOptions = ({ placeholder }: { placeholder: string }) => (
+const RoleOptions = ({ placeholder, lang }: { placeholder: string; lang: Lang }) => (
   <>
     <option value="" disabled>
       {placeholder}
     </option>
     {STAFF_ROLES.map((code) => (
       <option key={code} value={code}>
-        {roleName(code)}
+        {roleName(code, lang)}
       </option>
     ))}
   </>
@@ -250,10 +252,10 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                     : s.roles.map((r) => {
                         const held = named(r.programmes);
                         // Two roles of one kind differ only by their programmes, so "End" says them too.
-                        const role = held ? `${roleName(r.role)} (${held})` : roleName(r.role);
+                        const role = held ? `${roleName(r.role, lang)} (${held})` : roleName(r.role, lang);
                         return (
                           <span key={r.membership_id} className={held ? "block" : "mr-3 inline-block"}>
-                            <b className="mr-2 font-semibold">{roleName(r.role)}</b>
+                            <b className="mr-2 font-semibold">{roleName(r.role, lang)}</b>
                             {held ? <span className="mr-2 text-mut">{held}</span> : null}
                             {full ? <One action="revoke" label={c.endFor(role, s.name)} text={c.end} fields={{ membership_id: r.membership_id }} /> : null}
                           </span>
@@ -279,7 +281,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
           {open.map((g) => {
             const target = g.target_name ?? g.target_email;
             const held = named(g.programmes);
-            const role = held ? `${roleName(g.role_code)} (${held})` : roleName(g.role_code);
+            const role = held ? `${roleName(g.role_code, lang)} (${held})` : roleName(g.role_code, lang);
             return (
               <li key={g.id}>
                 <MarginRow margin={<MarginNote strong={c.request[g.status] ?? g.status} />} marginClassName="pt-[9px]" columnClassName="border-t border-rule py-2">
@@ -313,7 +315,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                 <Input type="email" name="email" label={c.email} autoComplete="off" required />
                 <Input name="name" label={c.name} autoComplete="off" required />
                 <SelectField name="role" label={c.role} required defaultValue={returned("invite")}>
-                  <RoleOptions placeholder={c.chooseRole} />
+                  <RoleOptions placeholder={c.chooseRole} lang={lang} />
                 </SelectField>
                 <ProgrammeChoice id="invite-programmes" programmes={programmes} lang={lang} error={returned("invite") ? error : null} />
                 <Button variant="primary" type="submit">
@@ -337,7 +339,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<{ 
                     ))}
                 </SelectField>
                 <SelectField name="role" label={c.roleToAdd} required defaultValue={returned("grant")}>
-                  <RoleOptions placeholder={c.chooseRole} />
+                  <RoleOptions placeholder={c.chooseRole} lang={lang} />
                 </SelectField>
                 <ProgrammeChoice id="grant-programmes" programmes={programmes} lang={lang} error={returned("grant") ? error : null} />
                 <Button variant="primary" type="submit">

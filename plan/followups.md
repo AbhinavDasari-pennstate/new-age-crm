@@ -262,4 +262,3 @@ No way past the database rules or sign-in was found. Three findings. The review 
 1. **No template is seeded.** Until the college registers one with the use "Asking for documents", asking leaves the task on the applicant's page and sends nothing.
 2. **`deficiency.int.test.ts` has not run.** It needs the local stack, so it first runs in CI. Its database calls were replayed with psql on the CI fixture.
 3. **Applications rows go by role and status.** An officer who also holds a role that reads other programmes is offered the scrutiny link there and the page refuses. Fix, if it happens: have `api.list_applications` say which rows the person may scrutinise.
-4. **Users and Roles shows role names in English in the Hindi view**, as before this milestone.

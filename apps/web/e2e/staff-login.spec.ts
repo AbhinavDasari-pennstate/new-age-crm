@@ -132,7 +132,7 @@ test("staff screens speak Hindi on request, keep the choice through sign-in, and
 
   await page.getByLabel("कॉलेज का ईमेल पता").fill("new.person@college.test");
   await page.getByLabel("नाम", { exact: true }).fill("New Person");
-  await page.getByLabel("भूमिका", { exact: true }).first().selectOption({ label: "Admissions Counsellor" });
+  await page.getByLabel("भूमिका", { exact: true }).first().selectOption({ label: "प्रवेश काउंसलर" });
   await page.getByRole("button", { name: "आमंत्रित करें" }).click();
   await expect(page.getByRole("status")).toContainText("निमंत्रण दर्ज हो गया।");
   await page.getByRole("link", { name: "English" }).click();
