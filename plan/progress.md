@@ -272,7 +272,9 @@ Closed from earlier milestones: Users and Roles offers the two officers and the 
 
 Still open, named for R2-M5 earlier and not built: the lead lookup for SCR and MOF and contact details on the scrutiny page (scrutiny does not need them); religion and minority status, which no document asks for, so nobody on the staff reads them; assigning one application to one officer and its filter; guardian income, which no staff function reads yet, so the rule waits for the first one that does. The other staff screens still have no reader for the encrypted columns beyond what the scrutiny page shows.
 
-Not built, and why: extraction, highlighted mismatches (R3), fraud checks and their figure (R4); the NRI officer's own queue (the role joins later); the merit officer's reveal of a passport number; the export of a person's documents list (R2-M3); figures per officer (R2-M12).
+Not built, and why: extraction, highlighted mismatches (R3), fraud checks and their figure (R4); the NRI officer's own queue (the role joins later); the merit officer's reveal of a passport number; figures per officer (R2-M12).
+
+Joined with R2-M3 (applicant portal): a waiting request for documents is checked as it leaves and there is one at a time (`scrutiny_flow.test.sql`); the access export lists what was asked for (`privacy_requests.test.sql`); one rule, `app.application_fee`, says what an application costs; the Documents step on the account page says how many are asked for.
 
 Decisions for the reviewer, each the safer reading where the blueprint is silent:
 - the message names no document;
@@ -283,5 +285,6 @@ Decisions for the reviewer, each the safer reading where the blueprint is silent
 - the OCI card is never mandatory by itself, and a category other than general makes the certificate mandatory where the programme lists it;
 - a file can be taken back only before the first decision on the application;
 - an officer needs programmes; the database fixes the queue statuses;
-- rejecting alone sends nothing; asking sends once for everything;
+- rejecting alone sends nothing; asking sends once for everything, and asking again while that message waits sends no second one;
+- an officer's message is a person's press, like a counsellor's, so quiet hours do not hold it (the blueprint asks quiet hours of automations);
 - an officer who also reads other programmes' applications in another role gets the scrutiny link on those rows too, and the page refuses it.

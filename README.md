@@ -456,6 +456,10 @@ Everything a service writes about itself carries ids, never personal data, and s
 
 **The message.** Asking sends the college's own template, once for everything asked. The college writes and registers it in Setup, Templates with the use "Asking for documents": a service text with no values, for application processing, that names no document and says to sign in at the Documents page. None is seeded. With no usable template, or without the applicant's consent, the task still stands on their page and the officer's screen says why nothing went.
 
+At most one such message waits for an application: asking again while it waits sends nothing more. It is checked again as it leaves, and cancelled when nothing is asked any more (the file came, the college dropped the request, or the application left scrutiny), when the profile is restricted or frozen, or when consent was withdrawn. The lead's page says why.
+
+The access export (Download my data) lists what the college asked for: the document, the reason, the officer's words, when it was asked and when it was closed. A sensitive type is named, because it is the person's own file.
+
 **Rules that hold everywhere**
 - The message names no document, on any screen a counsellor can read, and a counsellor never learns a category.
 - Uploads are taken until the application is `docs_verified`.
@@ -464,7 +468,7 @@ Everything a service writes about itself carries ids, never personal data, and s
 
 | What | Where |
 |---|---|
-| Tables, rules and functions | `supabase/migrations/20261224200000` to `20261224210300` |
+| Tables, rules and functions | `supabase/migrations/20261224200000` to `20261224220000` |
 | Officer's screens | `apps/web/app/staff/scrutiny`, `apps/web/lib/scrutiny.ts` |
 | Applicant's side | `apps/web/app/account/documents`, `apps/web/app/api/v1/documents/remove` |
 
