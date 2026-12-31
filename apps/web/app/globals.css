@@ -271,3 +271,8 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Users and Roles: the programme choice shows once a role that needs it is chosen. A browser without :has shows it always. */
+form:not(:has(option[value="SCR"]:checked, option[value="MOF"]:checked)) .role-programmes {
+  display: none;
+}

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { feeLines, formatDate, formatDateShort, formatInr, parseFeeLines, parseIntakes, parseProgrammes, parseRequirementLines, parseScholarshipLines, parseSubjectLines, requirementLines, scholarshipLines } from "./catalogue";
+import { feeLines, formatDate, formatDateShort, formatInr, parseFeeLines, parseIntakes, parseProgrammes, parseScholarshipLines, parseSubjectLines, scholarshipLines } from "./catalogue";
 
 const programme = {
   id: "p1", slug: "bsc-computing", name: { en: "BSc Computing", hi: "बीएससी कंप्यूटिंग" }, level: "UG", duration_months: 36,
   summary: { en: "Three years", hi: "तीन वर्ष" },
   fees: [{ label: { en: "Tuition", hi: "ट्यूशन" }, amount_inr: 45000, per: "year" }],
   scholarships: [{ name: { en: "Merit", hi: "मेरिट" }, detail: { en: "90 percent", hi: "90 प्रतिशत" } }],
-  requirements: [{ en: "Marksheet", hi: "अंकसूची" }],
+  documents: [{ type: "class_12", for: "all" }],
   eligibility: { qualification: { en: "Class 12", hi: "कक्षा 12" }, min_percent: 50, subjects: [{ name: { en: "Maths", hi: "गणित" }, min_percent: 55 }] },
   entrance_basis: null, prospectus_file: "bsc.pdf",
 };
@@ -23,6 +23,15 @@ describe("parseProgrammes", () => {
     expect(parseProgrammes([{ ...programme, entrance_basis: "Class 12 marks", entrance_basis_hi: "कक्षा 12 के अंक" }])[0]?.entrance_basis).toEqual({ en: "Class 12 marks", hi: "कक्षा 12 के अंक" });
     expect(parseProgrammes([{ ...programme, entrance_basis: "Class 12 marks", entrance_basis_hi: null }])[0]?.entrance_basis).toBeNull();
     expect(parseProgrammes([programme])[0]?.entrance_basis).toBeNull();
+  });
+  // What api.public_programmes really answered, pasted from psql over the migrations (R2-M5: the list of Setup, Documents).
+  it("reads the documents list the SQL function returns, and refuses a type or a group it does not know", () => {
+    const answer = JSON.parse(
+      '[{"id": "33333333-3333-4333-8333-000000000001", "fees": [{"per": "year", "label": {"en": "Tuition", "hi": "ट्यूशन"}, "amount_inr": 45000}], "name": {"en": "BSc Physics", "hi": "बीएससी भौतिकी"}, "slug": "bsc-physics", "level": "UG", "summary": {"en": "Three years", "hi": "तीन वर्ष"}, "documents": [{"for": "all", "type": "class_12"}, {"for": "if_applies", "type": "income_certificate"}, {"for": "nri_foreign", "type": "passport"}], "eligibility": {}, "scholarships": [], "entrance_basis": null, "duration_months": 36, "prospectus_file": null, "entrance_basis_hi": null}]',
+    ) as unknown;
+    expect(parseProgrammes(answer)[0]?.documents).toEqual([{ type: "class_12", for: "all" }, { type: "income_certificate", for: "if_applies" }, { type: "passport", for: "nri_foreign" }]);
+    expect(() => parseProgrammes([{ ...programme, documents: [{ type: "aadhaar_card", for: "all" }] }])).toThrow(/documents\[0\]/);
+    expect(() => parseProgrammes([{ ...programme, documents: [{ type: "photo", for: "someone" }] }])).toThrow(/documents\[0\]/);
   });
   it("treats an empty rule as no rule", () => {
     expect(parseProgrammes([{ ...programme, eligibility: {} }])[0]?.eligibility).toBeNull();
@@ -77,15 +86,12 @@ describe("Setup lines", () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toContain("Fee line 2");
   });
-  it("parses scholarships, requirements and subjects, and round-trips them", () => {
+  it("parses scholarships and subjects, and round-trips them", () => {
     const s = parseScholarshipLines("Merit | मेरिट | 90 percent | 90 प्रतिशत");
-    const q = parseRequirementLines("Marksheet | अंकसूची");
     const sub = parseSubjectLines("Maths | गणित | 55");
-    expect(s.ok && q.ok && sub.ok).toBe(true);
+    expect(s.ok && sub.ok).toBe(true);
     if (s.ok) expect(parseScholarshipLines(scholarshipLines(s.value))).toEqual(s);
-    if (q.ok) expect(parseRequirementLines(requirementLines(q.value))).toEqual(q);
     expect(parseScholarshipLines("Merit | मेरिट").ok).toBe(false);
-    expect(parseRequirementLines("Only English").ok).toBe(false);
     expect(parseSubjectLines("Maths | गणित | 120").ok).toBe(false);
   });
   it("treats empty text as an empty list", () => {

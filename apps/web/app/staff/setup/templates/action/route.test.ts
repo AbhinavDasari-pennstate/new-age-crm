@@ -21,6 +21,17 @@ const sms = { code: "open_day", name: "Open day", channel: "sms", language: "en"
   wa_template_name: "leftover", wa_approval_status: "approved", subject: "leftover" };
 
 describe("POST /staff/setup/templates/action", () => {
+  it("sends the purpose the message about documents needs, and leaves every other template's purpose to the database (R2-M5)", async () => {
+    const f = fakeFetch({ save_template: { json: { saved: true } } });
+    vi.stubGlobal("fetch", f.fetch);
+    await POST(post({ ...sms, category: "utility", body: "Sign in to see which document. Ref {{ref}}", system_use: "document_deficiency" }));
+    expect(sent(f.calls).p_fields).toMatchObject({ system_use: "document_deficiency", consent_purpose: "application_processing" });
+    const g = fakeFetch({ save_template: { json: { saved: true } } });
+    vi.stubGlobal("fetch", g.fetch);
+    await POST(post(sms));
+    expect(sent(g.calls).p_fields).not.toHaveProperty("consent_purpose");
+  });
+
   it("refuses a reminder for an unfinished application without the link slot, and the slot in any other text, before the database is called (R2-M3)", async () => {
     const f = fakeFetch({ save_template: { json: { saved: true } } });
     vi.stubGlobal("fetch", f.fetch);

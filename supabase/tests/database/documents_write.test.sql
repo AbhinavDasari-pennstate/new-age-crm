@@ -293,7 +293,7 @@ select is(concat_ws(' ', pg_temp.start('207', '402', 'class_12', 'c1') ->> 'stat
 select is((select string_agg((d ->> 'scan_status'), ',' order by d ->> 'scan_status') from jsonb_array_elements(pg_temp.mine('201') -> 'applications') a, jsonb_array_elements(a -> 'documents') d
              where d ->> 'type' = 'passport'), 'clean,pending', 'one clean file and one newer attempt are listed for a type');
 select is((select array_agg(k order by k) from jsonb_object_keys((select d from jsonb_array_elements(pg_temp.mine('201') -> 'applications') a, jsonb_array_elements(a -> 'documents') d limit 1)) k),
-  array['id', 'issuer', 'rejection_reason', 'scan_note', 'scan_status', 'scanned_at', 'source', 'type', 'uploaded_at', 'verification_status'], 'a listed file never carries its key');
+  array['id', 'issuer', 'rejection_code', 'rejection_reason', 'scan_note', 'scan_status', 'scanned_at', 'source', 'type', 'uploaded_at', 'verification_status'], 'a listed file never carries its key');
 
 -- ---- D. open ------------------------------------------------------------------------------------------------------------------
 select is(pg_temp.open('201', pg_temp.uid('501'), 'aal1'), jsonb_build_object('granted', true, 'key', 'documents/' || pg_temp.uid('501'), 'content_type', null),

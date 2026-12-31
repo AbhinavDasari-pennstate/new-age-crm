@@ -24,6 +24,8 @@ export function applicationSteps({ status, fee_charged, dates }: Pick<MyApplicat
   return keys.map((key, i) => {
     const field = DATE[key];
     const state = i < now ? "done" : i === now ? "current" : "later";
-    return { key, state, date: state === "later" || !field ? null : dates[field] };
+    // Only what is finished has a date: the record keeps the day of an earlier finish for a step that was opened again. The last
+    // step is the exception, being where an admitted application stands.
+    return { key, state, date: field && (state === "done" || (state === "current" && key === "confirmed")) ? dates[field] : null };
   });
 }

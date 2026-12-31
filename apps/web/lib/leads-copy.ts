@@ -335,6 +335,8 @@ const C = {
   errTplNeedsResume: ["The reminder for an unfinished application needs {{resume}} in its text, where the link back goes.", "अधूरे आवेदन की याद के पाठ में {{resume}} चाहिए, जहाँ लौटने का लिंक आता है।"],
   errTplResumeOnly: ["Only the reminder for an unfinished application may carry {{resume}}. Take it out of this text, or choose that use.", "{{resume}} केवल अधूरे आवेदन की याद के पाठ में आ सकता है। इसे इस पाठ से हटाएँ, या वही उपयोग चुनें।"],
   sysBreach: ["Breach notice to people affected", "प्रभावितों को उल्लंघन की सूचना"],
+  sysDocuments: ["Asking for documents", "दस्तावेज़ माँगना"],
+  tplDocumentsHint: ["A service text with no values. Name no document in it: say to sign in, and paste this address:", "बिना मान वाला सेवा पाठ। इसमें किसी दस्तावेज़ का नाम न लिखें: साइन इन करने को कहें, और यह पता चिपकाएँ:"],
   tplActive: ["In use", "उपयोग में"],
   tplSave: ["Save template", "टेम्पलेट सहेजें"],
   tplAdd: ["Add a template", "टेम्पलेट जोड़ें"],
@@ -374,6 +376,7 @@ const C = {
   whyNoProvider: ["sending is not switched on for this channel", "इस चैनल पर भेजना चालू नहीं है"],
   whyRejected: ["the operator refused the text", "ऑपरेटर ने पाठ स्वीकार नहीं किया"],
   whyOther: ["could not be sent", "भेजा नहीं जा सका"],
+  whyNothingAsked: ["nothing is asked for any more", "अब कोई दस्तावेज़ नहीं माँगा जा रहा"],
   tlSmsOut: ["SMS sent", "SMS भेजा"],
   tlSmsIn: ["SMS received", "SMS मिला"],
   tlWaOut: ["WhatsApp sent", "WhatsApp भेजा"],
@@ -430,7 +433,7 @@ const C = {
   errTplSubjectLen: ["Subject: 1 to 200 characters.", "विषय: 1 से 200 अक्षर।"],
   errTplBodyLen: ["Text: 1 to 1600 characters.", "पाठ: 1 से 1600 अक्षर।"],
   errTplDltClass: ["DLT class: a promotional SMS must be marketing, and a marketing SMS must be promotional.", "DLT श्रेणी: प्रमोशनल SMS मार्केटिंग ही हो सकता है, और मार्केटिंग SMS प्रमोशनल ही।"],
-  errTplSystemUse: ["The system use does not fit this text. The reply to an unknown number has no values and is a service SMS or WhatsApp text. The sign-in code is a WhatsApp sign-in code text with one value. The notice of a breach is a utility SMS or email text with five values. The reminder for an unfinished application is a utility text with no values.", "सिस्टम का उपयोग इस पाठ से मेल नहीं खाता। अनजान नंबर का जवाब बिना मान का सेवा SMS या WhatsApp पाठ होता है। साइन-इन कोड एक मान वाला WhatsApp साइन-इन कोड पाठ होता है। उल्लंघन की सूचना पाँच मानों वाला उपयोगिता SMS या ईमेल पाठ है। अधूरे आवेदन की याद बिना मान वाला उपयोगिता पाठ है।"],
+  errTplSystemUse: ["The system use does not fit this text. The reply to an unknown number has no values and is a service SMS or WhatsApp text. The sign-in code is a WhatsApp sign-in code text with one value. The notice of a breach is a utility SMS or email text with five values. The reminder for an unfinished application is a utility text with no values. The message about documents is a service text with no values.", "सिस्टम का उपयोग इस पाठ से मेल नहीं खाता। अनजान नंबर का जवाब बिना मान का सेवा SMS या WhatsApp पाठ होता है। साइन-इन कोड एक मान वाला WhatsApp साइन-इन कोड पाठ होता है। उल्लंघन की सूचना पाँच मानों वाला उपयोगिता SMS या ईमेल पाठ है। अधूरे आवेदन की याद बिना मान वाला उपयोगिता पाठ है। दस्तावेज़ माँगने का संदेश बिना मान वाला सेवा पाठ है।"],
   errTplDuplicate: ["A template with this code and language already exists, or another one in use already has this system job. Change the code.", "इसी कोड और भाषा का टेम्पलेट पहले से है, या कोई और उपयोग में टेम्पलेट यही सिस्टम का काम करता है। कोड बदलें।"],
   errTplFixed: ["The code, channel and language cannot change.", "कोड, चैनल और भाषा नहीं बदल सकते।"],
   errBadInput: ["Check what you typed and try again.", "जो लिखा है उसे जाँचकर दोबारा कोशिश करें।"],
@@ -452,6 +455,7 @@ const C = {
   errHasMerged: ["Other leads were merged into that one, so it cannot be merged into another. Keep it instead.", "उस लीड में पहले दूसरी लीड मिलाई जा चुकी हैं, इसलिए उसे किसी दूसरी में नहीं मिलाया जा सकता। उसे ही रखें।"],
   errHasApplication: ["That one has an application, so it cannot be merged into another. Keep it instead.", "उस प्रोफ़ाइल में आवेदन है, इसलिए उसे किसी दूसरी में नहीं मिलाया जा सकता। उसे ही रखें।"],
   errExportMany: ["More than 5,000 leads match. Filter the list first, then export.", "5,000 से ज़्यादा लीड मिलती हैं। पहले सूची को फ़िल्टर करें, फिर निकालें।"],
+  errStageReserved: ["That code is kept for applications. Choose another code.", "यह कोड आवेदनों के लिए रखा गया है। कोई दूसरा कोड चुनें।"],
   errTaken: ["That code is already used.", "वह कोड पहले से उपयोग में है।"],
   errCode: ["The code or the kind is not in the right form.", "कोड या प्रकार सही रूप में नहीं है।"],
   errSubReasonForm: ["Each reason needs a code, an English name and a Hindi name.", "हर कारण में कोड, अंग्रेज़ी नाम और हिन्दी नाम चाहिए।"],
@@ -498,7 +502,7 @@ const DONE: Record<string, CopyKey> = {
 const ERRORS: Record<string, CopyKey> = {
   bad_input: "errBadInput", not_permitted: "errNotPermitted", forbidden: "errNotPermitted", no_access: "errNoAccess", mfa_required: "errMfa", bad_phone: "errPhone", bad_email: "errEmail",
   contact_required: "errContactRequired", name_required: "errName", dob_required: "errDob", sub_reason_required: "errSubReason", unknown_stage: "errUnknownStage",
-  bulk_not_permitted: "errBulk", bad_owner: "errBadOwner", bad_assignee: "errBadOwner", already_merged: "errAlreadyMerged", duplicate: "errTaken", check: "errCode",
+  bulk_not_permitted: "errBulk", bad_owner: "errBadOwner", bad_assignee: "errBadOwner", already_merged: "errAlreadyMerged", duplicate: "errTaken", check: "errCode", reserved_code: "errStageReserved",
   bad_target: "errBadTarget", bad_sub_reason: "errSubReasonForm", bad_team: "errBadTeam", no_file: "errNoFile", crypto: "errCrypto", failed: "errFailed", reason_short: "errReasonShort", no_value: "errNoValue", contact_withdrawn: "errContactWithdrawn",
   no_opt_in: "errNoOptIn", no_opt_in_for_number: "errNoOptIn", withdrawn: "errWithdrawn", minor_marketing: "errMinorMarketing", marketing_blocked: "errMarketingBlocked",
   template_unregistered: "errUnregistered", template_unavailable: "errTplGone", no_contact: "errNoContact", bad_variables: "errVariables", has_aadhaar: "errAadhaar", bad_words: "errTplWords", needs_reference: "errTplRef", no_reference: "errNoRef", needs_withdraw_link: "errTplWithdraw", withdraw_link_not_allowed: "errTplWithdrawNo", no_withdraw_link: "errNoWithdraw", sending_off: "errSendingOff", tpl_dlt_id: "errTplDltId", tpl_dlt_header: "errTplDltHeader", tpl_wa_name: "errTplWaName", tpl_code: "errTplCodeForm",
@@ -523,3 +527,11 @@ export function reasonName(stages: { code: string; sub_reasons: { code: string; 
   const r = stages.find((x) => x.code === stage)?.sub_reasons.find((x) => x.code === reason);
   return r ? (lang === "hi" ? r.name_hi : r.name_en) : reason;
 }
+
+// Why a message did not go (app.message_sends.cancel_code), in the words of the lead's page.
+const WHY: Record<string, CopyKey> = {
+  no_opt_in: "whyNoOptIn", no_opt_in_for_number: "whyNoOptInNumber", withdrawn: "whyWithdrawn", minor_marketing: "whyMinor", marketing_blocked: "whyMarketing", template_unregistered: "whyUnregistered",
+  contact_changed: "whyContact", no_contact: "whyContact", template_unavailable: "whyGone", lead_unavailable: "whyGone", dnd: "whyDnd",
+  dnd_not_configured: "whyDndMissing", dnd_unavailable: "whyDndMissing", no_provider: "whyNoProvider", dlt_rejected: "whyRejected", nothing_asked: "whyNothingAsked",
+};
+export const whyNotSent = (code: string | null): CopyKey => (code && Object.hasOwn(WHY, code) ? WHY[code]! : "whyOther");

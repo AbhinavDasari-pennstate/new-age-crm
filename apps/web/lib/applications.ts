@@ -24,6 +24,12 @@ export const canFilterByCategory = (roles: string[]): boolean => roles.some((r) 
 /** The roles that may be told "needs accessibility support": the full grant, or the counsellor for their own lead. */
 export const mayReadSupport = (roles: string[]): boolean => canFilterByCategory(roles) || roles.includes("CNS");
 
+// The statuses whose scrutiny page the database opens (app.scrutiny_gate): the officer's queue, and verified files too for the merit
+// officer, who may reopen them.
+const SCRUTINY_STATUSES: Record<string, ApplicationStatus[]> = { SCR: ["fee_paid", "under_scrutiny"], MOF: ["fee_paid", "under_scrutiny", "docs_verified"] };
+/** Whether a row of the list opens the scrutiny page. ponytail: by role and status only; an officer who also reads other programmes' applications in another role is refused by the page itself. */
+export const scrutinyOpens = (roles: string[], status: ApplicationStatus): boolean => roles.some((r) => SCRUTINY_STATUSES[r]?.includes(status));
+
 export type ApplicationFilters = Partial<Record<"q" | "status" | "programme_id" | "intake_id" | "quota" | "minor" | "category", string>>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

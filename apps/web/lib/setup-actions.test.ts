@@ -12,14 +12,13 @@ const programme = { kind: "programme", name: "BSc Physics", name_hi: "बीए�
 describe("parseSetupForm: programmes", () => {
   it("builds the payload the database function takes, from one line per fee and per requirement", () => {
     const r = parseSetupForm(form({
-      ...programme, fees: "Tuition | ट्यूशन | 45,000 | year\nExam | परीक्षा | 2000 | semester", scholarships: "Merit | मेरिट | Top ranks | शीर्ष रैंक", requirements: "Marksheet | अंकपत्र",
+      ...programme, fees: "Tuition | ट्यूशन | 45,000 | year\nExam | परीक्षा | 2000 | semester", scholarships: "Merit | मेरिट | Top ranks | शीर्ष रैंक",
       qualification_en: "Class 12 science", qualification_hi: "कक्षा 12 विज्ञान", min_percent: "60", subjects: "Physics | भौतिकी | 55", entrance_basis: "Merit", entrance_basis_hi: "योग्यता", prospectus_file: "bsc-physics.pdf",
     })) as SetupAction;
     expect(r.fn).toBe("save_programme");
     expect(r.p).toMatchObject({
       name: "BSc Physics", level: "UG", duration_months: "36", slug: "bsc-physics", listed: true, summary: { en: "Three years.", hi: "तीन साल।" },
       fees: [{ label: { en: "Tuition", hi: "ट्यूशन" }, amount_inr: 45000, per: "year" }, { label: { en: "Exam", hi: "परीक्षा" }, amount_inr: 2000, per: "semester" }],
-      requirements: [{ en: "Marksheet", hi: "अंकपत्र" }],
       eligibility_rule: { qualification: { en: "Class 12 science", hi: "कक्षा 12 विज्ञान" }, min_percent: 60, subjects: [{ name: { en: "Physics", hi: "भौतिकी" }, min_percent: 55 }] },
       entrance_basis: "Merit", entrance_basis_hi: "योग्यता", prospectus_file: "bsc-physics.pdf",
     });
@@ -33,7 +32,6 @@ describe("parseSetupForm: programmes", () => {
   it("names the field and the line that is wrong, never echoing the text", () => {
     expect(parseSetupForm(form({ ...programme, fees: "Tuition | 45000" }))).toEqual({ error: "fees", line: 1, edit: "new" });
     expect(parseSetupForm(form({ ...programme, fees: "A | अ | 1 | year\nB | ब | x | year" }))).toMatchObject({ error: "fees", line: 2 });
-    expect(parseSetupForm(form({ ...programme, requirements: "only english" }))).toMatchObject({ error: "requirements", line: 1 });
     expect(parseSetupForm(form({ ...programme, scholarships: "a | b" }))).toMatchObject({ error: "scholarships", line: 1 });
     expect(parseSetupForm(form({ ...programme, subjects: "Physics | भौतिकी | 200" }))).toMatchObject({ error: "subjects", line: 1 });
   });

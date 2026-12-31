@@ -3,7 +3,7 @@
 --   B. anon reaches exactly four api functions; the three catalogue reads return only listed rows and no internal column.
 --   C. Setup: only setup.manage at aal2 saves a programme or an intake.
 begin;
-select plan(59);
+select plan(66);
 
 create function pg_temp.call(p_role text, p_sub uuid, p_aal text, p_stmt text) returns text language plpgsql as $fn$
 declare v text;
@@ -79,7 +79,7 @@ select is(pg_temp.call('anon', null, null, 'select jsonb_array_length(api.public
 select is(pg_temp.call('anon', null, null, $$ select api.public_programmes() -> 0 ->> 'slug' $$), 'draft', 'its slug is the page address');
 select is(
   pg_temp.call('anon', null, null, $$ select string_agg(k, ',' order by k) from jsonb_object_keys(api.public_programmes() -> 0) k $$),
-  'duration_months,eligibility,entrance_basis,entrance_basis_hi,fees,id,level,name,prospectus_file,requirements,scholarships,slug,summary',
+  'documents,duration_months,eligibility,entrance_basis,entrance_basis_hi,fees,id,level,name,prospectus_file,scholarships,slug,summary',
   'only catalogue fields leave the database: no tenant, no author, no timestamps, no deleted flag');
 select is(pg_temp.call('anon', null, null, $$ select api.public_programmes() -> 0 -> 'name' ->> 'hi' $$), 'Hindi', 'the Hindi name is there');
 insert into app.intakes (tenant_id, academic_year, opens_on, closes_on) values ('11111111-1111-4111-8111-000000000001', '2027-28', '2027-01-10', '2027-06-30');
@@ -142,6 +142,22 @@ select is(pg_temp.call('authenticated', '44444444-4444-4444-8444-000000000001', 
 select is(pg_temp.call('authenticated', '44444444-4444-4444-8444-000000000001', 'aal2', $$ select jsonb_array_length(api.list_intakes())::text $$), '2', 'staff list the live intakes');
 select is((select count(*) from app.audit_log where table_name = 'programmes' and action = 'update' and actor_id = '44444444-4444-4444-8444-000000000001'), 2::bigint, 'each programme change that was saved (two: listing it, then adding how admission is decided) is audited with the administrator as actor');
 select is((select count(*) from app.audit_log where table_name = 'intakes' and action = 'insert' and actor_id = '44444444-4444-4444-8444-000000000001'), 1::bigint, 'and an intake change');
+
+-- ---- D. one list of required documents (R2-M5) -----------------------------------------------------------------------
+update app.programmes set required_documents = '[{"type":"photo","for":"all"},{"type":"passport","for":"nri_foreign"}]' where id = '33333333-3333-4333-8333-000000000007';
+select is(pg_temp.call('anon', null, null, $$ select api.public_programmes() -> 1 ->> 'documents' $$)::jsonb, '[{"type":"photo","for":"all"},{"type":"passport","for":"nri_foreign"}]'::jsonb, 'the public page gets the list kept in Setup, Documents');
+select is(pg_temp.call('authenticated', '44444444-4444-4444-8444-000000000001', 'aal2', $$ select (select p from jsonb_array_elements(api.list_programmes()) p where p ->> 'slug' = 'never-listed') ->> 'documents' $$)::jsonb, '[{"type":"photo","for":"all"},{"type":"passport","for":"nri_foreign"}]'::jsonb, 'and so does the Setup list of programmes');
+select is(pg_temp.call('authenticated', '44444444-4444-4444-8444-000000000001', 'aal2', $$ select bool_or(p ? 'requirements')::text from jsonb_array_elements(api.list_programmes()) p $$), 'false', 'which no longer returns the old text');
+update app.programmes set requirements = '[{"en":"Old","hi":"w"}]' where id = '33333333-3333-4333-8333-000000000007';
+select is(
+  pg_temp.call('authenticated', '44444444-4444-4444-8444-000000000001', 'aal2',
+    format($$ select api.save_programme(%L::jsonb)::text $$, jsonb_build_object('id', '33333333-3333-4333-8333-000000000007', 'name', 'Never listed', 'level', 'UG', 'requirements', jsonb_build_array(jsonb_build_object('en', 'New', 'hi', 'w')))::text)),
+  '33333333-3333-4333-8333-000000000007', 'a save that still sends the old text is accepted');
+select is((select requirements from app.programmes where id = '33333333-3333-4333-8333-000000000007'), '[{"en":"Old","hi":"w"}]'::jsonb, 'and leaves the column as it was');
+select is(
+  pg_temp.call('authenticated', '44444444-4444-4444-8444-000000000001', 'aal2',
+    format($$ select api.save_programme(%L::jsonb)::text $$, jsonb_build_object('name', 'BA New', 'level', 'UG', 'requirements', jsonb_build_array(jsonb_build_object('en', 'New', 'hi', 'w')))::text)) ~ '^[0-9a-f-]{36}$', true, 'a new programme too');
+select is((select requirements from app.programmes where name = 'BA New'), '[]'::jsonb, 'gets none');
 
 select * from finish();
 rollback;

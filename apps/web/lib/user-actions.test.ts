@@ -14,6 +14,20 @@ describe("parseUserAction", () => {
     expect(parseUserAction(form({ action: "revoke", membership_id: UUID }))).toEqual({ fn: "revoke_membership", args: { p_membership_id: UUID } });
     expect(parseUserAction(form({ action: "offboard", staff_user_id: UUID }))).toEqual({ fn: "offboard_staff", args: { p_staff_user_id: UUID } });
   });
+  it("sends the chosen programmes for the two scrutiny roles only, and refuses none for them", () => {
+    const P = "33333333-3333-4333-8333-000000000001";
+    const many = (role: string, ids: string[], action = "invite") => {
+      const f = form({ action, email: "a@b.in", name: "A", role, staff_user_id: UUID });
+      for (const id of ids) f.append("programme", id);
+      return parseUserAction(f);
+    };
+    expect(many("SCR", [P, UUID])).toEqual({ fn: "invite_staff", args: { p_email: "a@b.in", p_name: "A", p_role_code: "SCR", p_programme_ids: [P, UUID] } });
+    expect(many("MOF", [P], "grant")).toEqual({ fn: "grant_membership", args: { p_staff_user_id: UUID, p_role_code: "MOF", p_programme_ids: [P] } });
+    expect(many("SCR", [])).toEqual({ error: "programmes" });
+    expect(many("MOF", ["1; drop table"], "grant")).toEqual({ error: "programmes" });
+    // Ticked boxes that another role does not use are not sent: they would narrow what that role sees.
+    expect(many("CNS", [P])).toEqual({ fn: "invite_staff", args: { p_email: "a@b.in", p_name: "A", p_role_code: "CNS" } });
+  });
   it("refuses an unknown action, a bad id and a role that is not a role code", () => {
     expect(parseUserAction(form({ action: "delete_everything" }))).toEqual({ error: "Unknown action." });
     expect(parseUserAction(form({ action: "offboard", staff_user_id: "1; drop table" }))).toHaveProperty("error");
@@ -33,6 +47,7 @@ describe("userActionErrorCode", () => {
     expect(code("unknown staff member", "22023")).toBe("staff");
     expect(code("already decided", "22023")).toBe("decided");
     expect(code("expired", "22023")).toBe("expired");
+    expect(code("programmes required", "22023")).toBe("programmes");
     expect(code("something new", "22023")).toBe("bad_input");
     expect(code("dup", "23505")).toBe("duplicate");
     expect(code("check", "23514")).toBe("check");

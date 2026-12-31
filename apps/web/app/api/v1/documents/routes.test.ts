@@ -11,6 +11,7 @@ import { POST as finish } from "./finish/route";
 import { POST as open } from "./open/route";
 import { POST as part } from "./part/route";
 import { POST as parts } from "./parts/route";
+import { POST as remove } from "./remove/route";
 import { POST as start } from "./start/route";
 
 const APPLICATION = "00000000-0000-4000-8000-00000000a001";
@@ -267,5 +268,40 @@ describe("open", () => {
     const f = db({ log_access_denied: { json: null } });
     expect((await open(form({ document_id: DOC }, { origin: "https://evil.test", cookie: cookie() }))).status).toBe(403);
     expect(names(f)).toEqual(["log_access_denied"]);
+  });
+});
+
+describe("POST /api/v1/documents/remove", () => {
+  const form = (fields: Record<string, string>, headers = own()) => {
+    const body = new FormData();
+    for (const [k, v] of Object.entries(fields)) body.set(k, v);
+    return new NextRequest("https://app.test/api/v1/documents/remove", { method: "POST", body, headers });
+  };
+  const at = async (r: Promise<Response>) => (await r).headers.get("location");
+
+  it("takes the file back as the signed-in person", async () => {
+    const f = db({ remove_document: { json: { status: "removed" } } });
+    expect(await at(remove(form({ document_id: DOC })))).toBe("https://app.test/account/documents?done=removed");
+    expect(args(f, "remove_document")).toEqual({ p_document_id: DOC });
+  });
+
+  it.each(["too_late", "closed", "denied"])("says why not on %s, in the page's language", async (status) => {
+    db({ remove_document: { json: { status } } });
+    expect(await at(remove(form({ document_id: DOC, lang: "hi" })))).toBe(`https://app.test/account/documents?error=${status}&lang=hi`);
+  });
+
+  it("says it did not work for an id that is not one, an answer it does not know and a refusal that is raised", async () => {
+    const f = db({ remove_document: { json: { status: "surprise" } } });
+    expect(await at(remove(form({ document_id: "1; drop" })))).toBe("https://app.test/account/documents?error=remove_failed");
+    expect(f.calls).toEqual([]);
+    expect(await at(remove(form({ document_id: DOC })))).toBe("https://app.test/account/documents?error=remove_failed");
+    db({ remove_document: { status: 500, json: { code: "XX000", message: "boom" } } });
+    expect(await at(remove(form({ document_id: DOC })))).toBe("https://app.test/account/documents?error=remove_failed");
+  });
+
+  it("is refused from another site", async () => {
+    const f = db({});
+    expect((await remove(form({ document_id: DOC }, { origin: "https://evil.test", cookie: cookie() }))).status).toBe(403);
+    expect(names(f).filter((n) => n === "remove_document")).toEqual([]);
   });
 });

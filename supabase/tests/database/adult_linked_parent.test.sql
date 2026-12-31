@@ -165,6 +165,10 @@ begin
     when p_name = 'p_purposes' then '{application_processing}'
     when p_name = 'p_refs' then '{' || (select enquiry_ref from asha) || '}'
     when p_name = 'p_doc_type' then 'class_12'
+    when p_name = 'p_types' then '{class_12}'
+    when p_name = 'p_decision' then 'verified'
+    when p_name = 'p_reason_code' then 'unclear'
+    when p_name = 'p_expected' then 'pending'
     when p_name = 'p_content_type' then 'application/pdf'
     when p_name = 'p_sha256' then repeat('ab', 32)
     when p_name in ('p_reason', 'p_note') then 'the caller asked for it'
@@ -210,7 +214,7 @@ create function pg_temp.snapshot() returns text language sql as $fn$
     (select string_agg(to_jsonb(a)::text, '' order by a.id) from app.applications a),
     (select string_agg(to_jsonb(s)::text, '' order by s.lead_id) from app.applicant_sensitive s),
     (select string_agg(to_jsonb(o)::text, '' order by o.id) from app.offers o),
-    (select string_agg(to_jsonb(d)::text, '' order by d.id) from app.documents d), (select count(*) from app.payments)::text, (select count(*) from app.consents)::text,
+    (select string_agg(to_jsonb(d)::text, '' order by d.id) from app.documents d), (select count(*) from app.deficiencies)::text, (select count(*) from app.payments)::text, (select count(*) from app.consents)::text,
     (select count(*) from app.interactions)::text, (select count(*) from app.tasks)::text, (select count(*) from app.privacy_requests)::text,
     (select count(*) from app.message_sends)::text, (select count(*) from app.application_status_history)::text)
 $fn$;

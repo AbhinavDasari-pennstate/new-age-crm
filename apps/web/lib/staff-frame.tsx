@@ -20,6 +20,9 @@ import { mtext, type MyDayKey } from "./myday-copy";
 import { otext } from "./overview-copy";
 import { college, LogOut } from "./portal";
 import { ptext, type PrivacyKey } from "./privacy-copy";
+import type { Summary } from "./scrutiny";
+import { st } from "./scrutiny-copy";
+import { api } from "./session-server";
 import { ctext, type ComplianceKey } from "./compliance-copy";
 
 // Which of the pages built so far this person's roles open (the generated nav lists every page by role).
@@ -94,6 +97,7 @@ const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: Label;
   follow_ups: { href: "/staff/follow-ups", icon: "flag", label: L("navFollowUps") },
   applications: { href: "/staff/applications", icon: "doc", label: (lang) => apps(lang)("title") },
   inbox: { href: "/staff/inbox", icon: "inbox", label: I },
+  document_scrutiny: { href: "/staff/scrutiny", icon: "doc", label: (lang) => st(lang)("nav"), short: (lang) => st(lang)("navShort") },
   duplicates: { href: "/staff/duplicates", icon: "doc", label: L("navDuplicates") },
   imports: { href: "/staff/imports", icon: "doc", label: M("navImports") },
   application_forms: { href: "/staff/setup/forms", icon: "template", label: (lang) => ftext(lang, "navForms") },
@@ -129,8 +133,15 @@ export const canOpenOverview = (roles: string[]): boolean => hasItem(roles, "ove
 /** The roles whose home in rbac.yaml is the Overview (the director and the leadership viewer): it is the first button on Staff home. */
 export const overviewIsHome = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.home === "overview");
 
-/** The roles whose home is the list of applications (scrutiny, merit and offers): Staff home has nothing for them. */
-export const applicationsAreHome = (roles: string[]): boolean => roles.length > 0 && roles.every((r) => navByRole[r]?.home === "applications");
+/** The roles whose home is the list of applications or the scrutiny queue (scrutiny, merit and offers): Staff home has nothing for them. */
+// The page that is home for them, or null when Staff home has something for them.
+export const homeFor = (roles: string[]): "/staff/scrutiny" | "/staff/applications" | null =>
+  roles.length === 0 || !roles.every((r) => ["applications", "document_scrutiny"].includes(navByRole[r]?.home ?? ""))
+    ? null
+    : scrutinyFirst(roles) ? "/staff/scrutiny" : "/staff/applications";
+/** A scrutiny officer's queue stands before Applications in the menu; the merit officer's stands after. */
+const scrutinyFirst = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.home === "document_scrutiny");
+export const canScrutinise = (roles: string[]): boolean => hasItem(roles, "document_scrutiny");
 
 export const canAddLead = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "TL", "CNS", "TC"].includes(r));
 
@@ -161,6 +172,16 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       unread = undefined;
     }
   }
+  // The count beside scrutiny is what is in the queue, or nothing when it cannot be read.
+  let toScrutinise: number | undefined;
+  if (canScrutinise(roles)) {
+    try {
+      const s = await api<Summary>(session, "scrutiny_summary");
+      toScrutinise = s.granted ? s.in_queue : undefined;
+    } catch {
+      toScrutinise = undefined;
+    }
+  }
   const privacy = (id: string): NavItem[] => {
     const p = PRIVACY_PAGES[id];
     return p && hasItem(roles, id) ? [{ label: ptext(lang, p.label), href: p.href, icon: p.icon }] : [];
@@ -171,7 +192,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   };
   const item = (id: string): NavItem[] => {
     const p = PAGES[id];
-    return p && hasItem(roles, id) ? [{ label: p.label(lang), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue ? { count: fmtCount(overdue), urgent: true } : {}), ...(id === "inbox" && unread ? { count: unread > 99 ? "99+" : unread } : {}) }] : [];
+    return p && hasItem(roles, id) ? [{ label: p.label(lang), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue ? { count: fmtCount(overdue), urgent: true } : {}), ...(id === "inbox" && unread ? { count: unread > 99 ? "99+" : unread } : {}), ...(id === "document_scrutiny" && toScrutinise ? { count: fmtCount(toScrutinise) } : {}) }] : [];
   };
   // Programmes and Intakes is the Setup home; it sits first in the Setup group.
   const programmes: NavItem[] = canSetup(roles) ? [{ label: t.programmes, href: "/staff/setup", icon: "doc" as const }] : [];
@@ -179,16 +200,19 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   const parentPath: NavItem[] = canSetup(roles) ? [{ label: t.parentPath, href: "/staff/setup/parent-path", icon: "lock" as const }] : [];
   const documents: NavItem[] = canSetup(roles) ? [{ label: t.documents, href: "/staff/setup/documents", icon: "doc" as const }] : [];
   const people: NavItem[] = canCheckIdentity(roles) ? [{ label: t.claims, href: "/staff/claims", icon: "user" as const }] : [];
+  const work = scrutinyFirst(roles) ? ["document_scrutiny", "applications"] : ["applications", "document_scrutiny"];
+  // A person with Applications and no Leads page searches applications from the top bar.
+  const searchesApplications = canOpenApplications(roles) && !hasItem(roles, "leads");
   const groups: NavGroup[] = [
-    { label: t.home, items: [...item("overview"), ...item("my_day"), ...(applicationsAreHome(roles) ? [] : [{ label: t.staffHome, href: "/staff", icon: "home" as const }])] },
-    { label: c("groupLeads"), items: ["leads", "inbox", "follow_ups", "applications", "duplicates", "imports"].flatMap(item) },
+    { label: t.home, items: [...item("overview"), ...item("my_day"), ...(homeFor(roles) ? [] : [{ label: t.staffHome, href: "/staff", icon: "home" as const }])] },
+    { label: c("groupLeads"), items: ["leads", "inbox", "follow_ups", ...work, "duplicates", "imports"].flatMap(item) },
     { label: ptext(lang, "groupPrivacy"), items: ["consent_requests", "erasure_approvals", "retention_periods"].flatMap(privacy) },
     { label: ctext(lang, "groupAudit"), items: ["breach_register", "audit_log"].flatMap(compliance) },
     { label: t.people, items: people },
     { label: t.setup, items: [...programmes, ...["application_forms", "stages_rules", "nba_rules", "templates"].flatMap(item), ...parentPath, ...documents, ...["users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
   // The phone bar holds up to five places with one short word each: Home, Overview, My Day, Leads, Inbox, Follow-ups, Identity checks, Setup and Users. Applications
-  // is there for the roles whose mobile list names it (scrutiny, merit and offers). Overview
+  // is there for the roles whose mobile list names it (scrutiny, merit and offers), and so is Document scrutiny, the home one first. Overview
   // is there for the roles whose mobile list in rbac.yaml names it (the director and the leadership viewer), second after Home. A person
   // whose roles hold more than five loses Users first, then the last of the rest. Inbox comes before Follow-ups for everyone who answers messages
   // (a counsellor, team lead, tele-caller or director), and Identity checks then has a button on Staff home instead. An administrator's phone is for
@@ -197,9 +221,11 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
   const setupHref = canSetup(roles) ? "/staff/setup" : canOpenStages(roles) ? "/staff/setup/stages" : null;
   const inboxFirst = !roles.includes("ADM") || roles.includes("TL");
-  const phonePlaces = ["home", ...(roles.some((r) => navByRole[r]?.mobile.includes("overview")) ? ["overview"] : []), "my_day", "leads", ...(inboxFirst ? ["inbox"] : []), "follow_ups", ...(roles.some((r) => navByRole[r]?.mobile.includes("applications")) ? ["applications"] : []), "identity_checks", ...(inboxFirst ? [] : ["inbox"]), "consent_requests", "erasure_approvals", "breach_register", "audit_log", "setup", "users_roles"]
+  // The merit officer's phone list names Applications only; scrutiny goes beside it, as it has no Staff home to be reached from.
+  const onPhone = (id: string): boolean => roles.some((r) => navByRole[r]?.mobile.includes(id));
+  const phonePlaces = ["home", ...(roles.some((r) => navByRole[r]?.mobile.includes("overview")) ? ["overview"] : []), "my_day", "leads", ...(inboxFirst ? ["inbox"] : []), "follow_ups", ...work.filter((id) => onPhone(id) || (id === "document_scrutiny" && onPhone("applications"))), "identity_checks", ...(inboxFirst ? [] : ["inbox"]), "consent_requests", "erasure_approvals", "breach_register", "audit_log", "setup", "users_roles"]
     .flatMap((id) => {
-      if (id === "home") return applicationsAreHome(roles) ? [] : [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
+      if (id === "home") return homeFor(roles) ? [] : [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
       if (id === "identity_checks") return canCheckIdentity(roles) ? [{ label: t.claimsShort, href: "/staff/claims", icon: "user" as const }] : [];
       if (id === "setup") return setupHref ? [{ label: t.setup, href: setupHref, icon: "doc" as const }] : [];
       const comp = COMPLIANCE_PAGES[id];
@@ -214,14 +240,14 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   const shell = (
     <StaffShell
       lang={lang}
-      labels={t.shell}
+      labels={searchesApplications ? { ...t.shell, searchPlaceholder: apps(lang)("search") } : t.shell}
       groups={groups}
       currentHref={current}
       user={{ name, initials: name.slice(0, 2).toUpperCase(), role: roles.map((r) => roleName(r, lang)).join(", ") || t.noRole }}
       title={title}
       wide={wide}
-      searchAction="/staff/leads/action"
-      phoneSearchHref="/staff/leads?find=1"
+      searchAction={searchesApplications ? "/staff/applications/action" : "/staff/leads/action"}
+      phoneSearchHref={searchesApplications ? "/staff/applications" : "/staff/leads?find=1"}
       showAsk={false}
       userFoot={<div className="[&_button]:h-auto [&_button]:text-balance [&_button]:whitespace-normal [&_button]:py-2.5 [&_button]:text-left"><LogOut lang={lang} variant="quiet" /></div>}
       phoneActions={canAddLead(roles) ? <IconLink icon="plus" label={c("addLead")} href="/staff/leads/new" /> : undefined}

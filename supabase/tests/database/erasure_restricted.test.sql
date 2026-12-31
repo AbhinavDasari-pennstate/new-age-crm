@@ -325,7 +325,10 @@ insert into classified (fn, how) values
   ('get_applicant_sensitive', 'elsewhere'),
   -- The applicant's own files (R2-M4): documents_write.test.sql runs each of them for a restricted and for a frozen profile, and documents_scan.test.sql the DigiLocker one.
   ('my_documents', 'elsewhere'), ('start_document', 'elsewhere'), ('document_upload_opened', 'elsewhere'), ('my_upload', 'elsewhere'),
-  ('finish_document', 'elsewhere'), ('open_document', 'elsewhere'), ('svc_digilocker_document', 'elsewhere'),
+  ('finish_document', 'elsewhere'), ('open_document', 'elsewhere'),
+  -- R2-M5: each is called on a restricted profile in scrutiny_scope.test.sql.
+  ('scrutiny_queue', 'elsewhere'), ('scrutiny_summary', 'elsewhere'), ('scrutiny_application', 'elsewhere'), ('decide_document', 'elsewhere'),
+  ('raise_deficiency', 'elsewhere'), ('drop_deficiency', 'elsewhere'), ('finish_scrutiny', 'elsewhere'), ('remove_document', 'elsewhere'), ('svc_digilocker_document', 'elsewhere'),
   -- Match contact indexes, which an approval clears (as the enquiry path does).
   ('existing_contacts', 'by index'), ('svc_apply_inbound_message', 'by index'), ('queue_reply', 'by index'),
   -- The turning-18 handover works on an open case, and an approved erasure deletes the case (erasure_handover.test.sql); the checks are on the case.

@@ -1,12 +1,17 @@
 // What the public pages read (api.public_programmes, public_intakes, public_notice) and what Setup writes. English and
 // Hindi sit side by side in the data; a page picks one with pick().
 
+import { DOCUMENT_TYPES, type DocumentType } from "../documents/types";
+
 export type Lang = "en" | "hi";
 export const LANGS: readonly Lang[] = ["en", "hi"];
 export type Bilingual = { en: string; hi: string };
 export type FeePer = "year" | "semester" | "once";
 export type Fee = { label: Bilingual; amount_inr: number; per: FeePer };
 export type Scholarship = { name: Bilingual; detail: Bilingual };
+/** A document a programme asks for, from the one list kept in Setup, Documents: of everyone, only where it applies, or of NRI and foreign applicants. */
+export const ASKED_OF = ["all", "if_applies", "nri_foreign"] as const;
+export type AskedDocument = { type: DocumentType; for: (typeof ASKED_OF)[number] };
 export type EligibilityRule = { qualification: Bilingual; min_percent: number; subjects: { name: Bilingual; min_percent: number }[] };
 
 export type Programme = {
@@ -18,7 +23,7 @@ export type Programme = {
   summary: Bilingual;
   fees: Fee[];
   scholarships: Scholarship[];
-  requirements: Bilingual[];
+  documents: AskedDocument[];
   /** Null when the college has published no rule: the page says to ask. */
   eligibility: EligibilityRule | null;
   /** How admission is decided, in both languages, or null when the college has not said. */
@@ -81,7 +86,12 @@ export function parseProgrammes(json: unknown): Programme[] {
         if (!isObj(s)) throw new Error("catalogue: a scholarship must be an object");
         return { name: bi(s.name, `scholarships[${i}].name`), detail: bi(s.detail, `scholarships[${i}].detail`) };
       }),
-      requirements: arr(p.requirements ?? [], "requirements").map((r, i) => bi(r, `requirements[${i}]`)),
+      documents: arr(p.documents ?? [], "documents").map((d, i) => {
+        const type = isObj(d) ? DOCUMENT_TYPES.find((t) => t === d.type) : undefined;
+        const asked = isObj(d) ? ASKED_OF.find((w) => w === d.for) : undefined;
+        if (!type || !asked) throw new Error(`catalogue: documents[${i}] is not a document this code knows`);
+        return { type, for: asked };
+      }),
       eligibility: eligibility(p.eligibility),
       entrance_basis: typeof p.entrance_basis === "string" && typeof p.entrance_basis_hi === "string" ? { en: p.entrance_basis, hi: p.entrance_basis_hi } : null,
       prospectus_file: typeof p.prospectus_file === "string" ? p.prospectus_file : null,
@@ -166,17 +176,6 @@ export function parseScholarshipLines(text: string): Parsed<Scholarship[]> {
   return { ok: true, value: out };
 }
 
-/** requirement in English | requirement in Hindi */
-export function parseRequirementLines(text: string): Parsed<Bilingual[]> {
-  const out: Bilingual[] = [];
-  for (const [i, line] of lines(text).entries()) {
-    const p = parts(line, 2);
-    if (!p) return { ok: false, error: `Requirement line ${i + 1}: write "English | Hindi"` };
-    out.push({ en: p[0] as string, hi: p[1] as string });
-  }
-  return { ok: true, value: out };
-}
-
 /** subject in English | subject in Hindi | minimum percent */
 export function parseSubjectLines(text: string): Parsed<{ name: Bilingual; min_percent: number }[]> {
   const out: { name: Bilingual; min_percent: number }[] = [];
@@ -192,5 +191,4 @@ export function parseSubjectLines(text: string): Parsed<{ name: Bilingual; min_p
 /** The same text back, for the edit form. */
 export const feeLines = (fees: Fee[]): string => fees.map((f) => `${f.label.en} | ${f.label.hi} | ${f.amount_inr} | ${f.per}`).join("\n");
 export const scholarshipLines = (s: Scholarship[]): string => s.map((x) => `${x.name.en} | ${x.name.hi} | ${x.detail.en} | ${x.detail.hi}`).join("\n");
-export const requirementLines = (r: Bilingual[]): string => r.map((x) => `${x.en} | ${x.hi}`).join("\n");
 export const subjectLines = (s: { name: Bilingual; min_percent: number }[]): string => s.map((x) => `${x.name.en} | ${x.name.hi} | ${x.min_percent}`).join("\n");

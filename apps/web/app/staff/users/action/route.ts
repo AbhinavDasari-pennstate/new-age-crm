@@ -22,6 +22,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const form = await readCappedForm(req);
   if (form instanceof NextResponse) return form;
   const action = parseUserAction(form);
+  // An empty programme choice goes back to its own form, with the role still chosen. Both values are codes this page checks.
+  if ("error" in action && action.error === "programmes") return to(cfg.appUrl, `/staff/users?error=programmes&on=${String(form.get("action"))}&role=${String(form.get("role"))}`);
   if ("error" in action) return to(cfg.appUrl, "/staff/users?error=bad_input");
   try {
     await rpc({ baseUrl: cfg.supabaseUrl, apiKey: cfg.anonKey, token: opened.session.accessToken }, action.fn, action.args);

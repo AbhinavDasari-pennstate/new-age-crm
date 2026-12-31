@@ -106,15 +106,18 @@ test("a counsellor sees their own applications and no category anywhere", async 
   await expect(main(page)).not.toContainText("Asha Rao");
 });
 
-test("a scrutiny officer lands on the list after signing in, sees their queue and opens no lead", async ({ page }, info) => {
+test("a scrutiny officer lands on scrutiny after signing in, sees their queue on the list and opens the scrutiny page, never a lead", async ({ page }, info) => {
   await signInAsStaff(page, "scrutiny@college.test");
   await expect(page).toHaveURL(/\/staff\/mfa$/);
   await page.getByLabel("6 digit code").fill(TOTP_CODE);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page).toHaveURL(/\/staff\/applications$/);
+  await expect(page).toHaveURL(/\/staff\/scrutiny$/);
+  await page.goto("/staff/applications");
   await expect(main(page)).toContainText("Neha Iyer");
   await expect(main(page)).not.toContainText("Asha Rao");
-  await expect(main(page).getByRole("link", { name: /Neha Iyer/ })).toHaveCount(0);
+  // Neha's application waits for scrutiny, so her row opens that page; an officer reads no lead.
+  await expect(main(page).getByRole("link", { name: /Neha Iyer/ })).toHaveAttribute("href", "/staff/scrutiny/abababab-abab-4bab-8bab-000000000003");
+  await expect(main(page).locator('a[href^="/staff/leads"]')).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Staff home" })).toHaveCount(0);
   await openFilters(page);
   await expect(page.getByLabel("Category")).toBeVisible();

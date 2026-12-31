@@ -1,9 +1,10 @@
-import { feePerLabel, formatInr } from "@newage/core/enquiry-client";
+import { ASKED_OF, feePerLabel, formatInr } from "@newage/core/enquiry-client";
 import { notFound } from "next/navigation";
 import { EligibilityChecker, type EligibilityCopy } from "../../../components/public/eligibility-checker";
 import { Button } from "../../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow } from "../../../components/ui/margin";
 import { StatusText } from "../../../components/ui/status-text";
+import { copy as documentsCopy } from "../../../lib/documents-copy";
 import { parseLang, type Lang } from "../../../lib/messages";
 import { durationLabel, levelLabel } from "../../../lib/programme-text";
 import { loadCatalogue, pageTitle, UNAVAILABLE } from "../../../lib/public-data";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ lang?: string }> };
 
-type Copy = { back: string; duration: string; entrance: string; fees: string; noFees: string; scholarships: string; noScholarships: string; requirements: string; noRequirements: string; eligibility: string; eligibilityLede: (q: string, pct: number) => string; noRule: string; prospectus: string; noProspectus: string; enquire: string; checker: EligibilityCopy };
+type Copy = { back: string; duration: string; entrance: string; fees: string; noFees: string; scholarships: string; noScholarships: string; requirements: string; eligibility: string; eligibilityLede: (q: string, pct: number) => string; noRule: string; prospectus: string; noProspectus: string; enquire: string; checker: EligibilityCopy };
 const COPY: Record<Lang, Copy> = {
   en: {
     back: "All programmes",
@@ -24,7 +25,6 @@ const COPY: Record<Lang, Copy> = {
     scholarships: "Scholarships",
     noScholarships: "No scholarships are listed for this programme.",
     requirements: "Documents you will need",
-    noRequirements: "The college has not listed the documents yet.",
     eligibility: "Are you eligible?",
     eligibilityLede: (q, pct) => `The programme asks for ${q} with at least ${pct}% overall. Type your marks to see. They stay on this device: nothing is sent anywhere.`,
     noRule: "The college has not published an eligibility rule for this programme. Please ask the admissions office.",
@@ -51,7 +51,6 @@ const COPY: Record<Lang, Copy> = {
     scholarships: "छात्रवृत्तियाँ",
     noScholarships: "इस कार्यक्रम के लिए कोई छात्रवृत्ति सूचीबद्ध नहीं है।",
     requirements: "ज़रूरी दस्तावेज़",
-    noRequirements: "कॉलेज ने अभी दस्तावेज़ों की सूची नहीं दी है।",
     eligibility: "क्या आप पात्र हैं?",
     eligibilityLede: (q, pct) => `इस कार्यक्रम के लिए ${q} में कुल कम से कम ${pct}% चाहिए। अपने अंक लिखकर देखें। वे इसी डिवाइस पर रहते हैं: कहीं नहीं भेजे जाते।`,
     noRule: "कॉलेज ने इस कार्यक्रम का पात्रता नियम अभी प्रकाशित नहीं किया है। कृपया प्रवेश कार्यालय से पूछें।",
@@ -97,6 +96,9 @@ export default async function ProgrammePage({ params, searchParams }: Props) {
   const p = data.programmes.find((x) => x.slug === slug);
   if (!p) notFound();
   const duration = durationLabel(p.duration_months, lang);
+  // The one list, kept in Setup, Documents: what everybody sends first, then what only some do, under a line that says who.
+  const documents = documentsCopy(lang);
+  const lists = ASKED_OF.map((who) => ({ who, types: p.documents.filter((d) => d.for === who).map((d) => d.type) })).filter((l) => l.types.length > 0);
   return (
     <PublicFrame lang={lang} path={`/programmes/${p.slug}`} current="programmes">
       <MarginRow margin={<MarginNote strong={p.level}>{duration}</MarginNote>} marginClassName="pt-2">
@@ -114,7 +116,7 @@ export default async function ProgrammePage({ params, searchParams }: Props) {
           </p>
         ) : null}
         <p className="mt-3">
-          <Button variant="primary" asChild>
+          <Button variant="primary" wrap asChild>
             <a href={link(lang, "/enquire", { programme: p.slug })}>{c.enquire}</a>
           </Button>
         </p>
@@ -153,22 +155,23 @@ export default async function ProgrammePage({ params, searchParams }: Props) {
         ))
       )}
 
-      <MarginHeading>{c.requirements}</MarginHeading>
-      {p.requirements.length === 0 ? (
-        <MarginRow>
-          <p className="text-lead text-mut">{c.noRequirements}</p>
-        </MarginRow>
-      ) : (
-        <MarginRow>
-          <ul className="list-disc pl-5 text-lead">
-            {p.requirements.map((r) => (
-              <li key={r.en} className="py-0.5">
-                {r[lang]}
-              </li>
-            ))}
-          </ul>
-        </MarginRow>
-      )}
+      {lists.length > 0 ? (
+        <>
+          <MarginHeading>{c.requirements}</MarginHeading>
+          {lists.map((l) => (
+            <MarginRow key={l.who}>
+              {l.who === "all" ? null : <p className="pt-2 text-body font-semibold">{documents.group[l.who]}</p>}
+              <ul className="list-disc pl-5 text-lead">
+                {l.types.map((type) => (
+                  <li key={type} className="py-0.5">
+                    {documents.names[type]}
+                  </li>
+                ))}
+              </ul>
+            </MarginRow>
+          ))}
+        </>
+      ) : null}
 
       <MarginHeading>{c.eligibility}</MarginHeading>
       <MarginRow>
@@ -184,7 +187,7 @@ export default async function ProgrammePage({ params, searchParams }: Props) {
 
       <MarginRow columnClassName="pt-4">
         {p.prospectus_file ? (
-          <Button variant="secondary" asChild>
+          <Button variant="secondary" wrap asChild>
             <a href={`/prospectus/${p.prospectus_file}`}>{c.prospectus}</a>
           </Button>
         ) : (

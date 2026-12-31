@@ -7,8 +7,9 @@ import { aalOf, api, requireSession } from "../../lib/session-server";
 import { mtext } from "../../lib/myday-copy";
 import { otext } from "../../lib/overview-copy";
 import { apps } from "../../lib/applications-copy";
+import { st } from "../../lib/scrutiny-copy";
 import { importsOn } from "../../lib/import-store";
-import { applicationsAreHome, canCheckIdentity, canImport, canManageUsers, canOpenApplications, canOpenMyDay, canOpenOverview, canSetup, overviewIsHome, frameText, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
+import { canCheckIdentity, canImport, canManageUsers, canOpenApplications, canOpenMyDay, canOpenOverview, canScrutinise, canSetup, homeFor, overviewIsHome, frameText, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
 
 export const dynamic = "force-dynamic";
 
@@ -44,8 +45,9 @@ export default async function StaffHome() {
   const who = await api<Who>(session, "whoami");
   const roles = who.kind === "staff" ? (who.roles ?? []) : [];
   const unfinished = who.kind === "staff" && aalOf(session) !== "aal2";
-  // Sign-in lands here; for scrutiny, merit and offers the list of applications is home.
-  if (!unfinished && applicationsAreHome(roles)) redirect("/staff/applications");
+  // Sign-in lands here; a scrutiny officer's home is their queue, merit and offers go to the list of applications.
+  const home = homeFor(roles);
+  if (!unfinished && home) redirect(home);
   // For the roles whose home is the Overview it is the first button; for an administrator or team lead it is one more, after the page they work from.
   const overviewButton = (
     <p className="mt-3">
@@ -88,6 +90,13 @@ export default async function StaffHome() {
           <p className="mt-3">
             <Button variant="secondary" asChild>
               <a href="/staff/applications">{apps(lang)("title")}</a>
+            </Button>
+          </p>
+        ) : null}
+        {canScrutinise(roles) ? (
+          <p className="mt-3">
+            <Button variant="secondary" asChild>
+              <a href="/staff/scrutiny">{st(lang)("title")}</a>
             </Button>
           </p>
         ) : null}

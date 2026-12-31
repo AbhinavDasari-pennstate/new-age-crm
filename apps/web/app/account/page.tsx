@@ -1,5 +1,5 @@
 import { formatDate, formatDateShort } from "@newage/core/enquiry-client";
-import { agreeBelow, ApplicationBlock, carriesDocuments } from "../../components/apply/account-block";
+import { agreeBelow, ApplicationBlock, linkedHere } from "../../components/apply/account-block";
 import { BreachBanner } from "../../components/breach-banner";
 import { LinkedView } from "../../components/portal/linked-view";
 import { PortalLinks } from "../../components/portal/links";
@@ -13,7 +13,7 @@ import { parseMyProfiles } from "../../lib/my-profiles";
 import { admissionsContact, baseConfig } from "../../lib/config";
 import { AdmissionsLinks, Say } from "../../lib/page-bits";
 import { loadNotice } from "../../lib/public-data";
-import { DocumentsLink, hasDocuments } from "./documents/link";
+import { DocumentsLink, documentsAsked } from "./documents/link";
 import { ParentAccount } from "./parent-view";
 import { parseLang, type Lang } from "../../lib/messages";
 import { LogOut, SignInFrame } from "../../lib/portal";
@@ -115,13 +115,13 @@ export default async function Account({ searchParams }: { searchParams: Search }
     const owned = me.profiles.filter((p) => p.role === "owner");
     const shown = owned.find((p) => p.leadId === q.child) ?? owned.find((p) => p.leadId === q.added) ?? owned[0];
     const data = shown ? await applications(shown.leadId) : null;
-    // One link to Documents on the page: on the documents step when steps are shown, on its own line when not.
-    const onStep = !!shown && !!carriesDocuments(data, shown.leadId) && (await hasDocuments(session));
-    const block = shown ? <ApplicationBlock lang={lang} leadId={shown.leadId} child data={data} admissions={admissionsContact()} documents={onStep} /> : null;
+    // What is asked is said on each application's own documents step, and on a line of its own where no step here says it.
+    const asked = await documentsAsked(session);
+    const block = shown ? <ApplicationBlock lang={lang} leadId={shown.leadId} child data={data} admissions={admissionsContact()} documents={asked} /> : null;
     return (
       <SignInFrame lang={lang} path="/account" query={{ child: q.child, added: q.added }} explicitLang>
         <PortalLinks lang={lang} current="/account" child={shown?.leadId} />
-        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} agreeBelow={!!shown && agreeBelow(data, shown)} appUrl={baseConfig().appUrl} admissions={admissionsContact()} application={block} documents={onStep ? null : <DocumentsLink session={session} lang={lang} />} linkedView={(id) => <LinkedView session={session} lang={lang} leadId={id} admissions={admissionsContact()} />} />
+        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} agreeBelow={!!shown && agreeBelow(data, shown)} appUrl={baseConfig().appUrl} admissions={admissionsContact()} application={block} documents={<DocumentsLink asked={asked} here={shown ? linkedHere(data, shown.leadId) : []} lang={lang} />} linkedView={(id) => <LinkedView session={session} lang={lang} leadId={id} admissions={admissionsContact()} />} />
         <BreachBanner session={session} lang={lang} />
       </SignInFrame>
     );
@@ -134,7 +134,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
     failed = true;
   }
   const data = mine && !mine.frozen ? await applications(mine.leadId) : null;
-  const onStep = !!mine && !!carriesDocuments(data, mine.leadId) && (await hasDocuments(session));
+  const asked = await documentsAsked(session);
   const regive = mine?.consents.some((k) => k.state === "superseded") ? await loadNotice(lang) : null;
   const note = q.give === "done" ? c.givenNow : q.give === "failed" ? c.giveFailed : q.withdraw === "done" ? c.withdrawnNow : q.withdraw === "not_given" ? c.notGiven : q.withdraw === "denied" ? c.denied : q.withdraw === "failed" ? c.unavailable : null;
   const removal = q.done === "parent_removed" ? ({ tone: "ok", key: "removed" } as const) : q.done === "parent_none" ? ({ tone: "warn", key: "removeNone" } as const)
@@ -174,7 +174,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
         ) : null}
       </MarginRow>
       <BreachBanner session={session} lang={lang} />
-      {onStep ? null : <DocumentsLink session={session} lang={lang} />}
+      <DocumentsLink asked={asked} here={mine ? linkedHere(data, mine.leadId) : []} lang={lang} />
       {me?.claim && me.profiles.length === 0 ? (
         <>
           <MarginHeading>{c.claimTitle}</MarginHeading>
@@ -203,7 +203,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
           <AdmissionsLinks contact={admissionsContact()} />
         </MarginRow>
       ) : null}
-      {mine && !mine.frozen ? <ApplicationBlock lang={lang} leadId={mine.leadId} data={data} admissions={admissionsContact()} documents={onStep} /> : null}
+      {mine && !mine.frozen ? <ApplicationBlock lang={lang} leadId={mine.leadId} data={data} admissions={admissionsContact()} documents={asked} /> : null}
       {mine ? (
         <>
           <MarginRow margin={<b className="block pt-3 font-semibold text-mar-ink">{c.reference}</b>} columnClassName="pt-3">

@@ -1,5 +1,5 @@
 import { ApiError } from "@newage/core/auth";
-import { feeLines, formatDate, formatDateShort, requirementLines, scholarshipLines, subjectLines, type Lang } from "@newage/core/enquiry-client";
+import { feeLines, formatDate, formatDateShort, scholarshipLines, subjectLines, type Lang } from "@newage/core/enquiry-client";
 import { cookies } from "next/headers";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 type Prog = {
   id: string; slug: string | null; name: string; name_hi: string | null; level: string; duration_months: number | null;
-  summary: { en?: string; hi?: string }; fees: Parameters<typeof feeLines>[0]; scholarships: Parameters<typeof scholarshipLines>[0]; requirements: Parameters<typeof requirementLines>[0];
+  summary: { en?: string; hi?: string }; fees: Parameters<typeof feeLines>[0]; scholarships: Parameters<typeof scholarshipLines>[0];
   eligibility_rule: { qualification?: { en: string; hi: string }; min_percent?: number; subjects?: Parameters<typeof subjectLines>[0] };
   entrance_basis: string | null; entrance_basis_hi: string | null; prospectus_file: string | null; listed: boolean;
 };
@@ -30,7 +30,7 @@ type Intake = { id: string; academic_year: string; opens_on: string | null; clos
 type Copy = {
   title: string; sub: string; parentLink: string; documentsLink: string; unfinished: string; notYours: string; programmes: string; intakes: string; add: string; addIntake: string; newProgramme: string; newIntake: string; rangeTo: (from: string, to: string) => string; edit: string; listed: string; hidden: string; none: string;
   done: Record<string, string>; errors: Record<string, string>; line: (n: number) => string;
-  f: Record<"name" | "name_hi" | "slug" | "slugHint" | "level" | "months" | "summary_en" | "summary_hi" | "entrance" | "entrance_hi" | "prospectus" | "prospectusHint" | "listed" | "listedHint" | "fees" | "feesHint" | "scholarships" | "scholarshipsHint" | "requirements" | "requirementsHint" | "qualification_en" | "qualification_hi" | "min_percent" | "subjects" | "subjectsHint" | "ruleTitle" | "year" | "opens" | "closes" | "save" | "cancel", string>;
+  f: Record<"name" | "name_hi" | "slug" | "slugHint" | "level" | "months" | "summary_en" | "summary_hi" | "entrance" | "entrance_hi" | "prospectus" | "prospectusHint" | "listed" | "listedHint" | "fees" | "feesHint" | "scholarships" | "scholarshipsHint" | "requirements" | "requirementsLink" | "qualification_en" | "qualification_hi" | "min_percent" | "subjects" | "subjectsHint" | "ruleTitle" | "year" | "opens" | "closes" | "save" | "cancel", string>;
 };
 const COPY: Record<Lang, Copy> = {
   en: {
@@ -56,7 +56,6 @@ const COPY: Record<Lang, Copy> = {
       bad_input: "Check the form: a name, a level and numbers where numbers are asked for.",
       fees: "One fee line is not in the right form.",
       scholarships: "One scholarship line is not in the right form.",
-      requirements: "One requirement line is not in the right form.",
       subjects: "One subject line is not in the right form.",
       entrance: "Write how admission is decided in both languages, or leave both empty.",
       eligibility: "An eligibility rule needs the qualification in both languages and a minimum percent between 0 and 100, or all of it left empty.",
@@ -72,7 +71,7 @@ const COPY: Record<Lang, Copy> = {
       summary_en: "Summary in English", summary_hi: "Summary in Hindi", entrance: "How admission is decided, in English", entrance_hi: "How admission is decided, in Hindi", prospectus: "Prospectus file name", prospectusHint: "The PDF in the prospectus folder, for example bsc-physics.pdf.",
       listed: "Show this programme on the public pages", listedHint: "Needs an address name, a Hindi name and a summary in both languages.",
       fees: "Fees", feesHint: "One per line: English label | Hindi label | amount | year, semester or once", scholarships: "Scholarships", scholarshipsHint: "One per line: name in English | name in Hindi | detail in English | detail in Hindi",
-      requirements: "Documents required", requirementsHint: "One per line: English | Hindi", qualification_en: "Qualification asked for, in English", qualification_hi: "Qualification asked for, in Hindi", min_percent: "Minimum overall percent",
+      requirements: "The documents a programme asks for are chosen in Setup, Documents.", requirementsLink: "Choose the documents", qualification_en: "Qualification asked for, in English", qualification_hi: "Qualification asked for, in Hindi", min_percent: "Minimum overall percent",
       subjects: "Subject minimums", subjectsHint: "One per line: subject in English | subject in Hindi | minimum percent", ruleTitle: "Eligibility rule", year: "Academic year, for example 2027-28", opens: "Applications open on", closes: "Applications close on", save: "Save", cancel: "Cancel",
     },
   },
@@ -99,7 +98,6 @@ const COPY: Record<Lang, Copy> = {
       bad_input: "फ़ॉर्म जाँचें: नाम, स्तर, और जहाँ संख्या माँगी है वहाँ संख्या।",
       fees: "फ़ीस की एक पंक्ति सही रूप में नहीं है।",
       scholarships: "छात्रवृत्ति की एक पंक्ति सही रूप में नहीं है।",
-      requirements: "दस्तावेज़ की एक पंक्ति सही रूप में नहीं है।",
       subjects: "विषय की एक पंक्ति सही रूप में नहीं है।",
       entrance: "प्रवेश कैसे तय होता है, यह दोनों भाषाओं में लिखें, या दोनों खाली छोड़ें।",
       eligibility: "पात्रता नियम में दोनों भाषाओं में योग्यता और 0 से 100 के बीच न्यूनतम प्रतिशत चाहिए, या सब खाली छोड़ें।",
@@ -115,7 +113,7 @@ const COPY: Record<Lang, Copy> = {
       summary_en: "अंग्रेज़ी में सारांश", summary_hi: "हिन्दी में सारांश", entrance: "प्रवेश कैसे तय होता है, अंग्रेज़ी में", entrance_hi: "प्रवेश कैसे तय होता है, हिन्दी में", prospectus: "प्रॉस्पेक्टस फ़ाइल का नाम", prospectusHint: "प्रॉस्पेक्टस फ़ोल्डर की PDF, जैसे bsc-physics.pdf।",
       listed: "इस कार्यक्रम को सार्वजनिक पेजों पर दिखाएँ", listedHint: "इसके लिए पता-नाम, हिन्दी नाम और दोनों भाषाओं में सारांश चाहिए।",
       fees: "फ़ीस", feesHint: "हर पंक्ति में एक: अंग्रेज़ी नाम | हिन्दी नाम | राशि | year, semester या once", scholarships: "छात्रवृत्तियाँ", scholarshipsHint: "हर पंक्ति में एक: अंग्रेज़ी नाम | हिन्दी नाम | अंग्रेज़ी विवरण | हिन्दी विवरण",
-      requirements: "ज़रूरी दस्तावेज़", requirementsHint: "हर पंक्ति में एक: अंग्रेज़ी | हिन्दी", qualification_en: "माँगी गई योग्यता, अंग्रेज़ी में", qualification_hi: "माँगी गई योग्यता, हिन्दी में", min_percent: "न्यूनतम कुल प्रतिशत",
+      requirements: "कार्यक्रम कौन से दस्तावेज़ माँगता है, यह सेटअप के दस्तावेज़ पेज में चुना जाता है।", requirementsLink: "दस्तावेज़ चुनें", qualification_en: "माँगी गई योग्यता, अंग्रेज़ी में", qualification_hi: "माँगी गई योग्यता, हिन्दी में", min_percent: "न्यूनतम कुल प्रतिशत",
       subjects: "विषयों के न्यूनतम अंक", subjectsHint: "हर पंक्ति में एक: विषय अंग्रेज़ी में | विषय हिन्दी में | न्यूनतम प्रतिशत", ruleTitle: "पात्रता नियम", year: "शैक्षणिक वर्ष, जैसे 2027-28", opens: "आवेदन शुरू होने की तिथि", closes: "आवेदन की अंतिम तिथि", save: "सहेजें", cancel: "रद्द करें",
     },
   },
@@ -181,7 +179,13 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
         <Input name="entrance_basis_hi" label={c.f.entrance_hi} defaultValue={v("entrance_basis_hi", p?.entrance_basis_hi ?? "")} maxLength={300} lang="hi" />
         <TextareaField name="fees" label={c.f.fees} hint={c.f.feesHint} defaultValue={v("fees", feeLines(p?.fees ?? []))} />
         <TextareaField name="scholarships" label={c.f.scholarships} hint={c.f.scholarshipsHint} defaultValue={v("scholarships", scholarshipLines(p?.scholarships ?? []))} />
-        <TextareaField name="requirements" label={c.f.requirements} hint={c.f.requirementsHint} defaultValue={v("requirements", requirementLines(p?.requirements ?? []))} />
+        <p className="text-body text-mut">
+          {c.f.requirements}
+          {/* A new programme has no row there until it is saved, so it gets the list's page and no more. */}
+          <a href={p ? `/staff/setup/documents?edit=${p.id}#edit` : "/staff/setup/documents"} className="flex min-h-11 w-fit items-center font-semibold text-pri underline underline-offset-4">
+            {c.f.requirementsLink}
+          </a>
+        </p>
         <h3 className="font-serif text-name font-semibold text-pri">{c.f.ruleTitle}</h3>
         <Input name="qualification_en" label={c.f.qualification_en} defaultValue={v("qualification_en", rule.qualification?.en ?? "")} maxLength={200} />
         <Input name="qualification_hi" label={c.f.qualification_hi} defaultValue={v("qualification_hi", rule.qualification?.hi ?? "")} maxLength={200} lang="hi" />

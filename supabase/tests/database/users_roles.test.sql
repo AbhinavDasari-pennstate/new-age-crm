@@ -3,8 +3,9 @@
 --   B. Inviting staff and granting roles; the second approver; no self-service.
 --   C. Offboarding and revoking.
 --   D. Claiming access after SSO: only a verified college address with an approved invitation gets in.
+--   E. The scrutiny and merit roles (R2-M5): programmes are needed, the database sets the queue, and each role says its programmes.
 begin;
-select plan(94);
+select plan(127);
 
 -- Call an api function as an authenticated caller. Returns the first column as text, or
 -- 'error:<sqlstate>:<message>'. Effects stay in the transaction when the call succeeds.
@@ -91,7 +92,7 @@ select is(pg_temp.q('44444444-4444-4444-8444-000000000001', 'aal2', null, $$sele
 select is(pg_temp.q('44444444-4444-4444-8444-000000000001', 'aal1', null, $$select work_email from api.list_staff() where name = 'Counsellor'$$), 'c***@college.example', 'at aal1 the work email is masked');
 select is(pg_temp.q('44444444-4444-4444-8444-000000000001', 'aal1', null, $$select count(*) from api.list_staff()$$), '4', 'and the list itself is still there');
 select is(pg_temp.q('44444444-4444-4444-8444-000000000004', 'aal2', null, $$select count(*) from api.list_staff()$$), 'error:42501:user.manage required', 'a counsellor gets no list');
-select is(pg_temp.q('44444444-4444-4444-8444-000000000001', 'aal2', null, $$select roles::text from api.list_staff() where name = 'Counsellor'$$), '[{"role": "CNS", "team_id": null, "valid_to": null, "membership_id": "' || (select m.id from app.memberships m where m.staff_user_id = '44444444-4444-4444-8444-000000000004') || '"}]', 'each person shows the roles they hold now');
+select is(pg_temp.q('44444444-4444-4444-8444-000000000001', 'aal2', null, $$select roles::text from api.list_staff() where name = 'Counsellor'$$), '[{"role": "CNS", "team_id": null, "valid_to": null, "programmes": [], "membership_id": "' || (select m.id from app.memberships m where m.staff_user_id = '44444444-4444-4444-8444-000000000004') || '"}]', 'each person shows the roles they hold now');
 select is(pg_temp.q('44444444-4444-4444-8444-000000000001', 'aal2', null, $$select string_agg(name || '=' || mfa_enrolled, ',' order by name) from api.list_staff()$$), 'Admin One=true,Admin Two=false,Counsellor=false,Director=true', 'who has a verified authenticator: an unfinished enrolment and a phone factor do not count');
 select is(pg_temp.q('44444444-4444-4444-8444-000000000001', 'aal2', null, $$select api.staff_mfa_summary()::text$$), '{"active": 4, "without_mfa": 2}', 'users without MFA: two of four');
 select is(pg_temp.q('44444444-4444-4444-8444-000000000001', 'aal1', null, $$select api.staff_mfa_summary()::text$$), '{"active": 4, "without_mfa": 2}', 'the count is the same at aal1');
@@ -220,6 +221,77 @@ insert into app.staff_users (id, tenant_id, name, work_email, status, deleted_at
 insert into app.membership_grants (tenant_id, target_email, role_id, requested_by, status)
   values ('11111111-1111-4111-8111-000000000001', 'left@college.example', (select id from app.roles where code = 'CNS'), '44444444-4444-4444-8444-000000000001', 'approved');
 select is(pg_temp.q('44444444-4444-4444-8444-000000000008', 'aal1', pg_temp.sso('left@college.example'), $$select api.claim_staff_access()->>'roles'$$), 'error:42501:access_closed', 'an offboarded person is not let back in by an invitation');
+
+-- E. The scrutiny and merit roles (R2-M5).
+create function pg_temp.s(n int) returns uuid language sql as $fn$ select ('66666666-6666-4666-8666-' || lpad(n::text, 12, '0'))::uuid $fn$;
+create function pg_temp.p(n int) returns uuid language sql as $fn$ select ('33333333-3333-4333-8333-' || lpad(n::text, 12, '0'))::uuid $fn$;
+-- 1 and 2 are live, 3 is removed, 9 is another college's.
+insert into app.programmes (id, tenant_id, name, level, deleted_at)
+select pg_temp.p(v.n), v.tenant::uuid, v.name, 'UG', case when v.gone then now() end
+from (values (1, '11111111-1111-4111-8111-000000000001', 'BSc Physics', false), (2, '11111111-1111-4111-8111-000000000001', 'BA History', false),
+             (3, '11111111-1111-4111-8111-000000000001', 'Removed', true), (9, '11111111-1111-4111-8111-000000000002', 'Elsewhere', false)) as v(n, tenant, name, gone);
+insert into auth.users (id, email) select pg_temp.s(n), 'e' || n || '@college.example' from generate_series(1, 3) n;
+insert into app.staff_users (id, tenant_id, name, work_email)
+select pg_temp.s(n), '11111111-1111-4111-8111-000000000001', 'Staff E' || n, 'e' || n || '@college.example' from generate_series(1, 2) n;
+insert into app.intakes (id, tenant_id, academic_year) values ('eeeeeeee-eeee-4eee-8eee-000000000001', '11111111-1111-4111-8111-000000000001', '2027-28');
+-- Enquiry 1 is at the stage 'new' and interested in programme 1; applications 1 and 2 are under scrutiny, one for each programme,
+-- application 3 (programme 1) is only submitted.
+insert into app.leads (id, tenant_id, enquiry_ref, first_name, dob_declared, interested_programme_ids)
+select ('77777777-7777-4777-8777-' || lpad(n::text, 12, '0'))::uuid, '11111111-1111-4111-8111-000000000001', 'NA-27-UR000' || n, 'Lead' || n, '2000-01-01', array[pg_temp.p(1)]
+from generate_series(1, 3) n;
+insert into app.applications (id, tenant_id, lead_id, intake_id, application_number, programme_ids, status, quota, submitted_at)
+select ('88888888-8888-4888-8888-' || lpad(v.n::text, 12, '0'))::uuid, '11111111-1111-4111-8111-000000000001', ('77777777-7777-4777-8777-' || lpad(v.n::text, 12, '0'))::uuid,
+  'eeeeeeee-eeee-4eee-8eee-000000000001', 'NA-U27-00000' || v.n, array[pg_temp.p(v.prog)], v.status, 'general', now()
+from (values (1, 1, 'under_scrutiny'), (2, 2, 'under_scrutiny'), (3, 1, 'submitted')) as v(n, prog, status);
+
+create function pg_temp.adm(p_stmt text) returns text language sql as $fn$ select pg_temp.q('44444444-4444-4444-8444-000000000001', 'aal2', null, p_stmt) $fn$;
+create function pg_temp.grant_of(p_staff uuid, p_role text, p_programmes text, p_stages text default '{}') returns text language sql as $fn$
+  select pg_temp.adm(format($$select api.grant_membership(%L, %L, null, %L::uuid[], %L::text[])->>'status'$$, p_staff, p_role, p_programmes, p_stages))
+$fn$;
+create function pg_temp.invite(p_email text, p_role text, p_programmes text, p_stages text default '{}') returns text language sql as $fn$
+  select pg_temp.adm(format($$select api.invite_staff(%L, 'Invited', %L, null, %L::uuid[], %L::text[])->>'status'$$, p_email, p_role, p_programmes, p_stages))
+$fn$;
+-- The numbers of the applications a person is shown.
+create function pg_temp.apps(p_sub uuid) returns text language sql as $fn$
+  select coalesce((select string_agg(right(r ->> 'application_number', 1), ',' order by r ->> 'application_number')
+    from jsonb_array_elements(pg_temp.q(p_sub, 'aal2', null, 'select api.list_applications()::text')::jsonb -> 'rows') r), '')
+$fn$;
+
+select is(pg_temp.grant_of(pg_temp.s(1), r.role, v.progs), 'error:22023:programmes required', format('%s with %s is refused', r.role, v.what))
+from (values ('SCR'), ('MOF')) r(role),
+  (values ('{}', 'no programme'), (format('{%s}', pg_temp.p(3)), 'a removed programme'), (format('{%s}', pg_temp.p(9)), 'another college''s programme'),
+          (format('{%s,%s}', pg_temp.p(1), pg_temp.p(3)), 'one live and one removed programme'), ('{NULL}', 'an empty entry')) v(progs, what);
+select is(pg_temp.invite('e3@college.example', r.role, '{}'), 'error:22023:programmes required', format('an invitation for %s without a programme is refused', r.role))
+from (values ('SCR'), ('MOF')) r(role);
+select is((select count(*)::int from app.membership_grants where role_id in (select id from app.roles where code in ('SCR', 'MOF'))), 0, 'and nothing was written');
+
+-- A lead stage in the request never reaches a grant or a membership.
+select is(pg_temp.grant_of(pg_temp.s(1), 'SCR', format('{%s}', pg_temp.p(1)), '{new,contacted}'), 'applied', 'a scrutiny officer is given programme 1, whatever stages the caller sends');
+select is((select m.queue_stages::text from app.memberships m where m.staff_user_id = pg_temp.s(1)), '{fee_paid,under_scrutiny}', 'the membership holds the two application statuses');
+select is((select g.queue_stages::text from app.membership_grants g where g.target_staff_user_id = pg_temp.s(1)), '{fee_paid,under_scrutiny}', 'and so does the grant');
+select is(pg_temp.grant_of(pg_temp.s(2), 'MOF', format('{%s}', pg_temp.p(2)), '{new,under_scrutiny}'), 'applied', 'a merit officer is given programme 2');
+select is((select m.queue_stages::text from app.memberships m where m.staff_user_id = pg_temp.s(2)), '{}', 'and has no queue');
+select is(pg_temp.invite('e3@college.example', 'SCR', format('{%s}', pg_temp.p(2)), '{new}'), 'approved', 'an invited scrutiny officer, with a lead stage in the request');
+select is(pg_temp.q(pg_temp.s(3), 'aal1', pg_temp.sso('e3@college.example'), $$select api.claim_staff_access()->>'roles'$$), '["SCR"]', 'who claims it at first sign-in');
+select is((select m.queue_stages::text from app.memberships m where m.staff_user_id = pg_temp.s(3)), '{fee_paid,under_scrutiny}', 'gets the two statuses and not the stage');
+select is(pg_temp.q('44444444-4444-4444-8444-000000000003', 'aal2', null, $$select count(*) from api.search_leads('{}'::jsonb, 50, 0, 'recent', false)$$), '3', 'the director reads the three enquiries');
+select is(pg_temp.q(pg_temp.s(1), 'aal2', null, $$select count(*) from api.search_leads('{}'::jsonb, 50, 0, 'recent', false)$$), '0', 'the officer reads none, although one is in their programme at the stage they asked for');
+select is(pg_temp.q(pg_temp.s(1), 'aal2', null, $$select (api.get_lead('77777777-7777-4777-8777-000000000001') is null)::text$$), 'true', 'nor by its id');
+
+-- What is asked for and what is held say the programmes.
+select is(pg_temp.adm(format($$select (x ->> 'programmes') from api.list_staff() s, jsonb_array_elements(s.roles) x where s.id = %L$$, pg_temp.s(1)))::jsonb,
+  jsonb_build_array(jsonb_build_object('id', pg_temp.p(1), 'name', 'BSc Physics')), 'the staff list names the programmes of a role');
+select is(pg_temp.adm(format($$select programmes::text from api.list_membership_grants() where target_staff_user_id = %L$$, pg_temp.s(2)))::jsonb,
+  jsonb_build_array(jsonb_build_object('id', pg_temp.p(2), 'name', 'BA History')), 'the grants page names them too');
+select is(pg_temp.adm($$select programmes::text from api.list_membership_grants() where role_code = 'TL'$$), '[]', 'and none for a role that has none');
+
+-- Those programmes and nothing else; a second membership adds, ending one takes only its own away.
+select is(pg_temp.apps(pg_temp.s(1)), '1', 'scrutiny: the applications in scrutiny of programme 1');
+select is(pg_temp.apps(pg_temp.s(2)), '2', 'merit: the applications of programme 2');
+select is(pg_temp.grant_of(pg_temp.s(1), 'SCR', format('{%s}', pg_temp.p(2))), 'applied', 'a second membership for programme 2');
+select is(pg_temp.apps(pg_temp.s(1)), '1,2', 'adds it to the first');
+select is(pg_temp.adm(format($$select api.revoke_membership(%L)::text$$, (select m.id from app.memberships m where m.staff_user_id = pg_temp.s(1) and m.programme_ids = array[pg_temp.p(1)]))), 'true', 'the first membership is ended');
+select is(pg_temp.apps(pg_temp.s(1)), '2', 'and takes only its own programme away');
 
 select * from finish();
 rollback;

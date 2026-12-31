@@ -3,7 +3,7 @@
 --   B. api.list_templates: every staff member reads, a visitor does not
 --   C. the timeline carries a message's delivery state and the template it came from
 begin;
-select plan(49);
+select plan(55);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text, p_role text default 'authenticated') returns text
 language plpgsql as $fn$
@@ -122,6 +122,19 @@ select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"mail_ref","name":"Mail","channel":"email","language":"en","category":"utility","subject":"Your application","body":"Dear {{1}}, your file is open. Ref {{ref}}"}')::jsonb ->> 'saved', 'true', 'a text that ends with the slot is saved');
 select is((select variable_count from app.templates where code = 'mail_ref'), 1, 'and the slot is not counted as a value staff fill in');
 select is(pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, '{"code":"sms_ref_bad","name":"S","channel":"sms","language":"en","category":"utility","body":"Hi {{1}} {{ref}}"}')::jsonb ->> 'code', 'bad_variables', 'an SMS takes {#var#} for its values: {{ref}} is the only double brace it allows');
+
+-- ---- F. the two system texts that need the application consent (R2-M3 and R2-M5) -----------------------------------------------------
+create function pg_temp.sys(p_code text, p_use text, p_body text, p_purpose text default 'application_processing') returns jsonb language sql as $fn$
+  select pg_temp.save('44444444-4444-4444-8444-000000000002', 'aal2', null, jsonb_strip_nulls(jsonb_build_object('code', p_code, 'name', p_code, 'channel', 'email',
+    'language', 'en', 'category', 'utility', 'subject', 'Your application', 'body', p_body, 'system_use', p_use, 'consent_purpose', p_purpose)))::jsonb
+$fn$;
+select is(pg_temp.sys('docs_link', 'document_deficiency', 'Continue here: {{resume}}') ->> 'saved', 'false', 'the documents message may not carry the draft link');
+select is(pg_temp.sys('draft_plain', 'draft_reminder', 'Finish your application.') ->> 'saved', 'false', 'the draft reminder must carry it');
+select is(pg_temp.sys('docs_ok', 'document_deficiency', 'Open the Documents page of your application.') ->> 'saved', 'true', 'a good documents message is saved');
+select is(pg_temp.sys('draft_ok', 'draft_reminder', 'Continue here: {{resume}}') ->> 'saved', 'true', 'and a good draft reminder');
+-- Called directly, without the purpose the form sends: the table refuses it.
+select is(pg_temp.sys('docs_nopurpose', 'document_deficiency', 'Open the Documents page.', null) ->> 'constraint', 'templates_system_use', 'the documents message without the application consent is refused');
+select is(pg_temp.sys('docs_contact', 'document_deficiency', 'Open the Documents page.', 'counselling_contact') ->> 'constraint', 'templates_system_use', 'and with the contact consent');
 
 select * from finish();
 rollback;

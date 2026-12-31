@@ -26,7 +26,7 @@ export type BackendState = {
   consents: { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string }[];
   forms: import("./fake-applications").FormsState;
   apply: import("./fake-applications").ApplyState;
-  enquiryCalls: Record<string, unknown>[]; saves: { name: string; p: Record<string, unknown> }[]; programmes: { slug: string | null; name: string; listed: boolean }[];
+  enquiryCalls: Record<string, unknown>[]; saves: { name: string; p: Record<string, unknown> }[]; programmes: { id: string; slug: string | null; name: string; listed: boolean }[];
   audit: { action: string; table: string; row_id: string | null; detail: Record<string, unknown> }[]; leads: Record<string, unknown>[]; timeline: Record<string, unknown>[]; tasks: Record<string, unknown>[];
   privacy: { requests: Record<string, unknown>[]; retention: { rule_key: string; period_days: number | null }[]; holds: string[] };
   inbound: { provider: string; event_id: string; kind: string; phone_bidx: string | null; payload_enc: string }[];

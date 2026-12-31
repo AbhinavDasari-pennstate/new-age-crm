@@ -2,7 +2,7 @@
 -- per rule priority, team and programme, and carries on where it stopped; a lead no rule takes waits; an owner is never set by
 -- writing the table except by someone who holds lead.assign. Stages: seeded once, edited by id, the code never changes.
 begin;
-select plan(84);
+select plan(88);
 
 -- Call a statement that returns one value as an authenticated user. Nothing is undone: a later check may read what an earlier one wrote.
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
@@ -260,6 +260,13 @@ select is(pg_temp.svc($$select api.svc_run_assignment(5000, array['99999999-9999
 select is((select count(*) from app.leads where enquiry_ref = 'NA-27-AS0092' and owner_id is null), 1::bigint, 'and leaves the other waiting');
 select is(pg_temp.svc($$select api.svc_run_assignment()::text$$), '2', 'the next full run takes it, and lead 18, which waited in team A with no programme and now meets the catch-all');
 select is((select count(*) from app.leads where enquiry_ref = 'NA-27-AS0092' and owner_id is not null), 1::bigint, 'so the lead the limited run left is no longer waiting');
+
+-- R2-M5: no lead stage may carry one of the two statuses a scrutiny queue holds, or that queue would reach the enquiries in it.
+select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (api.save_stage(null, 'fee_paid', 'Fee paid', 'शुल्क जमा', 26, 'open', '[]'::jsonb, true))->>'code'$$), 'reserved_code', 'a new stage cannot be called fee_paid');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (api.save_stage(null, 'under_scrutiny', 'Checking', 'जाँच', 27, 'open', '[]'::jsonb, true))->>'code'$$), 'reserved_code', 'nor under_scrutiny');
+select is((select count(*) from app.stages where code in ('fee_paid', 'under_scrutiny')), 0::bigint, 'and nothing was written');
+insert into app.stages (tenant_id, code, name_en, name_hi, position, kind, sub_reasons) values ('11111111-1111-4111-8111-000000000001', 'fee_paid', 'Old', 'पुराना', 90, 'open', '[]');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', format($$select (api.save_stage(%L, 'fee_paid', 'Old renamed', 'पुराना', 90, 'open', '[]'::jsonb, true))->>'saved'$$, (select id from app.stages where code = 'fee_paid'))), 'true', 'a stage that already has such a code is left as it is, and can still be edited');
 
 select * from finish();
 rollback;

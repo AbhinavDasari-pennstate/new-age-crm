@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TOTP_CODE } from "./support/env";
 import { backendState, expectAccessible, resetBackend, signInAsStaff } from "./support/helpers";
+import { lookWhenShooting } from "./support/look";
 
 test.beforeEach(resetBackend);
 
@@ -145,4 +146,15 @@ test("a person who is administrator and team lead has Inbox on the phone bar, an
   } else {
     await expect(page.getByRole("link", { name: "Identity checks" }).first()).toBeVisible();
   }
+});
+
+test("the programme form keeps no second list of documents: it leads to Setup, Documents", async ({ page }, info) => {
+  await fullStaff(page);
+  await page.goto("/staff/setup");
+  await page.getByRole("link", { name: "Change: BSc Physics" }).click();
+  await expect(page.getByLabel("Documents required")).toHaveCount(0);
+  await expect(page.getByText("The documents a programme asks for are chosen in Setup, Documents.")).toBeVisible();
+  await lookWhenShooting(page, info, "setup-programme-documents-link");
+  await page.getByRole("link", { name: "Choose the documents" }).click();
+  await expect(page).toHaveURL(/\/staff\/setup\/documents\?edit=33333333-3333-4333-8333-000000000001#edit$/);
 });

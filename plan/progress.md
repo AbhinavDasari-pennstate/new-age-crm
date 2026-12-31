@@ -261,3 +261,32 @@ The next milestones inherit:
 - R2-M10 opens the offer letter and accepting an offer; until then the page says to tell the admissions office. It also words an offer whose last day has passed: today the page still reads "Answer by" that day;
 - the milestone that adds decisions (R2-M8 or R2-M10) settles `app.documents_shut`, which counts `rejected` as closed: the Documents page would then close while the steps still read as Review, and an applicant could work out the decision. No function sets `rejected` yet;
 - the list of drafts the job looks at is every draft with no row yet, checked one by one: enough for one college today, an index for tens of thousands.
+
+## R2-M5 Document scrutiny (branch `r2-m5`)
+
+Built: the officer's queue, figures and scrutiny page; asking the applicant, with one message from the college's own template; the applicant's page saying what and why, and taking a file back; Users and Roles offering the scrutiny and merit officers with their programmes; one list of documents for the public page and the applicant; an officer's row in Applications opening the scrutiny page. How it works is in the README section of the same name.
+
+Acceptance, each with its check: ten documents over several applications with the keyboard alone, one rejected and asked for, shown to the applicant (`scrutiny.spec.ts`); the message is sent once and not after withdrawal (`deficiency.int.test.ts`, runs in CI); who reads what (`scrutiny_scope.test.sql`); the figures (`scrutiny_kpi.test.sql`).
+
+Closed from earlier milestones: Users and Roles offers the two officers and the database keeps lead stages out of their queue (R2-M1, R2-M2); the header search of an officer searches Applications (R2-M2); the public page and Setup, Documents cannot disagree (R2-M4). The staff screen for a file (R2-M4) is the scrutiny page.
+
+Still open, named for R2-M5 earlier and not built: the lead lookup for SCR and MOF and contact details on the scrutiny page (scrutiny does not need them); religion and minority status, which no document asks for, so nobody on the staff reads them; assigning one application to one officer and its filter; guardian income, which no staff function reads yet, so the rule waits for the first one that does. The other staff screens still have no reader for the encrypted columns beyond what the scrutiny page shows.
+
+Not built, and why: extraction, highlighted mismatches (R3), fraud checks and their figure (R4); the NRI officer's own queue (the role joins later); the merit officer's reveal of a passport number; figures per officer (R2-M12).
+
+Joined with R2-M3 (applicant portal): a waiting request for documents is checked as it leaves and there is one at a time (`scrutiny_flow.test.sql`); the access export lists what was asked for (`privacy_requests.test.sql`); one rule, `app.application_fee`, says what an application costs; the Documents step on the account page says how many are asked for.
+
+Fixed after the seam check and code review of 36df2cd, each with a test that was red first: a request whose message never went is asked again; each application counts its own documents on the account page; a reopened application waits from the reopening (the median keeps the first moment); the open step says Now; Remove is offered only where the database takes it; the access export says what was decided on each file; taking a file back opens its request again; a request message that returns to the queue is still checked.
+
+Decisions for the reviewer, each the safer reading where the blueprint is silent:
+- the message names no document;
+- an application with no fee goes straight to scrutiny;
+- a finished application leaves the officer's sight, and only the merit officer reopens a document;
+- uploads end at `docs_verified`;
+- "Documents complete" is a press, because the optional documents are a judgement;
+- the OCI card is never mandatory by itself, and a category other than general makes the certificate mandatory where the programme lists it;
+- a file can be taken back only before the first decision on the application;
+- an officer needs programmes; the database fixes the queue statuses;
+- rejecting alone sends nothing; asking sends once for everything, and asking again while that message waits sends no second one;
+- an officer's message is a person's press, like a counsellor's, so quiet hours do not hold it (the blueprint asks quiet hours of automations);
+- an officer who also reads other programmes' applications in another role gets the scrutiny link on those rows too, and the page refuses it.

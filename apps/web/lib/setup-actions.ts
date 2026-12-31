@@ -1,5 +1,5 @@
 import { ApiError } from "@newage/core/auth";
-import { parseFeeLines, parseRequirementLines, parseScholarshipLines, parseSubjectLines, type Parsed } from "@newage/core/enquiry-client";
+import { parseFeeLines, parseScholarshipLines, parseSubjectLines, type Parsed } from "@newage/core/enquiry-client";
 
 // What the Setup forms (Programmes and Intakes) may ask for. Every field is checked here, with the same parsers the page
 // uses to show the text back, and the database checks again. A refusal is a short code in the address; the page turns the code
@@ -47,8 +47,6 @@ export function parseSetupForm(form: FormData): SetupAction | SetupRefusal {
   if ("error" in fees) return { ...fees, edit };
   const scholarships = lines("scholarships", parseScholarshipLines(field(form, "scholarships")));
   if ("error" in scholarships) return { ...scholarships, edit };
-  const requirements = lines("requirements", parseRequirementLines(field(form, "requirements")));
-  if ("error" in requirements) return { ...requirements, edit };
   const subjects = lines("subjects", parseSubjectLines(field(form, "subjects")));
   if ("error" in subjects) return { ...subjects, edit };
 
@@ -71,7 +69,7 @@ export function parseSetupForm(form: FormData): SetupAction | SetupRefusal {
     p: {
       ...idPart, name, name_hi: field(form, "name_hi", 200), slug: field(form, "slug", 63), level, duration_months: months,
       summary: sEn === "" && sHi === "" ? {} : { en: sEn, hi: sHi },
-      fees: fees.value, scholarships: scholarships.value, requirements: requirements.value,
+      fees: fees.value, scholarships: scholarships.value,
       eligibility_rule: anyRule ? { qualification: { en: qEn, hi: qHi }, min_percent: pctNum, subjects: subjects.value } : {},
       entrance_basis: bEn, entrance_basis_hi: bHi, prospectus_file: field(form, "prospectus_file", 90), listed: form.get("listed") === "on",
     },

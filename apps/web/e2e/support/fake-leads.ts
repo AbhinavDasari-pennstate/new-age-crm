@@ -441,9 +441,12 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       if (prev && (prev.code !== f.code || prev.channel !== f.channel || prev.language !== f.language)) return ok({ saved: false, code: "bad_change" });
       if (!prev && st.templates.some((t) => t.code === f.code && t.language === f.language)) return ok({ saved: false, code: "duplicate" });
       if (f.channel === "sms" && f.category === "marketing" !== (f.dlt_category === "promotional") && nz(f.dlt_category)) return ok({ saved: false, code: "invalid", constraint: "templates_dlt_class" });
+      // templates_system_use: the message about documents is a utility text with no values, for application processing.
+      const purpose = f.category === "marketing" ? `marketing_${f.channel}` : String(f.consent_purpose || "counselling_contact");
+      if (f.system_use === "document_deficiency" && (f.category !== "utility" || purpose !== "application_processing" || count !== 0)) return ok({ saved: false, code: "invalid", constraint: "templates_system_use" });
       const t: Tpl = {
         id: prev?.id ?? randomUUID(), code: String(f.code), name: String(f.name), channel: f.channel as Tpl["channel"], language: f.language as Tpl["language"], category: f.category as Tpl["category"], subject: nz(f.subject), body,
-        variable_count: count, consent_purpose: f.category === "marketing" ? `marketing_${f.channel}` : "counselling_contact", dlt_template_id: nz(f.dlt_template_id), dlt_header: nz(f.dlt_header), dlt_category: nz(f.dlt_category),
+        variable_count: count, consent_purpose: purpose, dlt_template_id: nz(f.dlt_template_id), dlt_header: nz(f.dlt_header), dlt_category: nz(f.dlt_category),
         wa_template_name: nz(f.wa_template_name), wa_approval_status: nz(f.wa_approval_status), system_use: nz(f.system_use), active: f.active !== false,
       };
       st.templates = [...st.templates.filter((x) => x.id !== t.id), t];

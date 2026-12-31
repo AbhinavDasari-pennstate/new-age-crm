@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { documentRows, FETCH_OUTCOMES, parseMyDocuments, type DocApplication, type DocFile } from "./documents";
-import { copy, fetchLine, statusLine } from "./documents-copy";
+import { askedCount, documentRows, FETCH_OUTCOMES, parseMyDocuments, type DocApplication, type DocFile } from "./documents";
+import { askLine, copy, fetchLine, statusLine } from "./documents-copy";
 
 const NOW = Date.parse("2026-12-22T10:00:00Z");
 const file = (over: Partial<DocFile> = {}): DocFile => ({
-  id: "d1", type: "class_10", source: "upload", issuer: null, scanStatus: "clean", scanNote: null, verification: "pending", rejectionReason: null,
+  id: "d1", type: "class_10", source: "upload", issuer: null, scanStatus: "clean", scanNote: null, verification: "pending", rejectionReason: null, rejectionCode: null,
   uploadedAt: "2026-12-22T09:59:00Z", scannedAt: "2026-12-22T09:59:30Z", ...over,
 });
 const application = (over: Partial<DocApplication> = {}): DocApplication => ({
-  id: "a1", number: "APP-1", child: null, programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true, consentNeeded: false,
-  required: [{ type: "class_10", whom: "all" }], documents: [], ...over,
+  id: "a1", number: "APP-1", child: null, programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true, consentNeeded: false, decided: false,
+  required: [{ type: "class_10", whom: "all" }], documents: [], asked: [], ...over,
 });
 const only = (documents: DocFile[], over: Partial<DocApplication> = {}) => documentRows(application({ documents, ...over }), NOW)[0]!;
 
@@ -18,9 +18,10 @@ describe("what my_documents answers", () => {
     digilocker: true,
     applications: [
       {
-        application_id: "a1", application_number: "APP-1", child: "Maya", programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true, consent_needed: false,
+        application_id: "a1", application_number: "APP-1", child: "Maya", programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true, consent_needed: false, decided: true,
         required: [{ type: "class_10", for: "all" }, { type: "aadhaar", for: "all" }, { type: "passport", for: "nri_foreign" }],
-        documents: [{ id: "d1", type: "class_10", source: "upload", issuer: null, scan_status: "refused", scan_note: "aadhaar", verification_status: "pending", rejection_reason: null, uploaded_at: "2026-12-22T09:00:00Z", scanned_at: "2026-12-22T09:00:10Z" }],
+        asked: [{ type: "class_12", reason_code: "missing", note: null, raised_at: "2026-12-22T09:00:00Z" }, { type: "aadhaar", reason_code: "missing" }, { type: "photo", reason_code: "something new" }],
+        documents: [{ id: "d1", type: "class_10", source: "upload", issuer: null, scan_status: "refused", scan_note: "aadhaar", verification_status: "pending", rejection_reason: null, rejection_code: "unclear", uploaded_at: "2026-12-22T09:00:00Z", scanned_at: "2026-12-22T09:00:10Z" }],
       },
     ],
   };
@@ -30,9 +31,10 @@ describe("what my_documents answers", () => {
       digilocker: true,
       applications: [
         {
-          id: "a1", number: "APP-1", child: "Maya", programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true, consentNeeded: false,
+          id: "a1", number: "APP-1", child: "Maya", programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true, consentNeeded: false, decided: true,
           required: [{ type: "class_10", whom: "all" }, { type: "passport", whom: "nri_foreign" }],
-          documents: [{ id: "d1", type: "class_10", source: "upload", issuer: null, scanStatus: "refused", scanNote: "aadhaar", verification: "pending", rejectionReason: null, uploadedAt: "2026-12-22T09:00:00Z", scannedAt: "2026-12-22T09:00:10Z" }],
+          documents: [{ id: "d1", type: "class_10", source: "upload", issuer: null, scanStatus: "refused", scanNote: "aadhaar", verification: "pending", rejectionReason: null, rejectionCode: "unclear", uploadedAt: "2026-12-22T09:00:00Z", scannedAt: "2026-12-22T09:00:10Z" }],
+          asked: [{ type: "class_12", reason: "missing", note: null }, { type: "photo", reason: "other", note: null }],
         },
       ],
     });
@@ -236,5 +238,47 @@ describe("the words for each status", () => {
     expect(keys(copy("hi")).sort()).toEqual(keys(copy("en")).sort());
     for (const s of strings(copy("hi"))) expect(s).toMatch(/\p{Script=Devanagari}/u);
     for (const s of [...strings(copy("en")), ...strings(copy("hi"))]) expect(s).not.toMatch(/[\u2013\u2014]|\bscan|multipart|malware|upload session/i);
+  });
+});
+
+describe("what the college asked for, and taking a file back", () => {
+  const ask = { type: "transfer_certificate" as const, reason: "missing" as const, note: null };
+
+  it("gives an asked type that is on no list its own row, waiting for the person", () => {
+    const rows = documentRows(application({ asked: [ask] }), NOW);
+    expect(rows.map((r) => r.type)).toEqual(["transfer_certificate", "class_10"]);
+    expect(rows[0]).toMatchObject({ group: "extra", ask, todo: true, canSend: true });
+    expect(rows[1]!.ask).toBeNull();
+  });
+
+  it("puts the rows the college asked for first, sent back and missing alike, and keeps the order of the rest", () => {
+    const required = (["class_10", "class_12", "photo", "signature"] as const).map((type) => ({ type, whom: "all" as const }));
+    const app = application({ required, documents: [file({ type: "photo", verification: "rejected" })], asked: [ask, { type: "photo", reason: "unclear", note: null }] });
+    expect(documentRows(app, NOW).map((r) => r.type)).toEqual(["photo", "transfer_certificate", "class_10", "class_12", "signature"]);
+  });
+
+  it("counts what is still on the person: not what is being checked after they sent it", () => {
+    const app = application({ asked: [ask, { type: "class_10", reason: "unclear", note: "Blurred" }], documents: [file({ scanStatus: "pending" })] });
+    expect(askedCount(documentRows(app, NOW))).toBe(1);
+  });
+
+  it("lets a file be taken back only while nothing of the application is decided and files are not shut", () => {
+    expect(only([file()]).removeId).toBe("d1");
+    expect(only([file({ scanStatus: "pending" })]).removeId).toBe("d1");
+    // The database says it: a file since replaced was decided too, and the list no longer has it.
+    expect(only([file()], { decided: true }).removeId).toBeNull();
+    expect(only([file()], { open: false }).removeId).toBeNull();
+    // Without the agreement nothing can be sent, and what is there can still be taken back.
+    expect(only([file()], { open: false, consentNeeded: true }).removeId).toBe("d1");
+    expect(only([]).removeId).toBeNull();
+  });
+
+  it("says why a file was sent back in the reader's language, then the officer's own words", () => {
+    const row = only([file({ verification: "rejected", rejectionCode: "cut_off", rejectionReason: "The bottom is missing" })]);
+    expect(statusLine(row.status, true, "en").text).toBe("Please send this again: Part of it is cut off. The college wrote: The bottom is missing");
+    expect(statusLine(row.status, true, "hi").text).toBe("इसे दोबारा भेजें: इसका कुछ हिस्सा कटा हुआ है। कॉलेज ने लिखा: The bottom is missing");
+    expect(statusLine(only([file({ verification: "rejected", rejectionCode: "other", rejectionReason: "Old format" })]).status, false, "en").text).toBe("The college sent this back: The college wrote: Old format");
+    expect(askLine(ask, "en")).toBe("The college asks for this. It does not have it yet.");
+    expect(askLine({ type: "photo", reason: "unclear", note: "Too dark" }, "en")).toBe("The college asks for this. It is not clear enough to read. The college wrote: Too dark");
   });
 });
