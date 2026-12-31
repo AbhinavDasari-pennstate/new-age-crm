@@ -68,7 +68,7 @@ After `pnpm build`, run `pnpm e2e cache-after-logout.spec.ts pwa.spec.ts` and `p
 | `postgrest-probe` | Every principal calls the local PostgREST with its own JWT; the run must match the matrix and run at least one test | `postgrest-probe` (a recorded run where a counsellor sees the other team's lead) |
 | `dump-scan` | The product's own encryption loads invented leads into a real database, the whole database is dumped, and `ci/scan-dump.sh` fails if any seeded phone or email is in the dump as text or as hex (and if it looked for none, or the dump has no `lead_contact` rows) | `plaintext-dump` |
 | `bundle-budget` | `ci/src/bundle-budget.ts` | `bundle-over-budget` |
-| `e2e` | Playwright smoke and axe, one parallel leg per project (`mobile-390`, `desktop-1440`) | `axe-violation` |
+| `e2e` | Playwright smoke and axe, two parallel halves per project (`mobile-390`, `desktop-1440`) | `axe-violation` |
 | `infra` | `pnpm infra:synth` plans two invented colleges with no AWS credentials, then `ci/src/lint-infra.ts` checks the templates | `infra-iam-user`, `infra-public-bucket`, `infra-short-retention`, `infra-wildcard-admin` |
 | `workflow-lint` | `ci/src/lint-workflows.ts`: the production deploy's gates, pinned actions, no stored AWS keys | `workflow-no-environment`, `workflow-pr-trigger`, `workflow-static-keys`, `workflow-no-guard`, `workflow-guard-blind-to-aws`, `workflow-no-main-check`, `workflow-unpinned` |
 | `ci-selftest` | `ci/src/selftest.ts` | not applicable |
