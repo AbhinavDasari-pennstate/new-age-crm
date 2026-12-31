@@ -362,7 +362,7 @@ A college builds one application form for each programme, an applicant fills and
 
 ## Documents and DigiLocker fetch (R2-M4)
 
-**What is built.** An applicant, or the verified parent of one under 18, sends the files each application asks for at `/account/documents`, or fetches four of them from DigiLocker. No file can be used before a malware scan and our own check both say it is clean. Staff open a file with `api.open_document`; the screen for that is R2-M5.
+**What is built.** An applicant, or the verified parent of one under 18, sends the files each application asks for at `/account/documents`, or fetches four of them from DigiLocker. No file can be used before a malware scan and our own check both say it is clean. Staff open a file with `api.open_document`, from the screens of the next section.
 
 ```
 browser                      web server            file store         database             worker (every 10 s)
@@ -417,3 +417,25 @@ Everything a service writes about itself carries ids, never personal data, and s
 ## Test data
 
 `generateLeads(count, seed)` in `packages/core/src/seed.ts` makes synthetic leads. Phones are in the reserved test range: national number `0000` plus six digits. Indian mobile numbers start with 6 to 9, so none of these can reach a real person. This range is a project convention; India has no official fictional range. Phones are national form because with `+91` the digits form a 12-digit run that an Aadhaar detector would flag.
+
+## Document scrutiny (R2-M5)
+
+**What is built.** A scrutiny officer works through the applications of their programmes at `/staff/scrutiny`: the file on one side, what the applicant wrote on the other, then verify, reject with a reason, ask the applicant, or mark the documents complete. Everything works from the keyboard. The applicant sees at `/account/documents` which documents are asked for and why, sends them again, and can take back a file before the college has decided on any.
+
+**Who.** Users and Roles gives the Scrutiny Officer and the Merit and Offers Officer, with their programmes; the database sets the statuses they work (`fee_paid`, `under_scrutiny`). A finished application (`docs_verified`) leaves the officer's sight; only the merit and offers officer can reopen a document on it.
+
+**The message.** Asking sends the college's own template, once for everything asked. The college writes and registers it in Setup, Templates with the use "Documents asked for again or missing": a utility text with no values, for application processing, that names no document and says to sign in at the Documents page. None is seeded. With no usable template, or without the applicant's consent, the task still stands on their page and the officer's screen says why nothing went.
+
+**Rules that hold everywhere**
+- The message names no document, on any screen a counsellor can read, and a counsellor never learns a category.
+- Uploads are taken until the application is `docs_verified`.
+- A file can be taken back only while no document of the application has a decision.
+- The public programme page lists what Setup, Documents lists. There is no second list.
+
+| What | Where |
+|---|---|
+| Tables, rules and functions | `supabase/migrations/20261224200000` to `20261224210300` |
+| Officer's screens | `apps/web/app/staff/scrutiny`, `apps/web/lib/scrutiny.ts` |
+| Applicant's side | `apps/web/app/account/documents`, `apps/web/app/api/v1/documents/remove` |
+
+**Tests.** pgTAP: `scrutiny_scope`, `scrutiny_flow`, `scrutiny_kpi`. Playwright: `scrutiny.spec.ts`, `documents.spec.ts`, `users-roles.spec.ts`, `templates-documents.spec.ts` on the fake backend (`apps/web/e2e/support/fake-scrutiny.ts`). Integration: `deficiency.int.test.ts`, in `pnpm test:int:messaging`.

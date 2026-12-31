@@ -255,4 +255,11 @@ No way past the database rules or sign-in was found. Three findings. The review 
 5. **The person's data export does not list their documents** (`app.privacy_export`).
 6. **A failed DigiLocker fetch leaves no log line**, so an outage shows only on the applicant's screen.
 7. **Two applications ask for the same file twice.** A document belongs to one application.
-8. **Two lists of documents for one programme.** Programmes and Intakes has a free-text "Documents required" box for the public page; Setup, Documents holds the list applicants are asked for. They can disagree. Decide whether the public page should read the second one.
+8. **DONE (R2-M5).** The public page reads the list of Setup, Documents. Was: **Two lists of documents for one programme.** Programmes and Intakes has a free-text "Documents required" box for the public page; Setup, Documents holds the list applicants are asked for. They can disagree. Decide whether the public page should read the second one.
+
+## From R2-M5 build
+
+1. **No template is seeded.** Until the college registers one with the use "Documents asked for again or missing", asking leaves the task on the applicant's page and sends nothing.
+2. **`deficiency.int.test.ts` has not run.** It needs the local stack, so it first runs in CI. Its database calls were replayed with psql on the CI fixture.
+3. **Applications rows go by role and status.** An officer who also holds a role that reads other programmes is offered the scrutiny link there and the page refuses. Fix, if it happens: have `api.list_applications` say which rows the person may scrutinise.
+4. **Users and Roles shows role names in English in the Hindi view**, as before this milestone.

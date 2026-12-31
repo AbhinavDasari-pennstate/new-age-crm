@@ -231,3 +231,27 @@ Decisions for the reviewer, each the safer reading where the blueprint is silent
 - uploads close when the application is withdrawn, rejected, confirmed or handed over, or is a draft whose intake has closed, and a verified document cannot be replaced;
 - no file is taken without the consent to application processing (R2-M2), so withdrawing it stops uploads and DigiLocker; the Documents page leads to the application, which asks again, also after it was sent, and the notice now lists the documents;
 - 10 MB a file and 40 uploads an application a day.
+
+## R2-M5 Document scrutiny (branch `r2-m5`)
+
+Built: the officer's queue, figures and scrutiny page; asking the applicant, with one message from the college's own template; the applicant's page saying what and why, and taking a file back; Users and Roles offering the scrutiny and merit officers with their programmes; one list of documents for the public page and the applicant; an officer's row in Applications opening the scrutiny page. How it works is in the README section of the same name.
+
+Acceptance, each with its check: ten documents over several applications with the keyboard alone, one rejected and asked for, shown to the applicant (`scrutiny.spec.ts`); the message is sent once and not after withdrawal (`deficiency.int.test.ts`, runs in CI); who reads what (`scrutiny_scope.test.sql`); the figures (`scrutiny_kpi.test.sql`).
+
+Closed from earlier milestones: Users and Roles offers the two officers and the database keeps lead stages out of their queue (R2-M1, R2-M2); the header search of an officer searches Applications (R2-M2); the public page and Setup, Documents cannot disagree (R2-M4). The staff screen for a file (R2-M4) is the scrutiny page.
+
+Still open, named for R2-M5 earlier and not built: the lead lookup for SCR and MOF and contact details on the scrutiny page (scrutiny does not need them); religion and minority status, which no document asks for, so nobody on the staff reads them; assigning one application to one officer and its filter; guardian income, which no staff function reads yet, so the rule waits for the first one that does. The other staff screens still have no reader for the encrypted columns beyond what the scrutiny page shows.
+
+Not built, and why: extraction, highlighted mismatches (R3), fraud checks and their figure (R4); the NRI officer's own queue (the role joins later); the merit officer's reveal of a passport number; the export of a person's documents list (R2-M3); figures per officer (R2-M12).
+
+Decisions for the reviewer, each the safer reading where the blueprint is silent:
+- the message names no document;
+- an application with no fee goes straight to scrutiny;
+- a finished application leaves the officer's sight, and only the merit officer reopens a document;
+- uploads end at `docs_verified`;
+- "Documents complete" is a press, because the optional documents are a judgement;
+- the OCI card is never mandatory by itself, and a category other than general makes the certificate mandatory where the programme lists it;
+- a file can be taken back only before the first decision on the application;
+- an officer needs programmes; the database fixes the queue statuses;
+- rejecting alone sends nothing; asking sends once for everything;
+- an officer who also reads other programmes' applications in another role gets the scrutiny link on those rows too, and the page refuses it.
