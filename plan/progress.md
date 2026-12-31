@@ -254,6 +254,8 @@ Not built, and why:
 - a message thread for the linked parent, limited to payments and the offer: a message carries no subject, so nothing is shown rather than too much;
 - the DPO's reveal of the application fields (still open from R2-M1): no staff page shows them yet, and the access file names what is held.
 
+CI: the phone leg of the browser job reached its 15 minute cap with 338 of 382 tests passed and none failed (main alone was at 14.4 minutes). Each width now runs in two halves on its own runner, about 7 to 10 minutes each; the cap, the workers and the tests are as they were, and `ci/src/selftest.test.ts` fails when a half is missing. A pull request therefore shows 21 checks, not 19.
+
 The next milestones inherit:
 - R2-M6 decides how a payment captured without a seat is shown: today the linked parent would still see that admission fee as due;
 - R2-M10 opens the offer letter and accepting an offer; until then the page says to tell the admissions office. It also words an offer whose last day has passed: today the page still reads "Answer by" that day;
