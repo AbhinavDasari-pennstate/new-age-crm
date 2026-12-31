@@ -156,9 +156,10 @@ test("the reminder for an unfinished application needs the link slot, and no oth
   await add.getByLabel("Channel").selectOption("whatsapp");
   await add.locator("textarea[name=body]").fill("Your application is not finished.");
   await expectAccessible(page);
-  await lookWhenShooting(page, info, "template-draft-reminder");
   await add.getByRole("button", { name: "Add a template" }).click();
   await expect(page.getByRole("status")).toContainText("The reminder for an unfinished application needs {{resume}} in its text");
+  // The refused form comes back with the choice kept, so the picture shows the option chosen and its line.
+  await lookWhenShooting(page, info, "template-draft-reminder");
   const again = page.locator("details").last();
   await again.getByLabel("The system uses it for").selectOption("");
   await again.locator("textarea[name=body]").fill("Finish it here: {{resume}} Ref {{ref}}");
