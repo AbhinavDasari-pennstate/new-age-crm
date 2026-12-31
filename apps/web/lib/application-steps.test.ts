@@ -43,6 +43,12 @@ describe("applicationSteps", () => {
     expect(of("admission_confirmed", true, { confirmed_at: "2026-12-20T00:00:00Z" })!.at(-1)).toEqual({ key: "confirmed", state: "current", date: "2026-12-20T00:00:00Z" });
   });
 
+  // R2-M5: the merit officer can open the documents again, and the record still holds the day they were first complete.
+  it("gives the step that is waited on no date from an earlier finish, so it says Now", () => {
+    const steps = of("under_scrutiny", true, { documents_at: "2026-12-20T00:00:00Z" })!;
+    expect(steps.find((s) => s.key === "documents")).toEqual({ key: "documents", state: "current", date: null });
+  });
+
   it("is null for a withdrawn application, which shows one line instead", () => {
     expect(of("withdrawn")).toBeNull();
   });

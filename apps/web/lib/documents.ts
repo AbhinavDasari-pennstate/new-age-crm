@@ -14,7 +14,7 @@ export type ReasonCode = (typeof REASON_CODES)[number];
 /** One document the college asked for and has not got yet; `note` is the officer's own words. */
 export type Asked = { type: DocumentType; reason: ReasonCode; note: string | null };
 export type Wanted = { type: DocumentType; whom: "all" | "nri_foreign" | "if_applies" };
-export type DocApplication = { id: string; number: string | null; child: string | null; programmes: Record<Lang, string>[]; open: boolean; /** Not open only because the consent to application processing is missing. */ consentNeeded: boolean; required: Wanted[]; documents: DocFile[]; asked: Asked[] };
+export type DocApplication = { id: string; number: string | null; child: string | null; programmes: Record<Lang, string>[]; open: boolean; /** Not open only because the consent to application processing is missing. */ consentNeeded: boolean; /** A file of it was decided, one since replaced included: none can be taken back. */ decided: boolean; required: Wanted[]; documents: DocFile[]; asked: Asked[] };
 export type MyDocuments = { digilocker: boolean; applications: DocApplication[] };
 
 /** How a fetch from DigiLocker ended; the page has one line for each, and takes no other word from the address. */
@@ -35,7 +35,7 @@ export function parseMyDocuments(json: unknown): MyDocuments | null {
       const id = text(a.application_id);
       if (!id) return [];
       return [{
-        id, number: text(a.application_number), child: text(a.child), open: a.open === true, consentNeeded: a.consent_needed === true,
+        id, number: text(a.application_number), child: text(a.child), open: a.open === true, consentNeeded: a.consent_needed === true, decided: a.decided === true,
         programmes: list(a.programmes).map((p) => ({ en: text(p.en) ?? "", hi: text(p.hi) ?? text(p.en) ?? "" })),
         required: list(a.required).flatMap((q) => {
           const type = oneOf(DOCUMENT_TYPES, q.type);
@@ -116,7 +116,7 @@ export function documentRows(app: DocApplication, now: number): Row[] {
   const extra = DOCUMENT_TYPES.filter((t) => !asked.has(t) && (documents.some((d) => d.type === t) || app.asked.some((q) => q.type === t)));
   // api.remove_document: only while nothing of the application is decided, and not once its files are shut. Without the
   // agreement nothing can be sent, and what is there can still be taken back. The database checks again.
-  const undecided = (app.open || app.consentNeeded) && app.documents.every((d) => d.verification === "pending");
+  const undecided = (app.open || app.consentNeeded) && !app.decided;
   const rows: Row[] = [...wanted, ...extra.map((type) => ({ type, whom: "extra" as const }))].map(({ type, whom }) => {
     const mine = documents.filter((d) => d.type === type);
     const clean = mine.find((d) => d.scanStatus === "clean");

@@ -8,7 +8,7 @@ const file = (over: Partial<DocFile> = {}): DocFile => ({
   uploadedAt: "2026-12-22T09:59:00Z", scannedAt: "2026-12-22T09:59:30Z", ...over,
 });
 const application = (over: Partial<DocApplication> = {}): DocApplication => ({
-  id: "a1", number: "APP-1", child: null, programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true, consentNeeded: false,
+  id: "a1", number: "APP-1", child: null, programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true, consentNeeded: false, decided: false,
   required: [{ type: "class_10", whom: "all" }], documents: [], asked: [], ...over,
 });
 const only = (documents: DocFile[], over: Partial<DocApplication> = {}) => documentRows(application({ documents, ...over }), NOW)[0]!;
@@ -18,7 +18,7 @@ describe("what my_documents answers", () => {
     digilocker: true,
     applications: [
       {
-        application_id: "a1", application_number: "APP-1", child: "Maya", programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true, consent_needed: false,
+        application_id: "a1", application_number: "APP-1", child: "Maya", programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true, consent_needed: false, decided: true,
         required: [{ type: "class_10", for: "all" }, { type: "aadhaar", for: "all" }, { type: "passport", for: "nri_foreign" }],
         asked: [{ type: "class_12", reason_code: "missing", note: null, raised_at: "2026-12-22T09:00:00Z" }, { type: "aadhaar", reason_code: "missing" }, { type: "photo", reason_code: "something new" }],
         documents: [{ id: "d1", type: "class_10", source: "upload", issuer: null, scan_status: "refused", scan_note: "aadhaar", verification_status: "pending", rejection_reason: null, rejection_code: "unclear", uploaded_at: "2026-12-22T09:00:00Z", scanned_at: "2026-12-22T09:00:10Z" }],
@@ -31,7 +31,7 @@ describe("what my_documents answers", () => {
       digilocker: true,
       applications: [
         {
-          id: "a1", number: "APP-1", child: "Maya", programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true, consentNeeded: false,
+          id: "a1", number: "APP-1", child: "Maya", programmes: [{ en: "BSc Physics", hi: "बीएससी" }], open: true, consentNeeded: false, decided: true,
           required: [{ type: "class_10", whom: "all" }, { type: "passport", whom: "nri_foreign" }],
           documents: [{ id: "d1", type: "class_10", source: "upload", issuer: null, scanStatus: "refused", scanNote: "aadhaar", verification: "pending", rejectionReason: null, rejectionCode: "unclear", uploadedAt: "2026-12-22T09:00:00Z", scannedAt: "2026-12-22T09:00:10Z" }],
           asked: [{ type: "class_12", reason: "missing", note: null }, { type: "photo", reason: "other", note: null }],
@@ -265,8 +265,8 @@ describe("what the college asked for, and taking a file back", () => {
   it("lets a file be taken back only while nothing of the application is decided and files are not shut", () => {
     expect(only([file()]).removeId).toBe("d1");
     expect(only([file({ scanStatus: "pending" })]).removeId).toBe("d1");
-    expect(only([file({ verification: "verified" })]).removeId).toBeNull();
-    expect(only([file(), file({ id: "d2", type: "photo", verification: "rejected" })]).removeId).toBeNull();
+    // The database says it: a file since replaced was decided too, and the list no longer has it.
+    expect(only([file()], { decided: true }).removeId).toBeNull();
     expect(only([file()], { open: false }).removeId).toBeNull();
     // Without the agreement nothing can be sent, and what is there can still be taken back.
     expect(only([file()], { open: false, consentNeeded: true }).removeId).toBe("d1");

@@ -85,7 +85,7 @@ export function documentsRpc(name: string, args: Record<string, unknown>, sub: s
     return ok({
       digilocker: digilockerRef !== null,
       applications: applications.filter((a) => a.owner === sub).map((a) => ({
-        application_id: a.id, application_number: a.number, child: a.child, programmes: a.programmes, open: !shut(a), consent_needed: shut(a) === "consent_needed", required: a.programmes.flatMap((p) => asked.get(p.en) ?? []).length ? a.programmes.flatMap((p) => asked.get(p.en) ?? []) : a.required,
+        application_id: a.id, application_number: a.number, child: a.child, programmes: a.programmes, open: !shut(a), consent_needed: shut(a) === "consent_needed", decided: documents.some((d) => d.applicationId === a.id && d.verification !== "pending"), required: a.programmes.flatMap((p) => asked.get(p.en) ?? []).length ? a.programmes.flatMap((p) => asked.get(p.en) ?? []) : a.required,
         documents: documents.filter((d) => d.applicationId === a.id && live(d)).map((d) => ({
           id: d.id, type: d.type, source: d.source, issuer: d.issuer, scan_status: d.scanStatus, scan_note: d.scanNote, verification_status: d.verification,
           rejection_reason: d.rejectionReason, rejection_code: d.rejectionCode ?? null, uploaded_at: d.uploadedAt, scanned_at: d.scannedAt,
