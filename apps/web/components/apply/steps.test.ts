@@ -14,6 +14,11 @@ describe("the Documents step", () => {
     expect(html(1, "hi")).toContain("दस्तावेज़");
   });
 
+  it("does not say the college will tell you if it needs something once it has", () => {
+    expect(html(0)).toContain("It will tell you if it needs anything");
+    expect(html(2)).not.toContain("It will tell you if it needs anything");
+  });
+
   it("is the plain link when nothing is asked", () => {
     expect(html(0)).not.toContain("asks you");
     expect(html(0)).toContain('href="/account/documents"');

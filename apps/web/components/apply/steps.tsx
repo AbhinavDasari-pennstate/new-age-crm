@@ -91,7 +91,8 @@ function Next({ a, lang, step, options, admissions, documents, asked }: { a: MyA
     case "documents":
       return sent(
         <>
-          {say(pt(lang, "nextDocuments"))}
+          {/* "It will tell you if it needs anything" is no longer so once it asks. */}
+          {asked > 0 ? null : say(pt(lang, "nextDocuments"))}
           {documents ? (
             <a className={`${read} mr-5`} href={documents}>
               {asked > 0 ? copy(lang).asked.link(asked) : copy(lang).link}
