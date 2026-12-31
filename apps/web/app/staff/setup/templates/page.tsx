@@ -69,6 +69,8 @@ export default async function Templates({ searchParams }: { searchParams: Promis
         </Pick>
         {!only || only === "email" ? <TextBox label={c("tplSubject")} name="subject" defaultValue={v.subject} maxLength={200} className="sm:col-span-2" /> : null}
         <TextArea label={c("tplBody")} hint={c("tplBodyHint")} name="body" defaultValue={v.body} required maxLength={1600} className="sm:col-span-2" lang={v.language || lang} />
+        {/* Said only when the reminder is the chosen use; CSS alone, the form needs no script. */}
+        <p className="hidden text-note text-mut [form:has(option[value$=reminder]:checked)_&]:block sm:col-span-2">{c("tplResumeHint")}</p>
         {!only || only === "sms" ? (
           <>
             <TextBox label={c("tplDltId")} name="dlt_template_id" defaultValue={v.dlt_template_id} inputMode="numeric" pattern="[0-9]{10,25}" autoComplete="off" />
@@ -102,8 +104,6 @@ export default async function Templates({ searchParams }: { searchParams: Promis
           <input type="checkbox" name="active" value="1" defaultChecked={v.active === "1"} className="size-5" />
           {c("tplActive")}
         </label>
-        {/* Said only when the reminder is the chosen use; CSS alone, the form needs no script. */}
-        <p className="hidden text-note text-mut [form:has(option[value$=reminder]:checked)_&]:block sm:col-span-2">{c("tplResumeHint")}</p>
         <div className="sm:col-span-2">
           <Button type="submit">{t ? c("tplSave") : c("tplAdd")}</Button>
         </div>

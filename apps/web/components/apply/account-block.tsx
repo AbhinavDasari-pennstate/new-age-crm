@@ -6,7 +6,7 @@ import type { Lang } from "../../lib/messages";
 import { AdmissionsLinks } from "../../lib/page-bits";
 import { Button } from "../ui/button";
 import { MarginHeading, MarginRow } from "../ui/margin";
-import { ApplicationSteps } from "./steps";
+import { ApplicationSteps, needsAgreement } from "./steps";
 
 // The application part of the account page: one person's own applications, or one child's, and the way to start one.
 
@@ -14,6 +14,10 @@ type Data = { mine: MyApplication[]; options: OptionsAnswer } | null;
 
 /** The application whose documents step carries the page's one link to Documents, when the steps of this profile are shown. */
 export const carriesDocuments = (data: Data, leadId: string): string | null => data?.mine.find((a) => a.lead_id === leadId && a.status !== "withdrawn")?.id ?? null;
+
+/** Whether what a person who just took a consent back needs is on the page itself: "Read and agree" shows, and the college may still answer them. */
+export const agreeBelow = (data: Data, who: { leadId: string; consents: { purpose: string; state: string }[] }): boolean =>
+  who.consents.some((k) => k.purpose === "counselling_contact" && k.state === "given") && !!data?.mine.some((a) => a.lead_id === who.leadId && needsAgreement(a, data.options));
 
 export function ApplicationBlock({ lang, leadId, child = false, data, admissions, documents = false }: { lang: Lang; leadId: string; child?: boolean; data: Data; admissions: Admissions | null; documents?: boolean }) {
   const heading = <MarginHeading>{at(lang, child ? "childApplication" : "yourApplication")}</MarginHeading>;

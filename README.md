@@ -423,7 +423,7 @@ POST documents/open    -->   the row rule and an audit row, then a 60 s link
 - Neither is made when the application consent is not in force, the person took back "Contact me", a turning 18 handover is open, or the lead is closed. A restricted, frozen, merged or deleted profile is not counted at all.
 - The language comes first (the one the person read the consent notice in), then WhatsApp, SMS, email. The other language only when none of those may go.
 - Nothing leaves between 21:00 and 09:00 India time: it is scheduled outside those hours, and the queue keeps it until 09:00 if it is asked for later than planned.
-- It is checked again as it leaves: a draft touched, sent or removed since then, a withdrawal, a handover, or three days past its time, and it is cancelled.
+- It is checked again as it leaves: a draft touched, sent or removed since then, an intake or a lead closed since then, a withdrawal, a handover, or three days past its time, and it is cancelled.
 - The link is `/account/resume/<application id>`: no name, no number, no answer. Signed out, it goes through sign-in and then to the section and field the draft was left at.
 
 **Before a reminder can go out.** The administrator enters the college's own registered text in Setup, Templates, with the use "Unfinished application reminder", once per channel and language. None is seeded. Without one the counsellor still gets the task.

@@ -2,12 +2,13 @@ import type { SessionData } from "@newage/core/auth";
 import { formatInr } from "@newage/core/enquiry-client";
 import { at } from "../../lib/apply-copy";
 import type { Admissions } from "../../lib/config";
-import { fmtDM, fmtLong } from "../../lib/dates";
+import { fmtLong } from "../../lib/dates";
 import type { Lang } from "../../lib/messages";
 import { AdmissionsLinks } from "../../lib/page-bits";
 import { pt } from "../../lib/portal-copy";
 import { api } from "../../lib/session-server";
 import { MarginRow } from "../ui/margin";
+import { DayNote } from "./day-note";
 
 // What a parent linked by an adult sees of them (blueprint 4.4): fees due, payments and the offer, as api.linked_profile names them
 // and nothing else. A refusal (the link was ended) shows nothing.
@@ -21,7 +22,7 @@ type Linked =
       offers: { programme: { en: string; hi: string }; status: "issued" | "accepted" | "declined" | "lapsed" | "withdrawn"; issued_at: string; expires_at: string | null; has_letter: boolean }[];
     };
 
-const dated = (iso: string | null, lang: Lang) => (iso ? <b className="block font-semibold text-mar-ink">{fmtDM(iso, lang)}</b> : null);
+const dated = (iso: string | null, lang: Lang) => (iso ? <DayNote at={iso} lang={lang} /> : null);
 
 function Head({ children }: { children: string }) {
   return (

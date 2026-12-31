@@ -71,6 +71,7 @@ test("the parent sees fees, payments and the offer; the adult removes their acce
   await lookWhenShooting(page, info, "linked-facts");
 
   await student.goto("/account");
+  await expect(student.getByRole("heading", { name: "Your parent or guardian" })).toBeVisible();
   await expect(student.getByTestId("parent-keeps")).toContainText("your fees and payments and any offer");
   await lookWhenShooting(student, info, "linked-adult");
   await student.getByText("Remove their access").click();

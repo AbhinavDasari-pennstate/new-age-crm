@@ -34,6 +34,8 @@ test("a draft, then a sent application as the college moves it on", async ({ pag
   await set({ status: "submitted", feeCharged: true, number: "NA-A27-000001", submittedAt: "2026-12-18T05:00:00.000Z" });
   await page.goto("/account");
   await expect(now(page)).toHaveAttribute("data-step", "fee_paid");
+  // Its own name, "Fee paid", would say it is done.
+  await expect(now(page)).toContainText("Application fee");
   await expect(now(page)).toContainText("cannot be paid here yet");
   await expect(now(page).getByRole("link", { name: "+91 98765 11111" })).toBeVisible();
   await expect(now(page).getByRole("button")).toHaveCount(0);
@@ -52,6 +54,7 @@ test("a draft, then a sent application as the college moves it on", async ({ pag
   await set({ status: "offer_issued", dates: { offer_at: "2026-12-20T05:00:00.000Z", offer_expires_at: "2026-12-30T05:00:00.000Z" } });
   await page.goto("/account");
   await expect(now(page)).toHaveAttribute("data-step", "accepted");
+  await expect(now(page)).toContainText("Your answer");
   await expect(now(page)).toContainText("Answer by 30 December 2026.");
   await lookWhenShooting(page, info, "steps-offer");
 
@@ -72,6 +75,9 @@ test("a draft whose consent was withdrawn, or whose intake has closed, says so a
   await page.goto("/account");
   await page.getByRole("button", { name: /^Withdraw this consent: .*application/i }).click();
   await expect(now(page)).toContainText("This application is on hold until you give your agreement.");
+  // The way on is on this page, so the top does not send the person to the office.
+  await expect(page.getByText("To go on with the application, read and agree again below.")).toBeVisible();
+  await expect(page.getByText("They will help you start again.")).toHaveCount(0);
   await expect(now(page).getByRole("link", { name: "Continue the application" })).toHaveCount(0);
   await lookWhenShooting(page, info, "steps-agree-again");
   await now(page).getByRole("link", { name: "Read and agree" }).click();
@@ -80,6 +86,8 @@ test("a draft whose consent was withdrawn, or whose intake has closed, says so a
   await fetch(`${FAKE}/__test/apply-close`);
   await page.goto("/account");
   await expect(now(page)).toContainText("Applications for this year are closed.");
+  await page.goto("/account?withdraw=done");
+  await expect(page.getByText("They will help you start again.")).toBeVisible();
   await expect(now(page).getByRole("link", { name: /Continue|Read and agree/ })).toHaveCount(0);
   await lookWhenShooting(page, info, "steps-closed");
 });

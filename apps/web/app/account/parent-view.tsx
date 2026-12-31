@@ -7,6 +7,7 @@ import type { LinkedProfile, MyProfiles, OwnedProfile } from "../../lib/my-profi
 import type { Admissions } from "../../lib/config";
 import { AdmissionsLinks, Say } from "../../lib/page-bits";
 import { LogOut } from "../../lib/portal";
+import { pt } from "../../lib/portal-copy";
 
 // The account of a parent (blueprint 7.0 steps 5 to 8): each child they own, one at a time, with a switcher when there is more
 // than one. Every child has its own consents, so a withdrawal here is for the child shown.
@@ -94,7 +95,7 @@ const COPY: Record<Lang, Copy> = {
 const noteFor = (w: string | undefined, c: Copy): { tone: "ok" | "warn"; text: string } | null =>
   w === "done" ? { tone: "ok", text: c.withdrawnNow } : w === "not_given" ? { tone: "warn", text: c.notGiven } : w === "denied" ? { tone: "warn", text: c.denied } : w === "failed" ? { tone: "warn", text: c.unavailable } : null;
 
-export function ParentAccount({ lang, me, child, added, withdraw, appUrl, admissions, application, documents, linkedView }: { lang: Lang; me: MyProfiles; child: string | undefined; added: string | undefined; withdraw: string | undefined; appUrl: string; admissions: Admissions | null; application: ReactNode; documents: ReactNode; linkedView: (leadId: string) => ReactNode }) {
+export function ParentAccount({ lang, me, child, added, withdraw, agreeBelow, appUrl, admissions, application, documents, linkedView }: { lang: Lang; me: MyProfiles; child: string | undefined; added: string | undefined; withdraw: string | undefined; agreeBelow: boolean; appUrl: string; admissions: Admissions | null; application: ReactNode; documents: ReactNode; linkedView: (leadId: string) => ReactNode }) {
   const c = COPY[lang];
   const owned = me.profiles.filter((p): p is OwnedProfile => p.role === "owner");
   const linked = me.profiles.filter((p): p is LinkedProfile => p.role === "adult_linked");
@@ -108,7 +109,9 @@ export function ParentAccount({ lang, me, child, added, withdraw, appUrl, admiss
         <h1 className="mt-1.5 font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]">{c.title}</h1>
         {justAdded ? <Say tone="ok">{c.added(justAdded.firstName)}</Say> : null}
         {note ? <Say tone={note.tone}>{note.text}</Say> : null}
-        {withdraw === "done" ? (
+        {withdraw === "done" && agreeBelow ? (
+          <p className="mb-1 text-body text-mut">{pt(lang, "agreeBelow")}</p>
+        ) : withdraw === "done" ? (
           <>
             <p className="mb-1 text-body text-mut">{c.withdrawnNext}</p>
             <AdmissionsLinks contact={admissions} />

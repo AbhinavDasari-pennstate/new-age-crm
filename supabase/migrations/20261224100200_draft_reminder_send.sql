@@ -15,8 +15,13 @@ begin
   if not found then
     return null;
   end if;
-  if not exists (select 1 from app.applications a where a.id = d.application_id and a.status = 'draft' and a.deleted_at is null)
-     or app.draft_left_at(d.application_id) > d.abandoned_at then
+  -- The draft can no longer be finished (sent, removed, its intake closed since), was gone back to, or the college has closed the lead.
+  if not exists (
+       select 1 from app.applications a join app.intakes i on i.id = a.intake_id
+       where a.id = d.application_id and a.status = 'draft' and a.deleted_at is null and i.deleted_at is null
+         and (i.closes_on is null or i.closes_on >= (p_now at time zone 'Asia/Kolkata')::date))
+     or app.draft_left_at(d.application_id) > d.abandoned_at
+     or exists (select 1 from app.leads l join app.stages g on g.tenant_id = l.tenant_id and g.code = l.stage where l.id = s.lead_id and g.kind = 'closed') then
     return 'draft_moved';
   end if;
   if exists (select 1 from app.leads l where l.id = s.lead_id and (l.restricted_at is not null or l.frozen_at is not null)) then

@@ -16,7 +16,7 @@ test("the administrator publishes a new order and the counsellor's page follows 
   await expect(page).toHaveURL(/\/staff\/setup\/next-best-action$/);
   await expect(page.getByText("Built-in rules (nothing published yet)")).toBeVisible();
   await expectAccessible(page);
-  await expect(page.getByLabel("Remind about an application left (days, 1 to 30)")).toHaveValue("3");
+  await expect(page.getByLabel("Remind about an unfinished application after (days, 1 to 30)")).toHaveValue("3");
   await lookWhenShooting(page, test.info(), "nba-setup");
 
   // Put "no contact" first and switch "call a new lead" off.

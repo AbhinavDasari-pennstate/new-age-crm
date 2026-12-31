@@ -178,8 +178,7 @@ test("a period with no enquiries says so, on the Overview and on the pilot repor
   await expect(page.locator('[data-figure="leads"]')).toHaveText("0");
   await expect(page.getByText("No enquiries in this period.")).toBeVisible();
   await expect(page.getByText(/% of enquiries/)).toHaveCount(0);
-  await expect(page.locator('[data-figure="drafts"]')).toHaveText("-");
-  await expect(page.getByText("no drafts left behind")).toBeVisible();
+  await expect(page.locator('[data-figure="drafts"]')).toHaveText("No applications were left unfinished in this period.");
   await lookWhenShooting(page, test.info(), "overview-no-drafts");
   await expectAccessible(page);
   await page.goto("/staff/overview/pilot");

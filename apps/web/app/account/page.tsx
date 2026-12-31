@@ -1,5 +1,5 @@
 import { formatDate, formatDateShort } from "@newage/core/enquiry-client";
-import { ApplicationBlock, carriesDocuments } from "../../components/apply/account-block";
+import { agreeBelow, ApplicationBlock, carriesDocuments } from "../../components/apply/account-block";
 import { BreachBanner } from "../../components/breach-banner";
 import { LinkedView } from "../../components/portal/linked-view";
 import { PortalLinks } from "../../components/portal/links";
@@ -121,7 +121,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
     return (
       <SignInFrame lang={lang} path="/account" query={{ child: q.child, added: q.added }} explicitLang>
         <PortalLinks lang={lang} current="/account" child={shown?.leadId} />
-        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} appUrl={baseConfig().appUrl} admissions={admissionsContact()} application={block} documents={onStep ? null : <DocumentsLink session={session} lang={lang} />} linkedView={(id) => <LinkedView session={session} lang={lang} leadId={id} admissions={admissionsContact()} />} />
+        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} agreeBelow={!!shown && agreeBelow(data, shown)} appUrl={baseConfig().appUrl} admissions={admissionsContact()} application={block} documents={onStep ? null : <DocumentsLink session={session} lang={lang} />} linkedView={(id) => <LinkedView session={session} lang={lang} leadId={id} admissions={admissionsContact()} />} />
         <BreachBanner session={session} lang={lang} />
       </SignInFrame>
     );
@@ -159,7 +159,9 @@ export default async function Account({ searchParams }: { searchParams: Search }
             <StatusText tone={removal.tone}>{pt(lang, removal.key)}</StatusText>
           </p>
         ) : null}
-        {q.withdraw === "done" ? (
+        {q.withdraw === "done" && mine && agreeBelow(data, mine) ? (
+          <p className="mt-1 mb-1 text-body text-mut">{pt(lang, "agreeBelow")}</p>
+        ) : q.withdraw === "done" ? (
           <>
             <p className="mt-1 mb-1 text-body text-mut">{c.withdrawnNext}</p>
             <AdmissionsLinks contact={admissionsContact()} />
@@ -228,23 +230,26 @@ export default async function Account({ searchParams }: { searchParams: Search }
             )}
           </MarginRow>
           {mine.parentLinked ? (
-            <MarginRow columnClassName="pt-1">
-              <p className="text-body text-mut" data-testid="parent-keeps">
-                {c.parentKeeps}
-              </p>
-              <details className="group">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-x-3 text-lead font-semibold text-pri">
-                  {pt(lang, "removeSummary")}
-                  <Icon name="chevron" className="text-mut transition-transform group-open:rotate-90 motion-reduce:transition-none" />
-                </summary>
-                <p className="mb-2 text-lead">{pt(lang, "removeWhat")}</p>
-                <form method="post" action="/api/v1/account/parent-link/remove">
-                  <input type="hidden" name="lead_id" value={mine.leadId} />
-                  <input type="hidden" name="lang" value={lang} />
-                  <Button type="submit">{pt(lang, "removeButton")}</Button>
-                </form>
-              </details>
-            </MarginRow>
+            <>
+              <MarginHeading>{pt(lang, "parentTitle")}</MarginHeading>
+              <MarginRow>
+                <p className="text-body text-mut" data-testid="parent-keeps">
+                  {c.parentKeeps}
+                </p>
+                <details className="group">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-x-3 text-lead font-semibold text-pri">
+                    {pt(lang, "removeSummary")}
+                    <Icon name="chevron" className="text-mut transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+                  </summary>
+                  <p className="mb-2 text-lead">{pt(lang, "removeWhat")}</p>
+                  <form method="post" action="/api/v1/account/parent-link/remove">
+                    <input type="hidden" name="lead_id" value={mine.leadId} />
+                    <input type="hidden" name="lang" value={lang} />
+                    <Button type="submit">{pt(lang, "removeButton")}</Button>
+                  </form>
+                </details>
+              </MarginRow>
+            </>
           ) : null}
           <MarginHeading>{c.consents}</MarginHeading>
           <MarginRow>

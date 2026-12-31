@@ -7,7 +7,7 @@
 --   D. the send is checked again as it leaves
 --   E. a sent application, an unowned lead, the template rules, the limits of the service role
 begin;
-select plan(78);
+select plan(80);
 
 create function pg_temp.val(p_stmt text, p_role text default 'service_role', p_sub uuid default null) returns text
 language plpgsql as $fn$
@@ -263,6 +263,16 @@ select is(jsonb_array_length(pg_temp.val('select api.svc_claim_sends(20, ''2027-
 select is(pg_temp.st(62), 'queued', 'it is still queued, not cancelled');
 select is(jsonb_array_length(pg_temp.val('select api.svc_claim_sends(20, ''2027-04-16 03:29+00'')::text')::jsonb), 0, 'nothing at 08:59 IST');
 select is(pg_temp.val('select api.svc_claim_sends(20, ''2027-04-16 03:30+00'')::text')::jsonb -> 0 ->> 'resume_application_id', pg_temp.app(62)::text, 'the first claim at 09:00 takes it');
+
+-- What changed overnight counts in the morning: queued at 21:00 IST for 09:00, a lead closed since and an intake whose last day has passed.
+update app.intakes set closes_on = '2027-04-17' where id = 'eeeeeeee-eeee-4eee-8eee-000000000002';
+select pg_temp.draft(n, '2027-04-15 15:30+00') from generate_series(63, 64) n;
+select pg_temp.draft(65, '2027-04-15 15:30+00', 'en', '44444444-4444-4444-8444-000000000002', 2);
+select pg_temp.run('2027-04-17 15:30+00');
+update app.leads set stage = 'lost' where id = pg_temp.lead(63);
+select is(pg_temp.st(63) || ',' || pg_temp.st(64) || ',' || pg_temp.st(65), 'queued,queued,queued', 'three reminders wait for the morning');
+select is((select string_agg(r ->> 'resume_application_id', ',') || '|' || pg_temp.st(63) || ',' || pg_temp.st(65) from jsonb_array_elements(pg_temp.val('select api.svc_claim_sends(20, ''2027-04-18 03:30+00'')::text')::jsonb) r),
+  pg_temp.app(64)::text || '|cancelled:draft_moved,cancelled:draft_moved', 'at 09:00 only the draft that can still be finished is reminded');
 
 -- ---- E. a sent application, an unowned lead, the template rules, the service role ----------------------------------------------
 select pg_temp.draft(n, '2027-04-20 06:00+00') from generate_series(70, 71) n;
