@@ -55,14 +55,14 @@ function seedCatalogue(): Pick<State, "programmes" | "intakes" | "notices"> {
         summary: { en: "A three year degree in physics with laboratory work in every term.", hi: "तीन वर्ष की भौतिकी की डिग्री, हर सत्र में प्रयोगशाला कार्य के साथ।" },
         fees: [{ label: { en: "Tuition", hi: "ट्यूशन" }, amount_inr: 45000, per: "year" }, { label: { en: "Examination", hi: "परीक्षा" }, amount_inr: 2500, per: "semester" }],
         scholarships: [{ name: { en: "Merit scholarship", hi: "मेरिट छात्रवृत्ति" }, detail: { en: "Half the tuition for the top ten ranks.", hi: "शीर्ष दस रैंक के लिए आधी ट्यूशन फ़ीस।" } }],
-        requirements: [{ en: "Class 12 marksheet", hi: "कक्षा 12 की अंकतालिका" }, { en: "Passport size photograph", hi: "पासपोर्ट आकार का फ़ोटो" }],
+        documents: [{ type: "class_12", for: "all" }, { type: "photo", for: "all" }, { type: "income_certificate", for: "if_applies" }, { type: "passport", for: "nri_foreign" }],
         eligibility_rule: { qualification: { en: "Class 12 with science", hi: "विज्ञान के साथ कक्षा 12" }, min_percent: 60, subjects: [{ name: { en: "Physics", hi: "भौतिकी" }, min_percent: 55 }] },
         entrance_basis: "Class 12 marks", entrance_basis_hi: "कक्षा 12 के अंक", prospectus_file: "bsc-physics.pdf", listed: true,
       },
       {
         id: P2, slug: "ma-english", name: "MA English", name_hi: "एमए अंग्रेज़ी", level: "PG", duration_months: 24,
         summary: { en: "Two years of literature and writing.", hi: "दो वर्ष साहित्य और लेखन के।" },
-        fees: [], scholarships: [], requirements: [], eligibility_rule: {}, entrance_basis: null, entrance_basis_hi: null, prospectus_file: null, listed: true,
+        fees: [], scholarships: [], documents: [], eligibility_rule: {}, entrance_basis: null, entrance_basis_hi: null, prospectus_file: null, listed: true,
       },
     ],
     intakes: [{ id: "44444444-4444-4444-8444-000000000001", academic_year: "2027-28", opens_on: "2027-01-10", closes_on: "2027-06-30" }],
@@ -75,7 +75,7 @@ function seedCatalogue(): Pick<State, "programmes" | "intakes" | "notices"> {
 
 const publicProgramme = (p: Programme) => ({
   id: p.id, slug: p.slug, name: { en: p.name, hi: p.name_hi }, level: p.level, duration_months: p.duration_months, summary: p.summary, fees: p.fees,
-  scholarships: p.scholarships, requirements: p.requirements, eligibility: p.eligibility_rule, entrance_basis: p.entrance_basis, entrance_basis_hi: p.entrance_basis_hi, prospectus_file: p.prospectus_file,
+  scholarships: p.scholarships, documents: p.documents, eligibility: p.eligibility_rule, entrance_basis: p.entrance_basis, entrance_basis_hi: p.entrance_basis_hi, prospectus_file: p.prospectus_file,
 });
 
 // The rules of app.svc_adult_enquiry_impl that the pages depend on (the SQL tests prove the real ones).
@@ -121,7 +121,7 @@ const b64 = (o: unknown): string => Buffer.from(JSON.stringify(o)).toString("bas
 const mask = (e: string): string => (e.indexOf("@") < 2 ? e : `${e[0]}***${e.slice(e.indexOf("@"))}`);
 
 type Factor = { id: string; userId: string; status: "unverified" | "verified" };
-type Programme = { id: string; slug: string | null; name: string; name_hi: string | null; level: string; duration_months: number | null; summary: Record<string, string>; fees: unknown[]; scholarships: unknown[]; requirements: unknown[]; eligibility_rule: Record<string, unknown>; entrance_basis: string | null; entrance_basis_hi: string | null; prospectus_file: string | null; listed: boolean };
+type Programme = { id: string; slug: string | null; name: string; name_hi: string | null; level: string; duration_months: number | null; summary: Record<string, string>; fees: unknown[]; scholarships: unknown[]; documents: unknown[]; eligibility_rule: Record<string, unknown>; entrance_basis: string | null; entrance_basis_hi: string | null; prospectus_file: string | null; listed: boolean };
 type Intake = { id: string; academic_year: string; opens_on: string | null; closes_on: string | null };
 export type Enquiry = { userId: string; leadId: string; ref: string; firstName: string; lastName: string | null; state: string; programmeIds: string[]; dob: string; source: string; noticeId: string; bidx: string; frozenOn?: string };
 export type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string; retiredAt?: string; at?: string };
@@ -307,7 +307,7 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
     if (p.listed === true && (!p.slug || !p.name_hi || !(p.summary as Record<string, string>).en || !(p.summary as Record<string, string>).hi)) return fail(res, 400, "23514", "programmes_listed_complete");
     const row: Programme = {
       id: String(p.id ?? `33333333-3333-4333-8333-${String(st.programmes.length + 1).padStart(12, "0")}`), slug: (p.slug as string) || null, name: String(p.name), name_hi: (p.name_hi as string) || null, level: String(p.level),
-      duration_months: p.duration_months ? Number(p.duration_months) : null, summary: p.summary as Record<string, string>, fees: p.fees as unknown[], scholarships: p.scholarships as unknown[], requirements: p.requirements as unknown[],
+      duration_months: p.duration_months ? Number(p.duration_months) : null, summary: p.summary as Record<string, string>, fees: p.fees as unknown[], scholarships: p.scholarships as unknown[], documents: st.programmes.find((x) => x.id === p.id)?.documents ?? [],
       eligibility_rule: p.eligibility_rule as Record<string, unknown>, entrance_basis: (p.entrance_basis as string) || null, entrance_basis_hi: (p.entrance_basis_hi as string) || null, prospectus_file: (p.prospectus_file as string) || null, listed: p.listed === true,
     };
     st.programmes = [...st.programmes.filter((x) => x.id !== row.id), row];

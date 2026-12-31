@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { resetBackend } from "./support/helpers";
+import { expectFits, lookWhenShooting } from "./support/look";
 
 test.beforeEach(resetBackend);
 
@@ -36,4 +37,25 @@ test("the programmes list ends its first phrase with the danda in Hindi and a fu
   await expect(page.getByText(/स्नातक\.\s/)).toHaveCount(0);
   await page.goto("/programmes");
   await expect(page.getByText(/Undergraduate\.\s/).first()).toBeVisible();
+});
+
+// R2-M5: "Documents you will need" is the one list of Setup, Documents, in the reader's language.
+test("the documents a programme asks for are listed, with who is asked for the others", async ({ page }, info) => {
+  await page.goto("/programmes/bsc-physics");
+  await expect(page.getByRole("heading", { name: "Documents you will need" })).toBeVisible();
+  for (const name of ["Class 12 marksheet", "Passport size photograph", "Only if it applies to you", "Income certificate", "Only for NRI and foreign applicants", "Passport"]) await expect(page.getByText(name, { exact: true })).toBeVisible();
+  await expectFits(page);
+  await lookWhenShooting(page, info, "programme-documents");
+  await page.goto("/programmes/bsc-physics?lang=hi");
+  await expect(page.getByRole("heading", { name: "ज़रूरी दस्तावेज़" })).toBeVisible();
+  await expect(page.getByText("कक्षा 12 की अंकतालिका", { exact: true })).toBeVisible();
+  await expect(page.getByText("Class 12 marksheet")).toHaveCount(0);
+});
+
+test("a programme with no list has no heading for one", async ({ page }, info) => {
+  await page.goto("/programmes/ma-english");
+  await expect(page.getByRole("heading", { name: "Fees" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Documents you will need" })).toHaveCount(0);
+  await expect(page.getByText("listed the documents")).toHaveCount(0);
+  await lookWhenShooting(page, info, "programme-no-documents");
 });
