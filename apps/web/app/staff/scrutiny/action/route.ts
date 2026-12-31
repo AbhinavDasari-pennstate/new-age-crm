@@ -49,7 +49,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         });
         if (r.status === "verified" || r.status === "rejected") {
           const next = oneOf(DOCUMENT_TYPES, c.get("next"));
-          return c.go(page, { keep: { ...(next ? { doc: next } : {}), of: doc }, done: r.status });
+          // A rejection on a finished application opens its documents again, and the next page says so.
+          const reopened = r.status === "rejected" && c.get("was") === "docs_verified";
+          return c.go(page, { keep: { ...(next ? { doc: next } : {}), of: doc }, done: reopened ? "reopened" : r.status });
         }
         if (r.status === "changed" || r.status === "not_ready") return here(r.status);
         if (r.status === "bad_input") return here("words", { reason });

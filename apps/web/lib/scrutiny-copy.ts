@@ -45,7 +45,6 @@ const C = {
 
   closed: ["This application has left your queue.", "यह आवेदन अब आपकी सूची में नहीं है।"],
   notYours: ["You cannot open this application.", "आप यह आवेदन नहीं खोल सकते।"],
-  born: ["Born {date}", "जन्म {date}"],
   quotaOf: ["{quota} quota", "{quota} कोटा"],
   documents: ["Documents", "दस्तावेज़"],
   whatNext: ["What to do next", "अब क्या करें"],
@@ -57,7 +56,6 @@ const C = {
   stateNotSentOptional: ["Not sent, optional", "नहीं भेजा गया, वैकल्पिक"],
   stateScanning: ["A file is being scanned", "फ़ाइल की जाँच चल रही है"],
   stateAsked: ["Asked for", "माँगा गया"],
-  openHere: ["open now", "अभी खुला है"],
   file: ["The file", "फ़ाइल"],
   openAlone: ["Open on its own", "अलग से खोलें"],
   nothingSent: ["Nothing has been sent for this document.", "इस दस्तावेज़ के लिए कुछ नहीं भेजा गया है।"],
@@ -102,6 +100,7 @@ const C = {
   // What the database answered to the last action. {name} is a document.
   didVerified: ["{name}: verified.", "{name}: सही मान लिया गया।"],
   didRejected: ["{name}: rejected. The applicant is told only when you ask them.", "{name}: लौटाया गया। आवेदक को तभी पता चलेगा जब आप माँगेंगे।"],
+  didReopened: ["{name}: rejected. Its documents are open again. The applicant is told only when you ask them.", "{name}: लौटाया गया। इस आवेदन की दस्तावेज़ जाँच फिर खुल गई है। आवेदक को तभी पता चलेगा जब आप माँगेंगे।"],
   didDropped: ["{name}: no longer asked for.", "{name}: अब नहीं माँगा जा रहा।"],
   didAsked: ["Asked for {n} documents.", "{n} दस्तावेज़ माँगे गए।"],
   didAskedOne: ["Asked for 1 document.", "1 दस्तावेज़ माँगा गया।"],
@@ -193,6 +192,7 @@ export function noticeLines(lang: Lang, get: (k: string) => string): { done: str
   let line =
     done === "verified" && name ? t("didVerified", { name })
     : done === "rejected" && name ? t("didRejected", { name })
+    : done === "reopened" && name ? t("didReopened", { name })
     : done === "dropped" && name ? t("didDropped", { name })
     : done === "asked" && n > 0 ? `${n === 1 ? t("didAskedOne") : t("didAsked", { n })} ${messageLine(lang, get("msg"))}`
     : done === "finished" ? t("didFinished")

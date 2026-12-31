@@ -113,6 +113,7 @@ export default async function ScrutinyApplication({ params, searchParams }: { pa
     entry && file ? (
       <>
         {hidden(intent, entry.type)}
+        {header.status === "docs_verified" ? <input type="hidden" name="was" value="docs_verified" /> : null}
         <input type="hidden" name="document_id" value={file.id} />
         <input type="hidden" name="expected" value={file.verification_status} />
         <input type="hidden" name="next" value={nextDoc ?? ""} />
@@ -289,9 +290,9 @@ export default async function ScrutinyApplication({ params, searchParams }: { pa
   );
 }
 
-/** The letter shown beside a button, while letter keys are on and there is a keyboard to press it on. */
+/** The letter shown beside a button, while letter keys are on (never without JavaScript) and there is a keyboard to press it on. */
 function Key({ letter }: { letter: string }) {
-  return <kbd aria-hidden="true" className="font-sans text-note font-normal text-mut max-md:hidden [html[data-letter-keys=off]_&]:hidden">{letter}</kbd>;
+  return <kbd aria-hidden="true" className="hidden font-sans text-note font-normal text-mut md:[html[data-letter-keys=on]_&]:inline">{letter}</kbd>;
 }
 
 function Value({ w, lang }: { w: Written; lang: Lang }) {
