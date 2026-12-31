@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { applicant, choose, documentsState, row, scan, seed, status, store } from "./support/documents";
 import { APP, appEnv } from "./support/env";
 import { backendState, expectAccessible, openParentPath, resetBackend } from "./support/helpers";
@@ -383,12 +383,17 @@ test("what the college asks for stands first, each row says why, and the account
   await seed({ applications: [{ asked: ASKED }], documents: [{ type: "class_10", verification: "rejected", rejectionCode: "cut_off", rejectionReason: "<b>The bottom</b> is missing." }] });
   await page.goto("/account");
   await expect(page.getByRole("link", { name: "Documents: the college asks you for 2" })).toBeVisible();
+  await expectFits(page);
+  await lookWhenShooting(page, info, "account-documents-asked");
   await page.goto("/account/documents");
   await expect(page.getByText("The college asks you for 2 documents.")).toBeVisible();
   // The officer's words are text, not markup, and no message is spoken of.
   await expect(status(page, "class_10")).toHaveText("Please send this again: Part of it is cut off. The college wrote: <b>The bottom</b> is missing.");
   await expect(row(page, "class_10").locator("b")).toHaveCount(0);
   await expect(row(page, "transfer_certificate")).toContainText("The college asks for this. It does not have it yet.");
+  await expect(row(page, "transfer_certificate")).not.toContainText("Not sent yet.");
+  // What the college asked for is at the top of the application.
+  expect((await page.locator('[data-testid^="document-"]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")))).slice(0, 2)).toEqual(["document-class_10", "document-transfer_certificate"]);
   await expect(page.getByRole("main")).not.toContainText("message");
   // Its file was decided, so nothing of this application can be taken back.
   await expect(page.getByText("Remove", { exact: true })).toHaveCount(0);
@@ -399,6 +404,22 @@ test("what the college asks for stands first, each row says why, and the account
   await expect(status(page, "class_10")).toContainText("इसका कुछ हिस्सा कटा हुआ है।");
 });
 
+/** The open question in all four looks: a reload closes it, so lookWhenShooting cannot take it. */
+async function removeQuestion(page: Page, info: TestInfo): Promise<void> {
+  test.slow();
+  for (const scheme of ["light", "dark"] as const) {
+    for (const lang of ["hi", "en"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto(`/account/documents?lang=${lang}`, { waitUntil: "networkidle" });
+      await row(page, "class_10").locator("summary").click();
+      await expect(row(page, "class_10").locator("details button")).toBeVisible();
+      await expectFits(page);
+      await shot(page, info, `documents-remove-question-${scheme}-${lang}`);
+    }
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+}
+
 test("a file is taken back after a question, and a refusal that came too late says so", async ({ page }, info) => {
   await applicant(page);
   await seed({ applications: [{}], documents: [{ type: "class_10" }, { type: "class_12" }] });
@@ -406,7 +427,7 @@ test("a file is taken back after a question, and a refusal that came too late sa
   await page.getByText("Remove", { exact: true }).first().click();
   await expect(row(page, "class_10")).toContainText("Remove this file?");
   await expectFits(page);
-  await lookWhenShooting(page, info, "documents-remove-question");
+  if (process.env.E2E_SHOTS_DIR) await removeQuestion(page, info);
   await page.goto("/account/documents");
   await row(page, "class_10").locator("summary").click();
   await page.getByRole("button", { name: "Yes, remove it: Class 10 marksheet" }).click();
@@ -420,7 +441,7 @@ test("a file is taken back after a question, and a refusal that came too late sa
   await seed({ documents: [{ type: "photo", verification: "verified" }] });
   await row(page, "class_12").locator("summary").click();
   await page.getByRole("button", { name: "Yes, remove it: Class 12 marksheet" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "The college has started checking your documents" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "The college has started checking your documents, so a file can no longer be removed." })).toBeVisible();
   await expect(page.getByText("Remove", { exact: true })).toHaveCount(0);
   await expectFits(page);
   await lookWhenShooting(page, info, "documents-too-late");

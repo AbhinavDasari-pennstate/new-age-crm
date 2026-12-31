@@ -98,7 +98,7 @@ export default async function Documents({ searchParams }: { searchParams: Search
                     {row.ask && row.status.kind !== "checking" && row.status.kind !== "rejected" ? <p className="mb-1 break-words text-lead">{askLine(row.ask, lang)}</p> : null}
                     <UploadControl
                       lang={lang} applicationId={app.id} docType={row.type} label={label} canSend={sending && row.canSend} again={row.sentAt !== null || row.openId !== null} todo={row.todo}
-                      tone={line.tone} text={line.text} earlier={row.openId ? c.status.earlier : null} hasEarlier={row.hasEarlier}
+                      tone={line.tone} text={row.ask?.reason === "missing" && row.status.kind === "none" ? "" : line.text} earlier={row.openId ? c.status.earlier : null} hasEarlier={row.hasEarlier}
                     >
                       {fetching && row.canSend && row.status.kind !== "digilocker" && row.status.kind !== "checking" && (DIGILOCKER_TYPES as readonly string[]).includes(row.type) ? (
                         <form method="post" action="/api/v1/digilocker/start">

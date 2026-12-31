@@ -102,8 +102,8 @@ export function UploadControl({ lang, applicationId, docType, label, canSend, ag
   return (
     <>
       {/* Only the words are read out; the percent beside them changes too often to be. */}
-      <p ref={words} tabIndex={-1} role="status" className="mb-1.5 text-lead" data-testid="status">
-        <StatusText tone={said.tone}>{said.text}</StatusText>
+      <p ref={words} tabIndex={-1} role="status" className={said.text ? "mb-1.5 text-lead" : undefined} data-testid="status">
+        {said.text ? <StatusText tone={said.tone}>{said.text}</StatusText> : null}
       </p>
       {p?.state === "sending" ? <p className="text-lead font-semibold tabular-nums" data-testid="percent">{c.send.sent(p.percent)}</p> : null}
       {(local ? again : hasEarlier) && earlier ? <p className="text-body text-mut">{earlier}</p> : null}

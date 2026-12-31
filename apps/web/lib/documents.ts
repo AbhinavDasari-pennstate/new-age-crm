@@ -117,7 +117,7 @@ export function documentRows(app: DocApplication, now: number): Row[] {
   // api.remove_document: only while nothing of the application is decided, and not once its files are shut. Without the
   // agreement nothing can be sent, and what is there can still be taken back. The database checks again.
   const undecided = (app.open || app.consentNeeded) && app.documents.every((d) => d.verification === "pending");
-  return [...wanted, ...extra.map((type) => ({ type, whom: "extra" as const }))].map(({ type, whom }) => {
+  const rows: Row[] = [...wanted, ...extra.map((type) => ({ type, whom: "extra" as const }))].map(({ type, whom }) => {
     const mine = documents.filter((d) => d.type === type);
     const clean = mine.find((d) => d.scanStatus === "clean");
     const verified = mine.some((d) => d.verification === "verified");
@@ -136,6 +136,8 @@ export function documentRows(app: DocApplication, now: number): Row[] {
       sentAt: attempt?.uploadedAt ?? clean?.uploadedAt ?? null,
     };
   });
+  // What the college asked for comes first, and stays there while a new file is checked, so no row moves under a finger.
+  return [...rows.filter((r) => r.ask), ...rows.filter((r) => !r.ask)];
 }
 
 /** How many documents the college is still waiting for from the person: not one they sent and is being checked. */

@@ -246,9 +246,15 @@ describe("what the college asked for, and taking a file back", () => {
 
   it("gives an asked type that is on no list its own row, waiting for the person", () => {
     const rows = documentRows(application({ asked: [ask] }), NOW);
-    expect(rows.map((r) => r.type)).toEqual(["class_10", "transfer_certificate"]);
-    expect(rows[1]).toMatchObject({ group: "extra", ask, todo: true, canSend: true });
-    expect(rows[0]!.ask).toBeNull();
+    expect(rows.map((r) => r.type)).toEqual(["transfer_certificate", "class_10"]);
+    expect(rows[0]).toMatchObject({ group: "extra", ask, todo: true, canSend: true });
+    expect(rows[1]!.ask).toBeNull();
+  });
+
+  it("puts the rows the college asked for first, sent back and missing alike, and keeps the order of the rest", () => {
+    const required = (["class_10", "class_12", "photo", "signature"] as const).map((type) => ({ type, whom: "all" as const }));
+    const app = application({ required, documents: [file({ type: "photo", verification: "rejected" })], asked: [ask, { type: "photo", reason: "unclear", note: null }] });
+    expect(documentRows(app, NOW).map((r) => r.type)).toEqual(["photo", "transfer_certificate", "class_10", "class_12", "signature"]);
   });
 
   it("counts what is still on the person: not what is being checked after they sent it", () => {
