@@ -175,8 +175,8 @@ as $$
   left join files on files.application_id = i.id
 $$;
 
--- The first moment each could be scrutinised: when it was paid, else when it went to scrutiny. Rows written in one
--- transaction share a time, so no order between them is assumed.
+-- Since when each waits: since it was last reopened, else the first moment it could be scrutinised (when it was paid, else
+-- when it went to scrutiny). Rows written in one transaction share a time, so no order between them is assumed.
 create function app.scrutiny_since(p_ids uuid[])
 returns table (application_id uuid, since timestamptz)
 language sql
@@ -184,7 +184,8 @@ stable
 security definer
 set search_path = ''
 as $$
-  select h.application_id, coalesce(min(h.created_at) filter (where h.to_status = 'fee_paid'), min(h.created_at) filter (where h.to_status = 'under_scrutiny'))
+  select h.application_id, coalesce(max(h.created_at) filter (where h.from_status = 'docs_verified' and h.to_status = 'under_scrutiny'),
+    min(h.created_at) filter (where h.to_status = 'fee_paid'), min(h.created_at) filter (where h.to_status = 'under_scrutiny'))
   from app.application_status_history h
   where h.application_id = any (p_ids) and h.tenant_id = app.tenant_id() and h.to_status in ('fee_paid', 'under_scrutiny')
   group by h.application_id
@@ -371,8 +372,10 @@ as $$
     having min(h.created_at) >= now() - interval '7 days'
   ),
   took as (
-    select extract(epoch from d.at - w.since) / 60 as minutes
-    from done d join app.scrutiny_since((select coalesce(array_agg(application_id), '{}') from done)) w on w.application_id = d.application_id
+    -- From the first moment, whatever was reopened since (app.scrutiny_since answers for the queue).
+    select extract(epoch from d.at - coalesce(min(h.created_at) filter (where h.to_status = 'fee_paid'), min(h.created_at) filter (where h.to_status = 'under_scrutiny'))) / 60 as minutes
+    from done d join app.application_status_history h on h.application_id = d.application_id and h.tenant_id = app.tenant_id()
+    group by d.application_id, d.at
   ),
   today as (select date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata' as at)
   select jsonb_build_object(
@@ -573,7 +576,6 @@ declare
   v_send uuid;
   v_waiting app.message_sends;
   v_blocked text;
-  v_dead uuid[] := '{}';
 begin
   if v_code is not null then
     return jsonb_build_object('status', v_code);
@@ -596,7 +598,6 @@ begin
       v_send := v_waiting.id;
     else
       update app.message_sends set status = 'cancelled', cancel_code = v_blocked, updated_at = now() where id = v_waiting.id;
-      v_dead := v_dead || v_waiting.id;
     end if;
   end loop;
   for v_type in select distinct x.t from unnest(p_types) x(t) order by 1 loop
@@ -613,7 +614,9 @@ begin
       insert into app.deficiencies (tenant_id, application_id, doc_type, reason_code, note, raised_by, created_by)
       values (v_app.tenant_id, p_application_id, v_type, v_reason, v_note, app.uid(), app.uid())
       returning id into v_id;
-    elsif v_open.reason_code <> v_reason or v_open.note is distinct from v_note then
+    -- A request whose message never went is asked afresh, as one whose reason changed is.
+    elsif v_open.reason_code <> v_reason or v_open.note is distinct from v_note
+      or not exists (select 1 from app.message_sends s where s.id = v_open.send_id and s.status in ('queued', 'sending', 'sent')) then
       update app.deficiencies set reason_code = v_reason, note = v_note, raised_by = app.uid(), raised_at = now(), updated_at = now(),
         send_id = null, send_code = null
       where id = v_open.id returning id into v_id;
@@ -638,8 +641,10 @@ begin
       exit;
     end if;
   end loop;
-  update app.deficiencies set send_id = v_send, send_code = case when v_send is null then v_why end
-  where id = any (v_ids) or (application_id = p_application_id and resolved_at is null and send_id = any (v_dead));
+  -- The message names no document, so it stands for every open request that has none, ticked now or not.
+  update app.deficiencies q set send_id = v_send, send_code = case when v_send is null then v_why end
+  where q.application_id = p_application_id and q.resolved_at is null
+    and not exists (select 1 from app.message_sends s where s.id = q.send_id and s.status in ('queued', 'sending', 'sent'));
   return jsonb_build_object('status', 'raised', 'count', cardinality(v_ids), 'message', case when v_send is null then v_why else 'queued' end);
 end
 $$;

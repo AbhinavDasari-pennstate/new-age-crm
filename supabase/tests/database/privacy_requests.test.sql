@@ -5,7 +5,7 @@
 --   D. identification: a right enquiry reference and code is accepted, a wrong pair is refused and recorded as access_denied without
 --      the reference; only the service role can ask, and only for a DPO.
 begin;
-select plan(102);
+select plan(103);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -248,6 +248,15 @@ select is((select d -> 'document_requests' from export_r2m5),
     jsonb_build_object('type', 'category_certificate', 'reason_code', 'unclear', 'note', 'The stamp cannot be read.', 'asked_at', '2027-06-02T04:00:00+00:00'::timestamptz, 'closed_at', null)),
   'what was asked for, when, why, and whether it is closed');
 select is((select d::text like '%raised_by%' or d::text like '%send_%' from export_r2m5), false, 'and nothing of who asked or how the message went');
+
+-- And what the college decided on each file it holds, in its officer's words. Never the file, its key, its name or who decided.
+update app.documents set verification_status = 'rejected', rejection_code = 'wrong_person', rejection_reason = 'This is someone else.', decided_at = '2027-06-04 04:00+00',
+  uploaded_at = '2027-05-30 04:00+00', verified_by = '44444444-4444-4444-8444-000000000003'
+where application_id = 'abababab-abab-4bab-8bab-000000000009' and doc_type = 'class_12';
+create temp table export_files as select (pg_temp.val('55555555-5555-4555-8555-000000000001', 'aal1', $$select (api.privacy_export('77777777-7777-4777-8777-000000000001'))::text$$))::jsonb -> 'data' as d;
+select is((select d -> 'documents' from export_files), jsonb_build_array(jsonb_build_object('type', 'class_12', 'source', 'upload', 'uploaded_at', '2027-05-30T04:00:00+00:00'::timestamptz,
+  'verification_status', 'rejected', 'rejection_code', 'wrong_person', 'rejection_reason', 'This is someone else.', 'decided_at', '2027-06-04T04:00:00+00:00'::timestamptz)),
+  'each file held, its decision and why; a removed one is not there');
 
 select * from finish();
 rollback;

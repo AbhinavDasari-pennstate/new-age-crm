@@ -1,5 +1,5 @@
 -- R2-M5 joined with R2-M3: a message that asks for documents is checked again as it leaves, and the access export says what was
--- asked for.
+-- asked for and what was decided on each file.
 
 -- Why a queued request for documents may no longer go, or null. The ordinary checks run too (contact, consent).
 create function app.deficiency_send_block_reason(s app.message_sends)
@@ -10,7 +10,9 @@ security definer
 set search_path = ''
 as $$
 begin
-  if not exists (select 1 from app.deficiencies q where q.send_id = s.id and q.tenant_id = s.tenant_id) then
+  -- By its template, not by whether a request points at it: one that failed and went back to the queue after the college asked
+  -- again has none pointing at it, and is still a request for documents.
+  if not exists (select 1 from app.templates t where t.id = s.template_id and t.system_use = 'document_deficiency') then
     return null;
   end if;
   if not exists (
@@ -85,7 +87,7 @@ begin
 end
 $$;
 
--- The latest definition (20261224110000) with document_requests added.
+-- The latest definition (20261224110000) with document_requests and documents added.
 create or replace function app.privacy_export_rows(p_lead uuid)
 returns jsonb
 language sql
@@ -176,6 +178,14 @@ as $$
       select jsonb_agg(jsonb_build_object('type', q.doc_type, 'reason_code', q.reason_code, 'note', q.note, 'asked_at', q.raised_at, 'closed_at', q.resolved_at) order by q.raised_at, q.doc_type)
       from app.deficiencies q join app.applications a on a.id = q.application_id
       where a.lead_id in (select id from fam) and q.tenant_id = app.tenant_id()
+    ), '[]'::jsonb),
+    -- What the college decided on each file it holds, as the person's Documents page shows it. Never the file, its key, its name
+    -- or who decided.
+    'documents', coalesce((
+      select jsonb_agg(jsonb_build_object('type', d.doc_type, 'source', d.source, 'uploaded_at', d.uploaded_at, 'verification_status', d.verification_status,
+        'rejection_code', d.rejection_code, 'rejection_reason', d.rejection_reason, 'decided_at', d.decided_at) order by d.doc_type, d.created_at, d.id)
+      from app.documents d join app.applications a on a.id = d.application_id
+      where a.lead_id in (select id from fam) and d.tenant_id = app.tenant_id() and d.deleted_at is null
     ), '[]'::jsonb),
     -- What is held and is not in the file: the names only, never a value. Contacts and roll numbers are sealed and are not opened for it.
     'held_not_included', coalesce((

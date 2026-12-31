@@ -1,7 +1,7 @@
 -- R2-M5: scrutiny from the first decision to "documents complete" (blueprint 7.13): what an application waits for, every code of
 -- every function, what is mandatory, the applicant's task, the message, taking a file back, history and audit.
 begin;
-select plan(121);
+select plan(145);
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text
 language plpgsql as $fn$
 declare v text; v_state text;
@@ -239,10 +239,12 @@ select pg_temp.template(601, 'sms', 'en');
 select pg_temp.template(602, 'email', 'hi');
 select pg_temp.template(603, 'whatsapp', 'en');
 select pg_temp.template(604, 'whatsapp', 'hi');
-select is(pg_temp.ask(109, 402, array['photo', 'category_certificate']), '{"status":"nothing_new","count":0}'::jsonb, 'the same again sends nothing');
+select is(pg_temp.ask(109, 402, array['photo', 'category_certificate']), '{"status":"raised","count":2,"message":"queued"}'::jsonb,
+  'no message went, so the same again asks and sends');
+select is(pg_temp.ask(109, 402, array['photo', 'category_certificate']), '{"status":"nothing_new","count":0}'::jsonb, 'the same again sends nothing while a message waits');
 select is(pg_temp.ask(109, 401, array['passport', 'oci_card']) ->> 'message', 'queued', 'a new task queues the message');
 select is((select template_id from app.message_sends where lead_id = pg_temp.uid(301)), pg_temp.uid(604), 'in the language of the notice, WhatsApp first');
-select is((select count(*) from app.message_sends), 1::bigint, 'one for the whole call');
+select is((select count(*) from app.message_sends where lead_id = pg_temp.uid(301)), 1::bigint, 'one for the whole call');
 select is((select count(*) from app.deficiencies d join app.message_sends s on s.id = d.send_id where d.application_id = pg_temp.uid(401)), 2::bigint, 'both tasks name it');
 select is(pg_temp.entry(pg_temp.open(109, 401), 'passport') -> 'deficiency' ->> 'message', 'queued', 'queued');
 update app.message_sends set status = 'sent', sent_at = now();
@@ -377,6 +379,94 @@ select pg_temp.ask(109, 414, array['photo']);
 select is(pg_temp.sends(14), 'cancelled:nothing_asked,queued', 'the dead one is closed and one new one waits');
 select api.svc_claim_sends(100);
 select is(pg_temp.sends(7), 'cancelled:nothing_asked', 'the worker does not send what is no longer asked');
+
+-- ---- asking again when no message went ----------------------------------------------------------------------------------------
+select pg_temp.person(n, 'Hema ' || n, 'under_scrutiny') from generate_series(16, 24) n;
+insert into app.lead_contact (lead_id, tenant_id, phone_enc, email_enc) select pg_temp.uid(300 + n), pg_temp.uid(1), '\x01', '\x02' from generate_series(16, 24) n;
+create function pg_temp.consent(p_n int, p_on boolean) returns void language sql as $$
+  insert into app.consents (tenant_id, lead_id, purpose, given_at, withdrawn_at, notice_id, channel)
+  values (pg_temp.uid(1), pg_temp.uid(300 + p_n), 'application_processing', case when p_on then now() end, case when p_on then null else now() end, pg_temp.uid(91), 'portal') $$;
+select pg_temp.ask(109, 416, array['photo']);
+select pg_temp.consent(16, false);
+select api.svc_claim_sends(100);
+select is(pg_temp.sends(16), 'cancelled:withdrawn', 'the message is stopped as it leaves');
+select pg_temp.consent(16, true);
+select is(pg_temp.ask(109, 416, array['photo']), '{"status":"raised","count":1,"message":"queued"}'::jsonb, 'so the same again sends a new one');
+select is(pg_temp.ask(109, 416, array['photo']) ->> 'status', 'nothing_new', 'not while it waits');
+update app.message_sends set status = 'sending', claimed_at = now() where lead_id = pg_temp.uid(316) and status = 'queued';
+select is(pg_temp.ask(109, 416, array['photo']) ->> 'status', 'nothing_new', 'nor while it is being sent');
+update app.message_sends set status = 'sent', sent_at = now() where lead_id = pg_temp.uid(316) and status = 'sending';
+select is(pg_temp.ask(109, 416, array['photo']) ->> 'status', 'nothing_new', 'nor once it has gone');
+update app.message_sends set status = 'failed', cancel_code = 'dnd' where lead_id = pg_temp.uid(316) and status = 'sent';
+select is(pg_temp.ask(109, 416, array['photo']) ->> 'message', 'queued', 'a failed one is asked again');
+-- One asked before there was a template, another after: the one message stands for both.
+update app.templates set active = false where system_use = 'document_deficiency';
+select is(pg_temp.ask(109, 417, array['photo']) ->> 'message', 'no_template', 'asked with no template');
+update app.templates set active = true where system_use = 'document_deficiency';
+select is(pg_temp.ask(109, 417, array['class_10']), '{"status":"raised","count":1,"message":"queued"}'::jsonb, 'another is asked once there is one');
+select is((select count(distinct send_id) || ' ' || count(send_id) || ' ' || count(send_code) from app.deficiencies where application_id = pg_temp.uid(417)), '1 2 0',
+  'and both point at the one message');
+
+-- ---- a request message that comes back to the queue is still checked -----------------------------------------------------------
+-- W is claimed, the reason changes and N is queued, then the provider fails W and it goes back.
+select pg_temp.file(600 + n, 400 + n, 'photo') from generate_series(21, 23) n;
+select pg_temp.decide(109, 600 + n, 'rejected', 'unclear') from generate_series(21, 23) n;
+select pg_temp.ask(109, 400 + n, array['photo']) from generate_series(21, 23) n;
+select api.svc_claim_sends(100);
+create temp table old_sends as select id from app.message_sends where status = 'sending' and lead_id in (select pg_temp.uid(300 + n) from generate_series(21, 23) n);
+select pg_temp.decide(109, 600 + n, 'rejected', 'cut_off', null, 'rejected') from generate_series(21, 23) n;
+select pg_temp.ask(109, 400 + n, array['photo']) from generate_series(21, 23) n;
+select api.svc_mark_failed(id, 'provider', 0) from old_sends;
+select is(pg_temp.sends(21) || ' ' || pg_temp.sends(22), 'queued,queued queued,queued', 'two wait: the old one came back');
+select pg_temp.dropit(109, 421, 'photo');
+update app.leads set frozen_at = now() where id = pg_temp.uid(323);
+select api.svc_claim_sends(100);
+select is(pg_temp.sends(21), 'cancelled:nothing_asked,cancelled:nothing_asked', 'nothing asked: neither leaves');
+select is(pg_temp.sends(22), 'cancelled:nothing_asked,sending', 'still asked: only the new one leaves');
+select is(pg_temp.sends(23), 'cancelled:lead_unavailable,cancelled:nothing_asked', 'a frozen profile: neither leaves');
+
+-- ---- which applications have a decided file -----------------------------------------------------------------------------------
+insert into auth.users (id, email) select pg_temp.uid(n), n || '@sc.invalid' from unnest(array[204,205,206]) n;
+select pg_temp.own(204, 319);
+create function pg_temp.mine(p_sub int, p_app int) returns jsonb language sql as $$
+  select a from jsonb_array_elements(pg_temp.call(p_sub, 'api.my_documents()') -> 'applications') a where a ->> 'application_id' = pg_temp.uid(p_app)::text $$;
+select pg_temp.file(619, 419, 'class_10');
+select is(pg_temp.mine(204, 419) ->> 'decided', 'false', 'nothing decided yet');
+select pg_temp.decide(109, 619, 'rejected', 'unclear');
+update app.documents set deleted_at = now() where id = pg_temp.uid(619);
+select pg_temp.file(629, 419, 'class_10');
+select is(pg_temp.mine(204, 419) ->> 'decided', 'true', 'a replaced file was decided');
+select is(pg_temp.take(204, 629), 'too_late', 'and the database refuses, as it says');
+
+-- ---- a file taken back opens the request it answered --------------------------------------------------------------------------
+create function pg_temp.send(p_doc int, p_app int, p_type text) returns void language plpgsql as $fn$
+begin
+  perform pg_temp.file(p_doc, p_app, p_type, 'pending');
+  update app.documents set scan_status = 'clean', s3_key = 'documents/y' || p_doc where id = pg_temp.uid(p_doc);
+end
+$fn$;
+select pg_temp.own(205, 320);
+select pg_temp.own(206, 324);
+select pg_temp.ask(109, 420, array['income_certificate', 'migration']);
+select pg_temp.send(720, 420, 'income_certificate');
+select pg_temp.send(721, 420, 'migration');
+select is(pg_temp.asked(420), 'income_certificate:missing:sent,migration:missing:sent', 'a clean file closes each');
+select is(pg_temp.take(205, 720) || ' ' || pg_temp.take(205, 721), 'removed removed', 'the applicant takes both back');
+select is(pg_temp.asked(420), 'income_certificate:missing:open,migration:missing:open', 'and both are asked for again, also the one no programme lists');
+select is((select string_agg(q ->> 'type', ',' order by q ->> 'type') from jsonb_array_elements(pg_temp.mine(205, 420) -> 'asked') q), 'income_certificate,migration', 'as the applicant sees');
+select pg_temp.file(722, 420, 'class_10');
+select pg_temp.decide(109, 722, 'verified');
+select is(pg_temp.finish(109, 420), '{"status":"incomplete","missing":["income_certificate","migration"]}'::jsonb, 'so the documents are not complete');
+select pg_temp.ask(109, 424, array['passport', 'photo']);
+select pg_temp.send(724, 424, 'passport');
+select pg_temp.dropit(109, 424, 'passport');
+select pg_temp.ask(109, 424, array['oci_card']);
+select pg_temp.dropit(109, 424, 'oci_card');
+select pg_temp.send(725, 424, 'oci_card');
+select pg_temp.send(726, 424, 'photo');
+select pg_temp.file(727, 424, 'photo', 'pending');
+select is(pg_temp.take(206, 725) || ' ' || pg_temp.take(206, 727), 'removed removed', 'a file sent after a dropped request, and one still being checked');
+select is(pg_temp.asked(424), 'oci_card:missing:dropped,passport:missing:sent,photo:missing:sent', 'neither opens anything: dropped stays dropped, and a clean photo is there');
 
 select is(to_regprocedure('app.no_application_fee(uuid)'), null, 'one rule says what an application costs: app.application_fee');
 

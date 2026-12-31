@@ -1,6 +1,6 @@
 -- R2-M5: the officer's figures (blueprint 7.13), each worked out by hand below.
 begin;
-select plan(9);
+select plan(12);
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text
 language plpgsql as $fn$
 declare v text; v_state text;
@@ -121,9 +121,9 @@ $$;
 
 -- now() is one instant in a transaction, so every time below is exact. "Finished h hours ago" means a history row to
 -- docs_verified at now() - h.
-create function pg_temp.hist(p_app int, p_to text, p_hours numeric) returns void language sql as $$
-  insert into app.application_status_history (tenant_id, application_id, to_status, created_at)
-  values (pg_temp.uid(1), pg_temp.uid(p_app), p_to, now() - make_interval(secs => (p_hours * 3600)::double precision)) $$;
+create function pg_temp.hist(p_app int, p_to text, p_hours numeric, p_from text default null) returns void language sql as $$
+  insert into app.application_status_history (tenant_id, application_id, from_status, to_status, created_at)
+  values (pg_temp.uid(1), pg_temp.uid(p_app), p_from, p_to, now() - make_interval(secs => (p_hours * 3600)::double precision)) $$;
 create function pg_temp.figures(p_sub int default 109) returns jsonb language sql as $$ select pg_temp.call(p_sub, 'api.scrutiny_summary()') $$;
 
 select is(pg_temp.figures(), jsonb_build_object('granted', true, 'code', 'ok', 'in_queue', 0, 'waiting', 0, 'oldest_hours', null, 'oldest_id', null,
@@ -155,7 +155,7 @@ select pg_temp.hist(406, 'fee_paid', 171), pg_temp.hist(406, 'docs_verified', 16
 select pg_temp.hist(407, 'fee_paid', 200), pg_temp.hist(407, 'docs_verified', 168.5);
 select pg_temp.hist(408, 'fee_paid', 20), pg_temp.hist(408, 'docs_verified', 10);
 select is(pg_temp.figures() ->> 'median_minutes', '120', 'the median of 60, 120 and 180');
-select pg_temp.hist(409, 'fee_paid', 30), pg_temp.hist(409, 'docs_verified', 20), pg_temp.hist(409, 'under_scrutiny', 2), pg_temp.hist(409, 'docs_verified', 1);
+select pg_temp.hist(409, 'fee_paid', 30), pg_temp.hist(409, 'docs_verified', 20), pg_temp.hist(409, 'under_scrutiny', 2, 'docs_verified'), pg_temp.hist(409, 'docs_verified', 1);
 select is(pg_temp.figures() ->> 'median_minutes', '150', 'with 600 added: the middle of 60, 120, 180 and 600');
 select is(pg_temp.figures(113) ->> 'median_minutes', '600', 'the other officer''s own');
 
@@ -174,6 +174,13 @@ from (values (401, 'class_10', pg_temp.midnight()), (401, 'photo', pg_temp.midni
 select is(pg_temp.figures() ->> 'verified_today', '2', 'verified today, by programme, whatever the status of the application');
 select is(pg_temp.figures() ->> 'deficiencies_today', '2', 'raised today');
 select is(pg_temp.figures(110) - array['oldest_id'], pg_temp.figures() - array['oldest_id'], 'the merit officer of P1 sees the same figures');
+
+-- 10: paid 200 h ago, finished 190 h ago and reopened 3 h ago. It left the queue in between, so it has waited 3 hours.
+select pg_temp.person(10, 'P10', 'under_scrutiny');
+select pg_temp.hist(410, 'fee_paid', 200), pg_temp.hist(410, 'docs_verified', 190), pg_temp.hist(410, 'under_scrutiny', 3, 'docs_verified');
+select is(pg_temp.ids(pg_temp.queue(109)), '2,10', 'a reopened application sorts from the reopening');
+select is((pg_temp.figures() ->> 'oldest_hours') || ' ' || (pg_temp.figures() ->> 'oldest_id'), '5 ' || pg_temp.uid(402), 'and is not the oldest');
+select is(pg_temp.figures() ->> 'median_minutes', '150', 'the median still takes the first moment of each');
 
 select * from finish();
 rollback;

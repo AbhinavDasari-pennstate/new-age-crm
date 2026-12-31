@@ -21,7 +21,8 @@ as $$
   left join app.applications a on a.id = q.id and a.tenant_id = app.tenant_id() and a.deleted_at is null
 $$;
 
--- From 20261223200200: a file says its reason code, and an application what the college asked for.
+-- From 20261223200200: a file says its reason code, and an application what the college asked for and whether a file of it
+-- was ever decided.
 create or replace function app.my_documents_impl()
 returns jsonb
 language sql
@@ -41,6 +42,8 @@ as $$
           from unnest(a.programme_ids) with ordinality u(id, n) join app.programmes p on p.id = u.id), '[]'::jsonb),
         'open', app.documents_shut(a.id) is null,
         'consent_needed', coalesce(app.documents_shut(a.id) = 'consent_needed', false),
+        -- As app.remove_document_impl asks it: a row that was replaced counts, and the list below does not have it.
+        'decided', exists (select 1 from app.documents d where d.application_id = a.id and d.verification_status <> 'pending'),
         -- One entry per type across the programmes chosen; "all" wins over the conditional ones.
         'required', coalesce((
           select jsonb_agg(jsonb_build_object('type', q.type, 'for', q.whom) order by q.n, q.type)
@@ -70,7 +73,8 @@ as $$
 $$;
 
 -- The owner takes back a file nobody has decided on, while no file of that application has a decision. A row that was
--- replaced counts: it was decided. The trigger on the table queues the bytes for deletion.
+-- replaced counts: it was decided. The trigger on the table queues the bytes for deletion. A request that the file had
+-- answered is open again when no clean file of its type is left; one the college dropped stays dropped.
 create function app.remove_document_impl(p_document_id uuid)
 returns text
 language plpgsql
@@ -79,8 +83,9 @@ set search_path = ''
 as $$
 declare
   v_application uuid;
+  v_type text;
 begin
-  select d.application_id into v_application from app.documents d
+  select d.application_id, d.doc_type into v_application, v_type from app.documents d
   where d.id = p_document_id and d.tenant_id = app.tenant_id() and app.holder_owns_application(app.uid(), d.application_id);
   if not found then
     perform app.audit_denied('document_write', 'not_owner', 'documents', p_document_id::text);
@@ -94,6 +99,10 @@ begin
     return 'too_late';
   end if;
   update app.documents set deleted_at = now(), updated_at = now() where id = p_document_id and deleted_at is null;
+  update app.deficiencies q set resolved_at = null, resolution = null, updated_at = now()
+  where q.id = (select x.id from app.deficiencies x where x.application_id = v_application and x.doc_type = v_type order by x.raised_at desc limit 1)
+    and q.resolution = 'sent'
+    and not exists (select 1 from app.documents d where d.application_id = v_application and d.doc_type = v_type and d.deleted_at is null and d.scan_status = 'clean');
   return 'removed';
 end
 $$;
