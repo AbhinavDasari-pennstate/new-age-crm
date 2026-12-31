@@ -71,7 +71,7 @@ test("a draft whose consent was withdrawn, or whose intake has closed, says so a
   const id = await startApplication(page);
   await page.goto("/account");
   await page.getByRole("button", { name: /^Withdraw this consent: .*application/i }).click();
-  await expect(now(page)).toContainText("You took back your agreement");
+  await expect(now(page)).toContainText("This application is on hold until you give your agreement.");
   await expect(now(page).getByRole("link", { name: "Continue the application" })).toHaveCount(0);
   await lookWhenShooting(page, info, "steps-agree-again");
   await now(page).getByRole("link", { name: "Read and agree" }).click();
@@ -92,7 +92,7 @@ test("a sent application whose agreement was taken back says so and leads to agr
   await page.goto("/account");
   await expect(now(page)).toHaveAttribute("data-step", "documents");
   await page.getByRole("button", { name: /^Withdraw this consent: .*application/i }).click();
-  await expect(now(page)).toContainText("You took back your agreement");
+  await expect(now(page)).toContainText("we need your agreement");
   await expect(now(page)).not.toContainText("The college checks the documents next");
   await expect(now(page).getByRole("link", { name: "Documents" })).toHaveCount(0);
   await noSideways(page);
@@ -100,4 +100,9 @@ test("a sent application whose agreement was taken back says so and leads to agr
   await now(page).getByRole("link", { name: "Read and agree" }).click();
   await expect(page).toHaveURL(new RegExp(`/account/application/${id}`));
   await expect(page.locator("form[action='/api/v1/application/consent']")).toBeVisible();
+
+  // An offer and its last day are still told.
+  await set({ status: "offer_issued", dates: { offer_at: "2026-12-20T05:00:00.000Z", offer_expires_at: "2026-12-30T05:00:00.000Z" } });
+  await page.goto("/account");
+  await expect(now(page)).toContainText("Answer by 30 December 2026.");
 });

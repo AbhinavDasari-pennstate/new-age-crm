@@ -62,8 +62,9 @@ function Next({ a, lang, step, options, admissions, documents }: { a: MyApplicat
       </>
     );
   }
-  // Sent, and the agreement has since been taken back: nothing about documents, review or fees is promised until it is given again.
-  if (options?.granted && !options.consent) {
+  // Sent, and no agreement is in force: nothing about the fee, the documents or the review is promised until it is given. From the offer on, the
+  // offer and its last day matter more, and the application page still asks.
+  if (options?.granted && !options.consent && ["fee_paid", "documents", "review"].includes(step.key)) {
     return (
       <>
         {say(pt(lang, "nextAgreeSent"))}
