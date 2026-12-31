@@ -6,7 +6,7 @@ import { Icon } from "../../../components/ui/icon";
 import { MarginNote, MarginRow, PageHeader } from "../../../components/ui/margin";
 import { StatusText } from "../../../components/ui/status-text";
 import {
-  APPLICATION_STATUSES, applicationsHref, canFilterByCategory, CATEGORIES, parseApplicationFilters, QUOTAS,
+  APPLICATION_STATUSES, applicationsHref, canFilterByCategory, CATEGORIES, parseApplicationFilters, QUOTAS, scrutinyOpens,
   type ApplicationCounts, type ApplicationList, type ApplicationRow, type ApplicationStatus,
 } from "../../../lib/applications";
 import { apps, categoryName, quotaName, statusName } from "../../../lib/applications-copy";
@@ -159,7 +159,7 @@ export default async function Applications({ searchParams }: { searchParams: Pro
       ) : (
         <ul>
           {list.rows.map((row) => (
-            <Line key={row.id} row={row} lang={lang} />
+            <Line key={row.id} row={row} lang={lang} roles={roles} />
           ))}
         </ul>
       )}
@@ -177,8 +177,9 @@ export default async function Applications({ searchParams }: { searchParams: Pro
   );
 }
 
-// Columns from md up, a stack on a phone. The name opens the lead record only for someone who may read that lead.
-function Line({ row, lang }: { row: ApplicationRow; lang: Lang }) {
+// Columns from md up, a stack on a phone. The name opens the scrutiny page for an officer while it would open, else the lead record for
+// someone who may read that lead.
+function Line({ row, lang, roles }: { row: ApplicationRow; lang: Lang; roles: string[] }) {
   const t = apps(lang);
   const name = [row.first_name, row.last_name].filter(Boolean).join(" ") || t("noName");
   const head = (
@@ -187,6 +188,7 @@ function Line({ row, lang }: { row: ApplicationRow; lang: Lang }) {
       <span className="font-sans text-note font-normal text-mut">{row.application_number ?? t("noNumber")}</span>
     </>
   );
+  const href = scrutinyOpens(roles, row.status) ? `/staff/scrutiny/${row.id}` : row.lead_id ? `/staff/leads/${row.lead_id}` : null;
   const HEAD = "flex min-h-11 min-w-0 flex-wrap items-center gap-x-2 font-serif text-name font-semibold break-words";
   return (
     <li>
@@ -200,8 +202,8 @@ function Line({ row, lang }: { row: ApplicationRow; lang: Lang }) {
         columnClassName="border-t border-line py-3"
       >
         <div className="grid grid-cols-[minmax(0,1fr)] gap-x-3 gap-y-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.8fr)] md:items-center">
-          {row.lead_id ? (
-            <a href={`/staff/leads/${row.lead_id}`} className={`${HEAD} hover:text-pri hover:underline`}>{head}</a>
+          {href ? (
+            <a href={href} className={`${HEAD} hover:text-pri hover:underline`}>{head}</a>
           ) : (
             <p className={HEAD}>{head}</p>
           )}
