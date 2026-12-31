@@ -41,6 +41,8 @@ export default async function Templates({ searchParams }: { searchParams: Promis
       dlt_template_id: t?.dlt_template_id ?? "", dlt_header: t?.dlt_header ?? "", dlt_category: t?.dlt_category ?? "", wa_template_name: t?.wa_template_name ?? "",
       wa_approval_status: t?.wa_approval_status ?? "draft", system_use: t?.system_use ?? "", active: (t?.active ?? true) ? "1" : "",
     };
+  // What the college pastes into its message about documents.
+  const documentsAddress = `${baseConfig().appUrl.replace(/\/$/, "")}/account/documents`;
   const refusal = errorNotice(q.error, lang);
   const formOpen = (t?: Template): boolean => keptFor(t) !== null;
 
@@ -96,11 +98,16 @@ export default async function Templates({ searchParams }: { searchParams: Promis
           <option value="unknown_sender_reply">{c("sysUnknown")}</option>
           <option value="otp_fallback">{c("sysOtp")}</option>
           <option value="breach_notice">{c("sysBreach")}</option>
+          <option value="document_deficiency">{c("sysDocuments")}</option>
         </Pick>
         <label className="flex min-h-11 items-end gap-2 pb-2 text-body">
           <input type="checkbox" name="active" value="1" defaultChecked={v.active === "1"} className="size-5" />
           {c("tplActive")}
         </label>
+        {/* Said only when that use is chosen; CSS alone, the form needs no script. */}
+        <p className="hidden min-w-0 text-note text-mut [overflow-wrap:anywhere] [form:has(option[value$=deficiency]:checked)_&]:block sm:col-span-2">
+          {c("tplDocumentsHint")} <span className="font-semibold text-ink">{documentsAddress}</span>
+        </p>
         <div className="sm:col-span-2">
           <Button type="submit">{t ? c("tplSave") : c("tplAdd")}</Button>
         </div>
