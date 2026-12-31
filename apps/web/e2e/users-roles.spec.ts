@@ -1,6 +1,6 @@
 // R2-M5: the administrator gives a scrutiny role with its programmes in one go.
 import { expect, test, type Page } from "@playwright/test";
-import { APP, TOTP_CODE } from "./support/env";
+import { TOTP_CODE } from "./support/env";
 import { backendState, resetBackend, seedAuthenticator, signInAsStaff } from "./support/helpers";
 import { expectFits, lookWhenShooting } from "./support/look";
 
