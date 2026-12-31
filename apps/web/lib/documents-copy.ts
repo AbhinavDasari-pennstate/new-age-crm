@@ -30,7 +30,7 @@ export type DocumentsCopy = {
   /** Fetching from DigiLocker: the button, and what is said on the way back. */
   fetch: { button: string; sendInstead: string; said: Record<FetchOutcome, string> };
   /** What the college asked for: the line at the top, the reason's own sentence and the officer's words after it. */
-  asked: { count: (n: number) => string; link: (n: number) => string; one: string; wrote: string; /** `other` has no sentence: the officer's words are the reason. */ reason: Record<Exclude<ReasonCode, "other">, string> };
+  asked: { count: (n: number) => string; link: (n: number) => string; linkFor: (child: string, n: number) => string; one: string; wrote: string; /** `other` has no sentence: the officer's words are the reason. */ reason: Record<Exclude<ReasonCode, "other">, string> };
   /** Taking a file back, and how it ended. */
   remove: { button: string; question: string; yes: string; done: string; too_late: string; closed: string; denied: string; failed: string };
   problem: { tooBig: string; cannotRead: string; failed: string; signed_out: string; closed: string; consent_needed: string; verified: string; too_many: string; denied: string; off: string };
@@ -111,6 +111,7 @@ const COPY: Record<Lang, DocumentsCopy> = {
     asked: {
       count: (n) => (n === 1 ? "The college asks you for 1 document." : `The college asks you for ${n} documents.`),
       link: (n) => `Documents: the college asks you for ${n}`,
+      linkFor: (child, n) => `Documents for ${child}: the college asks you for ${n}`,
       one: "The college asks for this.",
       wrote: "The college wrote:",
       reason: {
@@ -215,6 +216,7 @@ const COPY: Record<Lang, DocumentsCopy> = {
     asked: {
       count: (n) => `कॉलेज आपसे ${n} दस्तावेज़ माँगता है।`,
       link: (n) => `दस्तावेज़: कॉलेज आपसे ${n} माँगता है`,
+      linkFor: (child, n) => `${child} के दस्तावेज़: कॉलेज आपसे ${n} माँगता है`,
       one: "कॉलेज यह माँगता है।",
       wrote: "कॉलेज ने लिखा:",
       reason: {

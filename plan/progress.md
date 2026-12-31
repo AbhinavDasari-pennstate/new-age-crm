@@ -276,6 +276,8 @@ Not built, and why: extraction, highlighted mismatches (R3), fraud checks and th
 
 Joined with R2-M3 (applicant portal): a waiting request for documents is checked as it leaves and there is one at a time (`scrutiny_flow.test.sql`); the access export lists what was asked for (`privacy_requests.test.sql`); one rule, `app.application_fee`, says what an application costs; the Documents step on the account page says how many are asked for.
 
+Fixed after the seam check and code review of 36df2cd, each with a test that was red first: a request whose message never went is asked again; each application counts its own documents on the account page; a reopened application waits from the reopening (the median keeps the first moment); the open step says Now; Remove is offered only where the database takes it; the access export says what was decided on each file; taking a file back opens its request again; a request message that returns to the queue is still checked.
+
 Decisions for the reviewer, each the safer reading where the blueprint is silent:
 - the message names no document;
 - an application with no fee goes straight to scrutiny;

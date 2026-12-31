@@ -1,3 +1,5 @@
+import type { DocumentsAsked } from "../../app/account/documents/link";
+import { applicationSteps } from "../../lib/application-steps";
 import { at } from "../../lib/apply-copy";
 import type { MyApplication, OptionsAnswer } from "../../lib/apply-view";
 import type { Admissions } from "../../lib/config";
@@ -12,14 +14,19 @@ import { ApplicationSteps, needsAgreement } from "./steps";
 
 type Data = { mine: MyApplication[]; options: OptionsAnswer } | null;
 
-/** The application whose documents step carries the page's one link to Documents, when the steps of this profile are shown. */
-export const carriesDocuments = (data: Data, leadId: string): string | null => data?.mine.find((a) => a.lead_id === leadId && a.status !== "withdrawn")?.id ?? null;
+/** The applications of a profile whose documents step on this page carries a link to Documents: not a withdrawn one, which has
+ *  no steps, nor one whose documents step asks for the agreement instead. */
+export const linkedHere = (data: Data, leadId: string): string[] =>
+  (data?.mine ?? [])
+    .filter((a) => a.lead_id === leadId && a.status !== "withdrawn")
+    .filter((a) => a.status === "draft" || !needsAgreement(a, data!.options) || !applicationSteps(a)?.some((s) => s.key === "documents" && s.state === "current"))
+    .map((a) => a.id);
 
 /** Whether what a person who just took a consent back needs is on the page itself: "Read and agree" shows, and the college may still answer them. */
 export const agreeBelow = (data: Data, who: { leadId: string; consents: { purpose: string; state: string }[] }): boolean =>
   who.consents.some((k) => k.purpose === "counselling_contact" && k.state === "given") && !!data?.mine.some((a) => a.lead_id === who.leadId && needsAgreement(a, data.options));
 
-export function ApplicationBlock({ lang, leadId, child = false, data, admissions, documents = null }: { lang: Lang; leadId: string; child?: boolean; data: Data; admissions: Admissions | null; /** How many documents are asked for, when the steps carry the link to Documents; else null. */ documents?: number | null }) {
+export function ApplicationBlock({ lang, leadId, child = false, data, admissions, documents = null }: { lang: Lang; leadId: string; child?: boolean; data: Data; admissions: Admissions | null; /** What is asked of each application that takes documents. */ documents?: DocumentsAsked[] | null }) {
   const heading = <MarginHeading>{at(lang, child ? "childApplication" : "yourApplication")}</MarginHeading>;
   if (!data) {
     return (
@@ -32,25 +39,27 @@ export function ApplicationBlock({ lang, leadId, child = false, data, admissions
     );
   }
   const mine = data.mine.filter((a) => a.lead_id === leadId);
-  const carrier = carriesDocuments(data, leadId);
   const options = data.options.granted ? data.options : null;
   const taken = new Set(mine.map((a) => a.academic_year));
   const canStart = !mine.some((a) => a.status === "draft") && !!options && options.programmes.length > 0 && options.intakes.some((i) => !taken.has(i.academic_year));
   return (
     <>
       {heading}
-      {mine.map((a) => (
-        <div key={a.id} className="pb-2">
-          <MarginRow>
-            <ul className="list-disc pl-5 text-lead">
-              {a.programmes.map((p) => (
-                <li key={p.id}>{p.name[lang]}</li>
-              ))}
-            </ul>
-          </MarginRow>
-          <ApplicationSteps a={a} lang={lang} options={data.options} admissions={admissions} documents={documents !== null && a.id === carrier ? withQuery("/account/documents", { lang }) : null} asked={documents ?? 0} />
-        </div>
-      ))}
+      {mine.map((a) => {
+        const files = documents?.find((d) => d.id === a.id);
+        return (
+          <div key={a.id} className="pb-2">
+            <MarginRow>
+              <ul className="list-disc pl-5 text-lead">
+                {a.programmes.map((p) => (
+                  <li key={p.id}>{p.name[lang]}</li>
+                ))}
+              </ul>
+            </MarginRow>
+            <ApplicationSteps a={a} lang={lang} options={data.options} admissions={admissions} documents={files ? withQuery("/account/documents", { lang }) : null} asked={files?.asked ?? 0} />
+          </div>
+        );
+      })}
       {canStart ? (
         <MarginRow>
           {mine.length === 0 ? <p className="mb-2 text-lead">{at(lang, "notStarted")}</p> : null}
