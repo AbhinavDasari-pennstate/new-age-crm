@@ -79,7 +79,7 @@ export default async function ApplicationPage({ params, searchParams }: { params
 
   const notice = view.consent ? null : await applicationNotice(lang, await isParent(session));
 
-  if (view.application.status === "submitted") {
+  if (view.application.status !== "draft") {
     return (
       <ApplyFrame {...frame} query={{}}>
         <MarginRow>

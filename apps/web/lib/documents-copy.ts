@@ -1,6 +1,6 @@
 import { DIGILOCKER_TYPES, type DocumentType } from "@newage/core/documents-client";
 import type { StatusTone } from "../components/ui/status-text";
-import type { FetchOutcome, RowStatus } from "./documents";
+import type { Asked, FetchOutcome, ReasonCode, RowStatus } from "./documents";
 import type { Lang } from "./messages";
 
 // Every word of the Documents page, in both languages. Used by the page on the server and by the upload control in the
@@ -29,6 +29,10 @@ export type DocumentsCopy = {
   };
   /** Fetching from DigiLocker: the button, and what is said on the way back. */
   fetch: { button: string; sendInstead: string; said: Record<FetchOutcome, string> };
+  /** What the college asked for: the line at the top, the reason's own sentence and the officer's words after it. */
+  asked: { count: (n: number) => string; link: (n: number) => string; one: string; wrote: string; /** `other` has no sentence: the officer's words are the reason. */ reason: Record<Exclude<ReasonCode, "other">, string> };
+  /** Taking a file back, and how it ended. */
+  remove: { button: string; question: string; yes: string; done: string; too_late: string; closed: string; denied: string; failed: string };
   problem: { tooBig: string; cannotRead: string; failed: string; signed_out: string; closed: string; consent_needed: string; verified: string; too_many: string; denied: string; off: string };
 };
 
@@ -103,6 +107,26 @@ const COPY: Record<Lang, DocumentsCopy> = {
         unavailable: "DigiLocker could not be reached.",
         failed: "it did not work.",
       },
+    },
+    asked: {
+      count: (n) => (n === 1 ? "The college asks you for 1 document." : `The college asks you for ${n} documents.`),
+      link: (n) => `Documents: the college asks you for ${n}`,
+      one: "The college asks for this.",
+      wrote: "The college wrote:",
+      reason: {
+        cut_off: "Part of it is cut off.", unclear: "It is not clear enough to read.", wrong_document: "It is a different document.", wrong_person: "It belongs to someone else.",
+        pages_missing: "Some pages are missing.", out_of_date: "It is out of date.", missing: "It does not have it yet.",
+      },
+    },
+    remove: {
+      button: "Remove",
+      question: "Remove this file? The college will no longer have it. You can send another.",
+      yes: "Yes, remove it",
+      done: "The file was removed.",
+      too_late: "The college has started checking your documents, so a file can no longer be taken back. Ask the admissions office.",
+      closed: "Documents can no longer be changed for this application. Ask the admissions office.",
+      denied: "You cannot remove that file.",
+      failed: "The file was not removed. Try again.",
     },
     problem: {
       tooBig: "This file is larger than 10 MB. Choose a smaller PDF, or send a photo.",
@@ -188,6 +212,26 @@ const COPY: Record<Lang, DocumentsCopy> = {
         failed: "यह नहीं हो पाया।",
       },
     },
+    asked: {
+      count: (n) => `कॉलेज आपसे ${n} दस्तावेज़ माँगता है।`,
+      link: (n) => `दस्तावेज़: कॉलेज आपसे ${n} माँगता है`,
+      one: "कॉलेज यह माँगता है।",
+      wrote: "कॉलेज ने लिखा:",
+      reason: {
+        cut_off: "इसका कुछ हिस्सा कटा हुआ है।", unclear: "यह पढ़ने लायक साफ़ नहीं है।", wrong_document: "यह कोई और दस्तावेज़ है।", wrong_person: "यह किसी और का है।",
+        pages_missing: "कुछ पन्ने नहीं हैं।", out_of_date: "यह पुराना हो चुका है।", missing: "यह अभी उसके पास नहीं है।",
+      },
+    },
+    remove: {
+      button: "हटाएँ",
+      question: "यह फ़ाइल हटाएँ? फिर यह कॉलेज के पास नहीं रहेगी। आप दूसरी भेज सकते हैं।",
+      yes: "हाँ, हटाएँ",
+      done: "फ़ाइल हटा दी गई।",
+      too_late: "कॉलेज ने आपके दस्तावेज़ जाँचने शुरू कर दिए हैं, इसलिए अब कोई फ़ाइल वापस नहीं ली जा सकती। प्रवेश कार्यालय से पूछें।",
+      closed: "इस आवेदन के दस्तावेज़ अब बदले नहीं जा सकते। प्रवेश कार्यालय से पूछें।",
+      denied: "आप वह फ़ाइल नहीं हटा सकते।",
+      failed: "फ़ाइल नहीं हटी। दोबारा कोशिश करें।",
+    },
     problem: {
       tooBig: "यह फ़ाइल 10 MB से बड़ी है। छोटी PDF चुनें, या फ़ोटो भेजें।",
       cannotRead: "यह फ़ाइल नहीं भेजी जा सकती। फ़ोटो को JPEG में दोबारा लें, या PDF भेजें।",
@@ -242,8 +286,17 @@ export function statusLine(s: RowStatus, canSend: boolean, lang: Lang): { tone: 
     case "verified":
       return { tone: "ok", text: c.status.verified };
     case "rejected":
-      return { tone: "hot", text: (canSend ? c.status.rejected : c.status.sentBack)(s.reason) };
+      // The reason's own sentence is in the reader's language; the officer's words are theirs, and shown as text.
+      return { tone: "hot", text: (canSend ? c.status.rejected : c.status.sentBack)(s.code ? why(s.code, s.reason, lang) : s.reason) };
     case "digilocker":
       return { tone: "ok", text: c.status.digilocker(s.issuer) };
   }
 }
+
+const why = (code: ReasonCode, note: string | null, lang: Lang): string => {
+  const a = copy(lang).asked;
+  return [code === "other" ? "" : a.reason[code], note ? `${a.wrote} ${note}` : ""].filter(Boolean).join(" ");
+};
+
+/** The line under a document the college asked for. */
+export const askLine = (ask: Asked, lang: Lang): string => `${copy(lang).asked.one} ${why(ask.reason, ask.note, lang)}`.trim();

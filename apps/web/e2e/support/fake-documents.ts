@@ -6,16 +6,22 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 export type FakeDocument = {
-  id: string; applicationId: string; type: string; source: string; issuer: string | null; scanStatus: string; scanNote: string | null; verification: string; rejectionReason: string | null;
+  id: string; applicationId: string; type: string; source: string; issuer: string | null; scanStatus: string; scanNote: string | null; verification: string; rejectionReason: string | null; rejectionCode?: string | null;
   uploadedAt: string | null; scannedAt: string | null; key: string; uploadId: string | null; size: number; sha256: string; contentType: string; deleted: boolean;
 };
 export type FakeApplication = {
   id: string; number: string | null; owner: string; child: string | null; programmes: { en: string; hi: string }[]; open: boolean; required: { type: string; for: string }[];
   /** The consent to application processing is not in force. */
   consentNeeded?: boolean;
+  /** What the college asked for and does not have yet, as app.deficiencies holds it. */
+  asked?: FakeAsk[];
   /** The applicant's own name and date of birth, which a DigiLocker document has to match. */
   name: string; dob: string;
 };
+export type FakeAsk = { type: string; reason_code: string; note: string | null; raised_at?: string };
+/** Set by fake-scrutiny.ts: what an officer has asked for through its functions. */
+let officerAsks: (applicationId: string) => FakeAsk[] = () => [];
+export const asksFrom = (read: typeof officerAsks): void => void (officerAsks = read);
 /** A document in the person's DigiLocker; `file` is a fixture of the Aadhaar check. */
 export type WalletDocument = { ref: string; type: string; issuer: string; file: string };
 export type DocumentSeed = { applications?: Partial<FakeApplication>[]; documents?: Partial<FakeDocument>[]; digilocker?: boolean; wallet?: WalletDocument[] };
@@ -82,8 +88,9 @@ export function documentsRpc(name: string, args: Record<string, unknown>, sub: s
         application_id: a.id, application_number: a.number, child: a.child, programmes: a.programmes, open: !shut(a), consent_needed: shut(a) === "consent_needed", required: a.programmes.flatMap((p) => asked.get(p.en) ?? []).length ? a.programmes.flatMap((p) => asked.get(p.en) ?? []) : a.required,
         documents: documents.filter((d) => d.applicationId === a.id && live(d)).map((d) => ({
           id: d.id, type: d.type, source: d.source, issuer: d.issuer, scan_status: d.scanStatus, scan_note: d.scanNote, verification_status: d.verification,
-          rejection_reason: d.rejectionReason, uploaded_at: d.uploadedAt, scanned_at: d.scannedAt,
+          rejection_reason: d.rejectionReason, rejection_code: d.rejectionCode ?? null, uploaded_at: d.uploadedAt, scanned_at: d.scannedAt,
         })),
+        asked: [...(a.asked ?? []), ...officerAsks(a.id)],
       })),
     });
   }
@@ -118,6 +125,15 @@ export function documentsRpc(name: string, args: Record<string, unknown>, sub: s
     if (!d) return ok({ status: "denied" });
     d.uploadedAt ??= new Date().toISOString();
     return ok({ status: "finished" });
+  }
+  if (name === "remove_document") {
+    const d = myDocument(sub, args.p_document_id);
+    if (!d) return ok({ status: "denied" });
+    const a = mine(sub, d.applicationId)!;
+    if (shut(a) === "closed") return ok({ status: "closed" });
+    if (documents.some((x) => x.applicationId === a.id && x.verification !== "pending")) return ok({ status: "too_late" });
+    drop(d);
+    return ok({ status: "removed" });
   }
   if (name === "open_document") {
     const d = documents.find((x) => x.id === args.p_document_id && mine(sub, x.applicationId));

@@ -349,6 +349,8 @@ const server = createServer(async (req, res) => {
     if (path === "/__test/apply-seed") { const open = seedApply(st.forms, st.programmes); st.intakes = [...st.intakes.filter((i) => i.id !== open.id), open]; return json(res, 200, { ok: true }); }
     if (path === "/__test/hand-over") return json(res, 200, { ok: takenOver(url.searchParams.get("lead") ?? "") });
     if (path === "/__test/applications-seed") { seedStaffApplications(st.apply, st.programmes, st.intakes[0]!.id, st.leads.leads); return json(res, 200, { ok: true }); }
+    // Every application moved to a later status, as the officer and the later milestones move it.
+    if (path === "/__test/apply-status") { for (const a of st.apply.apps) Object.assign(a, { status: url.searchParams.get("s"), number: a.number ?? "NA-A27-000001", submittedAt: a.submittedAt ?? new Date().toISOString() }); return json(res, 200, { ok: true }); }
     if (path === "/__test/apply-close") { for (const i of st.intakes) i.closes_on = "2020-01-01"; return json(res, 200, { ok: true }); }
     if (path === "/__test/turn-18") return json(res, 200, { ok: turnEighteen(url.searchParams.get("lead") ?? "") });
     if (path === "/__test/new-notice") {

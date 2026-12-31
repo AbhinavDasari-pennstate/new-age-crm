@@ -3,7 +3,7 @@
 // applicant's own page shows. The SQL tests prove the real ones.
 import { DOCUMENT_TYPES } from "@newage/core/documents-client";
 import { randomUUID } from "node:crypto";
-import { documentsState, seedDocuments, type FakeApplication, type FakeDocument } from "./fake-documents";
+import { asksFrom, documentsState, seedDocuments, type FakeApplication, type FakeDocument } from "./fake-documents";
 
 export type FakeCase = {
   leadId: string; status: string; quota: string; since: string;
@@ -24,6 +24,8 @@ type Decided = FakeDocument & { rejectionCode?: string | null; decidedAt?: strin
 
 let cases = new Map<string, FakeCase>();
 let asked: FakeDeficiency[] = [];
+// What api.my_documents tells the applicant: the open ones of their application.
+asksFrom((id) => asked.filter((q) => q.applicationId === id && q.open).map((q) => ({ type: q.type, reason_code: q.reason, note: q.note, raised_at: q.raisedAt })));
 /** One entry for each audit row the real functions would write for a look. */
 let looks: { fn: string; type: string | null; applicationId?: string; documentId?: string }[] = [];
 let message = "no_template";

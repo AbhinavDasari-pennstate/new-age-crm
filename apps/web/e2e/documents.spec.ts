@@ -8,7 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { applicant, choose, documentsState, row, scan, seed, status, store } from "./support/documents";
 import { APP, appEnv } from "./support/env";
 import { backendState, expectAccessible, openParentPath, resetBackend } from "./support/helpers";
-import { shot } from "./support/look";
+import { expectFits, lookWhenShooting, shot } from "./support/look";
 import { childDetails, consent, readyParent } from "./support/parent";
 
 test.beforeEach(resetBackend);
@@ -370,4 +370,70 @@ test("where there is no file store yet, the list still shows and nothing can be 
   } finally {
     app.kill();
   }
+});
+
+// R2-M5: what the college asked for, and taking a file back.
+const ASKED = [
+  { type: "class_10", reason_code: "cut_off", note: "<b>The bottom</b> is missing." },
+  { type: "transfer_certificate", reason_code: "missing", note: null },
+];
+
+test("what the college asks for stands first, each row says why, and the account page says how many", async ({ page }, info) => {
+  await applicant(page);
+  await seed({ applications: [{ asked: ASKED }], documents: [{ type: "class_10", verification: "rejected", rejectionCode: "cut_off", rejectionReason: "<b>The bottom</b> is missing." }] });
+  await page.goto("/account");
+  await expect(page.getByRole("link", { name: "Documents: the college asks you for 2" })).toBeVisible();
+  await page.goto("/account/documents");
+  await expect(page.getByText("The college asks you for 2 documents.")).toBeVisible();
+  // The officer's words are text, not markup, and no message is spoken of.
+  await expect(status(page, "class_10")).toHaveText("Please send this again: Part of it is cut off. The college wrote: <b>The bottom</b> is missing.");
+  await expect(row(page, "class_10").locator("b")).toHaveCount(0);
+  await expect(row(page, "transfer_certificate")).toContainText("The college asks for this. It does not have it yet.");
+  await expect(page.getByRole("main")).not.toContainText("message");
+  // Its file was decided, so nothing of this application can be taken back.
+  await expect(page.getByText("Remove", { exact: true })).toHaveCount(0);
+  await expectFits(page);
+  await lookWhenShooting(page, info, "documents-asked");
+  await page.goto("/account/documents?lang=hi");
+  await expect(page.getByText("कॉलेज आपसे 2 दस्तावेज़ माँगता है।")).toBeVisible();
+  await expect(status(page, "class_10")).toContainText("इसका कुछ हिस्सा कटा हुआ है।");
+});
+
+test("a file is taken back after a question, and a refusal that came too late says so", async ({ page }, info) => {
+  await applicant(page);
+  await seed({ applications: [{}], documents: [{ type: "class_10" }, { type: "class_12" }] });
+  await page.goto("/account/documents");
+  await page.getByText("Remove", { exact: true }).first().click();
+  await expect(row(page, "class_10")).toContainText("Remove this file?");
+  await expectFits(page);
+  await lookWhenShooting(page, info, "documents-remove-question");
+  await page.goto("/account/documents");
+  await row(page, "class_10").locator("summary").click();
+  await page.getByRole("button", { name: "Yes, remove it: Class 10 marksheet" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "The file was removed." })).toBeVisible();
+  await expect(status(page, "class_10")).toHaveText("Not sent yet.");
+  expect((await documentsState()).documents.filter((d) => !d.deleted)).toHaveLength(1);
+  await lookWhenShooting(page, info, "documents-removed");
+
+  // The college decides on another file while the page is open.
+  await page.goto("/account/documents");
+  await seed({ documents: [{ type: "photo", verification: "verified" }] });
+  await row(page, "class_12").locator("summary").click();
+  await page.getByRole("button", { name: "Yes, remove it: Class 12 marksheet" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "The college has started checking your documents" })).toBeVisible();
+  await expect(page.getByText("Remove", { exact: true })).toHaveCount(0);
+  await expectFits(page);
+  await lookWhenShooting(page, info, "documents-too-late");
+});
+
+test("removing asks first and works without JavaScript", async ({ page, browser, baseURL }, info) => {
+  await applicant(page);
+  await seed({ applications: [{}], documents: [{ type: "class_10" }] });
+  const plain = await browser.newContext({ javaScriptEnabled: false, baseURL, viewport: info.project.use.viewport, storageState: await page.context().storageState() });
+  const still = await plain.newPage();
+  await still.goto("/account/documents");
+  await row(still, "class_10").locator("summary").click();
+  await still.getByRole("button", { name: "Yes, remove it: Class 10 marksheet" }).click();
+  await expect(still.getByRole("status").filter({ hasText: "The file was removed." })).toBeVisible();
+  await plain.close();
 });

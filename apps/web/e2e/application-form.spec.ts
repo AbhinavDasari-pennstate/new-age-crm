@@ -320,3 +320,22 @@ test("in Hindi, the pages fit and are accessible", async ({ page }, info) => {
   await expectAccessible(page);
   if (process.env.E2E_SHOTS_DIR) await page.screenshot({ path: `${process.env.E2E_SHOTS_DIR}/${info.project.name}-application-refused-hi.png`, fullPage: true });
 });
+
+// R2-M5: an application goes on through scrutiny and later steps, and none of them reads as "was not sent" once the intake closes.
+test("every status after draft reads as sent, with the intake open and closed", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await adultAccount(page);
+  const id = await startApplication(page);
+  for (const closed of [false, true]) {
+    if (closed) await fetch(`${FAKE}/__test/apply-close`);
+    for (const status of ["submitted", "under_scrutiny", "docs_verified", "offered"]) {
+      await fetch(`${FAKE}/__test/apply-status?s=${status}`);
+      await page.goto(`/account/application/${id}`);
+      await expect(page.getByTestId("application-number")).toHaveText("NA-A27-000001");
+      await expect(page.getByTestId("read-only")).toHaveCount(0);
+      await expect(page.locator("input:not([type=hidden]), select, textarea")).toHaveCount(0);
+    }
+  }
+  await expectAccessible(page);
+  await lookWhenShooting(page, info, "application-docs-verified-closed");
+});
