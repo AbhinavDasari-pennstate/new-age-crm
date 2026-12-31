@@ -253,8 +253,8 @@ insert into app.import_runs (id, tenant_id, source) values
   ('bbbbbbbb-bbbb-4bbb-8bbb-000000000062', '11111111-1111-4111-8111-000000000002', 'Other college fair');
 
 insert into app.nba_rule_sets (id, tenant_id, version, rules, params) values
-  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000071', '11111111-1111-4111-8111-000000000001', 1, '[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]'::jsonb, '{"call_after_hours":2,"quiet_days":3,"dismiss_days":3}'::jsonb),
-  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000072', '11111111-1111-4111-8111-000000000002', 1, '[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]'::jsonb, '{"call_after_hours":2,"quiet_days":3,"dismiss_days":3}'::jsonb);
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000071', '11111111-1111-4111-8111-000000000001', 1, '[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"chase_fee","enabled":true},{"code":"remind_draft","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]'::jsonb, '{"call_after_hours":2,"quiet_days":3,"dismiss_days":3,"remind_days":3}'::jsonb),
+  ('bbbbbbbb-bbbb-4bbb-8bbb-000000000072', '11111111-1111-4111-8111-000000000002', 1, '[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"chase_fee","enabled":true},{"code":"remind_draft","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]'::jsonb, '{"call_after_hours":2,"quiet_days":3,"dismiss_days":3,"remind_days":3}'::jsonb);
 
 insert into app.nba_dismissals (id, tenant_id, lead_id, staff_id, rule_code, rule_version, reason) values
   ('bbbbbbbb-bbbb-4bbb-8bbb-000000000081', '11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', '44444444-4444-4444-8444-000000000007', 'quiet', 0, 'other'),
@@ -748,7 +748,7 @@ insert into matrix_stmt (tbl, op, mode, stmt) values
   ('import_runs', 'update', 'rows', 'update app.import_runs set updated_at = now()'),
   ('import_runs', 'delete', 'rows', 'delete from app.import_runs where id = ''bbbbbbbb-bbbb-4bbb-8bbb-000000000061'''),
   ('nba_rule_sets', 'select', 'ids', 'select id from app.nba_rule_sets'),
-  ('nba_rule_sets', 'insert', 'insert', 'insert into app.nba_rule_sets (tenant_id, version, rules, params) values (''11111111-1111-4111-8111-000000000001'', 2, ''[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]''::jsonb, ''{"call_after_hours":2,"quiet_days":3,"dismiss_days":3}''::jsonb)'),
+  ('nba_rule_sets', 'insert', 'insert', 'insert into app.nba_rule_sets (tenant_id, version, rules, params) values (''11111111-1111-4111-8111-000000000001'', 2, ''[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"chase_fee","enabled":true},{"code":"remind_draft","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]''::jsonb, ''{"call_after_hours":2,"quiet_days":3,"dismiss_days":3,"remind_days":3}''::jsonb)'),
   ('nba_rule_sets', 'update', 'rows', 'update app.nba_rule_sets set note = ''x'''),
   ('nba_rule_sets', 'delete', 'rows', 'delete from app.nba_rule_sets where id = ''bbbbbbbb-bbbb-4bbb-8bbb-000000000071'''),
   ('nba_dismissals', 'select', 'ids', 'select id from app.nba_dismissals'),

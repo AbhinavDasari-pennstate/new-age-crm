@@ -10,6 +10,8 @@ import { DEFAULT_RULESET, DISMISS_REASONS, NBA_RULES } from "./index";
 const read = (name: string): string => readFileSync(new URL(`../../../../supabase/migrations/${name}`, import.meta.url), "utf8");
 const tables = read("20261219500100_my_day_tables.sql");
 const api = read("20261219500200_my_day_api.sql");
+// R2-M3 added two rules and a setting: the later definitions of the check, the guard and the rules in force are the ones that hold.
+const later = read("20261224120000_my_day_drafts.sql");
 // The reasons a row of an import may be left out for were widened by R1-M13 (an Aadhaar number in the row): the later definition of the guard is the one in force.
 const importGuard = read("20261220100500_import_aadhaar_reason.sql");
 
@@ -24,9 +26,9 @@ const wordsAfter = (text: string, anchor: string): string[] => {
 };
 
 describe("the lists the database and the code share", () => {
-  it("the four rules", () => {
-    expect(wordsAfter(tables, "rule_code text not null check (rule_code in")).toEqual([...NBA_RULES]);
-    expect(wordsAfter(tables, "(r ->> 'code') <> all (array")).toEqual([...NBA_RULES]);
+  it("the six rules", () => {
+    expect(wordsAfter(later, "check (rule_code in")).toEqual([...NBA_RULES]);
+    expect(wordsAfter(later, "(r ->> 'code') <> all (array")).toEqual([...NBA_RULES]);
   });
 
   it("the reasons a suggestion is turned down", () => {
@@ -38,7 +40,7 @@ describe("the lists the database and the code share", () => {
   });
 
   it("the rules in force before a college publishes its own", () => {
-    const m = /'rules', '(\[.*?\])'::jsonb,\s*'params', '(\{.*?\})'::jsonb/s.exec(api);
+    const m = /select '(\[.*?\])'::jsonb as rules,\s*'(\{.*?\})'::jsonb as params/s.exec(later);
     expect(m).not.toBeNull();
     expect(JSON.parse((m as RegExpExecArray)[1] as string)).toEqual(DEFAULT_RULESET.rules);
     expect(JSON.parse((m as RegExpExecArray)[2] as string)).toEqual(DEFAULT_RULESET.params);
@@ -46,8 +48,8 @@ describe("the lists the database and the code share", () => {
 
   it("the range of each setting", () => {
     // call_after_hours 1 to 72, the others 1 to 30: the guard says "else 30" for everything but the first.
-    expect(tables).toContain("v_hi := case k when 'call_after_hours' then 72 else 30 end");
-    expect(tables).toContain("v_lo := 1;");
-    expect(DEFAULT_RULESET.params).toEqual({ call_after_hours: 2, quiet_days: 3, dismiss_days: 3 });
+    expect(later).toContain("v_hi := case k when 'call_after_hours' then 72 else 30 end");
+    expect(later).toContain("v_lo := 1;");
+    expect(DEFAULT_RULESET.params).toEqual({ call_after_hours: 2, quiet_days: 3, dismiss_days: 3, remind_days: 3 });
   });
 });
