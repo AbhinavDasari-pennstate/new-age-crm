@@ -2,6 +2,7 @@ import { sealSession, type SessionData } from "@newage/core/auth";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENV, fakeFetch, jwt, tokenResponse } from "./lib/test-support";
+import { openValue } from "./lib/signed";
 import { proxy } from "./proxy";
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -107,5 +108,36 @@ describe("the session guard", () => {
     vi.stubEnv("SESSION_SECRET", "");
     const res = await proxy(req("/staff"));
     expect(res.status).toBe(503);
+  });
+});
+
+// The reminder link (R2-M3): a person who is signed out goes to sign-in and comes back to it, by a sealed cookie that holds the application id and nothing else.
+describe("the reminder link while signed out", () => {
+  const ID = "0f6f3b9a-1c2d-4e5f-8a9b-0c1d2e3f4a5b";
+  const kept = (res: Response) => res.headers.getSetCookie().find((c) => c.startsWith("na_resume=")) ?? "";
+  const held = (res: Response) => openValue<string>(kept(res).slice("na_resume=".length).split(";")[0], ENV.SESSION_SECRET ?? "", "resume", now());
+
+  it("goes to sign-in in the language of the link and keeps the application id for an hour", async () => {
+    vi.stubGlobal("fetch", fakeFetch({}).fetch);
+    const res = await proxy(req(`/account/resume/${ID}?lang=hi`));
+    expect(res.headers.get("location")).toBe("https://app.test/sign-in?lang=hi");
+    expect(held(res)).toBe(ID);
+    expect(kept(res)).toContain("Max-Age=3600");
+    expect(kept(res)).toContain("Path=/");
+    expect(kept(res)).toContain("HttpOnly");
+  });
+
+  it("keeps it when an old session has run out", async () => {
+    vi.stubGlobal("fetch", fakeFetch({ "/auth/v1/logout": { json: {} } }).fetch);
+    const res = await proxy(req(`/account/resume/${ID}`, session({ kind: "applicant", lastActive: now() - 31 * 60 })));
+    expect(res.headers.get("location")).toBe("https://app.test/sign-in?expired=idle");
+    expect(held(res)).toBe(ID);
+  });
+
+  it("keeps nothing for anything that is not an application id, or for any other page", async () => {
+    vi.stubGlobal("fetch", fakeFetch({}).fetch);
+    for (const path of ["/account/resume/not-an-id", `/account/resume/${ID}/more`, "/account/resume/%2F%2Fevil.test", `/account/application/${ID}`, "/account"]) {
+      expect(kept(await proxy(req(path)))).toBe("");
+    }
   });
 });

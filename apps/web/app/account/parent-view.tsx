@@ -1,5 +1,5 @@
 import { formatDate, formatDateShort, type Lang } from "@newage/core/enquiry-client";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { MarginHeading, MarginNote, MarginRow } from "../../components/ui/margin";
 import { StatusText } from "../../components/ui/status-text";
@@ -7,6 +7,7 @@ import type { LinkedProfile, MyProfiles, OwnedProfile } from "../../lib/my-profi
 import type { Admissions } from "../../lib/config";
 import { AdmissionsLinks, Say } from "../../lib/page-bits";
 import { LogOut } from "../../lib/portal";
+import { pt } from "../../lib/portal-copy";
 
 // The account of a parent (blueprint 7.0 steps 5 to 8): each child they own, one at a time, with a switcher when there is more
 // than one. Every child has its own consents, so a withdrawal here is for the child shown.
@@ -43,7 +44,7 @@ const COPY: Record<Lang, Copy> = {
     add: "Add another child",
     turning: "Turning 18",
     linkedTitle: "Now deciding for themselves",
-    linked: (n, ref, d) => `${n} (ref. ${ref}) ${d ? `took over their own profile on ${d}` : "has taken over their own profile"} and now decides for themselves. What you agreed to for them has ended. Here you keep the name and the reference number.`,
+    linked: (n, ref, d) => `${n} (ref. ${ref}) ${d ? `took over their own profile on ${d}` : "has taken over their own profile"} and now decides for themselves. What you agreed to for them has ended. Here you see their name and reference number, their fees and payments, and any offer.`,
     canPay: "You can still pay fees for them.",
     withdrawnNext: "If you did this by mistake, or want the college to answer about this child again, ask the admissions office. They will help you start again.",
     giveRef: (n, ref) => `Give ${n} the reference number ${ref} and this address:`,
@@ -79,7 +80,7 @@ const COPY: Record<Lang, Copy> = {
     add: "एक और बच्चा जोड़ें",
     turning: "18 साल का होना",
     linkedTitle: "अब खुद फ़ैसला लेते हैं",
-    linked: (n, ref, d) => `${n} (संदर्भ ${ref}) ${d ? `ने ${d} को अपनी प्रोफ़ाइल अपने नाम कर ली` : "ने अपनी प्रोफ़ाइल अपने नाम कर ली है"} और अब अपने फ़ैसले खुद लेते हैं। उनके लिए आपने जो सहमतियाँ दी थीं वे समाप्त हो गईं। यहाँ आपके पास नाम और संदर्भ संख्या रहती है।`,
+    linked: (n, ref, d) => `${n} (संदर्भ ${ref}) ${d ? `ने ${d} को अपनी प्रोफ़ाइल अपने नाम कर ली` : "ने अपनी प्रोफ़ाइल अपने नाम कर ली है"} और अब अपने फ़ैसले खुद लेते हैं। उनके लिए आपने जो सहमतियाँ दी थीं वे समाप्त हो गईं। यहाँ आप उनका नाम और संदर्भ संख्या, उनकी फ़ीस और भुगतान, और कोई प्रस्ताव देख सकते हैं।`,
     canPay: "आप अब भी उनकी फ़ीस भर सकते हैं।",
     withdrawnNext: "यदि यह गलती से हुआ, या आप चाहते हैं कि कॉलेज इस बच्चे के बारे में फिर जवाब दे, तो प्रवेश कार्यालय से पूछें। वे आपको दोबारा शुरू करने में मदद करेंगे।",
     giveRef: (n, ref) => `${n} को संदर्भ संख्या ${ref} और यह पता दें:`,
@@ -94,7 +95,7 @@ const COPY: Record<Lang, Copy> = {
 const noteFor = (w: string | undefined, c: Copy): { tone: "ok" | "warn"; text: string } | null =>
   w === "done" ? { tone: "ok", text: c.withdrawnNow } : w === "not_given" ? { tone: "warn", text: c.notGiven } : w === "denied" ? { tone: "warn", text: c.denied } : w === "failed" ? { tone: "warn", text: c.unavailable } : null;
 
-export function ParentAccount({ lang, me, child, added, withdraw, appUrl, admissions, application, documents }: { lang: Lang; me: MyProfiles; child: string | undefined; added: string | undefined; withdraw: string | undefined; appUrl: string; admissions: Admissions | null; application: ReactNode; documents: ReactNode }) {
+export function ParentAccount({ lang, me, child, added, withdraw, agreeBelow, appUrl, admissions, application, documents, linkedView }: { lang: Lang; me: MyProfiles; child: string | undefined; added: string | undefined; withdraw: string | undefined; agreeBelow: boolean; appUrl: string; admissions: Admissions | null; application: ReactNode; documents: ReactNode; linkedView: (leadId: string) => ReactNode }) {
   const c = COPY[lang];
   const owned = me.profiles.filter((p): p is OwnedProfile => p.role === "owner");
   const linked = me.profiles.filter((p): p is LinkedProfile => p.role === "adult_linked");
@@ -108,7 +109,9 @@ export function ParentAccount({ lang, me, child, added, withdraw, appUrl, admiss
         <h1 className="mt-1.5 font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]">{c.title}</h1>
         {justAdded ? <Say tone="ok">{c.added(justAdded.firstName)}</Say> : null}
         {note ? <Say tone={note.tone}>{note.text}</Say> : null}
-        {withdraw === "done" ? (
+        {withdraw === "done" && agreeBelow ? (
+          <p className="mb-1 text-body text-mut">{pt(lang, "agreeBelow")}</p>
+        ) : withdraw === "done" ? (
           <>
             <p className="mb-1 text-body text-mut">{c.withdrawnNext}</p>
             <AdmissionsLinks contact={admissions} />
@@ -215,7 +218,7 @@ export function ParentAccount({ lang, me, child, added, withdraw, appUrl, admiss
                   <input type="hidden" name="purpose" value={k.purpose} />
                   <input type="hidden" name="lang" value={lang} />
                   <input type="hidden" name="child" value={shown.leadId} />
-                  <Button variant="secondary" type="submit" aria-label={`${c.withdraw}: ${k.label[lang]} (${shown.firstName})`}>
+                  <Button variant="secondary" type="submit" className="mt-2" aria-label={`${c.withdraw}: ${k.label[lang]} (${shown.firstName})`}>
                     {c.withdraw}
                   </Button>
                 </form>
@@ -229,11 +232,14 @@ export function ParentAccount({ lang, me, child, added, withdraw, appUrl, admiss
         <>
           <MarginHeading>{c.linkedTitle}</MarginHeading>
           {linked.map((p) => (
-            <MarginRow key={p.leadId}>
-              <p className="py-1 text-lead">
-                {c.linked(`${p.firstName} ${p.lastName}`.trim(), p.enquiryRef, p.handedOverAt ? dateOf(p.handedOverAt) : null)} {p.canPay ? c.canPay : null}
-              </p>
-            </MarginRow>
+            <Fragment key={p.leadId}>
+              <MarginRow>
+                <p className="py-1 text-lead">
+                  {c.linked(`${p.firstName} ${p.lastName}`.trim(), p.enquiryRef, p.handedOverAt ? dateOf(p.handedOverAt) : null)} {p.canPay ? c.canPay : null}
+                </p>
+              </MarginRow>
+              {linkedView(p.leadId)}
+            </Fragment>
           ))}
         </>
       ) : null}

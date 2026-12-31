@@ -1,7 +1,10 @@
 import { formatDate, formatDateShort } from "@newage/core/enquiry-client";
-import { ApplicationBlock } from "../../components/apply/account-block";
+import { agreeBelow, ApplicationBlock, carriesDocuments } from "../../components/apply/account-block";
 import { BreachBanner } from "../../components/breach-banner";
+import { LinkedView } from "../../components/portal/linked-view";
+import { PortalLinks } from "../../components/portal/links";
 import { Button } from "../../components/ui/button";
+import { Icon } from "../../components/ui/icon";
 import { MarginHeading, MarginNote, MarginRow } from "../../components/ui/margin";
 import { StatusText } from "../../components/ui/status-text";
 import { readMine, readOptions } from "../../lib/apply-page";
@@ -10,11 +13,12 @@ import { parseMyProfiles } from "../../lib/my-profiles";
 import { admissionsContact, baseConfig } from "../../lib/config";
 import { AdmissionsLinks, Say } from "../../lib/page-bits";
 import { loadNotice } from "../../lib/public-data";
-import { DocumentsLink } from "./documents/link";
+import { DocumentsLink, hasDocuments } from "./documents/link";
 import { ParentAccount } from "./parent-view";
 import { parseLang, type Lang } from "../../lib/messages";
 import { LogOut, SignInFrame } from "../../lib/portal";
 import { ptext } from "../../lib/privacy-copy";
+import { pt } from "../../lib/portal-copy";
 import { api, requireSession } from "../../lib/session-server";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +44,7 @@ const COPY: Record<Lang, Copy> = {
     withdrawn: "Withdrawn",
     superseded: (d) => (d ? `Ended on ${d}, when the profile became yours` : "Ended when the profile became yours"),
     withdrawnNext: "If you did this by mistake, or want the college to answer you again, ask the admissions office. They will help you start again.",
-    parentKeeps: "Your parent or guardian keeps your name and your reference number here, and can pay fees for you. They cannot see anything else.",
+    parentKeeps: "Your parent or guardian can see your name, your reference number, your fees and payments and any offer, and can pay fees for you. They cannot see anything else.",
     frozen: (d) => `Your profile is on hold. Your date of birth, once checked, shows that you are under 18, and no parent or guardian is linked to it. Nobody at the college can see it. It will be erased on ${d} unless a parent or guardian starts it for you. To keep it, your parent or guardian asks the admissions office for the link to start it.`,
     giveTitle: "Agree for yourself",
     giveLede: "Your parent or guardian agreed for you before. Those agreements ended when you turned 18. Choose what you agree to now. Nothing is ticked for you.",
@@ -75,7 +79,7 @@ const COPY: Record<Lang, Copy> = {
     withdrawn: "वापस ली गई",
     superseded: (d) => (d ? `${d} को समाप्त हुई, जब प्रोफ़ाइल आपकी हो गई` : "प्रोफ़ाइल आपकी होने पर समाप्त हुई"),
     withdrawnNext: "यदि यह गलती से हुआ, या आप चाहते हैं कि कॉलेज आपको फिर जवाब दे, तो प्रवेश कार्यालय से पूछें। वे आपको दोबारा शुरू करने में मदद करेंगे।",
-    parentKeeps: "आपके माता-पिता या अभिभावक के पास यहाँ आपका नाम और संदर्भ संख्या रहती है, और वे आपके लिए फ़ीस भर सकते हैं। इसके अलावा वे कुछ नहीं देख सकते।",
+    parentKeeps: "आपके माता-पिता या अभिभावक आपका नाम, संदर्भ संख्या, आपकी फ़ीस और भुगतान, और कोई प्रस्ताव देख सकते हैं, और आपके लिए फ़ीस भर सकते हैं। इसके अलावा वे कुछ नहीं देख सकते।",
     frozen: (d) => `आपकी प्रोफ़ाइल रोकी गई है। जाँच के बाद आपकी जन्मतिथि बताती है कि आप 18 साल से कम के हैं, और इससे कोई माता-पिता या अभिभावक नहीं जुड़ा है। कॉलेज में कोई इसे नहीं देख सकता। यदि कोई माता-पिता या अभिभावक इसे आपके लिए शुरू नहीं करते, तो यह ${d} को मिटा दी जाएगी। इसे बचाने के लिए आपके माता-पिता या अभिभावक प्रवेश कार्यालय से इसे शुरू करने का लिंक माँगें।`,
     giveTitle: "अपनी ओर से सहमति दें",
     giveLede: "पहले आपके माता-पिता या अभिभावक ने आपकी ओर से सहमति दी थी। 18 साल के होते ही वे सहमतियाँ समाप्त हो गईं। अब चुनें कि आप किस पर सहमत हैं। कोई भी विकल्प आपके लिए पहले से चुना हुआ नहीं है।",
@@ -96,7 +100,7 @@ const COPY: Record<Lang, Copy> = {
   },
 };
 
-type Search = Promise<{ lang?: string; done?: string; withdraw?: string; child?: string; added?: string; give?: string }>;
+type Search = Promise<{ lang?: string; done?: string; withdraw?: string; child?: string; added?: string; give?: string; error?: string }>;
 
 export default async function Account({ searchParams }: { searchParams: Search }) {
   const session = await requireSession("applicant");
@@ -110,10 +114,14 @@ export default async function Account({ searchParams }: { searchParams: Search }
   if (me?.kind === "parent") {
     const owned = me.profiles.filter((p) => p.role === "owner");
     const shown = owned.find((p) => p.leadId === q.child) ?? owned.find((p) => p.leadId === q.added) ?? owned[0];
-    const block = shown ? <ApplicationBlock lang={lang} leadId={shown.leadId} child data={await applications(shown.leadId)} admissions={admissionsContact()} /> : null;
+    const data = shown ? await applications(shown.leadId) : null;
+    // One link to Documents on the page: on the documents step when steps are shown, on its own line when not.
+    const onStep = !!shown && !!carriesDocuments(data, shown.leadId) && (await hasDocuments(session));
+    const block = shown ? <ApplicationBlock lang={lang} leadId={shown.leadId} child data={data} admissions={admissionsContact()} documents={onStep} /> : null;
     return (
       <SignInFrame lang={lang} path="/account" query={{ child: q.child, added: q.added }} explicitLang>
-        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} appUrl={baseConfig().appUrl} admissions={admissionsContact()} application={block} documents={<DocumentsLink session={session} lang={lang} />} />
+        <PortalLinks lang={lang} current="/account" child={shown?.leadId} />
+        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} agreeBelow={!!shown && agreeBelow(data, shown)} appUrl={baseConfig().appUrl} admissions={admissionsContact()} application={block} documents={onStep ? null : <DocumentsLink session={session} lang={lang} />} linkedView={(id) => <LinkedView session={session} lang={lang} leadId={id} admissions={admissionsContact()} />} />
         <BreachBanner session={session} lang={lang} />
       </SignInFrame>
     );
@@ -126,10 +134,14 @@ export default async function Account({ searchParams }: { searchParams: Search }
     failed = true;
   }
   const data = mine && !mine.frozen ? await applications(mine.leadId) : null;
+  const onStep = !!mine && !!carriesDocuments(data, mine.leadId) && (await hasDocuments(session));
   const regive = mine?.consents.some((k) => k.state === "superseded") ? await loadNotice(lang) : null;
   const note = q.give === "done" ? c.givenNow : q.give === "failed" ? c.giveFailed : q.withdraw === "done" ? c.withdrawnNow : q.withdraw === "not_given" ? c.notGiven : q.withdraw === "denied" ? c.denied : q.withdraw === "failed" ? c.unavailable : null;
+  const removal = q.done === "parent_removed" ? ({ tone: "ok", key: "removed" } as const) : q.done === "parent_none" ? ({ tone: "warn", key: "removeNone" } as const)
+    : q.error === "parent_denied" ? ({ tone: "warn", key: "removeDenied" } as const) : q.error === "parent_failed" ? ({ tone: "warn", key: "removeFailed" } as const) : null;
   return (
     <SignInFrame lang={lang} path="/account" query={{ done: q.done }} explicitLang>
+      <PortalLinks lang={lang} current="/account" />
       <MarginRow>
         <h1 className="mt-1.5 font-serif text-[24px] leading-[1.3] font-semibold tracking-[-0.025em]">{c.title}</h1>
         {q.done === "1" && mine ? (
@@ -142,7 +154,14 @@ export default async function Account({ searchParams }: { searchParams: Search }
             <StatusText tone={q.withdraw === "done" || q.give === "done" ? "ok" : "warn"}>{note}</StatusText>
           </p>
         ) : null}
-        {q.withdraw === "done" ? (
+        {removal ? (
+          <p role="status" className="mt-2 text-lead">
+            <StatusText tone={removal.tone}>{pt(lang, removal.key)}</StatusText>
+          </p>
+        ) : null}
+        {q.withdraw === "done" && mine && agreeBelow(data, mine) ? (
+          <p className="mt-1 mb-1 text-body text-mut">{pt(lang, "agreeBelow")}</p>
+        ) : q.withdraw === "done" ? (
           <>
             <p className="mt-1 mb-1 text-body text-mut">{c.withdrawnNext}</p>
             <AdmissionsLinks contact={admissionsContact()} />
@@ -155,7 +174,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
         ) : null}
       </MarginRow>
       <BreachBanner session={session} lang={lang} />
-      <DocumentsLink session={session} lang={lang} />
+      {onStep ? null : <DocumentsLink session={session} lang={lang} />}
       {me?.claim && me.profiles.length === 0 ? (
         <>
           <MarginHeading>{c.claimTitle}</MarginHeading>
@@ -184,7 +203,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
           <AdmissionsLinks contact={admissionsContact()} />
         </MarginRow>
       ) : null}
-      {mine && !mine.frozen ? <ApplicationBlock lang={lang} leadId={mine.leadId} data={data} admissions={admissionsContact()} /> : null}
+      {mine && !mine.frozen ? <ApplicationBlock lang={lang} leadId={mine.leadId} data={data} admissions={admissionsContact()} documents={onStep} /> : null}
       {mine ? (
         <>
           <MarginRow margin={<b className="block pt-3 font-semibold text-mar-ink">{c.reference}</b>} columnClassName="pt-3">
@@ -211,11 +230,26 @@ export default async function Account({ searchParams }: { searchParams: Search }
             )}
           </MarginRow>
           {mine.parentLinked ? (
-            <MarginRow columnClassName="pt-1">
-              <p className="text-body text-mut" data-testid="parent-keeps">
-                {c.parentKeeps}
-              </p>
-            </MarginRow>
+            <>
+              <MarginHeading>{pt(lang, "parentTitle")}</MarginHeading>
+              <MarginRow>
+                <p className="text-body text-mut" data-testid="parent-keeps">
+                  {c.parentKeeps}
+                </p>
+                <details className="group">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-x-3 text-lead font-semibold text-pri">
+                    {pt(lang, "removeSummary")}
+                    <Icon name="chevron" className="text-mut transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+                  </summary>
+                  <p className="mb-2 text-lead">{pt(lang, "removeWhat")}</p>
+                  <form method="post" action="/api/v1/account/parent-link/remove">
+                    <input type="hidden" name="lead_id" value={mine.leadId} />
+                    <input type="hidden" name="lang" value={lang} />
+                    <Button type="submit">{pt(lang, "removeButton")}</Button>
+                  </form>
+                </details>
+              </MarginRow>
+            </>
           ) : null}
           <MarginHeading>{c.consents}</MarginHeading>
           <MarginRow>
@@ -234,7 +268,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
                   <input type="hidden" name="lead_id" value={mine.leadId} />
                   <input type="hidden" name="purpose" value={k.purpose} />
                   <input type="hidden" name="lang" value={lang} />
-                  <Button variant="secondary" type="submit" aria-label={`${c.withdraw}: ${k.label[lang]}`}>
+                  <Button variant="secondary" type="submit" className="mt-2" aria-label={`${c.withdraw}: ${k.label[lang]}`}>
                     {c.withdraw}
                   </Button>
                 </form>

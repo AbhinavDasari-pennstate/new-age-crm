@@ -96,7 +96,7 @@ function overview(st: LeadsState, who: Who, a: Record<string, unknown>, now: num
     .map((x) => x.row);
   return ok({
     granted: true, as_of: new Date(now - 5 * 60_000).toISOString(), now: new Date(now).toISOString(), range: { from: r.fromDay, to: r.toDay, days: r.days }, can_drill: canDrill(who),
-    stages_defined: st.stages.some((s) => s.active), qualified_defined: defined, current: funnel(r.range), previous: funnel(before),
+    stages_defined: st.stages.some((s) => s.active), qualified_defined: defined, drafts: st.overview.drafts ?? { abandoned: 0, recovered: 0 }, current: funnel(r.range), previous: funnel(before),
     alerts: { untouched: count("untouched", r.range), unassigned: count("unassigned", r.range) }, bottleneck,
   });
 }
@@ -215,6 +215,7 @@ export function overviewRpc(st: LeadsState, name: string, a: Record<string, unkn
 // A seeded Overview: targets on the two open stages (the real defaults have none), a first call on two profiles, and the second one moved to Contacted three
 // days ago. With the seven profiles of the fake list that gives six waiting in New past 2 days.
 export function seedOverview(st: LeadsState): void {
+  st.overview.drafts = { abandoned: 8, recovered: 3 };
   for (const s of st.stages) s.target_days = s.code === "new" ? 2 : s.code === "contacted" ? 5 : null;
   const t = Date.now();
   const line = (lead: Lead, kind: string, at: number, extra: Partial<LeadsState["lines"][number]> = {}) =>
@@ -235,4 +236,5 @@ export function emptyOverview(st: LeadsState): void {
   st.stages = fresh.stages;
   st.overview.baseline = null;
   seedOverview(st);
+  delete st.overview.drafts;
 }

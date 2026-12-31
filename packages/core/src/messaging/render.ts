@@ -20,8 +20,13 @@ export const WITHDRAW_SLOT = "{{withdraw}}";
 export const hasWithdrawSlot = (body: string): boolean => body.includes(WITHDRAW_SLOT);
 const ADDRESS = /^https?:\/\/[^\s]+$/;
 
+// The link back to an unfinished application (R2-M3), in the reminder the abandonment job queues. It holds the application's opaque id
+// and nothing about the person; the page behind it asks them to sign in.
+export const RESUME_SLOT = "{{resume}}";
+export const hasResumeSlot = (body: string): boolean => body.includes(RESUME_SLOT);
+
 export class RenderError extends Error {
-  constructor(readonly code: "bad_variables" | "bad_template" | "no_reference" | "no_withdraw_link" | "has_aadhaar") {
+  constructor(readonly code: "bad_variables" | "bad_template" | "no_reference" | "no_withdraw_link" | "no_resume_link" | "has_aadhaar") {
     super(code);
   }
 }
@@ -36,13 +41,15 @@ export function checkValues(count: number, values: string[]): void {
 }
 
 /** The text a template becomes with its values in. The same text goes to the provider and, encrypted, onto the timeline. */
-export function renderBody(t: Pick<TemplateView, "channel" | "body" | "variable_count">, values: string[], reference?: string | null, withdrawUrl?: string | null): string {
+export function renderBody(t: Pick<TemplateView, "channel" | "body" | "variable_count">, values: string[], reference?: string | null, withdrawUrl?: string | null, resumeUrl?: string | null): string {
   checkValues(t.variable_count, values);
   // The slots are filled in the template's own text, before the values go in, so a value that spells a slot stays as typed.
   if (hasReferenceSlot(t.body) && (typeof reference !== "string" || !REFERENCE.test(reference))) throw new RenderError("no_reference");
   if (hasWithdrawSlot(t.body) && (typeof withdrawUrl !== "string" || !ADDRESS.test(withdrawUrl))) throw new RenderError("no_withdraw_link");
+  if (hasResumeSlot(t.body) && (typeof resumeUrl !== "string" || !ADDRESS.test(resumeUrl))) throw new RenderError("no_resume_link");
   let body = hasReferenceSlot(t.body) ? t.body.split(REFERENCE_SLOT).join(reference as string) : t.body;
   if (hasWithdrawSlot(body)) body = body.split(WITHDRAW_SLOT).join(withdrawUrl as string);
+  if (hasResumeSlot(body)) body = body.split(RESUME_SLOT).join(resumeUrl as string);
   if (t.channel === "sms") {
     const parts = body.split("{#var#}");
     if (parts.length - 1 !== t.variable_count) throw new RenderError("bad_template");
@@ -55,9 +62,9 @@ export function renderBody(t: Pick<TemplateView, "channel" | "body" | "variable_
   });
 }
 
-/** The text as a person reads it before sending: each place a value goes shows as [1], [2], the reference slot shows the person's reference and the withdraw link slot a placeholder. */
+/** The text as a person reads it before sending: each place a value goes shows as [1], [2], the reference slot shows the person's reference and a link slot a placeholder. */
 export function previewBody(t: Pick<TemplateView, "channel" | "body">, reference: string | null): string {
   let n = 0;
   const body = t.channel === "sms" ? t.body.replace(/\{#var#\}/g, () => `[${(n += 1)}]`) : t.body.replace(/\{\{(\d{1,2})\}\}/g, (_m, i: string) => `[${i}]`);
-  return (reference ? body.split(REFERENCE_SLOT).join(reference) : body).split(WITHDRAW_SLOT).join("[withdraw link]");
+  return (reference ? body.split(REFERENCE_SLOT).join(reference) : body).split(WITHDRAW_SLOT).join("[withdraw link]").split(RESUME_SLOT).join("[application link]");
 }

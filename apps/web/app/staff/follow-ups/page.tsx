@@ -65,10 +65,11 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
           }
           columnClassName="border-t border-line py-3"
         >
-          <div className="grid gap-x-4 gap-y-1 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-1 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
             <div className="min-w-0">
               <a href={`/staff/leads/${f.lead_id}`} className="inline-flex min-h-11 items-center font-serif text-name font-semibold hover:text-pri hover:underline">{f.lead_name}</a>
               <span className="ml-2 text-note text-mut">{f.phone_masked ?? ""}</span>
+              {f.kind === "application_draft" ? <p className="text-mut">{c("tlDraftTask")}</p> : null}
               {note ? <p className="text-mut">{note}</p> : null}
             </div>
             <div className="flex flex-wrap gap-2">
@@ -82,7 +83,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
                 <input type="hidden" name="back" value={here} />
                 <input type="hidden" name="was" value={f.due_at} />
                 <input type="hidden" name="days" value="1" />
-                <Button type="submit" name="intent" value="move">{c("fuTomorrow")}</Button>
+                <Button type="submit" name="intent" value="move" wrap>{c("fuTomorrow")}</Button>
               </form>
             </div>
           </div>

@@ -132,7 +132,7 @@ test("turning 18: a code alone moves nothing; a counsellor records, a different 
   await student.goto("/account");
   await expect(student.getByTestId("enquiry-ref")).toHaveText(child.ref);
   await expect(student.getByText(/^Ended on \d{1,2} \w+ \d{4}, when the profile became yours$/)).toBeVisible();
-  await expect(student.getByTestId("parent-keeps")).toHaveText("Your parent or guardian keeps your name and your reference number here, and can pay fees for you. They cannot see anything else.");
+  await expect(student.getByTestId("parent-keeps")).toHaveText("Your parent or guardian can see your name, your reference number, your fees and payments and any offer, and can pay fees for you. They cannot see anything else.");
   // The consent the parent gave still reads in the parent's words.
   await expect(student.getByText("Contact me about my child's enquiry", { exact: true })).toBeVisible();
   const own = student.getByRole("checkbox", { name: /Contact me about my enquiry/ });

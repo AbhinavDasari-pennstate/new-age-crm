@@ -181,7 +181,7 @@ Performance at 50,000 leads (`supabase/perf/`: a seed, a timer that gives each c
 
 Built: the roles SCR, MOF and ACC with the grants of blueprint 4.3; nineteen R2 tables with forced row level security, audit triggers and select policies (no table has a write rule yet: each later milestone adds its own with its function); the grant check covers the new P2 and P3 tables; `api.get_applicant_sensitive`, audited per record. `concessions` is R4-B. No screens. Tests: `rls_matrix_r2.test.sql` (generated, replaces `rls_matrix_r1`, every R1 and R2 role on every table), `category_masking.test.sql`, `p3_read_audit.test.sql`.
 
-Open for later milestones (R2-M2 closed the purge clock, the guardian contact on restriction and the merge guard):
+Open for later milestones (R2-M2 closed the purge clock, the guardian contact on restriction and the merge guard; R2-M3 the data export, and the linked parent's view of fees and offers):
 - the person's data export does not yet cover the R2 tables (R2-M3);
 - `payments` rows cascade with a purged lead; what finance must keep is decided with payments (R2-M6);
 - the adult-linked parent's view of state, fees and offer letter (R2-M3, the offer letter with R2-M10);
@@ -231,3 +231,33 @@ Decisions for the reviewer, each the safer reading where the blueprint is silent
 - uploads close when the application is withdrawn, rejected, confirmed or handed over, or is a draft whose intake has closed, and a verified document cannot be replaced;
 - no file is taken without the consent to application processing (R2-M2), so withdrawing it stops uploads and DigiLocker; the Documents page leads to the application, which asks again, also after it was sent, and the notice now lists the documents;
 - 10 MB a file and 40 uploads an application a day.
+
+## R2-M3 Applicant portal and abandonment recovery (branch `r2-m3`)
+
+Built: the steps of each application on the account page with what happens next, the messages page, the view of a parent linked by an adult and the button that ends that link; the abandonment job (one task and one service reminder for a draft left 48 hours) and the link that opens the draft where it was left; "Remind" and "Chase" on My Day; the "Recovered drafts" figure on the Overview; the reminder text in Templates; the R2 facts in the person's access file. How it works and what a college enters first are in the README section of the same name.
+
+Acceptance, each with its check: a linked parent sees payments and the offer only (`adult_linked_parent.test.sql`); a draft left for 48 hours gets one service reminder under the application consent and one task, and nothing more later (`abandonment.int.test.ts`, with a fake clock, and `abandonment.test.sql`); the link opens the exact section and field (`reminder-link.spec.ts`); the recovered drafts figure on a fixture worked out by hand (`recovered_drafts.test.sql`).
+
+Decisions taken (the safer reading where the blueprint left a choice):
+- a linked parent sees fees due, payments and the offer; blueprint 4.4 also says "the current application and admission state without detail", which is left out until Abhinav decides;
+- shortlisted, waitlisted and rejected read as Review to the applicant until a later milestone publishes a decision;
+- one reminder per draft ever, also when the person comes back and leaves again; the task is due 24 hours after the reminder and closes itself when the application is sent;
+- a person who took back "Contact me" gets neither the message nor the task;
+- the language the person read the notice in comes before the channel (decided 2026-12-23 while Abhinav was away);
+- a reminder more than three days late is dropped, and none leaves between 21:00 and 09:00 India time;
+- a draft whose intake has closed is not counted as left behind.
+
+Not built, and why:
+- the reminder for a sent application whose fee is unpaid for 24 hours: there is no page to pay on until R2-M6, which adds the two together;
+- an adult inviting a parent: linked parents come from turning 18 today, and the parent path waits for the lawyer's sign-off;
+- writing from the portal: a message is answered on WhatsApp, by phone or by email, and shown here;
+- a message thread for the linked parent, limited to payments and the offer: a message carries no subject, so nothing is shown rather than too much;
+- the DPO's reveal of the application fields (still open from R2-M1): no staff page shows them yet, and the access file names what is held.
+
+CI: the phone leg of the browser job reached its 15 minute cap with 338 of 382 tests passed and none failed (main alone was at 14.4 minutes). Each width now runs in two halves on its own runner, about 7 to 10 minutes each; the cap, the workers and the tests are as they were, and `ci/src/selftest.test.ts` fails when a half is missing. A pull request therefore shows 21 checks, not 19.
+
+The next milestones inherit:
+- R2-M6 decides how a payment captured without a seat is shown: today the linked parent would still see that admission fee as due;
+- R2-M10 opens the offer letter and accepting an offer; until then the page says to tell the admissions office. It also words an offer whose last day has passed: today the page still reads "Answer by" that day;
+- the milestone that adds decisions (R2-M8 or R2-M10) settles `app.documents_shut`, which counts `rejected` as closed: the Documents page would then close while the steps still read as Review, and an applicant could work out the decision. No function sets `rejected` yet;
+- the list of drafts the job looks at is every draft with no row yet, checked one by one: enough for one college today, an index for tens of thousands.

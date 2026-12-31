@@ -747,6 +747,13 @@ tables:
     insert: none
     update: none
     delete: none
+  # R2-M3: one row per draft that was left, so it gets one reminder and one task only. Written by the abandonment job.
+  abandoned_drafts:
+    class: P2
+    select: none
+    insert: none
+    update: none
+    delete: none
   # Append-only. Rows arrive only through the security definer writers (app.audit_event and the write triggers),
   # never through a policy, so insert, update and delete are none for every role, ADM included.
   audit_log:

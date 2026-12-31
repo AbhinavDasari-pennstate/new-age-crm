@@ -21,6 +21,17 @@ const sms = { code: "open_day", name: "Open day", channel: "sms", language: "en"
   wa_template_name: "leftover", wa_approval_status: "approved", subject: "leftover" };
 
 describe("POST /staff/setup/templates/action", () => {
+  it("refuses a reminder for an unfinished application without the link slot, and the slot in any other text, before the database is called (R2-M3)", async () => {
+    const f = fakeFetch({ save_template: { json: { saved: true } } });
+    vi.stubGlobal("fetch", f.fetch);
+    const wa = { ...sms, channel: "whatsapp", category: "utility", body: "Finish it. Ref {{ref}}" };
+    expect(location(await POST(post({ ...wa, system_use: "draft_reminder" })))).toBe("https://app.test/staff/setup/templates?error=tpl_needs_resume");
+    expect(location(await POST(post({ ...wa, body: "Finish it here: {{resume}} Ref {{ref}}" })))).toBe("https://app.test/staff/setup/templates?error=tpl_resume_only");
+    expect(f.calls).toEqual([]);
+    expect(location(await POST(post({ ...wa, system_use: "draft_reminder", body: "Finish it here: {{resume}}" })))).toBe("https://app.test/staff/setup/templates?done=saved");
+    expect(sent(f.calls).p_fields).toMatchObject({ system_use: "draft_reminder", body: "Finish it here: {{resume}}" });
+  });
+
   it("saves an SMS template with its DLT fields and nothing from the other channels", async () => {
     const f = fakeFetch({ save_template: { json: { saved: true, id: ID } } });
     vi.stubGlobal("fetch", f.fetch);

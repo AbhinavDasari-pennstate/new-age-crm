@@ -162,6 +162,41 @@ describe("the other channels", () => {
     expect(kept[1]).toBe("Hi Asha. Ref NA-27-000123");
   });
 
+  describe("the link back to an unfinished application (R2-M3)", () => {
+    const APP = "0f0f0f0f-0000-4000-8000-000000000001";
+    const BASE = "https://college.example";
+    const body = "Your application is waiting: {{resume}}";
+    const email = (language: "en" | "hi") => template({ channel: "email", language, subject: "Application", wa_template_name: null, wa_approval_status: null, body, variable_count: 0, system_use: "draft_reminder" });
+
+    it("is the application's opaque id on the web app's address, with the language of a Hindi text", async () => {
+      const s = await setup();
+      const sender = new MessageSender({ api: s.api, env: s.c.env, providers: s.providers, withdraw: { baseUrl: BASE, secret: "x".repeat(32) } });
+      s.api.sends = [
+        await claimed(s.c.env, { template: email("en"), resume: APP, ref: "NA-27-000123", to: "a@example.org", purpose: "application_processing" }),
+        await claimed(s.c.env, { template: email("hi"), resume: APP, to: "b@example.org", purpose: "application_processing" }),
+        await claimed(s.c.env, { template: template({ body, variable_count: 0 }), resume: APP, purpose: "application_processing" }),
+      ];
+      expect(await sender.run(10)).toMatchObject({ sent: 3, failed: 0 });
+      const [en, hi, wa] = s.local.sent;
+      expect(en!.text).toBe(`Your application is waiting: ${BASE}/account/resume/${APP}`);
+      expect(hi!.text).toBe(`Your application is waiting: ${BASE}/account/resume/${APP}?lang=hi`);
+      expect(wa!.variables).toEqual([`${BASE}/account/resume/${APP}`]);
+    });
+
+    it("sends nothing with no application id, no web address, or an id that is not one", async () => {
+      const s = await setup();
+      const send = async (withUrl: boolean, resume: string | null) => {
+        s.api.sends = [await claimed(s.c.env, { template: email("en"), resume, to: "a@example.org" })];
+        await new MessageSender({ api: s.api, env: s.c.env, providers: s.providers, ...(withUrl ? { withdraw: { baseUrl: BASE, secret: "x".repeat(32) } } : {}) }).run(10);
+      };
+      await send(true, null);
+      await send(false, APP);
+      await send(true, "../../staff");
+      expect(s.local.sent).toHaveLength(0);
+      expect(s.api.markedFailed.map((f) => f.code)).toEqual(["no_resume_link", "no_resume_link", "no_resume_link"]);
+    });
+  });
+
   describe("the withdraw link in the footer of a marketing message (R1-M12)", () => {
     const REF = "NA-27-000123";
     const BASE = "https://college.example";

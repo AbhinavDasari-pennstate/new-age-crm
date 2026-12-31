@@ -156,7 +156,7 @@ describe("the Object Lock stand-in behaves like the bucket", () => {
     store.put({ key, body: Buffer.from("x\n"), sha256: "a".repeat(64), fromId: 1, toId: 1, lastHash: "b".repeat(64), retainUntil, mode });
 
   it("refuses to overwrite a key", async () => {
-    const store = new MemoryObjectLockStore();
+    const store = new MemoryObjectLockStore(() => NOW.getTime());
     await put(store, "k", new Date(NOW.getTime() + 1e9));
     await expect(put(store, "k", new Date(NOW.getTime() + 1e9))).rejects.toThrow(/exists/);
   });

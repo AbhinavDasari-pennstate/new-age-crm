@@ -134,8 +134,8 @@ select is(
 select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.my_day() -> 'counts' ->> 'overdue') || ',' || (api.my_day() -> 'counts' ->> 'today') || ',' || (api.my_day() -> 'counts' ->> 'quiet')$$), '3,2,3', 'the three group sizes: overdue, due today, no contact');
 select is(
   pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select string_agg(r ->> 'g', ',' order by ord) from jsonb_array_elements(api.my_day() -> 'rows') with ordinality as t(r, ord)$$),
-  '1,1,1,2,2,3,3,3',
-  'each row carries its group'
+  '1,1,1,2,2,4,4,4',
+  'each row carries its group (4 is quiet; 3 is drafts and fees, in my_day_drafts.test.sql)'
 );
 select is(pg_temp.queue('44444444-4444-4444-8444-000000000005', 'aal2') like '%MD0009%' or pg_temp.queue('44444444-4444-4444-8444-000000000005', 'aal2') like '%MD0010%', false, 'a lead contacted an hour ago, or yesterday with its follow-up days away, is not in the queue');
 select is(pg_temp.queue('44444444-4444-4444-8444-000000000005', 'aal2') like '%MD0011%', false, 'a lead in a closed stage is not in the queue, whatever its follow-up');

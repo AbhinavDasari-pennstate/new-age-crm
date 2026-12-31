@@ -4,7 +4,7 @@ import { istDayStart } from "../leads/leads";
 // college sets in Setup and versions; they are not a score, and no model is involved. The same tests are written again in SQL
 // (api.my_day) for the queue's groups; supabase/tests/database/my_day.test.sql keeps both honest.
 
-export const NBA_RULES = ["follow_up_overdue", "follow_up_today", "call_new", "quiet"] as const;
+export const NBA_RULES = ["follow_up_overdue", "follow_up_today", "chase_fee", "remind_draft", "call_new", "quiet"] as const;
 export type RuleCode = (typeof NBA_RULES)[number];
 
 /** Why a counsellor turned a suggestion down: a fixed list, never free text, so it can be counted for rule tuning. */
@@ -18,6 +18,8 @@ export type RuleParams = {
   quiet_days: number;
   /** A dismissed suggestion stays quiet for the lead this many days. */
   dismiss_days: number;
+  /** remind_draft fires after an unfinished application has not been touched for this many days. */
+  remind_days: number;
 };
 
 export type RuleSet = { version: number; rules: { code: RuleCode; enabled: boolean }[]; params: RuleParams };
@@ -26,10 +28,10 @@ export type RuleSet = { version: number; rules: { code: RuleCode; enabled: boole
 export const DEFAULT_RULESET: RuleSet = {
   version: 0,
   rules: NBA_RULES.map((code) => ({ code, enabled: true })),
-  params: { call_after_hours: 2, quiet_days: 3, dismiss_days: 3 },
+  params: { call_after_hours: 2, quiet_days: 3, dismiss_days: 3, remind_days: 3 },
 };
 
-const RANGE: Record<keyof RuleParams, [number, number]> = { call_after_hours: [1, 72], quiet_days: [1, 30], dismiss_days: [1, 30] };
+const RANGE: Record<keyof RuleParams, [number, number]> = { call_after_hours: [1, 72], quiet_days: [1, 30], dismiss_days: [1, 30], remind_days: [1, 30] };
 
 /** A rule set from a form or a stored row, or null. Every rule once, in an order; each setting a whole number in range. */
 export function parseRuleSet(input: unknown): Pick<RuleSet, "rules" | "params"> | null {
@@ -65,6 +67,10 @@ export type LeadFacts = {
   lastContactAt: string | null;
   /** The earliest open follow-up of the lead. */
   nextDueAt: string | null;
+  /** When an unfinished application the person can still go on with was last touched. */
+  draftSince?: string | null;
+  /** When an unpaid admission fee of an open offer is due. */
+  feeDueAt?: string | null;
 };
 
 export type Suggestion = { rule: RuleCode; version: number; hours?: number; days?: number };
@@ -73,6 +79,10 @@ export type DismissedRule = { rule: RuleCode; at: string };
 const H = 3_600_000;
 const D = 24 * H;
 const ms = (iso: string): number => new Date(iso).getTime();
+
+// A fee is chased when it is due by the end of tomorrow in India (or is already late); a draft after the set days of no change.
+const feeDueSoon = (f: Pick<LeadFacts, "feeDueAt">, now: Date): boolean => !!f.feeDueAt && ms(f.feeDueAt) < istDayStart(now).getTime() + 2 * D;
+const draftLeft = (f: Pick<LeadFacts, "draftSince">, now: Date, days: number): boolean => !!f.draftSince && now.getTime() - ms(f.draftSince) >= days * D;
 
 /** The first enabled rule, in the version's order, that fits the lead and has not been turned down within the dismiss window. */
 export function suggest(f: LeadFacts, set: RuleSet, now: Date, dismissed: DismissedRule[]): Suggestion | null {
@@ -89,6 +99,12 @@ export function suggest(f: LeadFacts, set: RuleSet, now: Date, dismissed: Dismis
       case "follow_up_today":
         if (f.nextDueAt !== null && ms(f.nextDueAt) >= t && ms(f.nextDueAt) < endOfDay) return base;
         break;
+      case "chase_fee":
+        if (feeDueSoon(f, now)) return base;
+        break;
+      case "remind_draft":
+        if (draftLeft(f, now, set.params.remind_days)) return { ...base, days: Math.floor((t - ms(f.draftSince as string)) / D) };
+        break;
       case "call_new":
         if (f.verifiedAt !== null && f.lastContactAt === null && t - ms(f.verifiedAt) >= set.params.call_after_hours * H) return { ...base, hours: Math.floor((t - ms(f.verifiedAt)) / H) };
         break;
@@ -104,14 +120,16 @@ export function suggest(f: LeadFacts, set: RuleSet, now: Date, dismissed: Dismis
 
 // ---- the queue ---------------------------------------------------------------------------------------------------------------
 
-/** 1 overdue, 2 due today, 3 no contact for quietDays; null when the lead is not in today's queue. */
-export function groupOf(f: Pick<LeadFacts, "nextDueAt" | "lastContactAt" | "createdAt">, now: Date, quietDays: number): 1 | 2 | 3 | null {
+/** 1 overdue, 2 due today, 3 drafts and fees (either rule fits and is on), 4 no contact for quiet_days; null when the lead is not in today's queue. */
+export function groupOf(f: Pick<LeadFacts, "nextDueAt" | "lastContactAt" | "createdAt" | "draftSince" | "feeDueAt">, now: Date, set: Pick<RuleSet, "rules" | "params">): 1 | 2 | 3 | 4 | null {
   const t = now.getTime();
   if (f.nextDueAt !== null) {
     if (ms(f.nextDueAt) < t) return 1;
     if (ms(f.nextDueAt) < istDayStart(now).getTime() + D) return 2;
   }
-  return t - ms(f.lastContactAt ?? f.createdAt) >= quietDays * D ? 3 : null;
+  const on = (code: RuleCode): boolean => set.rules.some((r) => r.code === code && r.enabled);
+  if ((on("chase_fee") && feeDueSoon(f, now)) || (on("remind_draft") && draftLeft(f, now, set.params.remind_days))) return 3;
+  return t - ms(f.lastContactAt ?? f.createdAt) >= set.params.quiet_days * D ? 4 : null;
 }
 
 export type QueueRow = { id: string; g: number; nextDueAt: string | null; createdAt: string };

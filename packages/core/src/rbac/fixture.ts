@@ -82,8 +82,8 @@ export const ID = {
 };
 
 // A valid Next best action rule set and its settings (the database refuses one without every rule once), as SQL literals.
-export const NBA_RULES_SQL = `'[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]'::jsonb`;
-export const NBA_PARAMS_SQL = `'{"call_after_hours":2,"quiet_days":3,"dismiss_days":3}'::jsonb`;
+export const NBA_RULES_SQL = `'[{"code":"follow_up_overdue","enabled":true},{"code":"follow_up_today","enabled":true},{"code":"chase_fee","enabled":true},{"code":"remind_draft","enabled":true},{"code":"call_new","enabled":true},{"code":"quiet","enabled":true}]'::jsonb`;
+export const NBA_PARAMS_SQL = `'{"call_after_hours":2,"quiet_days":3,"dismiss_days":3,"remind_days":3}'::jsonb`;
 
 // A valid notice body (the database refuses one without its fields and purposes), as a SQL literal.
 // It carries the section for parents too (R1-M7), so the flow tests can start a child through the real functions: the parent
@@ -472,6 +472,7 @@ function r2Rows(rows: Record<string, Row[]>, t: (k: TenantKey) => string): void 
     application("A4", ID.application.a4, "L4", [ID.p1, ID.p2], "submitted"),
     application("AX", ID.application.aX, "LX", [ID.pX], "submitted"),
   ];
+  rows.abandoned_drafts = [{ label: "A1", id: ID.application.a1, tenant: "T1", cols: { application_id: ID.application.a1, tenant_id: t("T1"), lead_id: ID.lead.L1, abandoned_at: raw("now()") } }];
   const history = (label: string, id: string, tenant: TenantKey, app: string) => row(label, id, tenant, { application_id: app, to_status: "submitted" });
   rows.application_status_history = [
     history("H1", ID.history.h1, "T1", ID.application.a1), history("H3", ID.history.h3, "T1", ID.application.a3),
@@ -526,7 +527,7 @@ function r2Rows(rows: Record<string, Row[]>, t: (k: TenantKey) => string): void 
   rows.application_forms = [row("AF1", ID.applicationForm.af1, "T1", { programme_id: ID.p1, definition: emptyForm }), row("AFX", ID.applicationForm.afX, "T2", { programme_id: ID.pX, definition: emptyForm })];
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions", "fee_schedules", "fee_items", "refund_policies", "seat_matrix", "applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "documents", "offers", "payments", "refunds", "merit_lists", "merit_list_entries", "waitlist_entries", "seat_allocations", "erp_handovers", "application_forms", "file_deletions"];
+export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions", "fee_schedules", "fee_items", "refund_policies", "seat_matrix", "applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "abandoned_drafts", "documents", "offers", "payments", "refunds", "merit_lists", "merit_list_entries", "waitlist_entries", "seat_allocations", "erp_handovers", "application_forms", "file_deletions"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";

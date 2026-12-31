@@ -12,10 +12,10 @@ import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTIL
 import { accountParentRpc, handedOverEnquiry, takenOver, ownedProfiles, parentState, publicParentRpc, resetParent, serviceParentRpc, setPath, staffParentRpc, turnEighteen } from "./fake-parent";
 import { arrive, deliverPending, inboxRpc, type FakeConversation } from "./fake-inbox";
 import { freshLeads, leadRpc, withdrawnAtOf, type Lead, type LeadsState, type Tpl } from "./fake-leads";
-import { applicantRpc, formsRpc, freshApply, seedApply, seedStaffApplications, staffApplicationsRpc, type ApplyState, type FormsState } from "./fake-applications";
+import { applicantRpc, formsRpc, freshApply, seedApply, seedStaffApplications, staffApplicationsRpc, type ApplyState, type FakeMessage, type FormsState, type LinkedFacts } from "./fake-applications";
 import { complianceRpc, freshCompliance, type ComplianceState } from "./fake-compliance";
 import { freshPrivacy, privacyRpc, privacyService, type PrivacyState } from "./fake-privacy";
-import { mydayRpc, seedMyDay } from "./fake-myday";
+import { mydayRpc, seedMyDay, seedMyDayDrafts } from "./fake-myday";
 import { emptyOverview, overviewRpc, seedOverview } from "./fake-overview";
 import { digilockerGateway, documentSettingsRpc, documentsRpc, documentsService, documentsState, resetDocuments, seedDocuments, type DocumentSeed } from "./fake-documents";
 
@@ -335,6 +335,23 @@ const server = createServer(async (req, res) => {
     if (path === "/__test/apply-seed") { const open = seedApply(st.forms, st.programmes); st.intakes = [...st.intakes.filter((i) => i.id !== open.id), open]; return json(res, 200, { ok: true }); }
     if (path === "/__test/hand-over") return json(res, 200, { ok: takenOver(url.searchParams.get("lead") ?? "") });
     if (path === "/__test/applications-seed") { seedStaffApplications(st.apply, st.programmes, st.intakes[0]!.id, st.leads.leads); return json(res, 200, { ok: true }); }
+    if (path === "/__test/application-set") {
+      const { index = 0, ...patch } = JSON.parse(await body(req)) as { index?: number };
+      const row = st.apply.apps[index];
+      if (row) Object.assign(row, patch);
+      return json(res, 200, { ok: !!row });
+    }
+    if (path === "/__test/message-add") {
+      const m = JSON.parse(await body(req)) as Omit<FakeMessage, "id" | "occurred_at"> & { ago?: number };
+      const { ago = 0, ...line } = m;
+      st.apply.messages.push({ ...line, id: randomUUID(), occurred_at: new Date(Date.now() - ago).toISOString() });
+      return json(res, 200, { ok: true });
+    }
+    if (path === "/__test/linked-facts") {
+      const { leadId, ...facts } = JSON.parse(await body(req)) as LinkedFacts & { leadId: string };
+      st.apply.linked[leadId] = facts;
+      return json(res, 200, { ok: true });
+    }
     if (path === "/__test/apply-close") { for (const i of st.intakes) i.closes_on = "2020-01-01"; return json(res, 200, { ok: true }); }
     if (path === "/__test/turn-18") return json(res, 200, { ok: turnEighteen(url.searchParams.get("lead") ?? "") });
     if (path === "/__test/new-notice") {
@@ -391,6 +408,7 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { ok: true });
     }
     if (path === "/__test/myday-seed") { seedMyDay(st.leads); return json(res, 200, { ok: true }); }
+    if (path === "/__test/myday-drafts") { seedMyDayDrafts(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/overview-seed") { seedOverview(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/overview-empty") { emptyOverview(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/message-line") {
