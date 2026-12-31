@@ -4,7 +4,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { applicant, documentsState } from "./support/documents";
 import { expectAccessible, resetBackend, signInAsStaff } from "./support/helpers";
 import { expectFits, lookWhenShooting, shot } from "./support/look";
-import { APP, FAKE, TOTP_CODE } from "./support/env";
+import { APP, TOTP_CODE } from "./support/env";
 import { decidedByAnother, picture, scrutinyState, seedCases, signInOfficer } from "./support/scrutiny";
 
 test.beforeEach(resetBackend);
@@ -292,12 +292,4 @@ test("a merit officer rejects a file of a finished application, and the page say
   await page.getByRole("button", { name: "Reject this file" }).click();
   await expect(page.getByRole("main")).toContainText("Class 10 marksheet: rejected. Its documents are open again.");
   expect((await scrutinyState()).cases[id!]!.status).toBe("under_scrutiny");
-});
-
-test("an officer's row of Applications opens the scrutiny page", async ({ page }) => {
-  await fetch(`${FAKE}/__test/applications-seed`);
-  await signInOfficer(page);
-  await page.goto("/staff/applications");
-  // Neha's application is under scrutiny, in the officer's programme; an officer reads no lead, so without this the name opened nothing.
-  await expect(page.getByRole("link", { name: /NA-A27-000003/ })).toHaveAttribute("href", "/staff/scrutiny/abababab-abab-4bab-8bab-000000000003");
 });

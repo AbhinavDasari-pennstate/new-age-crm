@@ -11,7 +11,7 @@ test("the message about documents says which address to paste and is saved for a
   const add = page.locator("details").last();
   await add.locator("summary").click();
   await expect(add.getByText("A utility text with no values.")).toBeHidden();
-  await add.getByLabel("The system uses it for").selectOption({ label: "Documents asked for again or missing" });
+  await add.getByLabel("The system uses it for").selectOption({ label: "Documents asked again or missing" });
   await expect(add).toContainText(/A utility text with no values\. Name no document in it: say to sign in, and paste this address:\s*http.*\/account\/documents/);
   await add.getByLabel("Code", { exact: true }).fill("documents_ask");
   await add.getByLabel("Name", { exact: true }).fill("Documents asked for");
@@ -31,7 +31,7 @@ test("the message about documents says which address to paste and is saved for a
   await page.goto("/staff/setup/templates?lang=en");
   const again = page.locator("details").last();
   await again.locator("summary").click();
-  await again.getByLabel("The system uses it for").selectOption({ label: "Documents asked for again or missing" });
+  await again.getByLabel("The system uses it for").selectOption({ label: "Documents asked again or missing" });
   await again.getByLabel("Code", { exact: true }).fill("documents_ask");
   await again.getByLabel("Name", { exact: true }).fill("Documents asked for");
   await again.locator("textarea[name=body]").fill("Your college needs a document from you. Sign in to see which one.");

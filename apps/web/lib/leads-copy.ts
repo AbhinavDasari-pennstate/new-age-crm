@@ -330,7 +330,7 @@ const C = {
   sysUnknown: ["Reply to unknown numbers", "अनजान नंबर का जवाब"],
   sysOtp: ["Sign-in code when SMS fails", "SMS न पहुँचे तो साइन-इन कोड"],
   sysBreach: ["Breach notice to people affected", "प्रभावितों को उल्लंघन की सूचना"],
-  sysDocuments: ["Documents asked for again or missing", "दस्तावेज़ दोबारा या बाकी माँगना"],
+  sysDocuments: ["Documents asked again or missing", "दस्तावेज़ दोबारा या बाकी माँगना"],
   tplDocumentsHint: ["A utility text with no values. Name no document in it: say to sign in, and paste this address:", "बिना मान वाला उपयोगिता पाठ। इसमें किसी दस्तावेज़ का नाम न लिखें: साइन इन करने को कहें, और यह पता चिपकाएँ:"],
   tplActive: ["In use", "उपयोग में"],
   tplSave: ["Save template", "टेम्पलेट सहेजें"],

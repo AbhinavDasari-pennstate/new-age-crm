@@ -424,7 +424,7 @@ Everything a service writes about itself carries ids, never personal data, and s
 
 **Who.** Users and Roles gives the Scrutiny Officer and the Merit and Offers Officer, with their programmes; the database sets the statuses they work (`fee_paid`, `under_scrutiny`). A finished application (`docs_verified`) leaves the officer's sight; only the merit and offers officer can reopen a document on it.
 
-**The message.** Asking sends the college's own template, once for everything asked. The college writes and registers it in Setup, Templates with the use "Documents asked for again or missing": a utility text with no values, for application processing, that names no document and says to sign in at the Documents page. None is seeded. With no usable template, or without the applicant's consent, the task still stands on their page and the officer's screen says why nothing went.
+**The message.** Asking sends the college's own template, once for everything asked. The college writes and registers it in Setup, Templates with the use "Documents asked again or missing": a utility text with no values, for application processing, that names no document and says to sign in at the Documents page. None is seeded. With no usable template, or without the applicant's consent, the task still stands on their page and the officer's screen says why nothing went.
 
 **Rules that hold everywhere**
 - The message names no document, on any screen a counsellor can read, and a counsellor never learns a category.
