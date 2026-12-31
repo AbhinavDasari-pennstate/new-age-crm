@@ -35,6 +35,8 @@ const ACCOUNTS: Record<string, Account> = {
   director: { id: "00000000-0000-4000-8000-0000000000a9", email: "director@college.test", staff: true, roles: ["DIR"] },
   // R2-M2: the scrutiny officer, whose home is the list of applications.
   scrutiny: { id: "00000000-0000-4000-8000-0000000000aa", email: "scrutiny@college.test", staff: true, roles: ["SCR"] },
+  // R2-M5: the merit officer, who may open an application whose documents are complete.
+  merit: { id: "00000000-0000-4000-8000-0000000000ab", email: "merit@college.test", staff: true, roles: ["MOF"] },
 };
 const PEOPLE = [
   { id: ACCOUNTS.admin!.id, name: "Asha Admin", work_email: ACCOUNTS.admin!.email, status: "active", roles: [{ membership_id: "00000000-0000-4000-8000-0000000000c1", role: "ADM", team_id: null, valid_to: null }], mfa_enrolled: false, deleted_at: null },

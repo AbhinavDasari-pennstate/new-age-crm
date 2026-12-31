@@ -1,9 +1,10 @@
 // R2-M5: the officer's document scrutiny, against the fake backend (support/fake-scrutiny.ts answers as the SQL does; the pgTAP
 // files scrutiny_*.test.sql prove the real functions). The first test is the acceptance: ten documents with the keyboard alone.
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { applicant } from "./support/documents";
-import { expectAccessible, resetBackend } from "./support/helpers";
+import { applicant, documentsState } from "./support/documents";
+import { expectAccessible, resetBackend, signInAsStaff } from "./support/helpers";
 import { expectFits, lookWhenShooting, shot } from "./support/look";
+import { APP, TOTP_CODE } from "./support/env";
 import { decidedByAnother, picture, scrutinyState, seedCases, signInOfficer } from "./support/scrutiny";
 
 test.beforeEach(resetBackend);
@@ -81,7 +82,7 @@ test("an officer clears ten documents with the keyboard alone, and the applicant
   await ready(officer, "Class 10 marksheet");
   await officer.keyboard.press("Enter");
   await expect(officer).toHaveURL(/doc=class_10/);
-  expect((await scrutinyState()).looks.filter((l) => l.fn === "decide_document")).toEqual([]);
+  expect((await documentsState()).documents.filter((d) => d.verification !== "pending")).toEqual([]);
   await officer.keyboard.press("v");
 
   await ready(officer, "Class 12 marksheet");
@@ -214,4 +215,81 @@ test("the letter keys can be turned off and stay off, and the page is in Hindi",
   await page.goto(`${new URL(page.url()).pathname}?doc=class_10&lang=hi`);
   await expect(page.getByRole("button", { name: "सही है" })).toBeVisible();
   await expectAccessible(page);
+});
+
+/** What every file stands at, so a test can say that nothing was decided. */
+const decisions = async () => (await documentsState()).documents.map((d) => d.verification);
+
+test("the programme filter lists the officer's own programmes, and is not there when they have one", async ({ page }) => {
+  await seedCases([]);
+  await signInOfficer(page);
+  await page.goto("/staff/scrutiny");
+  await expect(page.getByLabel("Programme").locator("option")).toHaveText(["All my programmes", "BSc Physics", "MA English"]);
+  await seedCases([], { mine: ["BSc Physics"] });
+  await page.reload();
+  await expect(page.getByRole("main")).toContainText("Nothing is waiting for you.");
+  await expect(page.getByLabel("Programme")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Show" })).toHaveCount(0);
+});
+
+test("without JavaScript an officer verifies one file, rejects another and asks for it, and is offered no letter keys", async ({ page, browser }) => {
+  await seedCases([{ name: "Asha Verma", number: "NA-27-000102", hoursAgo: 48, documents: [{ type: "class_10", bytes: await picture(page, ["Marks"]) }, { type: "class_12", bytes: await picture(page, ["Marks"]) }] }]);
+  await signInOfficer(page);
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL: APP, viewport: page.viewportSize(), storageState: await page.context().storageState() });
+  const plain = await context.newPage();
+  await plain.goto("/staff/scrutiny");
+  await plain.getByRole("link", { name: "Start with the oldest" }).click();
+  await expect(heading(plain)).toContainText("Class 10 marksheet");
+  await expect(plain.getByRole("button", { name: /Letter keys/ })).toHaveCount(0);
+  for (const hint of await plain.locator("kbd").all()) await expect(hint).toBeHidden();
+  await plain.getByRole("button", { name: "Verify" }).click();
+  await expect(heading(plain)).toContainText("Class 12 marksheet");
+  await expect(plain.getByRole("main")).toContainText("Class 10 marksheet: verified.");
+  await plain.locator("details[data-reject] > summary").click();
+  await plain.getByLabel("Reason").selectOption("unclear");
+  await plain.getByRole("button", { name: "Reject this file" }).click();
+  await expect(plain.getByRole("main")).toContainText("Class 12 marksheet: rejected.");
+  await plain.getByRole("button", { name: "Ask the applicant" }).click();
+  await expect(plain.getByRole("main")).toContainText("Asked for 1 document.");
+  expect((await scrutinyState()).asked).toMatchObject([{ type: "class_12", open: true }]);
+  expect(await decisions()).toEqual(["verified", "rejected"]);
+  await context.close();
+});
+
+test("a reject with no words for another reason, or with an Aadhaar number, comes back open at the field and decides nothing", async ({ page }) => {
+  await seedCases([{ name: "Asha Verma", number: "NA-27-000102", hoursAgo: 48, documents: [{ type: "class_10", bytes: await picture(page, ["Marks"]) }] }]);
+  await signInOfficer(page);
+  await page.goto("/staff/scrutiny");
+  await page.getByRole("link", { name: "Start with the oldest" }).click();
+  await ready(page, "Class 10 marksheet");
+  const words = page.getByLabel("In your own words");
+  await page.locator("details[data-reject] > summary").click();
+  await page.getByLabel("Reason").selectOption("other");
+  await page.getByRole("button", { name: "Reject this file" }).click();
+  await expect(words).toHaveAccessibleDescription(/Write what is wrong, up to 200 characters\. Nothing was rejected\./);
+  await expect(words).toBeVisible();
+  await expect(page.getByLabel("Reason")).toHaveValue("other");
+  expect(await decisions()).toEqual(["pending"]);
+  await words.fill("My number is 1234 5678 9012");
+  await page.getByRole("button", { name: "Reject this file" }).click();
+  await expect(words).toHaveAccessibleDescription(/looks like an Aadhaar number\. Take it out\. Nothing was rejected\./);
+  await expect(words).toBeVisible();
+  expect(await decisions()).toEqual(["pending"]);
+});
+
+test("a merit officer rejects a file of a finished application, and the page says it is open again", async ({ page }) => {
+  await seedCases([{ name: "Asha Verma", number: "NA-27-000102", hoursAgo: 48, status: "docs_verified", documents: [{ type: "class_10", bytes: await picture(page, ["Marks"]), verification: "verified" }] }]);
+  // A merit officer's home is not the queue, so the second step is passed here and the application is opened by its address.
+  await signInAsStaff(page, "merit@college.test");
+  await page.getByLabel("6 digit code").fill(TOTP_CODE);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/staff\/applications$/);
+  const [id] = Object.keys((await scrutinyState()).cases);
+  await page.goto(`/staff/scrutiny/${id}?doc=class_10`);
+  await expect(page.getByRole("main")).toContainText("Documents are complete. Rejecting a file opens them again.");
+  await page.locator("details[data-reject] > summary").click();
+  await page.getByLabel("Reason").selectOption("unclear");
+  await page.getByRole("button", { name: "Reject this file" }).click();
+  await expect(page.getByRole("main")).toContainText("Class 10 marksheet: rejected. Its documents are open again.");
+  expect((await scrutinyState()).cases[id!]!.status).toBe("under_scrutiny");
 });
