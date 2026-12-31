@@ -1,3 +1,5 @@
+import { DOCUMENT_TYPES } from "@newage/core/documents-client";
+import { copy as documents } from "./documents-copy";
 import type { MESSAGE_CODES, RejectionCode } from "./scrutiny";
 import type { Lang } from "./messages";
 
@@ -101,7 +103,8 @@ const C = {
   didVerified: ["{name}: verified.", "{name}: सही मान लिया गया।"],
   didRejected: ["{name}: rejected. The applicant is told only when you ask them.", "{name}: लौटाया गया। आवेदक को तभी पता चलेगा जब आप माँगेंगे।"],
   didDropped: ["{name}: no longer asked for.", "{name}: अब नहीं माँगा जा रहा।"],
-  didAsked: ["Asked for {n}.", "{n} दस्तावेज़ माँगे गए।"],
+  didAsked: ["Asked for {n} documents.", "{n} दस्तावेज़ माँगे गए।"],
+  didAskedOne: ["Asked for 1 document.", "1 दस्तावेज़ माँगा गया।"],
   didFinished: ["Documents complete for that application.", "उस आवेदन के दस्तावेज़ पूरे हो गए।"],
   onLast: ["On the last application:", "पिछले आवेदन पर:"],
 
@@ -171,3 +174,30 @@ export const sentLine = (lang: Lang, state: "queued" | "sent" | "failed" | "none
   if (state === "queued") return messageLine(lang, "queued");
   return state === "sent" ? (lang === "hi" ? "संदेश भेज दिया गया।" : "The message was sent.") : lang === "hi" ? "संदेश उन तक नहीं पहुँचा।" : "The message did not reach them.";
 };
+
+const ERRORS: Record<string, ScrutinyKey> = {
+  not_ready: "errNotReady", closed: "errClosed", no_access: "errNoAccess", reason: "errReason", words: "errWords", aadhaar: "errAadhaar",
+  tick: "errTick", nothing_new: "errNothingNew", not_asked: "errNotAsked", incomplete: "errIncomplete", failed: "errFailed",
+};
+
+/**
+ * The line after an action, from the codes in the address. Both come from our own lists: nothing from the address is shown.
+ * "changed" is not here: the page says it, from what it has just read.
+ */
+export function noticeLines(lang: Lang, get: (k: string) => string): { done: string | null; error: string | null } {
+  const t = st(lang);
+  const type = DOCUMENT_TYPES.find((d) => d === get("of"));
+  const name = type ? documents(lang).names[type] : "";
+  const n = /^\d{1,2}$/.test(get("n")) ? Number(get("n")) : 0;
+  const done = get("done");
+  let line =
+    done === "verified" && name ? t("didVerified", { name })
+    : done === "rejected" && name ? t("didRejected", { name })
+    : done === "dropped" && name ? t("didDropped", { name })
+    : done === "asked" && n > 0 ? `${n === 1 ? t("didAskedOne") : t("didAsked", { n })} ${messageLine(lang, get("msg"))}`
+    : done === "finished" ? t("didFinished")
+    : null;
+  if (line && get("last") === "1" && done === "asked") line = `${t("onLast")} ${line}`;
+  const error = get("error");
+  return { done: line, error: Object.hasOwn(ERRORS, error) ? t(ERRORS[error]!) : null };
+}
