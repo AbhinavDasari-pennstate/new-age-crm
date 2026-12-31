@@ -68,7 +68,7 @@ const C = {
   fileTitle: ["{name}, as sent by the applicant", "{name}, आवेदक की भेजी हुई"],
   issuer: ["Issuer verified: {issuer} (from DigiLocker)", "जारी करने वाले से सत्यापित: {issuer} (DigiLocker से)"],
   issuerPlain: ["Issuer verified (from DigiLocker)", "जारी करने वाले से सत्यापित (DigiLocker से)"],
-  decidedBy: ["{what} by {name} on {date}", "{what}: {name} ने {date} को"],
+  decidedBy: ["{what} by {name} on {date}", "{what}: {name}, {date} को"],
   someone: ["someone else", "किसी और"],
   written: ["What the applicant wrote", "आवेदक ने क्या लिखा"],
   nameLabel: ["Name on the enquiry", "पूछताछ में दिया नाम"],
