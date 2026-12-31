@@ -7,7 +7,7 @@
 --   D. the send is checked again as it leaves
 --   E. a sent application, an unowned lead, the template rules, the limits of the service role
 begin;
-select plan(73);
+select plan(78);
 
 create function pg_temp.val(p_stmt text, p_role text default 'service_role', p_sub uuid default null) returns text
 language plpgsql as $fn$
@@ -251,6 +251,18 @@ create temp table claimed as select pg_temp.val('select api.svc_claim_sends(20, 
 select is((select jsonb_array_length(r) from claimed), 1, 'only the draft that was not touched is claimed');
 select is((select r -> 0 ->> 'resume_application_id' from claimed), pg_temp.app(60)::text, 'the claim names the application for the link');
 select is(pg_temp.st(61), 'cancelled:draft_moved', 'the other was cancelled as it was about to leave');
+
+-- A reminder waits out the night in the queue, however it got there: queued at 20:55 IST and asked for at 21:00, it stays.
+select pg_temp.draft(62, '2027-04-13 15:25+00');
+select pg_temp.run('2027-04-15 15:25+00');
+-- Another send of this database, not a reminder, behind it in the queue.
+insert into app.message_sends select (jsonb_populate_record(null::app.message_sends, to_jsonb(s) || jsonb_build_object('id', 'cccccccc-cccc-4ccc-8ccc-000000000001', 'scheduled_at', '2027-04-15 15:28+00'))).*
+from app.message_sends s where s.id = (pg_temp.d(62)).send_id;
+select is(pg_temp.val('select api.svc_claim_sends(1, ''2027-04-15 15:30+00'')::text')::jsonb -> 0 ->> 'id', 'cccccccc-cccc-4ccc-8ccc-000000000001', 'at 21:00 the other send goes, though the reminder is ahead of it and the batch is one');
+select is(jsonb_array_length(pg_temp.val('select api.svc_claim_sends(20, ''2027-04-15 15:30+00'')::text')::jsonb), 0, 'and the reminder is not handed out');
+select is(pg_temp.st(62), 'queued', 'it is still queued, not cancelled');
+select is(jsonb_array_length(pg_temp.val('select api.svc_claim_sends(20, ''2027-04-16 03:29+00'')::text')::jsonb), 0, 'nothing at 08:59 IST');
+select is(pg_temp.val('select api.svc_claim_sends(20, ''2027-04-16 03:30+00'')::text')::jsonb -> 0 ->> 'resume_application_id', pg_temp.app(62)::text, 'the first claim at 09:00 takes it');
 
 -- ---- E. a sent application, an unowned lead, the template rules, the service role ----------------------------------------------
 select pg_temp.draft(n, '2027-04-20 06:00+00') from generate_series(70, 71) n;

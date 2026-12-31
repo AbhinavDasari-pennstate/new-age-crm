@@ -89,7 +89,8 @@ begin
 end
 $$;
 
--- The latest definition (20261219600300) with resume_application_id added.
+-- The latest definition (20261219600300) with resume_application_id added, and a reminder left in the queue while it is quiet (21:00 to
+-- 09:00 IST), however it got there: queued late, tried again, or waiting for a stopped worker.
 create or replace function app.claim_sends_impl(p_limit integer, p_now timestamptz)
 returns jsonb
 language plpgsql
@@ -111,6 +112,8 @@ begin
   for s in
     select * from app.message_sends x
     where x.tenant_id = app.tenant_id() and x.status = 'queued' and x.scheduled_at <= v_now
+      -- Held reminders are passed over here, so they never use up the batch.
+      and (app.after_quiet_hours(v_now) <= v_now or not exists (select 1 from app.abandoned_drafts d where d.send_id = x.id and d.tenant_id = x.tenant_id))
     order by x.scheduled_at, x.id
     limit greatest(coalesce(p_limit, 20), 0)
     for update skip locked
