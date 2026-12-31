@@ -96,11 +96,14 @@ export default async function Templates({ searchParams }: { searchParams: Promis
           <option value="unknown_sender_reply">{c("sysUnknown")}</option>
           <option value="otp_fallback">{c("sysOtp")}</option>
           <option value="breach_notice">{c("sysBreach")}</option>
+          <option value="draft_reminder">{c("sysDraft")}</option>
         </Pick>
         <label className="flex min-h-11 items-end gap-2 pb-2 text-body">
           <input type="checkbox" name="active" value="1" defaultChecked={v.active === "1"} className="size-5" />
           {c("tplActive")}
         </label>
+        {/* Said only when the reminder is the chosen use; CSS alone, the form needs no script. */}
+        <p className="hidden text-note text-mut [form:has(option[value$=reminder]:checked)_&]:block sm:col-span-2">{c("tplResumeHint")}</p>
         <div className="sm:col-span-2">
           <Button type="submit">{t ? c("tplSave") : c("tplAdd")}</Button>
         </div>

@@ -34,6 +34,9 @@ async function save(c: StaffPost): Promise<NextResponse> {
   // A refusal goes back to the form with what was typed, so a long text is not typed again.
   const refused = (error: string): NextResponse => keepTemplateForm(c.go(PAGE, { error }), c.cfg, c.get);
   if (bad) return refused("bad_input");
+  // The link slot belongs to the reminder for an unfinished application and to no other text (the database refuses the same).
+  if (system === "draft_reminder" && !body.includes("{{resume}}")) return refused("tpl_needs_resume");
+  if (system !== "draft_reminder" && body.includes("{{resume}}")) return refused("tpl_resume_only");
   // Only the fields of the template's own channel are sent: the other channels' fields stay empty, as the table requires.
   const sms = channel === "sms";
   const wa = channel === "whatsapp";

@@ -5,6 +5,7 @@ import { whatsappMessageBody } from "@newage/core/messaging";
 import { APP, OFF_APP } from "./support/env";
 import { backendState, expectAccessible, resetBackend, signInAndEnrol } from "./support/helpers";
 import { addMessageLine, addSend, local, setTemplates } from "./support/messaging";
+import { lookWhenShooting } from "./support/look";
 
 test.beforeEach(resetBackend);
 
@@ -138,6 +139,35 @@ test("the register shows messages that went out and came in, with their state an
   await page.goto(`/staff/leads/${VIKRAM}`);
   await expect(page.getByText("Only for Vikram")).toBeVisible();
   await expectAccessible(page);
+});
+
+// R2-M3: the reminder for an unfinished application is a system use whose text must carry {{resume}}, which the form says once it is chosen.
+test("the reminder for an unfinished application needs the link slot, and no other text may carry it", async ({ page }, info) => {
+  await signInAndEnrol(page, "admin@college.test");
+  await page.goto("/staff/setup/templates");
+  const add = page.locator("details").last();
+  await add.locator("summary").click();
+  const slot = add.getByText("The text must carry {{resume}}");
+  await expect(slot).toBeHidden();
+  await add.getByLabel("The system uses it for").selectOption("draft_reminder");
+  await expect(slot).toBeVisible();
+  await add.getByLabel("Code", { exact: true }).fill("finish_application");
+  await add.getByLabel("Name", { exact: true }).fill("Finish your application");
+  await add.getByLabel("Channel").selectOption("whatsapp");
+  await add.locator("textarea[name=body]").fill("Your application is not finished.");
+  await expectAccessible(page);
+  await lookWhenShooting(page, info, "template-draft-reminder");
+  await add.getByRole("button", { name: "Add a template" }).click();
+  await expect(page.getByRole("status")).toContainText("The reminder for an unfinished application needs {{resume}} in its text");
+  const again = page.locator("details").last();
+  await again.getByLabel("The system uses it for").selectOption("");
+  await again.locator("textarea[name=body]").fill("Finish it here: {{resume}} Ref {{ref}}");
+  await again.getByRole("button", { name: "Add a template" }).click();
+  await expect(page.getByRole("status")).toContainText("Only the reminder for an unfinished application may carry {{resume}}");
+  expect((await backendState()).templates.map((t) => t.code)).not.toContain("finish_application");
+  await page.locator("details").last().getByLabel("The system uses it for").selectOption("draft_reminder");
+  await page.locator("details").last().getByRole("button", { name: "Add a template" }).click();
+  await expect(page.getByRole("status")).toContainText("Saved.");
 });
 
 // A refusal is said where a phone shows it: at the top of the page, in view on the smallest phone even when the list is long and the form that was refused
