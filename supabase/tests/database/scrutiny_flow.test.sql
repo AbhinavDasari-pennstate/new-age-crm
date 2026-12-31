@@ -1,7 +1,7 @@
 -- R2-M5: scrutiny from the first decision to "documents complete" (blueprint 7.13): what an application waits for, every code of
 -- every function, what is mandatory, the applicant's task, the message, taking a file back, history and audit.
 begin;
-select plan(120);
+select plan(121);
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text
 language plpgsql as $fn$
 declare v text; v_state text;
@@ -337,7 +337,7 @@ update app.deficiencies set updated_at = now() + interval '1 day' where applicat
 select is(app.application_last_processing(pg_temp.uid(306)), now() + interval '1 day', 'a task is processing about the person');
 
 -- ---- a waiting message is checked as it leaves --------------------------------------------------------------------------------
-select pg_temp.person(n, 'Gita ' || n, 'under_scrutiny') from generate_series(7, 14) n;
+select pg_temp.person(n, 'Gita ' || n, 'under_scrutiny') from generate_series(7, 15) n;
 create function pg_temp.sends(p_n int) returns text language sql as $$
   select coalesce(string_agg(status || coalesce(':' || cancel_code, ''), ',' order by status, cancel_code), '') from app.message_sends where lead_id = pg_temp.uid(300 + p_n) $$;
 -- Why the one waiting message would not leave now.
@@ -362,6 +362,9 @@ select is(pg_temp.sends(11) in ('queued', 'cancelled:lead_unavailable'), true, '
 select is(coalesce(pg_temp.why(11), 'lead_unavailable'), 'lead_unavailable', 'is not written to');
 insert into app.consents (tenant_id, lead_id, purpose, withdrawn_at, notice_id, channel) values (pg_temp.uid(1), pg_temp.uid(312), 'application_processing', now(), pg_temp.uid(91), 'portal');
 select is(coalesce(pg_temp.why(12), 'withdrawn'), 'withdrawn', 'nor a consent taken back after it was queued');
+select pg_temp.ask(109, 415, array['photo']);
+update app.leads set frozen_at = now() where id = pg_temp.uid(315);
+select is(coalesce(pg_temp.why(15), pg_temp.sends(15)), 'lead_unavailable', 'nor a frozen one');
 select is(pg_temp.ask(109, 413, array['class_10']) ->> 'message', 'queued', 'asked once');
 select is(pg_temp.ask(109, 413, array['class_10', 'photo']), '{"status":"raised","count":1,"message":"queued"}'::jsonb, 'and again while that message waits');
 select is(pg_temp.sends(13), 'queued', 'one message waits, not two');
