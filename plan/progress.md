@@ -256,5 +256,6 @@ Not built, and why:
 
 The next milestones inherit:
 - R2-M6 decides how a payment captured without a seat is shown: today the linked parent would still see that admission fee as due;
-- R2-M10 opens the offer letter and accepting an offer; until then the page says to tell the admissions office;
+- R2-M10 opens the offer letter and accepting an offer; until then the page says to tell the admissions office. It also words an offer whose last day has passed: today the page still reads "Answer by" that day;
+- the milestone that adds decisions (R2-M8 or R2-M10) settles `app.documents_shut`, which counts `rejected` as closed: the Documents page would then close while the steps still read as Review, and an applicant could work out the decision. No function sets `rejected` yet;
 - the list of drafts the job looks at is every draft with no row yet, checked one by one: enough for one college today, an index for tens of thousands.
