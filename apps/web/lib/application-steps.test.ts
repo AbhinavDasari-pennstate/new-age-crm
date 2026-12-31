@@ -31,6 +31,14 @@ describe("applicationSteps", () => {
     expect(current(of(status))).toEqual([key]);
   });
 
+  // R2-M5: what an officer works on and what they finish, with a fee and without one.
+  it.each([["under_scrutiny", true, "documents"], ["under_scrutiny", false, "documents"], ["docs_verified", true, "review"], ["docs_verified", false, "review"]] as const)(
+    "with status %s and a fee charged %s the current step is %s", (status, fee, key) => {
+      const steps = of(status, fee)!;
+      expect(current(steps)).toEqual([key]);
+      expect(steps.filter((s) => s.key === "fee_paid").map((s) => s.state)).toEqual(fee ? ["done"] : []);
+    });
+
   it("dates the confirmed step once the admission is confirmed", () => {
     expect(of("admission_confirmed", true, { confirmed_at: "2026-12-20T00:00:00Z" })!.at(-1)).toEqual({ key: "confirmed", state: "current", date: "2026-12-20T00:00:00Z" });
   });

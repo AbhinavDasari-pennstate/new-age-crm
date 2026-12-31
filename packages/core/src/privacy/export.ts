@@ -19,6 +19,8 @@ export type RawExport = {
   guardians: Record<string, unknown>[];
   payments: Record<string, unknown>[];
   offers: Record<string, unknown>[];
+  /** What the college asked the person for (documents), open and closed. */
+  document_requests: Record<string, unknown>[];
   /** The names of what is held and is not in the file (the sensitive fields and the sealed contacts), never a value. */
   held_not_included: string[];
 };
@@ -38,6 +40,8 @@ export type PersonalExport = {
   guardians: Record<string, unknown>[];
   payments: Record<string, unknown>[];
   offers: Record<string, unknown>[];
+  /** What the college asked the person for (documents), open and closed. */
+  document_requests: Record<string, unknown>[];
   /** The names of what is held and is not in the file (the sensitive fields and the sealed contacts), never a value. */
   held_not_included: string[];
   /** Notes that could not be opened (a key that is gone): counted, never guessed at. */
@@ -74,6 +78,7 @@ export async function openExport(env: Envelope, raw: RawExport, now: Date = new 
     guardians: raw.guardians,
     payments: raw.payments,
     offers: raw.offers,
+    document_requests: raw.document_requests,
     held_not_included: raw.held_not_included,
     unreadable_notes: unreadable,
   };

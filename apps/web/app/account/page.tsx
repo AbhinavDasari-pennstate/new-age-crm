@@ -13,7 +13,7 @@ import { parseMyProfiles } from "../../lib/my-profiles";
 import { admissionsContact, baseConfig } from "../../lib/config";
 import { AdmissionsLinks, Say } from "../../lib/page-bits";
 import { loadNotice } from "../../lib/public-data";
-import { DocumentsLink, hasDocuments } from "./documents/link";
+import { DocumentsLink, documentsAsked } from "./documents/link";
 import { ParentAccount } from "./parent-view";
 import { parseLang, type Lang } from "../../lib/messages";
 import { LogOut, SignInFrame } from "../../lib/portal";
@@ -116,12 +116,12 @@ export default async function Account({ searchParams }: { searchParams: Search }
     const shown = owned.find((p) => p.leadId === q.child) ?? owned.find((p) => p.leadId === q.added) ?? owned[0];
     const data = shown ? await applications(shown.leadId) : null;
     // One link to Documents on the page: on the documents step when steps are shown, on its own line when not.
-    const onStep = !!shown && !!carriesDocuments(data, shown.leadId) && (await hasDocuments(session));
+    const onStep = shown && carriesDocuments(data, shown.leadId) ? await documentsAsked(session) : null;
     const block = shown ? <ApplicationBlock lang={lang} leadId={shown.leadId} child data={data} admissions={admissionsContact()} documents={onStep} /> : null;
     return (
       <SignInFrame lang={lang} path="/account" query={{ child: q.child, added: q.added }} explicitLang>
         <PortalLinks lang={lang} current="/account" child={shown?.leadId} />
-        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} agreeBelow={!!shown && agreeBelow(data, shown)} appUrl={baseConfig().appUrl} admissions={admissionsContact()} application={block} documents={onStep ? null : <DocumentsLink session={session} lang={lang} />} linkedView={(id) => <LinkedView session={session} lang={lang} leadId={id} admissions={admissionsContact()} />} />
+        <ParentAccount lang={lang} me={me} child={q.child} added={q.added} withdraw={q.withdraw} agreeBelow={!!shown && agreeBelow(data, shown)} appUrl={baseConfig().appUrl} admissions={admissionsContact()} application={block} documents={onStep !== null ? null : <DocumentsLink session={session} lang={lang} />} linkedView={(id) => <LinkedView session={session} lang={lang} leadId={id} admissions={admissionsContact()} />} />
         <BreachBanner session={session} lang={lang} />
       </SignInFrame>
     );
@@ -134,7 +134,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
     failed = true;
   }
   const data = mine && !mine.frozen ? await applications(mine.leadId) : null;
-  const onStep = !!mine && !!carriesDocuments(data, mine.leadId) && (await hasDocuments(session));
+  const onStep = mine && carriesDocuments(data, mine.leadId) ? await documentsAsked(session) : null;
   const regive = mine?.consents.some((k) => k.state === "superseded") ? await loadNotice(lang) : null;
   const note = q.give === "done" ? c.givenNow : q.give === "failed" ? c.giveFailed : q.withdraw === "done" ? c.withdrawnNow : q.withdraw === "not_given" ? c.notGiven : q.withdraw === "denied" ? c.denied : q.withdraw === "failed" ? c.unavailable : null;
   const removal = q.done === "parent_removed" ? ({ tone: "ok", key: "removed" } as const) : q.done === "parent_none" ? ({ tone: "warn", key: "removeNone" } as const)
@@ -174,7 +174,7 @@ export default async function Account({ searchParams }: { searchParams: Search }
         ) : null}
       </MarginRow>
       <BreachBanner session={session} lang={lang} />
-      {onStep ? null : <DocumentsLink session={session} lang={lang} />}
+      {onStep !== null ? null : <DocumentsLink session={session} lang={lang} />}
       {me?.claim && me.profiles.length === 0 ? (
         <>
           <MarginHeading>{c.claimTitle}</MarginHeading>

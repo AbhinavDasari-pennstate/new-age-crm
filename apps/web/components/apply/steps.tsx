@@ -33,7 +33,7 @@ export function needsAgreement(a: MyApplication, options: OptionsAnswer | null):
   return !!applicationSteps(a)?.some((s) => s.state === "current" && ["fee_paid", "documents", "review"].includes(s.key));
 }
 
-function Next({ a, lang, step, options, admissions, documents }: { a: MyApplication; lang: Lang; step: Step; options: OptionsAnswer | null; admissions: Admissions | null; documents: string | null }) {
+function Next({ a, lang, step, options, admissions, documents, asked }: { a: MyApplication; lang: Lang; step: Step; options: OptionsAnswer | null; admissions: Admissions | null; documents: string | null; asked: number }) {
   const view = withQuery(`/account/application/${a.id}`, { lang });
   const say = (text: string) => <p className="mt-1 text-lead">{text}</p>;
   const ask = <AdmissionsLinks contact={admissions} />;
@@ -94,7 +94,7 @@ function Next({ a, lang, step, options, admissions, documents }: { a: MyApplicat
           {say(pt(lang, "nextDocuments"))}
           {documents ? (
             <a className={`${read} mr-5`} href={documents}>
-              {copy(lang).link}
+              {asked > 0 ? copy(lang).asked.link(asked) : copy(lang).link}
             </a>
           ) : null}
         </>,
@@ -118,8 +118,9 @@ function Next({ a, lang, step, options, admissions, documents }: { a: MyApplicat
   }
 }
 
-/** One application's steps. `documents` is the page the documents step leads to, when this list carries that link for the page. */
-export function ApplicationSteps({ a, lang, options, admissions, documents = null }: { a: MyApplication; lang: Lang; options: OptionsAnswer | null; admissions: Admissions | null; documents?: string | null }) {
+/** One application's steps. `documents` is the page the documents step leads to, when this list carries that link for the page;
+ *  `asked` is how many documents the college asks for. */
+export function ApplicationSteps({ a, lang, options, admissions, documents = null, asked = 0 }: { a: MyApplication; lang: Lang; options: OptionsAnswer | null; admissions: Admissions | null; documents?: string | null; asked?: number }) {
   const steps = applicationSteps(a);
   if (!steps) {
     return (
@@ -141,7 +142,7 @@ export function ApplicationSteps({ a, lang, options, admissions, documents = nul
               {now ? (
                 <div className="py-2">
                   <p className="font-serif text-section font-semibold">{pt(lang, nowName(a, step.key))}</p>
-                  <Next a={a} lang={lang} step={step} options={options} admissions={admissions} documents={documents} />
+                  <Next a={a} lang={lang} step={step} options={options} admissions={admissions} documents={documents} asked={asked} />
                 </div>
               ) : (
                 <div className="py-1.5">

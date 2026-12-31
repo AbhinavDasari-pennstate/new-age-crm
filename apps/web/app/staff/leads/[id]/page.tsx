@@ -16,7 +16,7 @@ import { fmtDate, fmtDM, fmtTime, lateText, toInputValue } from "../../../../lib
 import { fullName, getLead, leadFollowUps, leadTimeline, listAssignees, listProgrammes, listStages, type LeadDetail, type Stage, type TimelineLine } from "../../../../lib/leads-api";
 import { leadSends, listTemplates, type LeadSend, type Template } from "../../../../lib/messaging-api";
 import { contactCrypto } from "../../../../lib/leads-crypto";
-import { copy, doneNotice, errorNotice, fill, reasonName, sourceName, sourceOptions, stageName, text, type CopyKey } from "../../../../lib/leads-copy";
+import { copy, doneNotice, errorNotice, fill, reasonName, sourceName, sourceOptions, stageName, text, whyNotSent, type CopyKey } from "../../../../lib/leads-copy";
 import type { Lang } from "../../../../lib/messages";
 import { api, requireStaff } from "../../../../lib/session-server";
 import { StaffFrame, staffLang } from "../../../../lib/staff-frame";
@@ -51,11 +51,6 @@ const MESSAGE_KINDS = ["sms", "whatsapp", "email"];
 // A sent or received message, not a call someone logged by hand: the system wrote it (a received one) or it carries a delivery state (a sent one).
 const isMessage = (l: TimelineLine): boolean => MESSAGE_KINDS.includes(l.kind) && (l.delivery_status !== null || l.actor_kind === "system");
 const MESSAGE_TITLE: Record<string, [CopyKey, CopyKey]> = { sms: ["tlSmsOut", "tlSmsIn"], whatsapp: ["tlWaOut", "tlWaIn"], email: ["tlMailOut", "tlMailIn"] };
-const WHY: Record<string, CopyKey> = {
-  no_opt_in: "whyNoOptIn", no_opt_in_for_number: "whyNoOptInNumber", withdrawn: "whyWithdrawn", minor_marketing: "whyMinor", marketing_blocked: "whyMarketing", template_unregistered: "whyUnregistered",
-  contact_changed: "whyContact", no_contact: "whyContact", template_unavailable: "whyGone", lead_unavailable: "whyGone", dnd: "whyDnd",
-  dnd_not_configured: "whyDndMissing", dnd_unavailable: "whyDndMissing", no_provider: "whyNoProvider", dlt_rejected: "whyRejected",
-};
 const MESSAGE_FAIL: Record<string, CopyKey> = { sms: "tlSmsFail", whatsapp: "tlWaFail", email: "tlMailFail" };
 
 // A message that did not reach the person says so first, then why, then what to do: the person reading the page is deciding whether to call.
@@ -64,7 +59,7 @@ function notDelivered(channel: string, template: string | null, code: string | n
   const t = (k: CopyKey) => text(lang, k);
   const named = template ? `, ${template}` : "";
   if (code === "lease_expired") return fill(t("tlMaybeGone"), { channel: t(CHANNEL_WORD[channel] ?? "kSms"), template: named });
-  return `${t(MESSAGE_FAIL[channel] ?? "tlSmsFail")}${named}: ${t(WHY[code ?? ""] ?? "whyOther")}. ${t("callInstead")}`;
+  return `${t(MESSAGE_FAIL[channel] ?? "tlSmsFail")}${named}: ${t(whyNotSent(code))}. ${t("callInstead")}`;
 }
 const SEND_STATE: Record<string, CopyKey> = { queued: "stQueued", sending: "stSending", failed: "stFailed", cancelled: "stCancelled" };
 const CHANNEL_WORD: Record<string, CopyKey> = { sms: "kSms", whatsapp: "kWhatsapp", email: "kEmail" };
@@ -474,7 +469,7 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
                         <p className="font-semibold">{s.template_name ?? c(CHANNEL_WORD[s.channel] ?? "kNote")}</p>
                         <p className="text-note text-mut">
                           {c(SEND_STATE[s.status] as CopyKey)}
-                          {s.cancel_code ? `, ${c(WHY[s.cancel_code] ?? "whyOther")}` : ""}, {fmtDM(s.created_at, lang)} {fmtTime(s.created_at, lang)}
+                          {s.cancel_code ? `, ${c(whyNotSent(s.cancel_code))}` : ""}, {fmtDM(s.created_at, lang)} {fmtTime(s.created_at, lang)}
                         </p>
                       </>
                     )}

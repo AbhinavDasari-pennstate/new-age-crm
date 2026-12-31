@@ -19,7 +19,7 @@ export const carriesDocuments = (data: Data, leadId: string): string | null => d
 export const agreeBelow = (data: Data, who: { leadId: string; consents: { purpose: string; state: string }[] }): boolean =>
   who.consents.some((k) => k.purpose === "counselling_contact" && k.state === "given") && !!data?.mine.some((a) => a.lead_id === who.leadId && needsAgreement(a, data.options));
 
-export function ApplicationBlock({ lang, leadId, child = false, data, admissions, documents = false }: { lang: Lang; leadId: string; child?: boolean; data: Data; admissions: Admissions | null; documents?: boolean }) {
+export function ApplicationBlock({ lang, leadId, child = false, data, admissions, documents = null }: { lang: Lang; leadId: string; child?: boolean; data: Data; admissions: Admissions | null; /** How many documents are asked for, when the steps carry the link to Documents; else null. */ documents?: number | null }) {
   const heading = <MarginHeading>{at(lang, child ? "childApplication" : "yourApplication")}</MarginHeading>;
   if (!data) {
     return (
@@ -48,7 +48,7 @@ export function ApplicationBlock({ lang, leadId, child = false, data, admissions
               ))}
             </ul>
           </MarginRow>
-          <ApplicationSteps a={a} lang={lang} options={data.options} admissions={admissions} documents={documents && a.id === carrier ? withQuery("/account/documents", { lang }) : null} />
+          <ApplicationSteps a={a} lang={lang} options={data.options} admissions={admissions} documents={documents !== null && a.id === carrier ? withQuery("/account/documents", { lang }) : null} asked={documents ?? 0} />
         </div>
       ))}
       {canStart ? (

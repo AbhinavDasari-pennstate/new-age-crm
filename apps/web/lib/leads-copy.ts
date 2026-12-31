@@ -376,6 +376,7 @@ const C = {
   whyNoProvider: ["sending is not switched on for this channel", "इस चैनल पर भेजना चालू नहीं है"],
   whyRejected: ["the operator refused the text", "ऑपरेटर ने पाठ स्वीकार नहीं किया"],
   whyOther: ["could not be sent", "भेजा नहीं जा सका"],
+  whyNothingAsked: ["nothing is asked for any more", "अब कोई दस्तावेज़ नहीं माँगा जा रहा"],
   tlSmsOut: ["SMS sent", "SMS भेजा"],
   tlSmsIn: ["SMS received", "SMS मिला"],
   tlWaOut: ["WhatsApp sent", "WhatsApp भेजा"],
@@ -526,3 +527,11 @@ export function reasonName(stages: { code: string; sub_reasons: { code: string; 
   const r = stages.find((x) => x.code === stage)?.sub_reasons.find((x) => x.code === reason);
   return r ? (lang === "hi" ? r.name_hi : r.name_en) : reason;
 }
+
+// Why a message did not go (app.message_sends.cancel_code), in the words of the lead's page.
+const WHY: Record<string, CopyKey> = {
+  no_opt_in: "whyNoOptIn", no_opt_in_for_number: "whyNoOptInNumber", withdrawn: "whyWithdrawn", minor_marketing: "whyMinor", marketing_blocked: "whyMarketing", template_unregistered: "whyUnregistered",
+  contact_changed: "whyContact", no_contact: "whyContact", template_unavailable: "whyGone", lead_unavailable: "whyGone", dnd: "whyDnd",
+  dnd_not_configured: "whyDndMissing", dnd_unavailable: "whyDndMissing", no_provider: "whyNoProvider", dlt_rejected: "whyRejected", nothing_asked: "whyNothingAsked",
+};
+export const whyNotSent = (code: string | null): CopyKey => (code && Object.hasOwn(WHY, code) ? WHY[code]! : "whyOther");

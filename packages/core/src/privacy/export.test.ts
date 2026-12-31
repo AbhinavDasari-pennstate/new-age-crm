@@ -23,11 +23,12 @@ describe("openExport", () => {
       requests: [],
       applications: [{ status: "under_review" }], applicants: [{ legal_name: "Asha" }], academic_records: [{ board: "CBSE" }], guardians: [{ relation: "mother" }],
       payments: [{ status: "captured" }], offers: [{ status: "issued" }], held_not_included: ["category"],
+      document_requests: [{ type: "category_certificate", reason_code: "unclear", note: "Stamp.", asked_at: "2027-06-01T00:00:00Z", closed_at: null }],
     };
     const out = await openExport(env, raw, new Date("2027-03-01T00:00:00Z"));
     expect(out).toMatchObject({
       applications: raw.applications, applicants: raw.applicants, academic_records: raw.academic_records, guardians: raw.guardians,
-      payments: raw.payments, offers: raw.offers, held_not_included: ["category"],
+      payments: raw.payments, offers: raw.offers, held_not_included: ["category"], document_requests: raw.document_requests,
     });
     expect(out.timeline.map((l) => l.note)).toEqual(["asked about fees", "second profile of the same person", null]);
     expect(out.follow_ups[0]?.note).toBe("ring on Monday");
@@ -42,7 +43,7 @@ describe("openExport", () => {
   it("counts a note it cannot open and goes on, instead of failing the whole file or guessing", async () => {
     const raw: RawExport = {
       enquiry_ref: "NA-27-000001", profiles: [], consents: [], requests: [], follow_ups: [],
-      applications: [], applicants: [], academic_records: [], guardians: [], payments: [], offers: [], held_not_included: [],
+      applications: [], applicants: [], academic_records: [], guardians: [], payments: [], offers: [], held_not_included: [], document_requests: [],
       timeline: [{ subject_id: B, kind: "note", direction: null, outcome: null, duration_seconds: null, occurred_at: "2027-01-01T00:00:00Z", body_enc: await seal(A, "written under another profile") }],
     };
     const out = await openExport(env, raw);

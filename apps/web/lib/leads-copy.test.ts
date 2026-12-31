@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { errorNotice, fill, text } from "./leads-copy";
+import { errorNotice, fill, text, whyNotSent } from "./leads-copy";
 
 // R1 gate: a person who took back "Contact me about my enquiry" is not called. The database refuses with contact_withdrawn; the page says it in
 // plain words, and puts the date in a line where the Call and Reveal buttons were.
@@ -32,5 +32,17 @@ describe("the words for a person who withdrew the counselling contact", () => {
 describe("the words for a merge of a profile that has an application", () => {
   it("has a sentence of its own, in both languages", () => {
     for (const lang of ["en", "hi"] as const) expect(errorNotice("has_application", lang)).not.toBe(errorNotice("no_such_code", lang));
+  });
+});
+
+describe("why a message did not go", () => {
+  it("says that nothing is asked for any more when a request for documents was stopped", () => {
+    expect(text("en", whyNotSent("nothing_asked"))).toBe("nothing is asked for any more");
+    expect(text("hi", whyNotSent("nothing_asked"))).toBe("अब कोई दस्तावेज़ नहीं माँगा जा रहा");
+  });
+
+  it("keeps the older words, and says only that it could not be sent for a code it does not know", () => {
+    expect(whyNotSent("lead_unavailable")).toBe("whyGone");
+    expect([whyNotSent("bogus"), whyNotSent("toString"), whyNotSent(null)]).toEqual(["whyOther", "whyOther", "whyOther"]);
   });
 });
