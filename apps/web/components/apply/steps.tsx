@@ -62,6 +62,17 @@ function Next({ a, lang, step, options, admissions, documents }: { a: MyApplicat
       </>
     );
   }
+  // Sent, and the agreement has since been taken back: nothing about documents, review or fees is promised until it is given again.
+  if (options?.granted && !options.consent) {
+    return (
+      <>
+        {say(pt(lang, "nextAgreeSent"))}
+        <Button variant="primary" asChild wrap className="mt-2">
+          <a href={view}>{pt(lang, "agree")}</a>
+        </Button>
+      </>
+    );
+  }
   switch (step.key) {
     case "fee_paid":
       return sent(say(pt(lang, "nextFee")), true);

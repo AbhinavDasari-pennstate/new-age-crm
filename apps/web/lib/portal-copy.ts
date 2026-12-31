@@ -28,6 +28,7 @@ const T = {
 
   nextDraft: ["Finish the form and send it.", "आवेदन पत्र पूरा करें और भेजें।"],
   nextAgree: ["You took back your agreement, so this application is on hold. To go on, read what you agree to and agree again.", "आपने अपनी सहमति वापस ले ली है, इसलिए यह आवेदन रुका हुआ है। आगे बढ़ने के लिए पढ़ें कि आप किस पर सहमत होते हैं और फिर सहमति दें।"],
+  nextAgreeSent: ["You took back your agreement. To go on, and to send documents, read what you agree to and agree again.", "आपने अपनी सहमति वापस ले ली है। आगे बढ़ने और दस्तावेज़ भेजने के लिए पढ़ें कि आप किस पर सहमत होते हैं और फिर सहमति दें।"],
   agree: ["Read and agree", "पढ़ें और सहमति दें"],
   nextFee: ["The application is sent. The application fee is due. It cannot be paid here yet: ask the admissions office how to pay.", "आवेदन भेज दिया गया है। आवेदन फ़ीस बाकी है। अभी इसे यहाँ नहीं भरा जा सकता: भरने का तरीका प्रवेश कार्यालय से पूछें।"],
   nextDocuments: ["The college checks the documents next. It will tell you if it needs anything.", "अब कॉलेज दस्तावेज़ जाँचेगा। कुछ चाहिए होगा तो वह आपको बताएगा।"],

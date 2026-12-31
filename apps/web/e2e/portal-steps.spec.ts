@@ -83,3 +83,21 @@ test("a draft whose consent was withdrawn, or whose intake has closed, says so a
   await expect(now(page).getByRole("link", { name: /Continue|Read and agree/ })).toHaveCount(0);
   await lookWhenShooting(page, info, "steps-closed");
 });
+
+test("a sent application whose agreement was taken back says so and leads to agreeing again, not to documents", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await adultAccount(page);
+  const id = await startApplication(page);
+  await set({ status: "submitted", number: "NA-A27-000002", submittedAt: "2026-12-18T05:00:00.000Z" });
+  await page.goto("/account");
+  await expect(now(page)).toHaveAttribute("data-step", "documents");
+  await page.getByRole("button", { name: /^Withdraw this consent: .*application/i }).click();
+  await expect(now(page)).toContainText("You took back your agreement");
+  await expect(now(page)).not.toContainText("The college checks the documents next");
+  await expect(now(page).getByRole("link", { name: "Documents" })).toHaveCount(0);
+  await noSideways(page);
+  await lookWhenShooting(page, info, "steps-sent-agree-again");
+  await now(page).getByRole("link", { name: "Read and agree" }).click();
+  await expect(page).toHaveURL(new RegExp(`/account/application/${id}`));
+  await expect(page.locator("form[action='/api/v1/application/consent']")).toBeVisible();
+});
