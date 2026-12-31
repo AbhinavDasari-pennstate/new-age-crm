@@ -6,14 +6,16 @@ import { aal2, audit, canSee, dayStart, has, nameOf, ok, survivor, TEAM, type Le
 const D = 86_400_000;
 const CONTACT = new Set(["call", "whatsapp", "sms", "email", "visit"]);
 const OUTBOUND = new Set(["call", "whatsapp", "sms", "email"]);
-const RULES = ["follow_up_overdue", "follow_up_today", "call_new", "quiet"];
+const RULES = ["follow_up_overdue", "follow_up_today", "chase_fee", "remind_draft", "call_new", "quiet"];
+const PARAMS = ["call_after_hours", "quiet_days", "dismiss_days", "remind_days"];
 const REASONS = ["already_done", "wrong_time", "not_relevant", "asked_not_to_contact", "other"];
-const DEFAULT = { version: 0, rules: RULES.map((code) => ({ code, enabled: true })), params: { call_after_hours: 2, quiet_days: 3, dismiss_days: 3 } };
+const DEFAULT = { version: 0, rules: RULES.map((code) => ({ code, enabled: true })), params: { call_after_hours: 2, quiet_days: 3, dismiss_days: 3, remind_days: 3 } };
 const IMPORT_REASONS = ["no_adult_dob", "name_missing", "contact_missing", "phone_invalid", "email_invalid", "duplicate_in_file", "already_a_lead", "create_failed", "has_aadhaar"];
 
 const active = (st: LeadsState) => {
   const v = st.myday.nba.at(-1);
-  return v ? { version: v.version, rules: v.rules, params: v.params } : DEFAULT;
+  // As app.nba_active: a version that lacks a rule or a setting gets it after its own, on, with the default.
+  return v ? { version: v.version, rules: [...v.rules, ...DEFAULT.rules.filter((d) => !v.rules.some((r) => r.code === d.code))], params: { ...DEFAULT.params, ...v.params } } : DEFAULT;
 };
 const staff = (who: Who): boolean => has(who, "DIR", "ADM", "TL", "CNS", "TC", "DPO", "LDR");
 const median = (xs: number[]): number | null => {
@@ -44,11 +46,16 @@ function queue(st: LeadsState, who: Who, withdrawnAt: WithdrawnAt) {
       if (l.owner_id !== who.id && mineTasks.length === 0) return [];
       const next = mineTasks[0]?.due_at ?? null;
       const last = contactAt(st, l.id);
-      const g = next && Date.parse(next) < now ? 1 : next && Date.parse(next) < dayEnd ? 2 : now - Date.parse(last ?? l.created_at) >= rules.params.quiet_days * D ? 3 : null;
+      const on = (code: string) => rules.rules.some((r) => r.code === code && r.enabled);
+      const draft = on("remind_draft") ? (st.myday.facts[l.id]?.draft_since ?? null) : null;
+      const fee = on("chase_fee") ? (st.myday.facts[l.id]?.fee_due_at ?? null) : null;
+      const owes = (fee !== null && Date.parse(fee) < dayEnd + D) || (draft !== null && Date.parse(draft) <= now - rules.params.remind_days * D);
+      const g = next && Date.parse(next) < now ? 1 : next && Date.parse(next) < dayEnd ? 2 : owes ? 3 : now - Date.parse(last ?? l.created_at) >= rules.params.quiet_days * D ? 4 : null;
       if (g === null) return [];
       return [{
         lead_id: l.id, enquiry_ref: l.enquiry_ref, first_name: l.first_name, last_name: l.last_name, phone_masked: l.phone_masked, stage: l.stage,
         programmes: l.programme_ids.map((id) => (id.endsWith("1") ? "BSc Physics" : "MA English")).join(", ") || null, g, next_due_at: next, task_id: mineTasks[0]?.id ?? null,
+        task_kind: mineTasks[0] ? (mineTasks[0].kind ?? "follow_up") : null, draft_since: draft, fee_due_at: fee,
         last_contact_at: last, verified_at: l.verified ? l.created_at : null, created_at: l.created_at, contact_withdrawn_at: withdrawnAt(l.id),
         dismissed: st.myday.dismissals.filter((d) => d.lead_id === l.id && d.staff_id === who.id && now - Date.parse(d.at) < 31 * D).map((d) => ({ rule: d.rule, at: d.at })),
       }];
@@ -66,7 +73,7 @@ export function mydayRpc(st: LeadsState, name: string, a: Record<string, unknown
       if (!staff(who) || !aal2(who)) return ok(null);
       const q = queue(st, who, withdrawnAt);
       const count = (g: number) => q.rows.filter((r) => r.g === g).length;
-      return ok({ rules: q.rules, counts: { overdue: count(1), today: count(2), quiet: count(3) }, rows: q.rows.slice(0, Number(a.p_limit ?? 60)) });
+      return ok({ rules: q.rules, counts: { overdue: count(1), today: count(2), drafts: count(3), quiet: count(4) }, rows: q.rows.slice(0, Number(a.p_limit ?? 60)) });
     }
     case "my_day_summary": {
       if (!staff(who) || !aal2(who)) return ok(null);
@@ -108,7 +115,7 @@ export function mydayRpc(st: LeadsState, name: string, a: Record<string, unknown
       if (!has(who, "ADM") || !aal2(who)) return ok({ published: false, code: "not_permitted" });
       const rules = (a.p_rules ?? []) as { code: string; enabled: boolean }[];
       const params = (a.p_params ?? {}) as Record<string, number>;
-      const valid = rules.length === 4 && new Set(rules.map((r) => r.code)).size === 4 && rules.every((r) => RULES.includes(r.code) && typeof r.enabled === "boolean") && ["call_after_hours", "quiet_days", "dismiss_days"].every((k) => Number.isInteger(params[k]) && (params[k] as number) >= 1 && (params[k] as number) <= (k === "call_after_hours" ? 72 : 30));
+      const valid = rules.length === 6 && new Set(rules.map((r) => r.code)).size === 6 && rules.every((r) => RULES.includes(r.code) && typeof r.enabled === "boolean") && PARAMS.every((k) => Number.isInteger(params[k]) && (params[k] as number) >= 1 && (params[k] as number) <= (k === "call_after_hours" ? 72 : 30));
       if (!valid) return ok({ published: false, code: "invalid" });
       const version = (my.nba.at(-1)?.version ?? 0) + 1;
       my.nba.push({ version, rules, params, note: (a.p_note as string | null) ?? null, published_at: new Date().toISOString(), published_by: nameOf(who.id) ?? "Someone" });
@@ -239,4 +246,17 @@ export function seedMyDay(st: LeadsState): void {
   task(1, now - 3 * 3600_000); // Asha Rao: overdue by 3 hours
   task(2, now - 30 * 3600_000); // Vikram Shah: overdue by 30 hours, so ahead of Asha
   task(5, Math.floor((now + day + D) / 2)); // Imran Khan: later today, whenever now is
+}
+
+// Two more leads for the drafts and fees group, and one follow-up made by the reminder job: Karan's application was left five days ago,
+// Divya's admission fee is due tomorrow, and Imran's follow-up is the job's.
+export function seedMyDayDrafts(st: LeadsState): void {
+  const ravi = "00000000-0000-4000-8000-0000000000a3";
+  const named = (first: string) => st.leads.find((l) => l.first_name === first) as { id: string; owner_id: string | null; team_id: string | null };
+  const karan = named("Karan");
+  Object.assign(karan, { owner_id: ravi, team_id: TEAM });
+  st.myday.facts[karan.id] = { draft_since: new Date(Date.now() - 5 * D).toISOString() };
+  st.myday.facts[named("Divya").id] = { fee_due_at: new Date(dayStart() + D + 3600_000 * 17).toISOString() };
+  const imran = st.tasks.find((t) => t.lead_id === named("Imran").id);
+  if (imran) imran.kind = "application_draft";
 }

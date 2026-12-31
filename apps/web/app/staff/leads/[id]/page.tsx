@@ -103,6 +103,8 @@ function lineTitle(l: TimelineLine, lang: Lang, stages: Stage[], assignees: Map<
       return t("tlCreated");
     case "follow_up": {
       const s = str("state");
+      // The reminder job's line: an application left unfinished.
+      if (str("reason") === "draft_left") return t("tlDraftTask");
       return s === "done" ? t("tlFollowDone") : s === "rescheduled" ? t("tlFollowMoved") : t("tlFollowScheduled");
     }
     default: {

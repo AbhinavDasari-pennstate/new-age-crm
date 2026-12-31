@@ -98,7 +98,7 @@ as $$
     from app.applications a
     join app.leads l on l.id = a.lead_id and l.tenant_id = a.tenant_id
     join app.intakes i on i.id = a.intake_id
-    where p_draft and a.lead_id = any (p_leads) and a.tenant_id = app.tenant_id() and a.status = 'draft' and a.deleted_at is null
+    where p_draft and a.lead_id in (select unnest(p_leads)) and a.tenant_id = app.tenant_id() and a.status = 'draft' and a.deleted_at is null
       and l.restricted_at is null and l.frozen_at is null and l.erasure_state = 'none'
       and i.deleted_at is null and i.opens_on <= (now() at time zone 'Asia/Kolkata')::date
       and (i.closes_on is null or i.closes_on >= (now() at time zone 'Asia/Kolkata')::date)

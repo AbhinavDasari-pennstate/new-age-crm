@@ -15,7 +15,7 @@ import { freshLeads, leadRpc, withdrawnAtOf, type Lead, type LeadsState, type Tp
 import { applicantRpc, formsRpc, freshApply, seedApply, seedStaffApplications, staffApplicationsRpc, type ApplyState, type FakeMessage, type FormsState, type LinkedFacts } from "./fake-applications";
 import { complianceRpc, freshCompliance, type ComplianceState } from "./fake-compliance";
 import { freshPrivacy, privacyRpc, privacyService, type PrivacyState } from "./fake-privacy";
-import { mydayRpc, seedMyDay } from "./fake-myday";
+import { mydayRpc, seedMyDay, seedMyDayDrafts } from "./fake-myday";
 import { emptyOverview, overviewRpc, seedOverview } from "./fake-overview";
 import { digilockerGateway, documentSettingsRpc, documentsRpc, documentsService, documentsState, resetDocuments, seedDocuments, type DocumentSeed } from "./fake-documents";
 
@@ -408,6 +408,7 @@ const server = createServer(async (req, res) => {
       return json(res, 200, { ok: true });
     }
     if (path === "/__test/myday-seed") { seedMyDay(st.leads); return json(res, 200, { ok: true }); }
+    if (path === "/__test/myday-drafts") { seedMyDayDrafts(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/overview-seed") { seedOverview(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/overview-empty") { emptyOverview(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/message-line") {

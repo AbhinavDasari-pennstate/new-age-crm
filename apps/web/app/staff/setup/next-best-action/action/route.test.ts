@@ -4,9 +4,9 @@ import { ENV, fakeFetch, staffCookie } from "../../../../../lib/test-support";
 import { POST } from "./route";
 
 const form = (over: Record<string, string> = {}) => ({
-  place_follow_up_overdue: "1", place_follow_up_today: "2", place_call_new: "3", place_quiet: "4",
-  on_follow_up_overdue: "1", on_follow_up_today: "1", on_call_new: "1", on_quiet: "1",
-  call_after_hours: "4", quiet_days: "3", dismiss_days: "7", note: "", ...over,
+  place_follow_up_overdue: "1", place_follow_up_today: "2", place_chase_fee: "3", place_remind_draft: "4", place_call_new: "5", place_quiet: "6",
+  on_follow_up_overdue: "1", on_follow_up_today: "1", on_chase_fee: "1", on_remind_draft: "1", on_call_new: "1", on_quiet: "1",
+  call_after_hours: "4", quiet_days: "3", dismiss_days: "7", remind_days: "5", note: "", ...over,
 });
 const post = (fields: Record<string, string>) => {
   const f = new FormData();
@@ -22,11 +22,11 @@ describe("POST /staff/setup/next-best-action/action", () => {
   it("publishes the order and the settings as the next version", async () => {
     const f = fakeFetch({ publish_nba_rules: { json: { published: true, version: 2 } } });
     vi.stubGlobal("fetch", f.fetch);
-    const res = await POST(post(form({ place_quiet: "1", place_follow_up_overdue: "2", place_follow_up_today: "3", place_call_new: "4", on_call_new: "", note: "quiet first" })));
+    const res = await POST(post(form({ place_quiet: "1", place_follow_up_overdue: "2", place_follow_up_today: "3", place_chase_fee: "4", place_remind_draft: "5", place_call_new: "6", on_call_new: "", note: "quiet first" })));
     expect(location(res)).toBe("https://app.test/staff/setup/next-best-action?done=nba_published");
     expect(JSON.parse(f.calls[0]?.body ?? "{}")).toEqual({
-      p_rules: [{ code: "quiet", enabled: true }, { code: "follow_up_overdue", enabled: true }, { code: "follow_up_today", enabled: true }, { code: "call_new", enabled: false }],
-      p_params: { call_after_hours: 4, quiet_days: 3, dismiss_days: 7 },
+      p_rules: [{ code: "quiet", enabled: true }, { code: "follow_up_overdue", enabled: true }, { code: "follow_up_today", enabled: true }, { code: "chase_fee", enabled: true }, { code: "remind_draft", enabled: true }, { code: "call_new", enabled: false }],
+      p_params: { call_after_hours: 4, quiet_days: 3, dismiss_days: 7, remind_days: 5 },
       p_note: "quiet first",
     });
   });

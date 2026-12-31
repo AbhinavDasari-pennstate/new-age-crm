@@ -4,7 +4,7 @@
 --   B. the rule sets: six rules and four settings in a new version; an older version of four is read with the two added after it
 --   C. the rules switched off, and another number of days
 begin;
-select plan(27);
+select plan(28);
 
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text
 language plpgsql as $fn$
@@ -123,6 +123,8 @@ select is(pg_temp.val(pg_temp.who(5), $$select count(*)::text from app.offers$$)
 select is(has_function_privilege('authenticated', 'app.my_day_facts(uuid[], boolean, boolean)', 'execute'), false, 'nor call the function behind it');
 select is(pg_temp.val(pg_temp.who(5), format($$select (api.dismiss_suggestion(%L, 'chase_fee', 'already_done') ->> 'dismissed')$$, pg_temp.lead(6))), 'true', 'the fee suggestion can be set aside');
 select is(pg_temp.val(pg_temp.who(5), format($$select (api.dismiss_suggestion(%L, 'remind_draft', 'other') ->> 'dismissed')$$, pg_temp.lead(1))), 'true', 'and the draft one');
+
+select is(pg_temp.val(pg_temp.who(5), format($$select kind from api.list_follow_ups('open') where lead_id = %L$$, pg_temp.lead(12))), 'application_draft', 'the Follow-ups page can name the job''s task');
 
 -- ---- B. versions of the rules ----------------------------------------------------------------------------------------------------
 select is(pg_temp.val(pg_temp.who(5), $$select (select string_agg(r ->> 'code', ',') from jsonb_array_elements(api.nba_rules() -> 'active' -> 'rules') r) || '|' || (api.nba_rules() -> 'active' -> 'params' ->> 'remind_days')$$),
