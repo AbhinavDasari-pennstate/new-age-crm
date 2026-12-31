@@ -6,7 +6,7 @@ import { cryptoEnv, ENV } from "./test-support";
 const entry = (type: string, over: Partial<Entry> = {}): Entry => ({ type, for: "all", mandatory: true, document: null, newer: null, deficiency: null, ...over }) as Entry;
 const file = (verification_status: "pending" | "verified" | "rejected", rejection_code: string | null = null, rejection_reason: string | null = null) =>
   ({ id: "d", content_type: "image/jpeg", source: "upload", issuer: null, uploaded_at: "", verification_status, rejection_code, rejection_reason, decided_at: null, decided_by_name: null }) as Entry["document"];
-const asked = (reason_code: string, note: string | null = null) => ({ reason_code, note, raised_at: "", message: "none", code: "no_template" }) as Entry["deficiency"];
+const asked = (reason_code: string, note: string | null = null, message = "sent") => ({ reason_code, note, raised_at: "", message, code: message === "none" ? "no_template" : null }) as Entry["deficiency"];
 
 describe("what is left to check", () => {
   const docs = [entry("class_10", { document: file("verified") }), entry("class_12", { document: file("pending") }), entry("photo"), entry("signature", { document: file("pending") })];
@@ -37,6 +37,16 @@ describe("what can be asked for", () => {
     expect(askable(entry("photo", { document: file("rejected", "unclear"), deficiency: asked("unclear") }))).toBe(false);
     expect(askable(entry("photo", { document: file("rejected", "cut_off"), deficiency: asked("unclear") }))).toBe(true);
     expect(askable(entry("photo", { document: file("rejected", "other", "new words"), deficiency: asked("other", "old words") }))).toBe(true);
+  });
+
+  it("offers again what was asked when no message went, but never a verified, undecided or scanning file", () => {
+    for (const message of ["none", "failed"]) {
+      expect(askable(entry("photo", { deficiency: asked("missing", null, message) }))).toBe(true);
+      expect(askable(entry("photo", { document: file("rejected", "unclear"), deficiency: asked("unclear", null, message) }))).toBe(true);
+      expect(askable(entry("photo", { document: file("pending"), deficiency: asked("missing", null, message) }))).toBe(false);
+      expect(askable(entry("photo", { newer: "checking", deficiency: asked("missing", null, message) }))).toBe(false);
+    }
+    expect(askable(entry("photo", { deficiency: asked("missing", null, "queued") }))).toBe(false);
   });
 
   it("ticks the rejected and the missing mandatory ones, and leaves the optional missing ones", () => {

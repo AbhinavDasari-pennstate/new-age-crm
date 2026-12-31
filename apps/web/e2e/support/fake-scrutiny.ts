@@ -74,6 +74,8 @@ const appOf = (id: string) => documentsState().applications.find((a) => a.id ===
 const filesOf = (id: string) => (documentsState().documents as Decided[]).filter((d) => d.applicationId === id && !d.deleted);
 const clean = (id: string) => filesOf(id).filter((d) => d.scanStatus === "clean");
 const openAsk = (id: string) => asked.filter((q) => q.applicationId === id && q.open);
+/** A message for the request is waiting, being sent or sent. */
+const live = (q: FakeDeficiency) => q.message === "queued" || q.message === "sent";
 const mandatory = (id: string): string[] => [...new Set([...(appOf(id)?.required.filter((r) => r.for === "all").map((r) => r.type) ?? []), ...(cases.get(id)?.mandatory ?? [])])];
 
 function stateOf(id: string): { state: string; to_check: number; to_ask: number } {
@@ -200,11 +202,13 @@ export function scrutinyRpc(name: string, args: Record<string, unknown>, who: Of
       const reason = file ? (file.rejectionCode ?? "other") : "missing";
       const note = file?.rejectionReason ?? null;
       const open = openAsk(id).find((q) => q.type === type);
-      if (open && open.reason === reason && open.note === note) continue;
+      if (open && open.reason === reason && open.note === note && live(open)) continue;
       if (open) open.open = false;
       asked.push({ applicationId: id, type, reason, note, raisedAt: new Date().toISOString(), message: message === "queued" ? "queued" : "none", code: message === "queued" ? null : message, open: true });
       count++;
     }
+    // The one message stands for every open request that has none.
+    if (count) for (const q of openAsk(id)) if (!live(q)) Object.assign(q, { message: message === "queued" ? "queued" : "none", code: message === "queued" ? null : message });
     return ok(count ? { status: "raised", count, message } : { status: "nothing_new", count: 0 });
   }
   if (name === "drop_deficiency") {

@@ -269,6 +269,33 @@ test("without JavaScript an officer verifies one file, rejects another and asks 
   await context.close();
 });
 
+test("a request whose message never went is offered again, and goes once there is a template", async ({ page }, info) => {
+  await seedCases([{ name: "Asha Verma", number: "NA-27-000102", hoursAgo: 48, mandatory: ["category_certificate"], extra: ["category_certificate"], documents: [{ type: "class_10", bytes: await picture(page, ["Marks"]), verification: "verified" }] }]);
+  await signInOfficer(page);
+  const [id] = Object.keys((await scrutinyState()).cases);
+  const address = `/staff/scrutiny/${id}`;
+  const none = "No message was sent, because the college has no registered message for this yet.";
+  await page.goto(address);
+  await page.getByRole("button", { name: "Ask the applicant" }).click();
+  await expect(page.getByRole("main")).toContainText("Asked for 1 document.");
+
+  await page.goto(address);
+  const again = page.getByRole("checkbox", { name: /Category certificate/ });
+  await expect(again).toBeChecked();
+  await expect(page.locator("fieldset")).toContainText(none);
+  await expect(page.getByRole("main")).not.toContainText("Nothing to do now.");
+  await expectAccessible(page);
+  await lookWhenShooting(page, info, "scrutiny-ask-again");
+
+  // The college registers its message: the same again now sends it.
+  await seedCases([], { message: "queued" });
+  await page.getByRole("button", { name: "Ask the applicant" }).click();
+  await expect(page.getByRole("main")).toContainText("A message to the applicant is waiting to go.");
+  await page.goto(address);
+  await expect(page.getByRole("main")).toContainText("Nothing to do now. The applicant has been asked");
+  await expect(again).toHaveCount(0);
+});
+
 test("a reject with no words for another reason, or with an Aadhaar number, comes back open at the field and decides nothing", async ({ page }) => {
   await seedCases([{ name: "Asha Verma", number: "NA-27-000102", hoursAgo: 48, documents: [{ type: "class_10", bytes: await picture(page, ["Marks"]) }] }]);
   await signInOfficer(page);

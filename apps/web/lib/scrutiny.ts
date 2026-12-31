@@ -51,10 +51,10 @@ export function nextToCheck(docs: Entry[], current: string): string | null {
   return [...docs.slice(at + 1), ...docs.slice(0, Math.max(at, 0))].find(undecided)?.type ?? null;
 }
 
-/** What api.raise_deficiency would take and would not answer "nothing new" to. */
+/** What api.raise_deficiency would take and would not answer "nothing new" to: a request whose message never went is one. */
 export function askable(d: Entry): boolean {
   if (d.newer || (d.document && d.document.verification_status !== "rejected")) return false;
-  if (!d.deficiency) return true;
+  if (!d.deficiency || d.deficiency.message === "none" || d.deficiency.message === "failed") return true;
   return Boolean(d.document && (d.deficiency.reason_code !== d.document.rejection_code || d.deficiency.note !== d.document.rejection_reason));
 }
 

@@ -251,6 +251,8 @@ export default async function ScrutinyApplication({ params, searchParams }: { pa
                     <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 break-words">
                       {nameOf(d.type)}
                       <span className="text-note text-mut">{d.document ? reasonName(lang, d.document.rejection_code ?? "other") : t(d.mandatory ? "stateNotSent" : "stateNotSentOptional")}</span>
+                      {/* Asked, and no message went: why, beside the tick that asks again. */}
+                      {d.deficiency && (d.deficiency.message === "none" || d.deficiency.message === "failed") ? <span className="basis-full text-note text-mut">{sentLine(lang, d.deficiency.message, d.deficiency.code)}</span> : null}
                     </span>
                   </label>
                 ))}
