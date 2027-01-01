@@ -28,8 +28,11 @@ test("the marketing manager lands on Communications and reads what arrived and w
   for (const key of ["read-sms", "read-email", "replied-email"]) {
     await expect(cell(page, key)).toHaveText("Not measured yet");
   }
-  await expect(page.locator('[data-why="whatsapp"] li')).toHaveText(["it was not confirmed as sent: 30", "the system could not send it: 15", "could not be sent: 5"]);
-  await expect(page.locator('[data-why="sms"] li')).toHaveText(["the operator refused the text: 4", "could not be sent: 3", "the contact changed or is missing: 2"]);
+  await expect(page.locator('[data-why="whatsapp"] li')).toHaveText(["It was not confirmed as sent: 30", "The system could not send it: 15", "Other reasons: 5"]);
+  await expect(page.locator('[data-why="sms"] li')).toHaveText(["The operator refused the text: 4", "The contact changed or is missing: 2", "Other reasons: 6"]);
+  // The SMS reasons add up to its Failed figure.
+  const reasons = (await page.locator('[data-why="sms"] li').allInnerTexts()).map((line) => Number(/: (\d+)$/.exec(line)![1]));
+  await expect(cell(page, "failed-sms")).toContainText(String(reasons.reduce((a, b) => a + b, 0)));
   await expect(page.locator("main")).not.toContainText(/lease_expired|send_error|dlt_rejected|131026/);
   await expect(cell(page, "reply-time")).toHaveText("1 h 35 min");
   await expect(cell(page, "waits")).toHaveText("31 answered, 3 still waiting");
@@ -114,7 +117,7 @@ test("the page reads in Hindi", async ({ page }) => {
   await page.goto(`${PAGE}?lang=hi`);
   await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toHaveText(phone(page) ? "संदेश" : "संचार");
   await expect(cell(page, "read-email")).toHaveText("अभी मापा नहीं जाता");
-  await expect(cell(page, "reply-time")).toHaveText("1 घंटे 35 मिनट");
+  await expect(cell(page, "reply-time")).toHaveText("1 घंटा 35 मिनट");
   await expect(page.locator('[data-why="sms"] li').first()).toHaveText("ऑपरेटर ने पाठ स्वीकार नहीं किया: 4");
   await expectAccessible(page);
 });

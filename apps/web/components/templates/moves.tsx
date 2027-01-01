@@ -47,7 +47,7 @@ export function Moves({ lang, template: x, typed, error }: { lang: Lang; templat
   const s = x.state;
   return (
     <>
-      <MarginHeading>{t("moveHeading")}</MarginHeading>
+      <MarginHeading>{t(s === "approved" || (s === "draft" && x.channel === "email") ? "changeHeading" : "moveHeading")}</MarginHeading>
       <MarginRow>
         {s === "draft" && x.channel !== "email" ? form("submit", x.channel === "sms" ? "submitDlt" : "submitMeta") : null}
         {s === "draft" || s === "submitted" || s === "paused" ? approve(approveKey) : null}

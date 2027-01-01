@@ -36,13 +36,23 @@ describe("the range", () => {
 });
 
 describe("why messages failed", () => {
-  it("says words for the send loop's own codes and for a provider's unknown one, never a code, and adds codes that share words", () => {
-    const lines = failureLines("en", [{ code: "lease_expired", n: 3 }, { code: "send_error", n: 2 }, { code: "131026", n: 1 }]);
-    expect(lines.map((l) => l.n)).toEqual([3, 2, 1]);
-    for (const l of lines) expect(l.words).not.toMatch(/_|\d{3}/);
-    expect(failureLines("en", [{ code: "unknown", n: 2 }, { code: "131026", n: 1 }])).toEqual([{ words: "could not be sent", n: 3 }]);
-    expect(failureLines("en", [{ code: "dlt_rejected", n: 4 }])).toEqual([{ words: "the operator refused the text", n: 4 }]);
-    expect(failureLines("hi", [{ code: "lease_expired", n: 1 }])[0]!.words).toMatch(/\p{Script=Devanagari}/u);
+  const said = (lang: "en" | "hi", f: [string, number][], failed: number) => failureLines(lang, f.map(([code, n]) => ({ code, n })), failed).map((l) => `${l.words}: ${l.n}`);
+
+  it("adds up to Failed: the database names only three codes, and the rest is one last line", () => {
+    expect(said("en", [["lease_expired", 30], ["send_error", 15], ["131026", 5]], 50)).toEqual(["It was not confirmed as sent: 30", "The system could not send it: 15", "Other reasons: 5"]);
+    expect(said("en", [["dlt_rejected", 4], ["unknown", 3], ["no_contact", 2]], 12)).toEqual(["The operator refused the text: 4", "The contact changed or is missing: 2", "Other reasons: 6"]);
+    expect(said("en", [["dlt_rejected", 4]], 4)).toEqual(["The operator refused the text: 4"]);
+  });
+
+  it("keeps Other last even when it is the largest, and lets it stand alone when no code has words of its own", () => {
+    expect(said("en", [["dlt_rejected", 1]], 40)).toEqual(["The operator refused the text: 1", "Other reasons: 39"]);
+    expect(said("en", [["unknown", 2], ["131026", 1]], 3)).toEqual(["Other reasons: 3"]);
+    expect(said("hi", [["unknown", 2]], 3)).toEqual(["अन्य कारण: 3"]);
+  });
+
+  it("says words for the send loop's own codes, never a code", () => {
+    for (const line of said("en", [["lease_expired", 3], ["send_error", 2], ["131026", 1]], 6)) expect(line.split(":")[0]).not.toMatch(/_|\d{3}/);
+    expect(said("hi", [["lease_expired", 1]], 1)[0]).toMatch(/\p{Script=Devanagari}/u);
   });
 });
 
@@ -52,7 +62,9 @@ describe("the reply time in words", () => {
     expect(minutesText("en", 0)).toBe("under a minute");
     expect(minutesText("en", 120)).toBe("2 h");
     expect(minutesText("en", 95)).toBe("1 h 35 min");
-    expect(minutesText("hi", 95)).toBe("1 घंटे 35 मिनट");
+    expect(minutesText("hi", 95)).toBe("1 घंटा 35 मिनट");
+    expect(minutesText("hi", 60)).toBe("1 घंटा");
+    expect(minutesText("hi", 120)).toBe("2 घंटे");
   });
 });
 

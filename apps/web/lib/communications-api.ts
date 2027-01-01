@@ -52,20 +52,31 @@ export const isEmpty = (d: CommsData): boolean =>
 // The codes of the send loop that the lead's page has no words of its own for.
 const OWN: Record<string, CommsKey> = { lease_expired: "whyLease", send_error: "whySendError" };
 
-/** The reasons in words, codes that share words added together: a provider's own code reads as the one general sentence, never as itself. */
-export function failureLines(lang: Lang, failures: Failure[]): { words: string; n: number }[] {
+/**
+ * The reasons in words, codes that share words added together. The database names only the most frequent codes, so what it left out, and any
+ * code with no words of its own (never shown as itself), is one last line: the lines always add up to the channel's Failed figure.
+ */
+export function failureLines(lang: Lang, failures: Failure[], failed: number): { words: string; n: number }[] {
   const by = new Map<string, number>();
   for (const f of failures) {
     const own = Object.hasOwn(OWN, f.code) ? OWN[f.code] : undefined;
-    const words = own ? ktext(lang, own) : text(lang, whyNotSent(f.code));
+    if (!own && whyNotSent(f.code) === "whyOther") continue;
+    const said = own ? ktext(lang, own) : text(lang, whyNotSent(f.code));
+    // The words of the lead's page sit inside a sentence there; here they start a line.
+    const words = said.charAt(0).toUpperCase() + said.slice(1);
     by.set(words, (by.get(words) ?? 0) + f.n);
   }
-  return [...by].map(([words, n]) => ({ words, n })).sort((a, b) => b.n - a.n);
+  const lines = [...by].map(([words, n]) => ({ words, n })).sort((a, b) => b.n - a.n);
+  const rest = failed - lines.reduce((sum, l) => sum + l.n, 0);
+  if (rest > 0) lines.push({ words: ktext(lang, "whyRest"), n: rest });
+  return lines;
 }
 
 export function minutesText(lang: Lang, minutes: number): string {
   if (minutes < 1) return ktext(lang, "underMinute");
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
-  return kfill(ktext(lang, h === 0 ? "mins" : m === 0 ? "hours" : "hoursMins"), { h: fmtCount(h), m });
+  const said = kfill(ktext(lang, h === 0 ? "mins" : m === 0 ? "hours" : "hoursMins"), { h: fmtCount(h), m });
+  // Hindi: one hour is singular.
+  return h === 1 ? said.replace("घंटे", "घंटा") : said;
 }

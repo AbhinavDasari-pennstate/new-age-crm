@@ -188,7 +188,7 @@ export default async function Communications({ searchParams }: { searchParams: P
             <MarginRow key={c.channel} columnClassName="border-t border-line py-2">
               <h3 className="text-small font-semibold">{k(c.channel)}</h3>
               <ul data-why={c.channel}>
-                {failureLines(lang, c.top_failures).map((f) => (
+                {failureLines(lang, c.top_failures, c.current.failed).map((f) => (
                   <li key={f.words}>{kfill(k("whyLine"), { words: f.words, n: fmtCount(f.n) })}</li>
                 ))}
               </ul>

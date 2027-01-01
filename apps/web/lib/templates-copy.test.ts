@@ -18,6 +18,13 @@ describe("the words of the Templates pages", () => {
     expect(errorText(undefined, "en")).toBeNull();
   });
 
+  it("calls the marketing kind in Hindi what the form calls it", () => {
+    for (const key of ["bodyHint", "needs_withdraw_link", "withdraw_link_not_allowed"] as const) {
+      expect(tpl("hi")(key), key).toContain(tpl("hi")("catMarketing"));
+      expect(tpl("hi")(key), key).not.toContain("प्रचार");
+    }
+  });
+
   it("says what was recorded after each move, and that nothing was sent", () => {
     for (const code of ["saved", "moved_submit", "moved_approve", "moved_reject", "moved_pause", "moved_reopen", "moved_off", "moved_on"]) {
       for (const lang of ["en", "hi"] as const) expect(moveDone(code, lang), `${lang} ${code}`).toBeTruthy();

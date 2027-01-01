@@ -49,6 +49,7 @@ test("the executive drafts a Hindi SMS from the English one, the manager submits
   await expect(page.getByText(ENGLISH_FEE)).toBeVisible();
   await expect(page.getByLabel("Text", { exact: true })).toHaveValue("");
   await expect(page.getByLabel("Name", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toHaveText("Hindi version");
   await expectFits(page);
   await lookWhenShooting(page, info, "templates-hindi-form");
   await page.getByLabel("Text", { exact: true }).fill(HINDI);
@@ -87,6 +88,8 @@ test("the executive drafts a Hindi SMS from the English one, the manager submits
   await expect(page.getByRole("status")).toHaveText("Approved. It can be picked when a message is sent.");
   await expect(page.getByText("DLT id 1107170000000000077. Header NEWAGE.")).toBeVisible();
   await expect(page.getByText("Approved by Mira Marketing")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Change its state" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Record what happened" })).toHaveCount(0);
   await expectFits(page);
   await lookWhenShooting(page, info, "templates-approved");
 
@@ -178,6 +181,7 @@ test.describe("without JavaScript", () => {
     await page.getByLabel("Text", { exact: true }).fill("Hello {{1}}, thank you.\n\nRef {{ref}}");
     await page.getByRole("button", { name: "Save draft" }).click();
     await expect(page.getByRole("status")).toHaveText("Draft saved.");
+    await expect(page.getByRole("heading", { name: "Change its state" })).toBeVisible();
     await record(page, "Approve");
     await expect(page.getByRole("status")).toHaveText("Approved. It can be picked when a message is sent.");
     await record(page, "Switch off");

@@ -42,9 +42,10 @@ export default async function NewTemplate({ searchParams }: { searchParams: Prom
   const blank = Object.fromEntries(TPL_FORM_FIELDS.map((k) => [k, ""])) as TemplateFormValues;
   const values: TemplateFormValues = kept && kept.id === "" && (!from || kept.code === from.code) ? kept : { ...blank, channel: "sms", language: "en", category: "utility" };
 
+  const title = t(from ? (language === "hi" ? "hiVersion" : "enVersion") : "newTemplate");
   return (
-    <StaffFrame session={session} roles={roles} current={TEMPLATES} title={t("newTemplate")}>
-      <PageHeader title={t("newTemplate")} hideTitleOnPhone />
+    <StaffFrame session={session} roles={roles} current={TEMPLATES} title={title}>
+      <PageHeader title={title} hideTitleOnPhone />
       <Notice error={errorText(q.error, lang)} />
       <MarginRow>
         <a href={TEMPLATES} className="inline-flex min-h-11 items-center font-semibold text-pri hover:underline">{t("back")}</a>

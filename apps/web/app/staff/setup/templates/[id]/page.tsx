@@ -113,7 +113,7 @@ export default async function TemplatePage({ params, searchParams }: { params: P
 
       <MarginHeading>{t("historyHeading")}</MarginHeading>
       {history.map((h) => (
-        <MarginRow key={h.word} margin={h.at ? <MarginNote strong={fmtDM(h.at, lang)}>{fmtTime(h.at, lang)}</MarginNote> : null} columnClassName="border-t border-line py-2">
+        <MarginRow key={h.word} margin={h.at ? <MarginNote strong={fmtDM(h.at, lang)}>{fmtTime(h.at, lang)}</MarginNote> : null} columnClassName="border-t border-line py-3">
           <p className="text-body">
             {h.word === "drafted" ? fillName(t("drafted"), { name: h.by ?? "" }) : h.by && h.word !== "changed" ? fillName(t(`${h.word}By`), { name: h.by }) : t(h.word)}
           </p>
