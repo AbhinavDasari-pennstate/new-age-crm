@@ -3,7 +3,8 @@
 -- functions that read and save the Seat Matrix.
 --
 -- Lock order, every path that changes a seat (app.seat_lock does 1 to 3):
---   1. the caller's own application row
+--   1. the caller's own application row, "for no key update": publishing a merit list holds the audit lock and takes a key share on
+--      applications, so "for update" here would deadlock with it
 --   2. the person (lead and intake), an advisory lock
 --   3. the cells, in id order, "for no key update": saving a merit draft holds the audit lock and takes a key share on cells
 --   4. the first audited write, which takes the one audit chain lock and holds it to commit
@@ -111,7 +112,7 @@ as $$
 declare
   a app.applications;
 begin
-  select * into a from app.applications x where x.id = p_application_id and x.tenant_id = app.tenant_id() for update;
+  select * into a from app.applications x where x.id = p_application_id and x.tenant_id = app.tenant_id() for no key update;
   if not found then
     return;
   end if;
@@ -297,7 +298,7 @@ declare
   c app.seat_matrix;
   v_id uuid;
 begin
-  -- Key share, not for update: a promotion already holds it and must not wait here, and it still gives way to app.seat_lock.
+  -- Key share only: a promotion already holds it and must not wait here. The person's lock below is what keeps app.seat_lock out.
   select * into a from app.applications x where x.id = p_application_id and x.tenant_id = app.tenant_id() for key share;
   if not found then
     return jsonb_build_object('status', 'not_possible', 'allocation_id', null);
@@ -473,7 +474,8 @@ end
 $$;
 
 -- What has been paid towards an offer: its own captured payments, and, while one seat is the rule, those that paid the seats the
--- person holds or gave up for an upgrade. So a waiver of an offer that ran out counts for nothing.
+-- person holds or gave up for an upgrade. So a waiver of an offer that ran out counts for nothing, and a cancelled admission ends the
+-- chain: what was paid up to then is settled by the cancellation, not carried to a later seat.
 create function app.seat_payments(p_application_id uuid, p_offer_id uuid)
 returns setof uuid
 language sql
@@ -488,7 +490,9 @@ as $$
       join app.applications a on a.lead_id = r.lead_id and a.intake_id = r.intake_id
       where a.id = p_application_id and r.one_seat
         and exists (select 1 from app.seat_allocations h where h.lead_id = a.lead_id and h.intake_id = a.intake_id and h.status = 'allocated' and h.one_seat)
-        and (r.status = 'allocated' or r.released_reason = 'upgraded'))))
+        and (r.status = 'allocated' or (r.released_reason = 'upgraded' and not exists (
+          select 1 from app.seat_allocations e where e.lead_id = r.lead_id and e.intake_id = r.intake_id and e.status = 'released'
+            and e.allocated_at is not null and e.released_reason <> 'upgraded' and e.released_at >= r.released_at))))))
 $$;
 
 -- covered: what counts against the fee, waivers included. cash: the money in it, which is all that can ever go back.
@@ -610,7 +614,7 @@ begin
   if a.id is null or p.id is null or p.status <> 'captured' or p.purpose <> 'admission_fee' then
     return 'unchanged';
   end if;
-  -- The writes below can name the person's other applications and payments. Their own lock is step 1 for somebody else, so this
+  -- The writes below can name the person's other applications and payments. Somebody else may hold those rows "for update", so this
   -- never waits: it fails, and the webhook or the caller comes again.
   perform 1 from app.leads l where l.id = a.lead_id for key share nowait;
   perform 1 from app.intakes i where i.id = a.intake_id for key share nowait;
