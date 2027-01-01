@@ -76,7 +76,7 @@ create function pg_temp.erase(p_n int) returns text language sql as $fn$
 $fn$;
 create function pg_temp.handover(p_n int) returns void language sql as $fn$
   insert into app.handover_cases (tenant_id, lead_id, parent_account_id, opened_on, window_ends_on)
-  values (pg_temp.uid('1', 1), pg_temp.lid(p_n), pg_temp.uid('5', 1), current_date, current_date + 30)
+  values (pg_temp.uid('1', 1), pg_temp.lid(p_n), pg_temp.uid('5', 1), (now() at time zone 'Asia/Kolkata')::date, (now() at time zone 'Asia/Kolkata')::date + 30)
 $fn$;
 
 -- ---- the cases --------------------------------------------------------------------------------------------------------
