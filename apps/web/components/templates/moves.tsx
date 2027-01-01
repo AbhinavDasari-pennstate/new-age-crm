@@ -16,13 +16,13 @@ export function Moves({ lang, template: x, typed, error }: { lang: Lang; templat
   const t = tpl(lang);
   const said = (...codes: string[]): string | undefined => (error && codes.includes(error) ? (errorText(error, lang) ?? undefined) : undefined);
   const form = (move: string, label: TplKey, children?: React.ReactNode) => (
-    <form method="post" action={ACTION} className="grid gap-3 border-t border-line py-3">
+    <form method="post" action={ACTION} className="grid max-w-2xl gap-3 border-t border-line py-3">
       <input type="hidden" name="id" value={x.id} />
       <input type="hidden" name="seen" value={x.updated_at} />
       <input type="hidden" name="move" value={move} />
       {children}
       <div>
-        <Button type="submit" wrap variant={move === "approve" || move === "submit" ? "primary" : "secondary"}>{t(label)}</Button>
+        <Button type="submit" wrap variant={move === "submit" || (move === "approve" && (x.state !== "draft" || x.channel === "email")) ? "primary" : "secondary"}>{t(label)}</Button>
       </div>
     </form>
   );

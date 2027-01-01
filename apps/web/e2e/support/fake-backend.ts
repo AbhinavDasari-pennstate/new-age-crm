@@ -10,6 +10,7 @@ import { CORS, parseEnvelope, readBody, type StoredEnvelope } from "@newage/core
 import { defaultNotices, isAdultOn, isoToday, type NoticeBody } from "@newage/core/enquiry";
 import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTILE_OK, appEnv } from "./env";
 import { accountParentRpc, handedOverEnquiry, takenOver, ownedProfiles, parentState, publicParentRpc, resetParent, serviceParentRpc, setPath, staffParentRpc, turnEighteen } from "./fake-parent";
+import { templateRpc } from "./fake-templates";
 import { arrive, deliverPending, inboxRpc, type FakeConversation } from "./fake-inbox";
 import { freshLeads, leadRpc, withdrawnAtOf, type Lead, type LeadsState, type Tpl } from "./fake-leads";
 import { applicantRpc, formsRpc, freshApply, seedApply, seedStaffApplications, staffApplicationsRpc, type ApplyState, type FakeMessage, type FormsState, type LinkedFacts } from "./fake-applications";
@@ -301,7 +302,7 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   const who = { id: c.sub ?? "", name: account?.email ?? "", roles: account?.roles ?? [], aal: c.aal ?? "aal1" };
   // What the staff screens ask the consent ledger (the person's page and a test both write to it).
   const withdrawnAt = (leadId: string): string | null => withdrawnAtOf(st.consents, leadId);
-  const led = leadRpc(st.leads, name, args, who, withdrawnAt) ?? mydayRpc(st.leads, name, args, who, withdrawnAt) ?? inboxRpc(st.leads, name, args, who, Date.now() + skewMs) ?? overviewRpc(st.leads, name, args, who, Date.now() + skewMs);
+  const led = templateRpc(st.leads, name, args, who) ?? leadRpc(st.leads, name, args, who, withdrawnAt) ?? mydayRpc(st.leads, name, args, who, withdrawnAt) ?? inboxRpc(st.leads, name, args, who, Date.now() + skewMs) ?? overviewRpc(st.leads, name, args, who, Date.now() + skewMs);
   if (led) return json(res, led.status, led.data);
   if (!aal2) return fail(res, 403, "42501", "second factor required");
   const theirs = staffParentRpc(st, name, args, holder);

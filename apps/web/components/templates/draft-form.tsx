@@ -34,7 +34,7 @@ export function DraftForm({ lang, admin, documentsAddress, values: v, error, id,
   const decided = fixed?.translating;
   const languageName = (l: string): string => t(l === "hi" ? "hindi" : "english");
   return (
-    <form method="post" action={ACTION} className="grid gap-4">
+    <form method="post" action={ACTION} className="grid max-w-2xl gap-4">
       {id ? <input type="hidden" name="id" value={id} /> : null}
       {from ? <input type="hidden" name="from" value={from.id} /> : null}
       {/* A header or Meta name already on the text stays: they are given again when it is approved. */}

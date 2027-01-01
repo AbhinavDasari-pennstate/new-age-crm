@@ -52,12 +52,12 @@ export default async function TemplatePage({ params, searchParams }: { params: P
   // What the person who cannot record a move is told.
   const waits: TplKey | null = publishes || !canOpenTemplates(roles) || !mine || x.state === "rejected" ? null : x.state === "draft" && x.channel !== "email" ? "whoSubmits" : "whoRecords";
 
-  const history: { at: string | null; word: TplKey; by: string | null }[] = [
+  const history: { at: string | null; word: "drafted" | "changed" | "submitted" | "approved" | "refused" | "paused"; by: string | null }[] = [
     { at: null, word: "drafted", by: x.created_by_name },
     ...(x.state === "draft" ? [{ at: x.updated_at, word: "changed" as const, by: null }] : []),
     ...(x.submitted_at ? [{ at: x.submitted_at, word: "submitted" as const, by: x.submitted_by_name }] : []),
     ...(x.decided_at && x.state !== "draft" && x.state !== "submitted"
-      ? [{ at: x.decided_at, word: (x.state === "rejected" ? "refused" : x.state === "paused" ? "paused" : "approved") as TplKey, by: x.decided_by_name }]
+      ? [{ at: x.decided_at, word: x.state === "rejected" ? ("refused" as const) : x.state === "paused" ? ("paused" as const) : ("approved" as const), by: x.decided_by_name }]
       : []),
   ];
 
@@ -115,7 +115,7 @@ export default async function TemplatePage({ params, searchParams }: { params: P
       {history.map((h) => (
         <MarginRow key={h.word} margin={h.at ? <MarginNote strong={fmtDM(h.at, lang)}>{fmtTime(h.at, lang)}</MarginNote> : null} columnClassName="border-t border-line py-2">
           <p className="text-body">
-            {h.word === "drafted" ? fillName(t("drafted"), { name: h.by ?? "" }) : `${t(h.word)}${h.by ? ` ${fillName(t("by"), { name: h.by })}` : ""}`}
+            {h.word === "drafted" ? fillName(t("drafted"), { name: h.by ?? "" }) : h.by && h.word !== "changed" ? fillName(t(`${h.word}By`), { name: h.by }) : t(h.word)}
           </p>
         </MarginRow>
       ))}

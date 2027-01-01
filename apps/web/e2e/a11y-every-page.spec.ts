@@ -110,6 +110,9 @@ async function visit(page: Page, path: string) {
       break;
     case "/staff/scrutiny/[id]":
       return page.getByRole("link", { name: "Start with the oldest" }).click();
+    case "/staff/setup/templates/[id]":
+      path = `/staff/setup/templates/${(await backendState()).templates[0]!.id}`;
+      break;
     case "/staff/leads/[id]":
       return page.getByRole("link", { name: /Asha Rao/ }).click();
     case "/staff/inbox/[id]":

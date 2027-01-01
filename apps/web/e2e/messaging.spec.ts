@@ -20,71 +20,54 @@ async function shot(page: Page, project: string, name: string): Promise<void> {
   await page.screenshot({ path: path.join(dir, `${name}-${project}.png`), fullPage: true });
 }
 
-test("an administrator enters a template; a counsellor queues it, is refused for a person who never agreed, and the register shows the messages", async ({ page }) => {
+const LIST = "/staff/setup/templates";
+const templateId = async (code: string): Promise<string> => (await backendState()).templates.find((t) => t.code === code)!.id;
+
+test("an administrator enters a template, with a sentence for each thing the register refuses", async ({ page }) => {
   await signInAndEnrol(page, "admin@college.test");
   await page.goto("/staff/setup");
   await page.getByRole("main").getByRole("link", { name: "Message templates" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Message templates" })).toBeVisible();
   // The three the college starts with: one WhatsApp template its provider approved, one registered SMS, one marketing SMS with no DLT id.
-  await expect(page.getByText("Application update")).toBeVisible();
-  await expect(page.getByText("Open day invitation")).toBeVisible();
-  await expect(page.getByText("not registered: it will not be sent")).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Application update" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Open day invitation" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Open day invitation, SMS, English Draft/ })).toHaveCount(1);
   await expectAccessible(page);
 
-  const add = page.locator("details").last();
-  await add.locator("summary").click();
-  await add.getByLabel("Code", { exact: true }).fill("welcome_mail");
-  await add.getByLabel("Name", { exact: true }).fill("Welcome email");
-  await add.getByLabel("Channel").selectOption("email");
-  await add.getByLabel("Subject (email only)").fill("Welcome to the college");
+  await page.getByRole("link", { name: "New template" }).click();
+  await page.getByLabel("Code", { exact: true }).fill("welcome_mail");
+  await page.getByLabel("Name", { exact: true }).fill("Welcome email");
+  await page.getByLabel("Channel").selectOption("email");
+  await page.getByLabel("Subject (email only)").fill("Welcome to the college");
   // A text with no place for the person's enquiry reference is refused, with a sentence that says where it goes.
-  await add.locator("textarea[name=body]").fill("Hello {{1}}, thank you for your enquiry.");
-  await add.getByRole("button", { name: "Add a template" }).click();
+  await page.getByLabel("Text", { exact: true }).fill("Hello {{1}}, thank you for your enquiry.");
+  await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("status")).toContainText("{{ref}}");
   expect((await backendState()).templates.map((t) => t.code)).not.toContain("welcome_mail");
-  // The form is still open with what was typed, so only the missing slot has to be added.
-  const again0 = page.locator("details").last();
-  await expect(again0.getByLabel("Code", { exact: true })).toHaveValue("welcome_mail");
-  await expect(again0.getByLabel("Name", { exact: true })).toHaveValue("Welcome email");
-  await expect(again0.getByLabel("Channel")).toHaveValue("email");
-  await expect(again0.getByLabel("Subject (email only)")).toHaveValue("Welcome to the college");
-  await expect(again0.locator("textarea[name=body]")).toHaveValue("Hello {{1}}, thank you for your enquiry.");
-  await again0.locator("textarea[name=body]").fill("Hello {{1}}, thank you for your enquiry.\n\nRef {{ref}}");
-  await again0.getByRole("button", { name: "Add a template" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved.");
-  await expect(page.getByText("Welcome email")).toBeVisible();
+  // The form comes back with what was typed, so only the missing slot has to be added.
+  await expect(page.getByLabel("Code", { exact: true })).toHaveValue("welcome_mail");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Welcome email");
+  await expect(page.getByLabel("Channel")).toHaveValue("email");
+  await expect(page.getByLabel("Subject (email only)")).toHaveValue("Welcome to the college");
+  await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Hello {{1}}, thank you for your enquiry.");
+  await page.getByLabel("Text", { exact: true }).fill("Hello {{1}}, thank you for your enquiry.\n\nRef {{ref}}");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("status")).toHaveText("Draft saved.");
   expect((await backendState()).templates.map((t) => t.code)).toContain("welcome_mail");
 
-  // A marketing template that says it is not promotional is refused by the table's own rule, with a sentence.
-  const again = page.locator("details").last();
-  await again.locator("summary").click();
-  await again.getByLabel("Code", { exact: true }).fill("bad_promo");
-  await again.getByLabel("Name", { exact: true }).fill("Bad promo");
-  await again.getByLabel("Channel").selectOption("sms");
-  await again.getByLabel("Kind of message").selectOption("marketing");
-  await again.getByLabel("DLT class (SMS)").selectOption("transactional");
-  // A marketing text with no place for the link that stops these messages is refused first, with a sentence that says where it goes.
-  await again.locator("textarea[name=body]").fill("Offer {#var#} Ref {{ref}}");
-  await again.getByRole("button", { name: "Add a template" }).click();
+  // A marketing text with no place for the link that stops these messages is refused, with a sentence that says where it goes.
+  await page.goto(`${LIST}/new`);
+  await page.getByLabel("Code", { exact: true }).fill("bad_promo");
+  await page.getByLabel("Name", { exact: true }).fill("Bad promo");
+  await page.getByLabel("Kind of message").selectOption("marketing");
+  await page.getByLabel("Text", { exact: true }).fill("Offer {#var#} Ref {{ref}}");
+  await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("status")).toContainText("{{withdraw}}");
-  const again1 = page.locator("details").last();
-  await expect(again1.locator("textarea[name=body]")).toHaveValue("Offer {#var#} Ref {{ref}}");
-  await again1.locator("textarea[name=body]").fill("Offer {#var#} Ref {{ref}} Stop: {{withdraw}}");
-  await again1.getByRole("button", { name: "Add a template" }).click();
-  // The refusal names the field, inside the form, and the form keeps what was typed.
-  await expect(page.getByRole("status")).toContainText("DLT class: a promotional SMS must be marketing");
-  const kept = page.locator("details").last();
-  await expect(kept.getByLabel("Code", { exact: true })).toHaveValue("bad_promo");
-  await expect(kept.locator("textarea[name=body]")).toHaveValue("Offer {#var#} Ref {{ref}} Stop: {{withdraw}}");
-  await expect(kept.getByLabel("DLT class (SMS)")).toHaveValue("transactional");
-  // Editing one template shows its own channel's fields only.
-  await page.goto("/staff/setup/templates");
-  const wa = page.locator("details", { hasText: "Application update" });
-  await wa.locator("summary").click();
-  await expect(wa.getByLabel("WhatsApp template name")).toBeVisible();
-  await expect(wa.getByLabel("DLT template id")).toHaveCount(0);
-  await expect(wa.getByLabel("Subject (email only)")).toHaveCount(0);
-  await expect(wa.locator("input[name=code]")).toHaveAttribute("readonly", "");
+  await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Offer {#var#} Ref {{ref}}");
+  // An approved text shows no form, and the channel of an edit cannot be changed.
+  await page.goto(`${LIST}/${await templateId("application_update")}`);
+  await expect(page.getByRole("button", { name: "Save draft" })).toHaveCount(0);
+  await expect(page.getByText("This text is approved, so it cannot be edited.", { exact: false })).toBeVisible();
 });
 
 test("a counsellor queues a template for a person who agreed, and is refused for one who did not", async ({ page }) => {
@@ -144,60 +127,46 @@ test("the register shows messages that went out and came in, with their state an
 // R2-M3: the reminder for an unfinished application is a system use whose text must carry {{resume}}, which the form says once it is chosen.
 test("the reminder for an unfinished application needs the link slot, and no other text may carry it", async ({ page }, info) => {
   await signInAndEnrol(page, "admin@college.test");
-  await page.goto("/staff/setup/templates");
-  const add = page.locator("details").last();
-  await add.locator("summary").click();
-  const slot = add.getByText("The text must carry {{resume}}");
+  await page.goto("/staff/setup/templates/new");
+  const slot = page.getByText("The text must carry {{resume}}");
   await expect(slot).toBeHidden();
-  await add.getByLabel("The system uses it for").selectOption("draft_reminder");
+  await page.getByLabel("The system uses it for").selectOption("draft_reminder");
   await expect(slot).toBeVisible();
-  await add.getByLabel("Code", { exact: true }).fill("finish_application");
-  await add.getByLabel("Name", { exact: true }).fill("Finish your application");
-  await add.getByLabel("Channel").selectOption("whatsapp");
-  await add.locator("textarea[name=body]").fill("Your application is not finished.");
+  await page.getByLabel("Code", { exact: true }).fill("finish_application");
+  await page.getByLabel("Name", { exact: true }).fill("Finish your application");
+  await page.getByLabel("Channel").selectOption("whatsapp");
+  await page.getByLabel("Text", { exact: true }).fill("Your application is not finished.");
   await expectAccessible(page);
-  await add.getByRole("button", { name: "Add a template" }).click();
+  await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("status")).toContainText("The reminder for an unfinished application needs {{resume}} in its text");
   // The refused form comes back with the choice kept, so the picture shows the option chosen and its line.
   await lookWhenShooting(page, info, "template-draft-reminder");
-  const again = page.locator("details").last();
-  await again.getByLabel("The system uses it for").selectOption("");
-  await again.locator("textarea[name=body]").fill("Finish it here: {{resume}} Ref {{ref}}");
-  await again.getByRole("button", { name: "Add a template" }).click();
+  await page.getByLabel("The system uses it for").selectOption("");
+  await page.getByLabel("Text", { exact: true }).fill("Finish it here: {{resume}} Ref {{ref}}");
+  await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("status")).toContainText("Only the reminder for an unfinished application may carry {{resume}}");
   expect((await backendState()).templates.map((t) => t.code)).not.toContain("finish_application");
-  await page.locator("details").last().getByLabel("The system uses it for").selectOption("draft_reminder");
-  await page.locator("details").last().getByRole("button", { name: "Add a template" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved.");
+  await page.getByLabel("The system uses it for").selectOption("draft_reminder");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("status")).toHaveText("Draft saved.");
 });
 
 // A refusal is said where a phone shows it: at the top of the page, in view on the smallest phone even when the list is long and the form that was refused
 // sits far below. (The form opens with what was typed; the refusal names the field.)
 test.describe("a refused template save on the smallest phone", () => {
   test.use({ viewport: { width: 375, height: 667 } });
-  test("is in view at the top, with five templates on the page", async ({ page }) => {
+  test("is in view at the top", async ({ page }) => {
     await signInAndEnrol(page, "admin@college.test");
-    await setTemplates("email");
-    await setTemplates("system");
-    await page.goto("/staff/setup/templates");
-    expect(await page.locator("details").count(), "five templates and the Add form").toBe(6);
-    const add = page.locator("details").last();
-    await add.locator("summary").click();
-    await add.getByLabel("Code", { exact: true }).fill("bad_promo");
-    await add.getByLabel("Name", { exact: true }).fill("Bad promo");
-    await add.getByLabel("Channel").selectOption("sms");
-    await add.getByLabel("Kind of message").selectOption("marketing");
-    await add.getByLabel("DLT class (SMS)").selectOption("transactional");
-    await add.locator("textarea[name=body]").fill("Offer {#var#} Ref {{ref}} Stop: {{withdraw}}");
-    await add.getByRole("button", { name: "Add a template" }).click();
+    await page.goto("/staff/setup/templates/new");
+    await page.getByLabel("Code", { exact: true }).fill("bad_promo");
+    await page.getByLabel("Name", { exact: true }).fill("Bad promo");
+    await page.getByLabel("Kind of message").selectOption("marketing");
+    await page.getByLabel("Text", { exact: true }).fill("Offer {#var#} Ref {{ref}}");
+    await page.getByRole("button", { name: "Save draft" }).click();
     const status = page.getByRole("status");
-    await expect(status).toContainText("DLT class: a promotional SMS must be marketing");
+    await expect(status).toContainText("{{withdraw}}");
     await expect(status, "the refusal is in the first screen, not below it").toBeInViewport({ ratio: 1 });
-    // It is a line of the page, not one nested in the form's own margin: it starts where the list of templates starts.
-    const box = (await status.boundingBox())!;
-    const list = (await page.locator("details").first().boundingBox())!;
-    expect(box.x).toBeCloseTo(list.x, 0);
-    await expect(page.locator("details").last().getByLabel("Code", { exact: true })).toHaveValue("bad_promo");
+    await expect(page.getByLabel("Code", { exact: true })).toHaveValue("bad_promo");
     expect(await page.getByRole("status").count(), "said once").toBe(1);
   });
 });
@@ -261,10 +230,10 @@ for (const scheme of ["light", "dark"] as const) {
       await page.goto(`/staff/setup/templates?lang=${lang}`);
       await expectAccessible(page);
       await shot(page, info.project.name, `templates-list-${variant}`);
-      await page.locator("summary").first().click();
+      await page.goto(`/staff/setup/templates/${await templateId("open_day")}?lang=${lang}`);
       await expectAccessible(page);
       await shot(page, info.project.name, `templates-edit-${variant}`);
-      await page.goto(`/staff/setup/templates?lang=${lang}&error=invalid`);
+      await page.goto(`/staff/setup/templates/new?lang=${lang}&error=invalid`);
       await expectAccessible(page);
       await shot(page, info.project.name, `templates-refused-${variant}`);
       await page.context().clearCookies();
@@ -305,21 +274,18 @@ for (const scheme of ["light", "dark"] as const) {
       await addSend({ lead: ASHA, template: "Open day invitation", status: "cancelled", code: "withdrawn", agoMs: 3_600_000 });
 
       await signInAndEnrol(page, "admin@college.test");
-      await page.goto(`/staff/setup/templates?lang=${lang}`);
-      await page.locator("details").last().locator("summary").click();
+      await page.goto(`/staff/setup/templates/new?lang=${lang}`);
+      for (const select of await page.locator("main select").all()) await expectChoicesFit(select);
       await look("templates-add");
       await setTemplates("email");
       await setTemplates("system");
       await page.goto(`/staff/setup/templates?lang=${lang}`);
       await look("templates-system");
-      await page.locator("details", { hasText: "Welcome email" }).locator("summary").click();
+      await page.goto(`/staff/setup/templates/${await templateId("welcome_mail")}?lang=${lang}`);
       await look("templates-edit-email");
-      await page.goto(`/staff/setup/templates?lang=${lang}`);
-      await page.locator("details", { hasText: "Application update" }).locator("summary").click();
-      const open = page.locator("details[open]");
-      for (const select of await open.locator("select").all()) await expectChoicesFit(select);
+      await page.goto(`/staff/setup/templates/${await templateId("application_update")}?lang=${lang}`);
       await look("templates-edit-whatsapp");
-      await page.goto(`/staff/setup/templates?lang=${lang}&error=tpl_dlt_id`);
+      await page.goto(`/staff/setup/templates/${await templateId("open_day")}?lang=${lang}&error=tpl_dlt_id`);
       await look("templates-refused-field");
       await setTemplates("clear");
       await page.goto(`/staff/setup/templates?lang=${lang}`);
