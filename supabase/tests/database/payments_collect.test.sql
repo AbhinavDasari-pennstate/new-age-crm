@@ -7,7 +7,7 @@
 --   F. the admission fee, waiting, consent, the payer's own list
 --   G. the events from the webhook, GST
 begin;
-select plan(146);
+select plan(148);
 
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text language plpgsql as $fn$
 declare v text; v_state text; v_role text := case when p_sub is null then 'anon' else 'authenticated' end;
@@ -136,6 +136,7 @@ select is(pg_temp.val(pg_temp.holder(1), format($$select api.start_payment(pg_te
 select is(pg_temp.val(pg_temp.holder(1), format($$select api.svc_attach_order(%L, 'x')::text$$, (select j ->> 'payment_id' from s1))), 'error:42501', 'only the server attaches an order');
 select is((select (r ->> 'granted') || ':' || (r ->> 'code') || ':' || (r ->> 'state') || ':' || (r ->> 'order_id') || ':' || (r ->> 'amount_paise') || ':' || (r ->> 'purpose') || ':' || (r ->> 'application_number')
   from (select pg_temp.val(pg_temp.holder(1), format($$select api.my_checkout(%L)::text$$, (select j ->> 'payment_id' from s1)))::jsonb r) x), 'true:ok:open:order_1:50000:application_fee:NA-A27-000001', 'the checkout page reads what it needs');
+select is(pg_temp.val(pg_temp.holder(1), format($$select api.my_checkout(%L) ->> 'failed'$$, (select j ->> 'payment_id' from s1))), 'false', 'nothing has failed yet');
 select is(pg_temp.val(pg_temp.holder(6), format($$select api.my_checkout(%L) ->> 'code'$$, (select j ->> 'payment_id' from s1))), 'no_access', 'and nobody else');
 update app.settings set payments_ready_ref = null;
 select is(pg_temp.val(pg_temp.holder(1), format($$select api.my_checkout(%L) ->> 'state'$$, (select j ->> 'payment_id' from s1))), 'closed', 'switched off, the page is closed');
@@ -162,6 +163,8 @@ $$;
 select is(pg_temp.pay('pay_1', 'order_1', 'failed', 'evt_1'), 'failed', 'the failure is taken');
 select is(pg_temp.row_of('pay_1'), 'failed:upi:false:1', 'by the row of the order, which takes the payment id');
 select is(pg_temp.fee(1), '50000:due', 'and the fee is still due');
+select is(pg_temp.val(pg_temp.holder(1), format($$select (r ->> 'state') || ':' || (r ->> 'failed') from (select api.my_checkout(%L) r) x$$, (select j ->> 'payment_id' from s1))), 'open:true',
+  'the payer is told the try failed, and may try again');
 select is(pg_temp.pay('pay_1', 'order_1', 'captured', 'evt_2'), 'captured', 'a later capture beats it');
 select is(pg_temp.row_of('pay_1'), 'captured:upi:true:2', 'with a receipt');
 select is((select receipt_number ~ '^NA-R[0-9]{2}-[0-9]{6}$' and substr(receipt_number, 5, 2) = to_char(captured_at at time zone 'Asia/Kolkata', 'YY') from app.payments where razorpay_payment_id = 'pay_1'), true,

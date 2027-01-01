@@ -287,7 +287,7 @@ begin
 end
 $$;
 
--- What the checkout page needs. open only while the fee is still due, payments are on and consent is in force.
+-- What the checkout and payment pages need. failed: this try was refused. open only while the fee is still due, payments are on and consent is in force.
 create function app.my_checkout_impl(p_payment_id uuid)
 returns jsonb
 language plpgsql
@@ -316,7 +316,7 @@ begin
     when app.payments_on() and p.channel = 'online' and p.status in ('created', 'authorized', 'failed') and d.code = 'due' and d.amount_paise = p.amount_paise
       and app.consent_in_force(a.lead_id, 'application_processing') then 'open'
     else 'closed' end;
-  return jsonb_build_object('granted', true, 'code', 'ok', 'state', v_state, 'order_id', p.razorpay_order_id, 'amount_paise', p.amount_paise, 'purpose', p.purpose,
+  return jsonb_build_object('granted', true, 'code', 'ok', 'state', v_state, 'failed', p.status = 'failed', 'order_id', p.razorpay_order_id, 'amount_paise', p.amount_paise, 'purpose', p.purpose,
     'application_number', a.application_number, 'lead_id', a.lead_id);
 end
 $$;
