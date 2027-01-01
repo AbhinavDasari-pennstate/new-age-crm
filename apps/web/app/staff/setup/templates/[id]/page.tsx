@@ -39,6 +39,8 @@ export default async function TemplatePage({ params, searchParams }: { params: P
 
   const kept = q.error ? keptTemplateForm((await cookies()).get(TPL_FORM_COOKIE)?.value, baseConfig().sessionSecret) : null;
   const typed = kept && kept.id === x.id ? kept : null;
+  // A refused save: its words are in the form and not stored yet. Only a save posts the code; a refused move brings back its own fields only.
+  const unsaved = writes && typed?.code ? typed : null;
   const row: TemplateFormValues = {
     id: x.id, code: x.code, name: x.name, channel: x.channel, language: x.language, category: x.category, subject: x.subject ?? "", body: x.body,
     dlt_template_id: x.dlt_template_id ?? "", dlt_header: x.dlt_header ?? "", dlt_category: x.dlt_category ?? "", wa_template_name: x.wa_template_name ?? "",
@@ -94,7 +96,7 @@ export default async function TemplatePage({ params, searchParams }: { params: P
             lang={lang}
             admin={admin}
             documentsAddress={`${baseConfig().appUrl.replace(/\/$/, "")}/account/documents`}
-            values={typed ?? row}
+            values={unsaved ?? row}
             error={q.error}
             id={x.id}
             fixed={{ code: x.code, channel: x.channel, language: x.language }}
@@ -109,7 +111,8 @@ export default async function TemplatePage({ params, searchParams }: { params: P
         {waits ? <p className="mt-3 text-body text-mut">{t(waits)}</p> : null}
       </MarginRow>
 
-      {publishes ? <Moves lang={lang} template={x} typed={typed} error={q.error} /> : null}
+      {/* Not beside unsaved words: a move decides on the stored text, which this page then does not show. */}
+      {publishes && !unsaved ? <Moves lang={lang} template={x} typed={typed} error={q.error} /> : null}
 
       <MarginHeading>{t("historyHeading")}</MarginHeading>
       {history.map((h) => (

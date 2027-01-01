@@ -354,6 +354,7 @@ Readings taken (the safer one where the blueprint is silent):
 - a person whose message failed is not counted as having replied, also when it was only never confirmed as sent;
 - a publisher can change the DLT id, header or class of an approved SMS through the API and it stays approved; the page does not offer it;
 - Imports stands on marketing's phone bar, which the blueprint's list does not name: a phone had no other way there. The bar and the top of that page on a phone say "Messages" for Communications, because the long word does not fit (the other choice is a smaller title on that page);
+- on a phone the director and the administrator open Communications by address only: the blueprint's phone lists do not name it, and the page has no button on Staff home;
 - import runs are the college's: marketing, the director and the administrator see and can cancel each other's. They hold counts and row numbers, no contact.
 
 The next milestones inherit:

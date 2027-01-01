@@ -126,6 +126,28 @@ test("the manager refuses a text with a reason, and the executive reads it and c
   await expect(page.getByRole("main").getByText("Draft", { exact: true })).toBeVisible();
 });
 
+test("a refused approval of a draft leaves its text in the form, and words that are not saved yet have no approval beside them", async ({ page }) => {
+  const stored = "Visit the hostel on {#var#}. Ref {{ref}}";
+  await as(page, "marketing");
+  await saveNew(page, { code: "hostel_visit", name: "Hostel visit", body: stored });
+  const text = page.getByLabel("Text", { exact: true });
+  const approve = page.getByRole("button", { name: "Approved by the DLT portal" });
+  await approve.click();
+  await expect(page.getByRole("status")).toHaveText("DLT template id: 10 to 25 digits.");
+  await expect(text).toHaveValue(stored);
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Hostel visit");
+  // The save is refused, so the stored text is still the old one: approving waits until the new words are saved.
+  await text.fill("Visit the hostel tomorrow.");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("status")).toContainText("{{ref}}");
+  await expect(text).toHaveValue("Visit the hostel tomorrow.");
+  await expect(approve).toHaveCount(0);
+  await text.fill("Visit the hostel tomorrow. Ref {{ref}}");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("status")).toHaveText("Draft saved.");
+  await expect(approve).toBeVisible();
+});
+
 test("a move on a text that changed since it was opened is not made", async ({ page, context }) => {
   await as(page, "marketing");
   await saveNew(page, { code: "open_evening", name: "Open evening", body: "Open evening on {#var#}. Ref {{ref}}" });
