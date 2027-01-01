@@ -67,7 +67,7 @@ insert into app.templates (id, tenant_id, code, name, channel, language, categor
   ('bbbbbbbb-bbbb-4bbb-8bbb-000000000002', '11111111-1111-4111-8111-000000000001', 'wa_offer', 'Offer', 'whatsapp', 'en', 'marketing', 'Hi {{1}}, offer', 1, 'marketing_whatsapp', null, null, null, 'wa_offer', 'approved'),
   ('bbbbbbbb-bbbb-4bbb-8bbb-000000000003', '11111111-1111-4111-8111-000000000001', 'sms_promo', 'Promo', 'sms', 'en', 'marketing', 'Open day {#var#}', 1, 'marketing_sms', '1107170000000000001', 'NEWAGE', 'promotional', null, null);
 
-create function pg_temp.queue(p_lead int, p_tpl int, p_at timestamptz default null) returns uuid language sql as $fn$
+create function pg_temp.queue(p_lead int, p_tpl int, p_at timestamptz default timestamptz '2027-02-01 10:00+00') returns uuid language sql as $fn$
   select app.queue_send_impl(('77777777-7777-4777-8777-00000000000' || p_lead)::uuid, ('bbbbbbbb-bbbb-4bbb-8bbb-00000000000' || p_tpl)::uuid, decode('0a0b', 'hex'), 1, p_at)
 $fn$;
 create function pg_temp.st(p_id uuid) returns text language sql as $fn$ select status || coalesce(':' || cancel_code, '') from app.message_sends where id = p_id $fn$;

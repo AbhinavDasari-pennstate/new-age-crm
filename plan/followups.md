@@ -311,3 +311,33 @@ No way past the database rules or sign-in was found. Three findings. The review 
 3. **A message that waits while its text is put back to draft, changed and approved again leaves with the new words.** The sender reads the text as it goes. The cancel step normally removes such a message first. R3-M4, whose messages wait longer, should tie a send to the version of the text.
 4. **The Hindi of the Templates and Communications pages needs a native reader.**
 5. **Communications took 1.3 seconds for 30 days and 2.9 seconds for a year on made-up data** (50,000 leads, 200,000 messages sent, 30,000 threads; a developer PC with nothing else running). The reply time is the largest part. Look at it again when a college sends that many.
+
+## Tests that will fail on a date (sweep of main `fc36b4d`, 2027-01-01)
+
+In each of these the test is wrong and the product is right. They come from reading and were not reproduced: reproduce one before changing it. Three others were reproduced and fixed in branch `fix-india-date-tests` (`onboarding_gate`, `recovered_drafts`, `messaging_send`). Times are UTC.
+
+| Test, line | First fails | Fix in a few words |
+|---|---|---|
+| `turning18.test.sql:210` | 2027-11-21 to 2028-02-28 | line 84: add the 100 days before taking off 18 years |
+| `supabase-drain.test.ts:42`, `:134` | 2027-12-20 05:00, for good | set the clock of the file to 2026-12-19 06:00 |
+| `turning18.test.sql:97` | 2028-01-20 to 2028-02-18 | line 82: add the 40 days first |
+| `turning18.test.sql:92` | 2028-02-19 to 2028-02-28 | line 81: add the 10 days first; line 196: 11 days, not 10 |
+| `identity_recovery.test.sql:75` | 2028-02-19 to 2028-02-28 | line 71: add the 10 days first |
+| `adult_linked_parent.test.sql:97` | 2028-02-19 to 2028-02-28 | line 70: add the 10 days first; line 98: 11 days, not 10 |
+| `frozen_profile.test.sql:187` | 2028-02-24 to 2028-02-28 | line 150: add the 5 days first |
+| `age-gate.spec.ts:109` | 2028-02-29, that day | fix the page's clock and the test's to one day |
+| `import-dob.int.test.ts:51` | 2029-04-01 18:30, for good | birth years counted back from this year |
+| `imports.spec.ts:16` | 2029-04-01 18:30, for good | the same |
+| `applications_list.test.sql:178` | 2030-01-01, for good | line 104: a birth date 12 years before today |
+| `is_adult.test.sql:41` | 2030-01-01, for good | line 39: the same |
+| `enquiry/start/route.test.ts:80` | 2030-01-01, for good | lines 79 and 88: a birth year 10 years back |
+| `imports/action/route.test.ts:52` | 2030-02-01 18:30, for good | lines 17 and 18: the same, also in the lists on lines 57 and 62 |
+| `send_guards.test.sql:103` | 2030-05-04 18:30, for good | line 60: a birth date 12 years before today |
+| `lead_actions.test.sql:107` | 2030-05-05, for good | the same, inside the call |
+| `my_day.test.sql:134` | every day, 18:28 to 18:30 | lines 107 and 108: a third and two thirds of the way to midnight |
+| `my-day.spec.ts:25` | every day, the seconds before 18:30 | wait out the last two minutes before India's midnight, in one helper |
+| `audit-log.spec.ts:18` | every day, some seconds at 18:30 | the same helper |
+| `lead-record.spec.ts:99` | every day, some seconds at 18:30 | pick a time three days ahead |
+| `counselling-withdrawal.spec.ts:94` | every day, some seconds at 18:30 | read the stored time, not the clock |
+| `portal-messages.spec.ts:39` | every day, 18:30 to 18:31 | line 30: `ago: 0` |
+| `pilot-metrics.int.test.ts:86` | every day, some seconds at 18:30 | compare counts only when both reports cover the same days |
