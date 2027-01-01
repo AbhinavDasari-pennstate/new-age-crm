@@ -134,6 +134,40 @@ describe("the refund pass", () => {
     expect(results(s)).toEqual([[row.id, null, null, "already_refunded"]]);
   });
 
+  const asked = (s: Setup) => s.fake.calls.filter((c) => c.path.endsWith("/refund"));
+
+  it("is done when the whole payment was given back by hand, with that refund's id, and asks for none", async () => {
+    const s = setup();
+    const row = await due(s);
+    const byHand = s.fake.refundOutside(row.payment_ref, 5000);
+    s.api.refunds = [row];
+    expect(await runPaymentRefunds(s)).toMatchObject({ processed: 1, waiting: 0 });
+    expect(results(s)).toEqual([[row.id, "processed", byHand.id, null]]);
+    expect(asked(s)).toEqual([]);
+  });
+
+  it("is done with no id when it went back by hand in parts", async () => {
+    const s = setup();
+    const row = await due(s);
+    s.fake.refundOutside(row.payment_ref, 2000);
+    s.fake.refundOutside(row.payment_ref, 3000);
+    s.api.refunds = [row];
+    await runPaymentRefunds(s);
+    expect(results(s)).toEqual([[row.id, "processed", null, null]]);
+    expect(asked(s)).toEqual([]);
+  });
+
+  it("waits while a refund made by hand is not through yet", async () => {
+    const s = setup();
+    const row = await due(s);
+    s.fake.refundsStayPending(true);
+    s.fake.refundOutside(row.payment_ref, 5000);
+    s.api.refunds = [row];
+    await runPaymentRefunds(s);
+    expect(results(s)).toEqual([[row.id, null, null, "already_refunded"]]);
+    expect(asked(s)).toEqual([]);
+  });
+
   it("looks the refund up by the id it holds, and follows it to the end", async () => {
     const s = setup();
     const row = await due(s);

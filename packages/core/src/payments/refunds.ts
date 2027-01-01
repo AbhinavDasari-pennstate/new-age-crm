@@ -30,10 +30,18 @@ async function one(d: { gateway: PaymentGateway; api: PaymentsApi }, row: Claime
   let refund: GatewayRefund | undefined;
   try {
     const payment = await d.gateway.fetchPayment(row.payment_ref);
-    refund = row.gateway_refund_id
-      ? await d.gateway.fetchRefund(row.gateway_refund_id)
-      : (await d.gateway.refundsOf(row.payment_ref)).find((r) => r.receipt === row.id);
+    // A held id is ours; else the payment's refunds are read and ours found by its receipt.
+    const made = row.gateway_refund_id ? [] : await d.gateway.refundsOf(row.payment_ref);
+    refund = row.gateway_refund_id ? await d.gateway.fetchRefund(row.gateway_refund_id) : made.find((r) => r.receipt === row.id);
     if (!refund) {
+      // Given back whole some other way, by a person in the gateway's dashboard: done. The id is kept when one refund is plainly it.
+      const done = made.filter((r) => r.status === "processed");
+      if (done.reduce((sum, r) => sum + r.amount, 0) >= payment.amount) {
+        const ours = done.filter((r) => r.amount === row.amount_paise);
+        await d.api.refundResult(row.id, "processed", ours.length === 1 ? ours[0]!.id : null, null, now);
+        out.processed += 1;
+        return;
+      }
       // Never more than was paid: money already returned some other way waits for a person.
       if (payment.amount_refunded + row.amount_paise > payment.amount) return await later("already_refunded");
       refund = await d.gateway.refund(row.payment_ref, row.amount_paise, row.id);

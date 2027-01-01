@@ -1,7 +1,7 @@
 -- R2-M6 T1: the refund pass. A queued refund goes to the gateway, is sent, then processed (the payment reads refunded) or failed. A refund nobody
 -- could send for a day, and one the gateway refused, are gaps. Policy refunds (requested, R2-M7) are never touched here.
 begin;
-select plan(28);
+select plan(30);
 
 create function pg_temp.svc(p_stmt text) returns text language plpgsql as $fn$
 declare v text; v_state text;
@@ -73,6 +73,10 @@ select is(pg_temp.svc($$select jsonb_array_length(api.svc_claim_refunds(10, '202
 select is((select count(*) from app.payment_gaps where kind = 'refund_late'), 1::bigint, 'a gap closed with a note is not opened again');
 select is((select count(*) from app.audit_log where action = 'alert' and detail ->> 'kind' = 'payment_gap'), 2::bigint, 'one alert for each gap');
 select is(pg_temp.svc($$select api.svc_claim_refunds(10, '2027-03-03 12:00+05:30')::text$$) ~ 'rfnd_2', false, 'a processed refund is not asked about again');
+
+-- Given back whole by hand in the gateway's dashboard, in parts: done, with no refund id to hold.
+select is(pg_temp.svc(format($$select api.svc_refund_result(%L, 'processed', null, null, '2027-03-03 13:00+05:30') ->> 'status'$$, pg_temp.rid(4))), 'processed', 'processed with no id');
+select is((select p.status || ':' || coalesce(r.gateway_refund_id, 'none') from app.refunds r join app.payments p on p.id = r.payment_id where r.id = pg_temp.rid(4)), 'refunded:none', 'and the payment reads refunded');
 
 select * from finish();
 rollback;
