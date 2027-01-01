@@ -121,7 +121,7 @@ as $$
   with r as (select * from app.merit_latest_rules(p_programme_id, p_intake_id)),
   cells as (select * from app.merit_cells(p_programme_id, p_intake_id, p_quota)),
   code as (
-    select case when (select version from r) is null then 'no_rules' when not exists (select 1 from cells) then 'no_seats' else 'ok' end as c
+    select case when (select version from r) is null then 'no_rules' when not exists (select 1 from cells where sanctioned > 0) then 'no_seats' else 'ok' end as c
   )
   select case when c <> 'ok' then jsonb_build_object('code', c) else jsonb_build_object(
     'code', c,
@@ -189,7 +189,7 @@ begin
                  and l.quota = p_quota and l.round = 1 and l.published_at is not null) then
       v_code := 'published';
     elsif p_rule_version is distinct from (app.merit_latest_rules(p_programme_id, p_intake_id)).version
-       or not exists (select 1 from app.merit_cells(p_programme_id, p_intake_id, p_quota)) then
+       or not exists (select 1 from app.merit_cells(p_programme_id, p_intake_id, p_quota) s where s.sanctioned > 0) then
       v_code := 'changed';
     -- The same people, each with the same hash.
     elsif exists (
@@ -349,7 +349,7 @@ $$;
 
 -- ---- what the merit officer and the director read -----------------------------------------------------------------------
 
--- One row per programme and quota that has seats or applicants.
+-- One row per programme and quota that has seats or applicants. Saving an empty quota stores cells of 0: those are no seats.
 create function app.merit_home_impl(p_intake uuid, p_programmes uuid[])
 returns jsonb
 language sql
@@ -359,7 +359,7 @@ set search_path = ''
 as $$
   with found as (
     select s.programme_id, s.quota from app.seat_matrix s
-    where s.tenant_id = app.tenant_id() and s.intake_id = p_intake and s.deleted_at is null and s.programme_id = any (p_programmes)
+    where s.tenant_id = app.tenant_id() and s.intake_id = p_intake and s.deleted_at is null and s.sanctioned > 0 and s.programme_id = any (p_programmes)
     union
     select x.id, a.quota
     from app.applications a

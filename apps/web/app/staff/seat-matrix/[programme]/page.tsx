@@ -87,6 +87,9 @@ export default async function ProgrammeSeats({ params, searchParams }: { params:
   const seatsRefused = error === "bad_input" || error === "below_filled" || (error === "no_access" && one("form") === "seats");
   const rulesRefused = error === "bad_rules" || error === "changed" || (error === "no_access" && one("form") === "rules");
 
+  // What the rules form left behind is said beside the rules, which the address points at.
+  const atRules = done === "rules" || done === "same" || (!!error && one("form") === "rules");
+
   return frame(
     name,
     <>
@@ -94,7 +97,7 @@ export default async function ProgrammeSeats({ params, searchParams }: { params:
       <MarginRow>
         <a href={`${LIST}?intake=${intake.id}`} className={`${LINK} font-semibold text-pri underline underline-offset-4`}>{t("back")}</a>
       </MarginRow>
-      <Notice done={doneText} error={errorText} />
+      {atRules ? null : <Notice done={doneText} error={errorText} />}
 
       <MarginHeading>{t("seats")}</MarginHeading>
       <MarginRow columnClassName="pb-1">
@@ -110,15 +113,18 @@ export default async function ProgrammeSeats({ params, searchParams }: { params:
         <Seats p={p} intake={intake.id} quota={quota} lang={lang} typed={seatsRefused ? one : null} />
       </MarginRow>
 
-      <MarginHeading>{t("rules")}</MarginHeading>
+      <div id="rules" className="scroll-mt-20">
+        <MarginHeading>{t("rules")}</MarginHeading>
+        {atRules ? <Notice done={doneText} error={errorText} /> : null}
+      </div>
       <MarginRow columnClassName="pb-2">
         {latest ? <Version v={latest} lang={lang} /> : <p className="text-lead text-mut">{t("noRules")}</p>}
       </MarginRow>
       {p.can_manage ? (
         <MarginRow columnClassName="pb-2">
-          <details open={rulesRefused} className="group">
+          <details open={rulesRefused || !latest} className="group">
             <summary className={SUMMARY}>
-              {t("changeRules")}
+              {t(latest ? "changeRules" : "setRules")}
               <Icon name="chevron" className="transition-transform group-open:rotate-90" />
             </summary>
             <RulesForm p={p} intake={intake.id} quota={quota} lang={lang} latest={latest} typed={rulesRefused ? one : null} problem={problem} />

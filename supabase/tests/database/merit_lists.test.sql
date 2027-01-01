@@ -5,7 +5,7 @@
 -- literals as in packages/core/src/merit/contract.test.ts, which feeds the first to the engine and expects the second. Change
 -- both files together.
 begin;
-select plan(77);
+select plan(80);
 set local timezone = 'UTC';
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2', p_role text default 'authenticated') returns text
 language plpgsql as $fn$
@@ -260,6 +260,12 @@ select pg_temp.rules(33, 1, '{"weights": {"class_12": 100}, "tie_breaks": [], "c
 select is(pg_temp.save(10, 33, '[]'), 'empty', 'nobody to rank');
 select is((select count(*) from app.audit_log where action = 'access_denied' and detail ->> 'kind' = 'merit_draft'), 16::bigint, 'each refusal left a denied row');
 select is((select count(*) from app.merit_lists where programme_id = pg_temp.uid(32)), 0::bigint, 'and nothing of it is kept');
+-- A quota whose seats are all 0 is no list: saving an empty quota stores rows with 0.
+select pg_temp.cell(82, 32, 'gen', 0, 'none', 'foreign');
+select is(pg_temp.inputs(32, 10, 'foreign') ->> 'code', 'no_seats', 'seats that are all 0 are no seats');
+select is(pg_temp.save(10, 32, '[]', 1, 'foreign'), 'changed', 'and the save says so too');
+select is((select count(*) from jsonb_array_elements(pg_temp.call(1, 'api.merit_home()') -> 'rows') r where r ->> 'quota' = 'foreign'), 0::bigint,
+  'and the home page has no row for it');
 
 -- ---- the list and the home page before the publish ----------------------------------------------------------------------------
 select is(pg_temp.save(10, 32, (select v from good)), 'saved', 'the draft of programme 32');

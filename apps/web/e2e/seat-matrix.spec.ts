@@ -34,7 +34,7 @@ test("the director reads what is left, by category, and opens a programme", asyn
   await expect(row(page, "BSc Physics").getByRole("cell")).toContainText(["38 left", "30", "20", "12", "12", "6", "6", "2", "0", "50", "38"]);
   await expect(row(page, "BSc Physics")).toContainText("Published 3 Jan");
   await expect(row(page, "MA English")).toContainText("No list yet");
-  await expect(page.getByText("Left: seats less the people named on a published list.")).toBeVisible();
+  await expect(page.getByText("Left: seats not yet given on a published list.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "In brief" })).toBeVisible();
   await expectAccessible(page);
   await lookWhenShooting(page, info, "seat-matrix-director");
@@ -92,8 +92,15 @@ test("an administrator sees the seats by category and what is left for the progr
   await expect(page.getByText("Categories with seats left")).toHaveCount(0);
   await expectAccessible(page);
   await lookWhenShooting(page, info, "seat-matrix-admin");
-  await page.goto(programmePage(PHYSICS));
-  await expect(page.getByText(/\d+ taken/)).toHaveCount(0);
+  // In what the server sends: on the matrix the only "left" figures are the one of each programme and their sum, and the programme page has neither.
+  for (const lang of ["en", "hi"]) {
+    await page.goto(`${PAGE}?lang=${lang}`);
+    const matrix = await page.content();
+    expect([...new Set([...matrix.matchAll(lang === "en" ? /(\d+) (?:left|taken)/g : /(\d+) (?:खाली|भरी)/g)].map((m) => m[1]))].sort()).toEqual(["10", "38", "48"]);
+    expect(matrix).not.toMatch(/\d+ (taken|भरी)/);
+    await page.goto(`${programmePage(PHYSICS)}?lang=${lang}`);
+    expect(await page.content()).not.toMatch(/\d+ (taken|left|भरी|खाली)/);
+  }
 });
 
 test("a counsellor is turned away", async ({ page }, info) => {
@@ -156,7 +163,8 @@ test("an administrator sets seats and rules without JavaScript", async ({ browse
   await expect(page.getByRole("status")).toHaveText("Seats saved.");
   expect((await meritStateNow()).seats.filter((s) => s.quota === "nri")).toHaveLength(20);
 
-  await page.getByText("Change the rules").click();
+  await expect(page.getByText("Set the rules")).toBeVisible();
+  await expect(page.getByText("Change the rules")).toHaveCount(0);
   await box(page, "Class 12 marks").fill("40");
   await box(page, "Entrance score").fill("60");
   await box(page, "Highest possible entrance score").fill("800");
@@ -166,6 +174,9 @@ test("an administrator sets seats and rules without JavaScript", async ({ browse
   await pick(page, "to_1").selectOption("sc");
   await page.getByRole("button", { name: "Save the rules" }).click();
   await expect(page.getByRole("status")).toHaveText("Saved as a new version. A draft merit list made earlier must be made again.");
+  // Said beside the rules, where the person is brought back to, not at the top of the page.
+  await expect(page).toHaveURL(/#rules$/);
+  await expect(page.locator("#rules").getByRole("status")).toBeInViewport();
   await expect(page.getByText("Merit score out of 100: Class 12 marks 40, entrance score 60 (out of 800).")).toBeVisible();
   await expect(page.getByText("Version 1, saved by admin")).toBeVisible();
   expect((await meritStateNow()).versions.map((v) => v.version)).toEqual([1]);
@@ -175,13 +186,14 @@ test("an administrator sets seats and rules without JavaScript", async ({ browse
 test("a wrong sum of weights is said beside the field, and what was typed is kept", async ({ page }, info) => {
   await signInAndEnrol(page);
   await page.goto(programmePage(PHYSICS));
-  await page.getByText("Change the rules").click();
   await box(page, "Class 12 marks").fill("40");
   await box(page, "Entrance score").fill("50");
   await box(page, "Highest possible entrance score").fill("800");
   await pick(page, "tie_1").selectOption("older");
   await page.getByRole("button", { name: "Save the rules" }).click();
   await expect(page.getByText("The weights must add up to 100.")).toBeVisible();
+  await expect(page).toHaveURL(/#rules$/);
+  await expect(page.locator("#rules").getByRole("status")).toBeInViewport();
   await expect(box(page, "Class 12 marks")).toHaveValue("40");
   await expect(box(page, "Entrance score")).toHaveValue("50");
   await expect(pick(page, "tie_1")).toHaveValue("older");
@@ -198,7 +210,6 @@ test("somebody else's newer rules are not overwritten", async ({ page }) => {
   await signInAndEnrol(page);
   await page.goto(programmePage(PHYSICS));
   await seedMeritSeats({ rules: [{ programme: PHYSICS, rules }] });
-  await page.getByText("Change the rules").click();
   await box(page, "Class 10 marks").fill("100");
   await page.getByRole("button", { name: "Save the rules" }).click();
   await expect(page.getByRole("status")).toHaveText("Somebody else saved the rules since you opened this page. Read them above, then save again.");
@@ -255,4 +266,15 @@ test("the programme page with seats, rules and earlier versions", async ({ page 
   await shot(page, info, "programme-change-rules-dark-hi");
   await page.emulateMedia({ colorScheme: "light" });
   await shot(page, info, "programme-change-rules-light-hi");
+});
+
+// The administrator's phone bar has no room for the Seat Matrix, so Staff home leads there; the director's bar holds it.
+test("Staff home leads to the Seat Matrix where the phone bar has no room for it", async ({ page }) => {
+  await signInAndEnrol(page);
+  await page.goto("/staff");
+  await expect(page.getByRole("main").getByRole("link", { name: "Seat Matrix" })).toBeVisible();
+  await page.context().clearCookies();
+  await signInAndEnrol(page, "director@college.test");
+  await page.goto("/staff");
+  await expect(page.getByRole("main").getByRole("link", { name: "Seat Matrix" })).toHaveCount(0);
 });

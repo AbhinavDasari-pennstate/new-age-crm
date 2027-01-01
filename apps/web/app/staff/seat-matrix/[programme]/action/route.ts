@@ -19,15 +19,17 @@ async function saveSeats(c: StaffPost, programme: string, page: string, intake: 
 
 async function saveRules(c: StaffPost, programme: string, page: string, intake: string): Promise<NextResponse> {
   const keep = { intake, quota: parseQuota(c.get("quota")) };
-  const refused = (error: string, problem = "") => c.go(page, { error, keep: { ...keep, form: "rules", problem, ...keptRules(c.form) } });
+  // Back to the rules, where the note is: on a phone they are far below the top.
+  const at = `${page}#rules`;
+  const refused = (error: string, problem = "") => c.go(at, { error, keep: { ...keep, form: "rules", problem, ...keptRules(c.form) } });
   const parsed = rulesFromForm(c.form);
   if ("problem" in parsed) return refused("bad_rules", parsed.problem);
   const version = Number(c.get("version"));
   const r = await c.call<{ status: string; problem?: string }>("save_merit_rules", {
     p_programme_id: programme, p_intake_id: intake, p_rules: parsed.rules, p_expected_version: Number.isInteger(version) ? version : 0,
   });
-  if (r.status === "saved") return c.go(page, { done: "rules", keep });
-  if (r.status === "same") return c.go(page, { done: "same", keep });
+  if (r.status === "saved") return c.go(at, { done: "rules", keep });
+  if (r.status === "same") return c.go(at, { done: "same", keep });
   return refused(r.status, r.problem);
 }
 
@@ -42,7 +44,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pro
       if (c.get("intent") === "rules") return await saveRules(c, programme, page, intake);
       return c.go(page, { error: "bad_input", keep: { intake } });
     } catch (e) {
-      if (e instanceof ApiError) return c.go(page, { error: raisedCode(e), keep: { intake } });
+      if (e instanceof ApiError) {
+        const rules = c.get("intent") === "rules";
+        return c.go(rules ? `${page}#rules` : page, { error: raisedCode(e), keep: { intake, ...(rules ? { form: "rules" } : {}) } });
+      }
       throw e;
     }
   });

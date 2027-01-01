@@ -147,6 +147,45 @@ export const canScrutinise = (roles: string[]): boolean => hasItem(roles, "docum
 
 export const canAddLead = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "TL", "CNS", "TC"].includes(r));
 
+/** Document scrutiny and Applications, the home one first. */
+const workOrder = (roles: string[]): string[] => (scrutinyFirst(roles) ? ["document_scrutiny", "applications"] : ["applications", "document_scrutiny"]);
+
+// The phone bar holds up to five places with one short word each: Home, Overview, My Day, Leads, Seat Matrix, Inbox, Follow-ups, Identity checks, Setup and Users. Applications
+// is there for the roles whose mobile list names it (scrutiny, merit and offers), and so is Document scrutiny, the home one first. Overview
+// is there for the roles whose mobile list in rbac.yaml names it (the director and the leadership viewer), second after Home. A person
+// whose roles hold more than five loses Users first, then the last of the rest. Inbox comes before Follow-ups for everyone who answers messages
+// (a counsellor, team lead, tele-caller or director), and Identity checks then has a button on Staff home instead. An administrator's phone is for
+// Identity checks, Setup and Users, so for a person who holds that role Inbox comes after Identity checks (R1-M7 pinned that bar), unless they also
+// lead a team and so answer messages (decided 2026-12-22). Setup opens the setup home
+// (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
+export function phoneBar(roles: string[], lang: Lang): NavItem[] {
+  const t = FRAME[lang];
+  const work = workOrder(roles);
+  const setupHref = canSetup(roles) ? "/staff/setup" : canOpenStages(roles) ? "/staff/setup/stages" : null;
+  const inboxFirst = !roles.includes("ADM") || roles.includes("TL");
+  // The merit officer's phone list names Applications only; scrutiny goes beside it, as it has no Staff home to be reached from.
+  const onPhone = (id: string): boolean => roles.some((r) => navByRole[r]?.mobile.includes(id));
+  const phonePlaces = ["home", ...(roles.some((r) => navByRole[r]?.mobile.includes("overview")) ? ["overview"] : []), "my_day", "leads", ...(onPhone("seat_matrix") && !onPhone("applications") ? ["seat_matrix"] : []), ...(inboxFirst ? ["inbox"] : []), "follow_ups",
+    ...work.filter((id) => onPhone(id) || (id === "document_scrutiny" && onPhone("applications"))).flatMap((id) => (id === "applications" && onPhone("seat_matrix") ? [id, "seat_matrix"] : [id])), "identity_checks", ...(inboxFirst ? [] : ["inbox"]), "consent_requests", "erasure_approvals", "breach_register", "audit_log", "setup", "users_roles"]
+    .flatMap((id) => {
+      if (id === "home") return homeFor(roles) ? [] : [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
+      if (id === "identity_checks") return canCheckIdentity(roles) ? [{ label: t.claimsShort, href: "/staff/claims", icon: "user" as const }] : [];
+      if (id === "setup") return setupHref ? [{ label: t.setup, href: setupHref, icon: "doc" as const }] : [];
+      const comp = COMPLIANCE_PAGES[id];
+      if (comp) return hasItem(roles, id) ? [{ label: ctext(lang, comp.short ?? comp.label), href: comp.href, icon: comp.icon }] : [];
+      const own = PRIVACY_PAGES[id];
+      if (own) return hasItem(roles, id) ? [{ label: ptext(lang, own.short ?? own.label), href: own.href, icon: own.icon }] : [];
+      const p = PAGES[id];
+      return p && hasItem(roles, id) ? [{ label: (p.short ?? p.label)(lang), href: p.href, icon: p.icon }] : [];
+    });
+  // More than five: Users goes first, then, for the people with the Seat Matrix on their phone, My Day, which Staff home links to.
+  const dropped = ["/staff/users", ...(onPhone("seat_matrix") ? ["/staff/my-day"] : [])];
+  return dropped.reduce((places, href) => (places.length > 5 ? places.filter((i) => i.href !== href) : places), phonePlaces).slice(0, 5);
+}
+
+/** In the menu of these roles and not on their phone bar: Staff home then leads there. */
+export const notOnPhone = (roles: string[], id: string): boolean => hasItem(roles, id) && !phoneBar(roles, "en").some((i) => i.href === PAGES[id]?.href);
+
 // The staff shell with the pages that exist today. More pages join the nav as their milestones land. The follow-up count beside
 // the nav item is the number of overdue follow-ups the person can see, or nothing when it cannot be read.
 export async function StaffFrame({ session, roles, current, title, wide, children }: { session: SessionData; roles: string[]; current: string; title: string; wide?: boolean; children: ReactNode }) {
@@ -202,7 +241,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   const parentPath: NavItem[] = canSetup(roles) ? [{ label: t.parentPath, href: "/staff/setup/parent-path", icon: "lock" as const }] : [];
   const documents: NavItem[] = canSetup(roles) ? [{ label: t.documents, href: "/staff/setup/documents", icon: "doc" as const }] : [];
   const people: NavItem[] = canCheckIdentity(roles) ? [{ label: t.claims, href: "/staff/claims", icon: "user" as const }] : [];
-  const work = scrutinyFirst(roles) ? ["document_scrutiny", "applications"] : ["applications", "document_scrutiny"];
+  const work = workOrder(roles);
   // A person with Applications and no Leads page searches applications from the top bar.
   const searchesApplications = canOpenApplications(roles) && !hasItem(roles, "leads");
   // The Seat Matrix follows Applications for the director and the merit officer, Imports for the administrator, and Overview otherwise.
@@ -216,35 +255,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
     { label: t.people, items: people },
     { label: t.setup, items: [...programmes, ...["application_forms", "stages_rules", "nba_rules", "templates"].flatMap(item), ...parentPath, ...documents, ...["users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
-  // The phone bar holds up to five places with one short word each: Home, Overview, My Day, Leads, Seat Matrix, Inbox, Follow-ups, Identity checks, Setup and Users. Applications
-  // is there for the roles whose mobile list names it (scrutiny, merit and offers), and so is Document scrutiny, the home one first. Overview
-  // is there for the roles whose mobile list in rbac.yaml names it (the director and the leadership viewer), second after Home. A person
-  // whose roles hold more than five loses Users first, then the last of the rest. Inbox comes before Follow-ups for everyone who answers messages
-  // (a counsellor, team lead, tele-caller or director), and Identity checks then has a button on Staff home instead. An administrator's phone is for
-  // Identity checks, Setup and Users, so for a person who holds that role Inbox comes after Identity checks (R1-M7 pinned that bar), unless they also
-  // lead a team and so answer messages (decided 2026-12-22). Setup opens the setup home
-  // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
-  const setupHref = canSetup(roles) ? "/staff/setup" : canOpenStages(roles) ? "/staff/setup/stages" : null;
-  const inboxFirst = !roles.includes("ADM") || roles.includes("TL");
-  // The merit officer's phone list names Applications only; scrutiny goes beside it, as it has no Staff home to be reached from.
-  const onPhone = (id: string): boolean => roles.some((r) => navByRole[r]?.mobile.includes(id));
-  const phonePlaces = ["home", ...(roles.some((r) => navByRole[r]?.mobile.includes("overview")) ? ["overview"] : []), "my_day", "leads", ...(onPhone("seat_matrix") && !onPhone("applications") ? ["seat_matrix"] : []), ...(inboxFirst ? ["inbox"] : []), "follow_ups",
-    ...work.filter((id) => onPhone(id) || (id === "document_scrutiny" && onPhone("applications"))).flatMap((id) => (id === "applications" && onPhone("seat_matrix") ? [id, "seat_matrix"] : [id])), "identity_checks", ...(inboxFirst ? [] : ["inbox"]), "consent_requests", "erasure_approvals", "breach_register", "audit_log", "setup", "users_roles"]
-    .flatMap((id) => {
-      if (id === "home") return homeFor(roles) ? [] : [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
-      if (id === "identity_checks") return canCheckIdentity(roles) ? [{ label: t.claimsShort, href: "/staff/claims", icon: "user" as const }] : [];
-      if (id === "setup") return setupHref ? [{ label: t.setup, href: setupHref, icon: "doc" as const }] : [];
-      const comp = COMPLIANCE_PAGES[id];
-      if (comp) return hasItem(roles, id) ? [{ label: ctext(lang, comp.short ?? comp.label), href: comp.href, icon: comp.icon }] : [];
-      const own = PRIVACY_PAGES[id];
-      if (own) return hasItem(roles, id) ? [{ label: ptext(lang, own.short ?? own.label), href: own.href, icon: own.icon }] : [];
-      const p = PAGES[id];
-      return p && hasItem(roles, id) ? [{ label: (p.short ?? p.label)(lang), href: p.href, icon: p.icon }] : [];
-    })
-    .map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) || (i.href === "/staff/leads" && current === "/staff/duplicates") || (i.href === "/staff/privacy" && current.startsWith("/staff/privacy") && !current.startsWith("/staff/privacy/approvals")) || (i.href === "/staff/breach" && current.startsWith("/staff/breach")) || (i.href === "/staff/seat-matrix" && current.startsWith("/staff/seat-matrix")) }));
-  // More than five: Users goes first, then, for the people with the Seat Matrix on their phone, My Day, which Staff home links to.
-  const dropped = ["/staff/users", ...(onPhone("seat_matrix") ? ["/staff/my-day"] : [])];
-  const phoneNav = dropped.reduce((places, href) => (places.length > 5 ? places.filter((i) => i.href !== href) : places), phonePlaces).slice(0, 5);
+  const phoneNav = phoneBar(roles, lang).map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) || (i.href === "/staff/leads" && current === "/staff/duplicates") || (i.href === "/staff/privacy" && current.startsWith("/staff/privacy") && !current.startsWith("/staff/privacy/approvals")) || (i.href === "/staff/breach" && current.startsWith("/staff/breach")) || (i.href === "/staff/seat-matrix" && current.startsWith("/staff/seat-matrix")) }));
   const shell = (
     <StaffShell
       lang={lang}
