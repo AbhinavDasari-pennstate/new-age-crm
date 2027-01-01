@@ -1,7 +1,7 @@
 -- R2-M9 acceptance: the life of a seat (blueprint 7.17a). A seat is taken by a Held or an Allocated row and by nothing else, so
 -- no application status can free it. Holds end in our database only; what is freed is offered to the next person who waits.
 begin;
-select plan(54);
+select plan(55);
 -- People and places are made up. Functions are called as the migration role; every person holds one application.
 create function pg_temp.uid(p integer) returns uuid language sql immutable as $$ select ('00000000-0000-4000-8000-' || lpad(p::text, 12, '0'))::uuid $$;
 create function pg_temp.lead(n integer) returns uuid language sql immutable as $$ select pg_temp.uid(1000 + n) $$;
@@ -266,6 +266,10 @@ update app.fee_items set deleted_at = now() where id = pg_temp.uid(801);
 select is(pg_temp.offer(6, 2), 'no_fee', 'with no admission fee set nothing is offered');
 select is(has_function_privilege('authenticated', 'api.svc_expire_holds(integer)', 'execute'), false, 'a signed-in person cannot run the job');
 select is(has_function_privilege('anon', 'api.svc_expire_holds(integer)', 'execute'), false, 'nor anyone else');
+-- The job holds people's rows while it waits for the audit chain lock, and a manager who assigns many leads holds that lock while taking
+-- the next row. Whoever waits first is not the one who loses their work: the jobs give up long before the database would choose.
+select is((select count(*) from pg_proc p where p.proconfig @> array['lock_timeout=200ms'] and p.oid in ('api.svc_expire_holds(integer)'::regprocedure,
+  'api.svc_check_seats()'::regprocedure, 'api.svc_claim_refunds(integer, timestamptz)'::regprocedure)), 3::bigint, 'a job that would wait gives way');
 
 select * from finish();
 rollback;

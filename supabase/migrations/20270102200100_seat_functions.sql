@@ -756,7 +756,7 @@ $$;
 
 -- ---- the minute job -------------------------------------------------------------------------------------------------------
 
--- Cells are taken with skip locked, so the job never waits. A hold whose person is busy is left for the next minute.
+-- Cells are taken with skip locked, so the job waits for nothing but the audit chain lock. A hold whose person is busy is left for the next minute.
 create function app.expire_holds_impl(p_limit integer)
 returns jsonb
 language plpgsql
@@ -778,7 +778,7 @@ begin
     order by s.id for no key update skip locked);
   for r in select x.id, x.application_id, x.payment_id from app.seat_allocations x
     where x.seat_matrix_id = any (v_cells) and x.status = 'held' and x.expires_at <= now()
-    order by x.expires_at, x.id limit greatest(coalesce(p_limit, 200), 0)
+    order by x.expires_at, x.id limit greatest(coalesce(p_limit, 50), 0)
   loop
     if app.seat_rows_free(r.application_id, null, r.payment_id) then
       v_released := v_released + app.release_row(r.id, 'expired')::integer;
@@ -791,8 +791,11 @@ begin
 end
 $$;
 
-create function api.svc_expire_holds(p_limit integer default 200)
-returns jsonb language sql security definer set search_path = '' as $$ select app.expire_holds_impl(p_limit) $$;
+-- The system gives way to a person, as in 20261221200102: the job holds the rows of the people it serves while it waits for the audit
+-- chain lock, and a manager who assigns many leads holds that lock while taking the next lead. It gives up after a fifth of a second
+-- and comes again in a minute. Fifty holds at a time, so that nobody's save waits long for it either.
+create function api.svc_expire_holds(p_limit integer default 50)
+returns jsonb language sql security definer set search_path = '' set lock_timeout = '200ms' as $$ select app.expire_holds_impl(p_limit) $$;
 alter function api.svc_expire_holds(integer) owner to app_owner;
 revoke all on function api.svc_expire_holds(integer) from public, anon, authenticated;
 grant execute on function api.svc_expire_holds(integer) to service_role;

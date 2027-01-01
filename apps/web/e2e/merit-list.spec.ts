@@ -107,7 +107,7 @@ test("scores come in, a draft is made, the director publishes it and the Seat Ma
   await expect(page.getByText("It cannot be taken back.")).toBeVisible();
   await expect(page.getByText("Applicants are not told by this.")).toBeVisible();
   await expect(page.getByText("Not on it because their documents are still being checked: 3.")).toBeVisible();
-  await expect(page.getByText("People ranked on it: 8. Seats it promises: 6.")).toBeVisible();
+  await expect(page.getByText("People ranked on it: 8. Promised a seat: 6.")).toBeVisible();
   await expectAccessible(page);
   await lookWhenShooting(page, info, "publish-confirm");
   await page.getByRole("button", { name: "Publish the list" }).click();
@@ -116,7 +116,7 @@ test("scores come in, a draft is made, the director publishes it and the Seat Ma
   await lookWhenShooting(page, info, "list-published");
 
   await page.goto(HOME);
-  await expect(page.getByText("Published, 6 seats promised, 2 waiting")).toBeVisible();
+  await expect(page.getByText("Published, 6 promised a seat, 2 waiting")).toBeVisible();
   await page.goto("/staff/seat-matrix");
   await expect(page.getByRole("row").filter({ hasText: "BSc Physics" })).toContainText("6 left");
   await expect(page.getByText("Publishing a merit list does not by itself take a seat.")).toBeVisible();
@@ -212,7 +212,7 @@ for (const email of ["ravi@college.test", "tl@college.test", "scrutiny@college.t
     for (const path of [HOME, LIST, `${LIST}?confirm=1`, SCORES]) {
       await page.goto(path);
       await expect(page.getByRole("status")).toContainText(/You cannot open|Only the merit officer/);
-      expect(await page.content()).not.toMatch(/Aarav|Devansh|NA-27-0001|OBC|SC (rank|seat)|General rank|Draft of|seats promised/);
+      expect(await page.content()).not.toMatch(/Aarav|Devansh|NA-27-0001|OBC|SC (rank|seat)|General rank|Draft of|promised a seat/);
     }
     await expect(page.getByRole("link", { name: /^Merit/ })).toHaveCount(0);
     if (email.startsWith("ravi")) {

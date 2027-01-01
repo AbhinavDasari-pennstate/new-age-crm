@@ -101,8 +101,9 @@ as $$
   ) x on true
 $$;
 
+-- It gives way to a person, as the minute job does; the worker asks again a minute later.
 create function api.svc_check_seats()
-returns integer language sql security definer set search_path = '' as $$ select app.check_seats_impl() $$;
+returns integer language sql security definer set search_path = '' set lock_timeout = '200ms' as $$ select app.check_seats_impl() $$;
 alter function api.svc_check_seats() owner to app_owner;
 revoke all on function api.svc_check_seats() from public, anon, authenticated;
 grant execute on function api.svc_check_seats() to service_role;

@@ -86,7 +86,10 @@ describe("the expiry job beside payments", () => {
     // The minute job comes again: what it found busy is done now.
     passes.push(await job());
 
-    expect(passes.map((p) => [p.status, (p.json as { message?: string }).message])).toEqual(passes.map(() => [200, undefined]));
+    // A pass may give way after a fifth of a second of waiting (55P03); nothing else may stop one, and the last, alone, runs through.
+    const stopped = passes.filter((p) => p.status !== 200).map((p) => (p.json as { code?: string }).code);
+    expect(stopped.filter((code) => code !== "55P03")).toEqual([]);
+    expect(passes.at(-1)!.status).toBe(200);
     expect(answers.map((r) => r.status)).toEqual(["captured", "captured"]);
     // The very rows they held are the rows that are now theirs.
     expect(heldRows()).toBe(held.split(",").map((id) => `${id}:allocated`).join(","));

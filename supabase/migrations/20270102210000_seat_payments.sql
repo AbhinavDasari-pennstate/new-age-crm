@@ -351,6 +351,8 @@ begin
   return v_out;
 end
 $$;
+-- It holds people's rows now while it waits for the audit chain lock, so it gives way to a person (20261221200102) and comes again.
+alter function api.svc_claim_refunds(integer, timestamptz) set lock_timeout = '200ms';
 
 -- From 20270101300200: a returned difference leaves the payment captured; the application is locked for no key update.
 create or replace function app.refund_result_impl(p_refund_id uuid, p_status text, p_gateway_refund_id text, p_code text, p_now timestamptz)
