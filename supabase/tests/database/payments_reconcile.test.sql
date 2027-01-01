@@ -4,7 +4,7 @@
 --   C. one gap of each kind, the same day twice, closing
 --   D. a failed run, who reads it, closing by hand
 begin;
-select plan(80);
+select plan(81);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text language plpgsql as $fn$
 declare v text; v_state text; v_role text := case when p_sub is null then 'anon' else 'authenticated' end;
@@ -158,6 +158,7 @@ select is((pg_temp.run(jsonb_build_array(pg_temp.g('pay_1', 'order_1'), pg_temp.
 select is((select recovered || ':' || our_count from app.payment_checks where day = pg_temp.day()), '1:2', 'counted as recovered');
 select is((pg_temp.run(jsonb_build_array(pg_temp.g('pay_1', 'order_1'), pg_temp.g('pay_12', 'order_12'))) ->> 'opened'), '0', 'the same day again');
 select is((select recovered || ':' || gaps from app.payment_checks where day = pg_temp.day()), '1:0', 'changes nothing');
+select is((pg_temp.run(jsonb_build_array(pg_temp.g('pay_1', 'order_1'), pg_temp.g('pay_1', 'order_1'), pg_temp.g('pay_12', 'order_12'))) ->> 'gateway_count'), '2', 'a payment listed twice by the gateway''s pages counts once');
 select is(pg_temp.svc($$select api.svc_reconcile_missing('[{"id":"x","email":"a"}]')::text$$), 'error:22023', 'a key not on the list is refused');
 select is(pg_temp.svc(format($$select api.svc_reconcile(%L, %L::jsonb, '[]', 0, now())::text$$, pg_temp.day(), jsonb_build_array(pg_temp.g('p', 'o') || '{"vpa":"x"}'))), 'error:22023', 'in the comparing call too');
 select is(pg_temp.svc(format($$select api.svc_reconcile(%L, '[]', %L::jsonb, 0, now())::text$$, pg_temp.day(), jsonb_build_array(pg_temp.st('p') || '{"card_network":"x"}'))), 'error:22023', 'and of a settlement');

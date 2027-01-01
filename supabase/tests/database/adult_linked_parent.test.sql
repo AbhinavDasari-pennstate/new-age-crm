@@ -151,6 +151,8 @@ declare
 begin
   v := case
     when p_name in ('p_application_id') then 'abababab-abab-4bab-8bab-000000000001'
+    when p_name = 'p_application_number' then 'NA-A27-000001'
+    when p_name = 'p_received_on' then current_date::text
     when p_name = 'p_document_id' then 'abababab-abab-4bab-8bab-0000000000d1'
     when p_name in ('p_conversation_id') then 'c0c0c0c0-0000-4000-8000-000000000001'
     when p_name = 'p_intake_id' then 'eeeeeeee-eeee-4eee-8eee-000000000001'
@@ -185,7 +187,7 @@ begin
       'p_action', 'p_auth', 'p_city', 'p_code', 'p_college_signatory', 'p_consent_basis', 'p_containment', 'p_digilocker_ref', 'p_direction', 'p_document_type',
       'p_email', 'p_email_bidx', 'p_email_masked', 'p_endpoint', 'p_file_key', 'p_filter', 'p_first_name', 'p_item', 'p_lang', 'p_last_name', 'p_method',
       'p_name', 'p_name_en', 'p_name_hi', 'p_nature', 'p_outcome', 'p_p256dh', 'p_phone_bidx', 'p_phone_masked', 'p_processor_signatory', 'p_recipient',
-      'p_ref', 'p_role_code', 'p_route', 'p_rule', 'p_rule_key', 'p_scope', 'p_signoff_ref', 'p_sort', 'p_source', 'p_stage', 'p_state', 'p_status', 'p_sub_reason', 'p_upload_id',
+      'p_ref', 'p_reference', 'p_bank', 'p_role_code', 'p_route', 'p_rule', 'p_rule_key', 'p_scope', 'p_signoff_ref', 'p_sort', 'p_source', 'p_stage', 'p_state', 'p_status', 'p_sub_reason', 'p_upload_id',
       'p_value', 'p_version', 'p_via') then 'x'
   end;
   if v is null then

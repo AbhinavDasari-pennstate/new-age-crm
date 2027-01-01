@@ -131,7 +131,8 @@ begin
   where m.tenant_id = v_tenant and m.channel = 'online' and m.razorpay_payment_id = s.payment_ref and m.settled_at is null;
 
   select count(*), coalesce(sum(g.amount), 0) into v_gateway_count, v_gateway_paise
-  from jsonb_to_recordset(p_rows) g(amount bigint, status text, created_at bigint)
+  -- distinct: a list read page by page can name a payment twice.
+  from (select distinct on (x.id) x.* from jsonb_to_recordset(p_rows) x(id text, amount bigint, status text, created_at bigint) order by x.id) g
   where g.status in ('captured', 'refunded') and to_timestamp(g.created_at) >= v_start and to_timestamp(g.created_at) < v_end;
   select count(*), coalesce(sum(m.amount_paise), 0) into v_our_count, v_our_paise from app.payments m
   where m.tenant_id = v_tenant and m.channel = 'online' and m.status in ('captured', 'captured_no_seat', 'duplicate', 'refunded') and m.captured_at >= v_start and m.captured_at < v_end;

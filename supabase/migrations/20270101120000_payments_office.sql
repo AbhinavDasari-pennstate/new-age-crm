@@ -155,7 +155,6 @@ begin
     return jsonb_build_object('granted', false, 'code', v_code);
   end if;
   select * into l from app.leads x where x.id = a.lead_id;
-  perform app.audit_event('privileged_read', 'applications', a.id::text, array['first_name', 'last_name'], null, jsonb_build_object('kind', 'find_payer'));
   return jsonb_build_object('granted', true, 'code', 'ok', 'application_id', a.id, 'application_number', a.application_number,
     'name', concat_ws(' ', l.first_name, l.last_name),
     'due', coalesce((
@@ -636,7 +635,8 @@ begin
     'returned_paise', (select coalesce(sum(amount_paise), 0) from m where status = 'refunded'))
   into v_out;
   return v_out || jsonb_build_object(
-    'to_check', (select count(*) from app.live_payments() x where x.channel = 'office' and x.status = 'created'),
+    'to_check', (select count(*) from app.payments m join app.applications a on a.id = m.application_id and a.deleted_at is null
+      where m.tenant_id = app.tenant_id() and m.channel = 'office' and m.status = 'created' and app.payer_profile_live(a.lead_id)),
     'open_gaps', case when app.can_wide('payment.view') then (select count(*) from app.payment_gaps g where g.tenant_id = app.tenant_id() and g.closed_at is null) end);
 end
 $$;

@@ -1,7 +1,7 @@
 -- R2-M1 acceptance: the counsellor never sees an applicant's category, and no export carries it (blueprint C-3, 4.4). The row
 -- reads run as app_owner with the person's claims, which is how every api function reads, so the policies are what is tested.
 begin;
-select plan(36);
+select plan(37);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_role text default 'authenticated') returns text
 language plpgsql as $fn$
@@ -122,7 +122,10 @@ select is((select string_agg(who, ',' order by who) from exports where body ~ 'z
 -- Every function that writes an export is named: a new one has to be checked for the category here.
 select is(
   (select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'api' and p.proname ~ 'export'),
-  'export_leads_masked,privacy_export', 'the two export functions: the masked lead list and the person''s own data');
+  'export_leads_masked,export_payments,privacy_export', 'the three export functions: the masked lead list, the payments file and the person''s own data');
+select is(
+  (select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('export_payments_impl', 'live_payments') and p.prosrc ~* 'sensitive|categor|quota|offers|waitlist|merit|seat_'),
+  0::bigint, 'the payments file reads nothing that carries a category');
 select is(
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'api' and p.proname = 'export_leads_masked' and p.prosrc ~* 'sensitive|applicant|categor|offers|waitlist|merit|seat_'),
