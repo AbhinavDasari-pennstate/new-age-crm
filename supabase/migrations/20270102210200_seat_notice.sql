@@ -38,6 +38,7 @@ begin
   select o.programme_id into v_programme from app.payments m join app.offers o on o.id = m.offer_id where m.id = p_payment_id;
   if not exists (select 1 from app.waitlist_entries w where w.application_id = a.id and w.programme_id = v_programme
        and w.reason = 'lost_last_seat' and w.promoted_at is null and w.updated_at = now())
+     or not app.seat_lost_waits(a.id, v_programme)
      or exists (select 1 from app.leads l where l.id = a.lead_id and (l.restricted_at is not null or l.frozen_at is not null)) then
     return;
   end if;
@@ -78,8 +79,7 @@ begin
   end if;
   -- It goes while they still wait for the seat they lost, also when the money is back already.
   -- ponytail: any such wait of the profile keeps it going; a message row names no payment, so a second lost seat is not told apart.
-  if not exists (select 1 from app.waitlist_entries w join app.applications a on a.id = w.application_id
-       where a.lead_id = s.lead_id and w.tenant_id = s.tenant_id and w.reason = 'lost_last_seat' and w.promoted_at is null and app.seat_open(a.id)) then
+  if not exists (select 1 from app.applications a where a.lead_id = s.lead_id and a.tenant_id = s.tenant_id and app.seat_lost_waits(a.id)) then
     return 'seat_lost_over';
   end if;
   return null;

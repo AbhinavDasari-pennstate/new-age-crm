@@ -251,7 +251,7 @@ test("fewer seats than are taken or promised are refused, in words for who asks"
   await block(page, "General").getByLabel("Ordinary seats").fill("7");
   await page.getByRole("button", { name: "Save the seats" }).click();
   await expect(page.getByRole("status")).toHaveText("Fewer than the seats taken and those promised on the published list in Merit Lists. Nothing was changed.");
-  await expect(block(page, "General").getByLabel("Ordinary seats")).toHaveAccessibleDescription(/^Fewer than the seats taken and those promised on a published list\..* taken, .* left$/);
+  await expect(block(page, "General").getByLabel("Ordinary seats")).toHaveAccessibleDescription(/^Fewer than the seats taken and those promised on the published list in Merit Lists\..* taken, .* left$/);
   await expect(page.locator('input[aria-invalid="true"]')).toHaveCount(1);
   await lookWhenShooting(page, info, "programme-below-director");
 });

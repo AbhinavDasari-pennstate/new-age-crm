@@ -7,7 +7,7 @@
 --   E. money after a decline
 --   F. the office: approved after the hold ran out
 begin;
-select plan(67);
+select plan(73);
 
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text language plpgsql as $fn$
 declare v text; v_state text;
@@ -337,6 +337,30 @@ select is(pg_temp.news('pay_13', 'order_13', 100000), 'captured', 'the late mone
 select is((select string_agg(s.seat_matrix_id::text, ',') from app.seat_allocations s where s.application_id = pg_temp.app(13) and s.status in ('held', 'allocated')), pg_temp.cell(5)::text, 'and the better seat is the one that is paid');
 select is(pg_temp.news('pay_13b', 'order_13b', 100000), 'duplicate', 'the money for the better seat is a second payment');
 select is(concat_ws(' ', pg_temp.refunds_of('pay_13'), pg_temp.refunds_of('pay_13b')), 'duplicate_capture:100000:queued', 'and goes back whole, as that');
+
+-- The same, with the older seat gone: the money goes back, and somebody who holds or has paid for a seat they put higher is not told that
+-- they wait for it. They are, once they have that other seat no more: the place on the waitlist is kept for them.
+create function pg_temp.waits(n integer) returns text language sql as $$ select string_agg(p ->> 'on_waitlist', ',') from jsonb_array_elements(pg_temp.mine(n) -> 'payments') p where p ? 'on_waitlist' $$;
+select pg_temp.person(14, '{5,4}');
+update app.seat_matrix set sanctioned = sanctioned + 1 where id = pg_temp.cell(5);
+select pg_temp.offer(14, 4);
+select pg_temp.accept(14);
+select pg_temp.start(14);
+select pg_temp.order_for(14, 'order_14');
+select pg_temp.lapse(14);
+select pg_temp.expire();
+select pg_temp.offer(14, 5);
+select pg_temp.accept(14);
+update app.seat_matrix set sanctioned = app.seats_taken(id) where id = pg_temp.cell(4);
+select is(pg_temp.news('pay_14', 'order_14', 100000), 'no_seat', 'late money for a seat that is gone, while a better one is held');
+select is(pg_temp.refunds_of('pay_14'), 'captured_no_seat:100000:queued', 'goes back whole');
+select is(concat_ws(' ', pg_temp.messages(14), pg_temp.waits(14)), '0 false', 'nobody tells them they lost a seat and wait');
+select pg_temp.start(14);
+select pg_temp.order_for(14, 'order_14b');
+select is(pg_temp.news('pay_14b', 'order_14b', 100000), 'captured', 'the better seat is paid');
+select is(pg_temp.waits(14), 'false', 'and they still wait for nothing');
+update app.seat_allocations set status = 'released', released_at = now(), released_reason = 'lapsed' where application_id = pg_temp.app(14) and status in ('held', 'allocated');
+select is(pg_temp.waits(14), 'true', 'with that seat gone too, they do wait');
 
 select * from finish();
 rollback;

@@ -284,6 +284,87 @@ as $$
         where r.application_id = a.id and r.status = 'allocated' and array_position(a.programme_ids, s.programme_id) <= array_position(a.programme_ids, c.programme_id)))
 $$;
 
+-- Does this application still wait for the last seat it lost (of one programme, or any)? Not while the person holds another seat, and not
+-- once they have one they put as high: the place on the waitlist stays, but no seat would be offered, so nobody is told that they wait.
+create function app.seat_lost_waits(p_application_id uuid, p_programme_id uuid default null)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from app.waitlist_entries w
+    join app.seat_matrix c on c.tenant_id = w.tenant_id and c.programme_id = w.programme_id and c.intake_id = w.intake_id and c.quota = w.quota and c.category = w.category and c.deleted_at is null
+    where w.application_id = p_application_id and w.programme_id = coalesce(p_programme_id, w.programme_id) and w.tenant_id = app.tenant_id()
+      and w.reason = 'lost_last_seat' and w.promoted_at is null and app.seat_eligible(w.application_id, c.id))
+$$;
+
+-- The latest definition (20261231231000) with the last clause: somebody offered a seat before the list was out may stand on this waitlist
+-- already. They take their rank on it; a person who lost the last seat keeps the place at the front.
+create or replace function app.publish_merit_impl(p_programme_id uuid, p_intake_id uuid, p_quota text, p_run_id uuid)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_code text;
+  v_list app.merit_lists;
+begin
+  if not app.is_staff() or not coalesce(app.can_wide('merit.publish'), false) then
+    v_code := 'no_access';
+  elsif not app.mfa_ok() then
+    v_code := 'mfa_required';
+  end if;
+  if v_code is not null then
+    perform app.audit_denied('merit_publish', v_code, 'merit_lists', p_programme_id::text);
+    return 'no_access';
+  end if;
+
+  perform app.merit_lock(p_programme_id, p_intake_id);
+  select * into v_list from app.merit_lists l
+  where l.tenant_id = app.tenant_id() and l.programme_id = p_programme_id and l.intake_id = p_intake_id and l.quota = p_quota and l.round = 1 and l.deleted_at is null
+  order by l.published_at nulls last limit 1;
+  v_code := case
+    when v_list.id is null then 'no_draft'
+    when v_list.published_at is not null then 'already'
+    when v_list.run_id is distinct from p_run_id then 'changed'
+    when v_list.generated_by = app.uid() then 'own_draft'
+    when app.merit_stale(p_programme_id, p_intake_id, p_quota) is not null then 'stale'
+  end;
+  if v_code is not null then
+    perform app.audit_denied('merit_publish', v_code, 'merit_lists', p_programme_id::text);
+    return v_code;
+  end if;
+
+  update app.merit_lists l set published_at = now(), published_by = app.uid(), updated_at = now()
+  where l.tenant_id = app.tenant_id() and l.programme_id = p_programme_id and l.intake_id = p_intake_id and l.quota = p_quota and l.round = 1 and l.deleted_at is null;
+
+  -- General: everybody ranked without a seat, by overall rank. Each reserved category with seats: its own without one, by
+  -- category rank. A person can stand on both.
+  with left_over as (
+    select l.category, e.application_id, e.rank_overall, e.rank_category
+    from app.merit_lists l
+    join app.merit_list_entries e on e.merit_list_id = l.id and e.tenant_id = l.tenant_id
+    where l.tenant_id = app.tenant_id() and l.programme_id = p_programme_id and l.intake_id = p_intake_id and l.quota = p_quota and l.round = 1
+      and e.left_out is null and e.seat_matrix_id is null
+  ),
+  waiting as (
+    select 'gen' as category, w.application_id, row_number() over (order by w.rank_overall) as position from left_over w
+    union all
+    select w.category, w.application_id, row_number() over (partition by w.category order by w.rank_category)
+    from left_over w
+    where w.category <> 'gen' and exists (
+      select 1 from app.merit_cells(p_programme_id, p_intake_id, p_quota) s where s.category = w.category and s.sanctioned > 0)
+  )
+  insert into app.waitlist_entries (tenant_id, programme_id, intake_id, quota, round, category, application_id, position, created_by)
+  select app.tenant_id(), p_programme_id, p_intake_id, p_quota, 1, w.category, w.application_id, w.position, app.uid() from waiting w
+  on conflict (application_id, intake_id, programme_id, quota, round, category) do update set position = excluded.position, updated_at = now()
+    where waitlist_entries.reason = 'merit';
+  return 'published';
+end
+$$;
+
 -- ---- holding and offering -------------------------------------------------------------------------------------------------
 
 -- A batch of offers is one offer a transaction: the second person's lock after the first one's writes would be a wait after step 4.
@@ -941,7 +1022,7 @@ begin
     'app.seat_person_key(uuid, uuid)', 'app.admission_fee(uuid)', 'app.seats_taken(uuid)', 'app.seats_left(uuid)', 'app.seats_owed(uuid)', 'app.seat_open(uuid)',
     'app.seat_round(uuid, uuid, text)', 'app.seat_lock(uuid)', 'app.seat_rows_free(uuid, uuid, uuid)', 'app.release_row(uuid, text)',
     'app.seat_enqueue(uuid, uuid, text)', 'app.seat_waiting(uuid, uuid, text, integer, text, text)', 'app.seat_queue(uuid, integer, jsonb)',
-    'app.seat_eligible(uuid, uuid)', 'app.hold_seat(uuid, uuid, timestamptz)', 'app.offer_seat(uuid, uuid, timestamptz)', 'app.seat_to_give(uuid)', 'app.promote_waitlist(uuid)',
+    'app.seat_eligible(uuid, uuid)', 'app.seat_lost_waits(uuid, uuid)', 'app.hold_seat(uuid, uuid, timestamptz)', 'app.offer_seat(uuid, uuid, timestamptz)', 'app.seat_to_give(uuid)', 'app.promote_waitlist(uuid)',
     'app.release_seat(uuid, text)', 'app.release_seats(uuid, text)', 'app.seat_payments(uuid, uuid)', 'app.seat_credit(uuid, uuid)',
     'app.accept_offer(uuid)', 'app.decline_offer(uuid)', 'app.confirm_seat(uuid, uuid)', 'app.expire_holds_impl(integer)'
   ]
