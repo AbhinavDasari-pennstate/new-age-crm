@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canAddLead, canCheckIdentity, canImport, homeFor, notOnPhone, roleName, StaffFrame } from "./staff-frame";
+import { canAddLead, canCheckIdentity, canImport, canPublishTemplates, homeFor, notOnPhone, roleName, StaffFrame } from "./staff-frame";
 import { ENV, fakeFetch, jwt } from "./test-support";
 
 // The words on the phone bar of a person with these roles, read from the frame the staff pages are drawn in.
@@ -113,6 +113,17 @@ describe("the marketing roles", () => {
   it("reach Leads and Templates from the phone bar, and no page that is not built", async () => {
     expect(await phoneBar(["MKM"])).toEqual(["Staff home", "Leads", "Templates"]);
     expect(await phoneBar(["MKE"])).toEqual(["Staff home", "Leads", "Templates"]);
+  });
+
+  it("find Templates in a group called Messages, not under Setup, and the manager alone publishes", async () => {
+    vi.stubGlobal("fetch", fakeFetch({}).fetch);
+    const session = { kind: "staff" as const, sub: "u1", accessToken: jwt({ sub: "u1", email: "a@college.test" }), refreshToken: "RT", accessExp: 9999999999, issuedAt: 0, lastActive: 0 };
+    const menu = async (role: string) => renderToStaticMarkup((await StaffFrame({ session, roles: [role], current: "/staff/setup/templates", title: "t", children: null })) as ReactElement);
+    for (const role of ["MKM", "MKE"]) expect(await menu(role), role).toContain('aria-label="Messages"');
+    expect(await menu("ADM")).not.toContain('aria-label="Messages"');
+    expect(canPublishTemplates(["MKM"])).toBe(true);
+    expect(canPublishTemplates(["ADM"])).toBe(true);
+    for (const r of ["MKE", "DIR", "CNS", "TL"]) expect(canPublishTemplates([r]), r).toBe(false);
   });
 
   it("may add and import a lead, and have a name in Hindi", () => {

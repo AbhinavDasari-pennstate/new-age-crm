@@ -67,9 +67,9 @@ const SHELL_HI: StaffShellLabels = {
   ask: "New Age से पूछें",
 };
 
-const FRAME: Record<Lang, { shell: StaffShellLabels; home: string; staffHome: string; setup: string; users: string; programmes: string; claims: string; claimsShort: string; people: string; parentPath: string; documents: string; noRole: string; language: string; signOut: string }> = {
-  en: { shell: staffShellLabels, home: "Home", staffHome: "Staff home", setup: "Setup", users: "Users and Roles", programmes: "Programmes and Intakes", claims: "Identity checks", claimsShort: "Identity", people: "People", parentPath: "Parent-led enquiries", documents: "Documents", noRole: "No role yet", language: "Language", signOut: "Sign out on this device" },
-  hi: { shell: SHELL_HI, home: "होम", staffHome: "स्टाफ़ होम", setup: "सेटअप", users: "उपयोगकर्ता और भूमिकाएँ", programmes: "कार्यक्रम और सत्र", claims: "पहचान की जाँच", claimsShort: "पहचान", people: "लोग", parentPath: "अभिभावक की ओर से पूछताछ", documents: "दस्तावेज़", noRole: "अभी कोई भूमिका नहीं", language: "भाषा", signOut: "इस डिवाइस पर साइन आउट करें" },
+const FRAME: Record<Lang, { shell: StaffShellLabels; home: string; staffHome: string; setup: string; users: string; programmes: string; claims: string; claimsShort: string; people: string; parentPath: string; documents: string; messages: string; noRole: string; language: string; signOut: string }> = {
+  en: { shell: staffShellLabels, home: "Home", staffHome: "Staff home", setup: "Setup", users: "Users and Roles", programmes: "Programmes and Intakes", claims: "Identity checks", claimsShort: "Identity", people: "People", parentPath: "Parent-led enquiries", documents: "Documents", messages: "Messages", noRole: "No role yet", language: "Language", signOut: "Sign out on this device" },
+  hi: { shell: SHELL_HI, home: "होम", staffHome: "स्टाफ़ होम", setup: "सेटअप", users: "उपयोगकर्ता और भूमिकाएँ", programmes: "कार्यक्रम और सत्र", claims: "पहचान की जाँच", claimsShort: "पहचान", people: "लोग", parentPath: "अभिभावक की ओर से पूछताछ", documents: "दस्तावेज़", messages: "संदेश", noRole: "अभी कोई भूमिका नहीं", language: "भाषा", signOut: "इस डिवाइस पर साइन आउट करें" },
 };
 
 export const frameText = (lang: Lang) => FRAME[lang];
@@ -133,6 +133,7 @@ export const canOpenStages = (roles: string[]): boolean => hasItem(roles, "stage
 export const canOpenNba = (roles: string[]): boolean => hasItem(roles, "nba_rules");
 export const canOpenForms = (roles: string[]): boolean => hasItem(roles, "application_forms");
 export const canImport = (roles: string[]): boolean => hasItem(roles, "imports");
+export const canOpenTemplates = (roles: string[]): boolean => hasItem(roles, "templates");
 export const canOpenApplications = (roles: string[]): boolean => hasItem(roles, "applications");
 export const canOpenMyDay = (roles: string[]): boolean => hasItem(roles, "my_day");
 export const canOpenOverview = (roles: string[]): boolean => hasItem(roles, "overview");
@@ -150,6 +151,9 @@ const meritFirst = (roles: string[]): boolean => roles.some((r) => navByRole[r]?
 /** A scrutiny officer's queue stands before Applications in the menu; the merit officer's stands after. */
 const scrutinyFirst = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.home === "document_scrutiny");
 export const canScrutinise = (roles: string[]): boolean => hasItem(roles, "document_scrutiny");
+
+/** Who may approve a template, and record what the DLT portal or Meta said (template.publish). */
+export const canPublishTemplates = (roles: string[]): boolean => roles.some((r) => ["ADM", "MKM"].includes(r));
 
 /** A lead's timeline and follow-ups are read with lead.edit, which the marketing roles do not hold: for them both are always empty. */
 export const seesLeadHistory = (roles: string[]): boolean => !roles.every((r) => r === "MKM" || r === "MKE");
@@ -274,7 +278,9 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
     { label: ptext(lang, "groupPrivacy"), items: ["consent_requests", "erasure_approvals", "retention_periods"].flatMap(privacy) },
     { label: ctext(lang, "groupAudit"), items: ["breach_register", "audit_log"].flatMap(compliance) },
     { label: t.people, items: people },
-    { label: t.setup, items: [...programmes, ...["application_forms", "stages_rules", "nba_rules", "templates"].flatMap(item), ...parentPath, ...documents, ...["users_roles"].flatMap(item)] },
+    // Templates is a Setup page for those with Setup; marketing, who have none, find it under Messages.
+    { label: t.messages, items: canSetup(roles) ? [] : item("templates") },
+    { label: t.setup, items: [...programmes, ...["application_forms", "stages_rules", "nba_rules", ...(canSetup(roles) ? ["templates"] : [])].flatMap(item), ...parentPath, ...documents, ...["users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
   const phoneNav = phoneBar(roles, lang).map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) || (i.href === "/staff/leads" && current === "/staff/duplicates") || (i.href === "/staff/privacy" && current.startsWith("/staff/privacy") && !current.startsWith("/staff/privacy/approvals")) || (i.href === "/staff/breach" && current.startsWith("/staff/breach")) || (i.href === "/staff/seat-matrix" && current.startsWith("/staff/seat-matrix")) || (i.href === "/staff/merit" && current.startsWith("/staff/merit")) }));
   const shell = (
