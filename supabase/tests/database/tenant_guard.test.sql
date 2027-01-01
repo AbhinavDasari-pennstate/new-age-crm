@@ -205,6 +205,11 @@ insert into app.inbound_events (tenant_id, provider, event_id, kind, payload_enc
   ('11111111-1111-4111-8111-000000000001', 'whatsapp', 'guard-event', 'message', decode('0708', 'hex')),
   ('11111111-1111-4111-8111-000000000002', 'whatsapp', 'guard-event', 'message', decode('0708', 'hex'));
 
+-- R3-M4: a draft campaign in each college.
+insert into app.campaigns (tenant_id, name, view_name, filters, template_id) values
+  ('11111111-1111-4111-8111-000000000001', 'Open day', 'Everyone', '{}', 'bbbbbbbb-bbbb-4bbb-8bbb-000000000061'),
+  ('11111111-1111-4111-8111-000000000002', 'Open day', 'Everyone', '{}', 'bbbbbbbb-bbbb-4bbb-8bbb-000000000062');
+
 -- R1-M12: a request, a retention rule and a queued notice in each college.
 insert into app.privacy_requests (tenant_id, kind, lead_id, enquiry_ref, requester_id, raised_by, verification_method, due_at) values
   ('11111111-1111-4111-8111-000000000001', 'access', '77777777-7777-4777-8777-000000000001', 'NA-27-GUARD1', '55555555-5555-4555-8555-000000000001', 'portal', 'portal_session', now() + interval '90 days'),
@@ -278,7 +283,7 @@ select ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.reln
 select is(
   (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r'
-   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'parent_starts', 'handover_cases', 'handover_notices', 'consent_supersessions', 'templates', 'conversations', 'message_sends', 'inbound_events', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views', 'import_runs', 'nba_rule_sets', 'nba_dismissals', 'push_subscriptions', 'privacy_requests', 'retention_policies', 'privacy_notices', 'processing_agreements', 'breach_register', 'breach_notifications', 'breach_affected', 'fee_schedules', 'fee_items', 'refund_policies', 'seat_matrix', 'applicants', 'applicant_sensitive', 'guardians', 'academic_records', 'applications', 'application_status_history', 'documents', 'deficiencies', 'offers', 'payments', 'refunds', 'merit_rules', 'score_imports', 'entrance_scores', 'merit_lists', 'merit_list_entries', 'waitlist_entries', 'seat_allocations', 'erp_handovers', 'application_forms', 'abandoned_drafts', 'file_deletions', 'payment_checks', 'payment_gaps')),
+   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'parent_starts', 'handover_cases', 'handover_notices', 'consent_supersessions', 'templates', 'campaigns', 'conversations', 'message_sends', 'inbound_events', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views', 'import_runs', 'nba_rule_sets', 'nba_dismissals', 'push_subscriptions', 'privacy_requests', 'retention_policies', 'privacy_notices', 'processing_agreements', 'breach_register', 'breach_notifications', 'breach_affected', 'fee_schedules', 'fee_items', 'refund_policies', 'seat_matrix', 'applicants', 'applicant_sensitive', 'guardians', 'academic_records', 'applications', 'application_status_history', 'documents', 'deficiencies', 'offers', 'payments', 'refunds', 'merit_rules', 'score_imports', 'entrance_scores', 'merit_lists', 'merit_list_entries', 'waitlist_entries', 'seat_allocations', 'erp_handovers', 'application_forms', 'abandoned_drafts', 'file_deletions', 'payment_checks', 'payment_gaps')),
   null, 'every tenant table is covered by the fixture above'
 );
 

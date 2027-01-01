@@ -14,11 +14,12 @@ export async function sealMessage(text: string, subjectId: string): Promise<stri
 }
 
 /** One message line on a lead's timeline, as the worker leaves it after a send (outbound) or an inbound reply. */
-export async function addMessageLine(o: { lead: string; kind: "whatsapp" | "sms" | "email"; direction: "inbound" | "outbound"; text: string; status?: string; template?: string; failure?: string; agoMs?: number }): Promise<void> {
+export async function addMessageLine(o: { lead: string; kind: "whatsapp" | "sms" | "email"; direction: "inbound" | "outbound"; text: string; status?: string; template?: string; failure?: string; agoMs?: number; actor?: "system" }): Promise<void> {
   const q = new URLSearchParams({ lead: o.lead, kind: o.kind, direction: o.direction, body_enc: await sealMessage(o.text, o.lead), ago: String(o.agoMs ?? 0) });
   if (o.status) q.set("status", o.status);
   if (o.template) q.set("template", o.template);
   if (o.failure) q.set("failure", o.failure);
+  if (o.actor) q.set("actor", o.actor);
   await fetch(`${FAKE}/__test/message-line?${q.toString()}`);
 }
 

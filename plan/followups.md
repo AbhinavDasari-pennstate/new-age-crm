@@ -308,9 +308,19 @@ No way past the database rules or sign-in was found. Three findings. The review 
 
 1. **The seeded Hindi breach SMS hides the English one.** `app.seed_breach_templates` leaves the SMS texts switched on without a DLT id. The notice looks for an active text in the reader's language first, so a Hindi reader gets no SMS even after the English text is registered (email and the banner still reach them). As on main before this branch. Fix: pick among registered texts, or seed them switched off.
 2. **The one reply to an unknown number checks only the first active text.** An old active text that is not approved stops an approved one in the other language. Same fix as item 1.
-3. **A message that waits while its text is put back to draft, changed and approved again leaves with the new words.** The sender reads the text as it goes. The cancel step normally removes such a message first. R3-M4, whose messages wait longer, should tie a send to the version of the text.
+3. **A message that waits while its text is put back to draft, changed and approved again leaves with the new words.** The sender reads the text as it goes. The cancel step normally removes such a message first. For campaigns this is closed in R3-M4: a message whose text is not the one the campaign was sent with is stopped (`template_changed`).
 4. **The Hindi of the Templates and Communications pages needs a native reader.**
 5. **Communications took 1.3 seconds for 30 days and 2.9 seconds for a year on made-up data** (50,000 leads, 200,000 messages sent, 30,000 threads; a developer PC with nothing else running). The reply time is the largest part. Look at it again when a college sends that many.
+
+## From R3-M4 build
+
+1. **`campaign-send.int.test.ts` runs in CI only.** It needs the local stack in Docker. Here it ran against a small stand-in for PostgREST.
+2. **The do-not-disturb register has no provider yet.** Without one no promotional SMS leaves, and the campaign page counts each as not sent.
+3. **20 messages a minute is one pace for all channels.** 10,000 people take most of a day. Raise it when a real provider's limits are known.
+4. **The cancel step asks the whole check again for every waiting message, every minute:** 1.8 seconds for 9,800 on a developer PC, including those set for a later day. Look at it again before the limit of 10,000 is raised.
+5. **The Hindi of the Campaigns pages needs a native reader.**
+6. **`app.send_block_reason` does not ask whether a handover at 18 is open.** Campaigns ask `app.outreach_allowed` as well, which does. Whether a marketing text a counsellor sends by hand should be stopped by it too is a question for the owner.
+7. **Try one full-size send on the real Supabase.** 9,800 people took 3.5 seconds on an idle PC, and 4 to 10 seconds (once 19.5) on a loaded one. If the signed-in role there has a statement limit shorter than that, the send stops with nothing queued, and the manager has to choose a narrower view.
 
 ## Tests that will fail on a date (sweep of main `fc36b4d`, 2027-01-01)
 

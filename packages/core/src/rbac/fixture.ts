@@ -85,6 +85,8 @@ export const ID = {
   applicationForm: { af1: uuid("b", 351), afX: uuid("b", 352) },
   paymentCheck: { c1: uuid("b", 411), cX: uuid("b", 412) },
   paymentGap: { g1: uuid("b", 415), gX: uuid("b", 416) },
+  // R3-M4: one campaign per college.
+  campaign: { c1: uuid("b", 421), cX: uuid("b", 422) },
 };
 
 // A valid Next best action rule set and its settings (the database refuses one without every rule once), as SQL literals.
@@ -376,6 +378,11 @@ export function fixtureRows(): Record<string, Row[]> {
       wa_template_name: "other_update", wa_approval_status: "draft",
     }),
   ];
+  // R3-M4: one draft campaign per college.
+  const campaign = (label: string, id: string, tenant: TenantKey, templateId: string): Row => ({
+    label, id, tenant, cols: { id, tenant_id: t(tenant), name: "Open day", view_name: "Everyone", filters: raw("'{}'::jsonb"), template_id: templateId },
+  });
+  rows.campaigns = [campaign("CMP1", ID.campaign.c1, "T1", ID.template.sms), campaign("CMPX", ID.campaign.cX, "T2", ID.template.x)];
   // A number that wrote to us and has no account (an unknown sender, held for seven days), a queued send and an unprocessed event, each with one in the other college.
   const conversation = (label: string, id: string, tenant: TenantKey, n: number): Row => ({
     label, id, tenant,
@@ -559,7 +566,7 @@ function r2Rows(rows: Record<string, Row[]>, t: (k: TenantKey) => string): void 
   rows.payment_gaps = [row("PG1", ID.paymentGap.g1, "T1", { kind: "unknown_payment", gateway_payment_id: "pay_fixture_1" }), row("PGX", ID.paymentGap.gX, "T2", { kind: "unknown_payment", gateway_payment_id: "pay_fixture_x" })];
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions", "fee_schedules", "fee_items", "refund_policies", "seat_matrix", "applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "abandoned_drafts", "documents", "deficiencies", "offers", "payments", "refunds", "merit_rules", "score_imports", "entrance_scores", "merit_lists", "merit_list_entries", "waitlist_entries", "seat_allocations", "erp_handovers", "application_forms", "file_deletions", "payment_checks", "payment_gaps"];
+export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "campaigns", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions", "fee_schedules", "fee_items", "refund_policies", "seat_matrix", "applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "abandoned_drafts", "documents", "deficiencies", "offers", "payments", "refunds", "merit_rules", "score_imports", "entrance_scores", "merit_lists", "merit_list_entries", "waitlist_entries", "seat_allocations", "erp_handovers", "application_forms", "file_deletions", "payment_checks", "payment_gaps"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";

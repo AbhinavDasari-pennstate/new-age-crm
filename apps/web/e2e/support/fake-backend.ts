@@ -11,6 +11,7 @@ import { defaultNotices, isAdultOn, isoToday, type NoticeBody } from "@newage/co
 import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTILE_OK, appEnv } from "./env";
 import { accountParentRpc, handedOverEnquiry, takenOver, ownedProfiles, parentState, publicParentRpc, resetParent, serviceParentRpc, setPath, staffParentRpc, turnEighteen } from "./fake-parent";
 import { templateRpc } from "./fake-templates";
+import { campaignRpc, campaignState, resetCampaigns, seedCampaigns } from "./fake-campaigns";
 import { communicationsRpc } from "./fake-communications";
 import { arrive, deliverPending, inboxRpc, type FakeConversation } from "./fake-inbox";
 import { freshLeads, leadRpc, withdrawnAtOf, type Lead, type LeadsState, type Tpl } from "./fake-leads";
@@ -327,7 +328,7 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   const who = { id: c.sub ?? "", name: account?.email ?? "", roles: account?.roles ?? [], aal: c.aal ?? "aal1" };
   // What the staff screens ask the consent ledger (the person's page and a test both write to it).
   const withdrawnAt = (leadId: string): string | null => withdrawnAtOf(st.consents, leadId);
-  const led = templateRpc(st.leads, name, args, who) ?? leadRpc(st.leads, name, args, who, withdrawnAt) ?? mydayRpc(st.leads, name, args, who, withdrawnAt) ?? inboxRpc(st.leads, name, args, who, Date.now() + skewMs) ?? overviewRpc(st.leads, name, args, who, Date.now() + skewMs) ?? communicationsRpc(name, args, who, Date.now() + skewMs, st.noMessages === true);
+  const led = templateRpc(st.leads, name, args, who) ?? campaignRpc(st.leads, name, args, who, Date.now() + skewMs) ?? leadRpc(st.leads, name, args, who, withdrawnAt) ?? mydayRpc(st.leads, name, args, who, withdrawnAt) ?? inboxRpc(st.leads, name, args, who, Date.now() + skewMs) ?? overviewRpc(st.leads, name, args, who, Date.now() + skewMs) ?? communicationsRpc(name, args, who, Date.now() + skewMs, st.noMessages === true);
   if (led) return json(res, led.status, led.data);
   if (!aal2) return fail(res, 403, "42501", "second factor required");
   const theirs = staffParentRpc(st, name, args, holder);
@@ -374,7 +375,7 @@ const server = createServer(async (req, res) => {
   try {
     if (path === "/__health") return json(res, 200, { ok: true });
     if (path === "/__test/advance") { skewMs += Number(url.searchParams.get("ms") ?? 0); return json(res, 200, { ok: true }); }
-    if (path === "/__test/reset") { st = fresh(); stashed = null; resetParent(); resetDocuments(); resetScrutiny(); resetMerit(); digilocker = { name: "Meera Rao", dob: "1980-01-01" }; digilockerDeclines = false; return json(res, 200, { ok: true }); }
+    if (path === "/__test/reset") { st = fresh(); stashed = null; resetParent(); resetDocuments(); resetScrutiny(); resetMerit(); resetCampaigns(); digilocker = { name: "Meera Rao", dob: "1980-01-01" }; digilockerDeclines = false; return json(res, 200, { ok: true }); }
     // The college records its lawyer sign-off (and, optionally, a DigiLocker approval), as Setup does; with no sign-off the parent path is closed.
     if (path === "/__test/parent-path") { setPath(url.searchParams.get("signoff") || null, url.searchParams.get("digilocker") || null); return json(res, 200, { ok: true }); }
     // What the daily turning-18 job does for one child, so a spec need not wait eighteen years.
@@ -502,6 +503,8 @@ const server = createServer(async (req, res) => {
     if (path === "/__test/myday-drafts") { seedMyDayDrafts(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/overview-seed") { seedOverview(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/overview-empty") { emptyOverview(st.leads); return json(res, 200, { ok: true }); }
+    if (path === "/__test/campaigns-seed") { seedCampaigns(st.leads, url.searchParams.get("what") ?? "base", Date.parse(url.searchParams.get("now") ?? "") || Date.now()); return json(res, 200, { ok: true }); }
+    if (path === "/__test/campaigns-state") return json(res, 200, campaignState());
     if (path === "/__test/communications-empty") { st.noMessages = true; return json(res, 200, { ok: true }); }
     if (path === "/__test/message-line") {
       // What the worker would have written after a send or a reply: one message line on a lead's timeline, its text already encrypted by the spec.
@@ -511,7 +514,7 @@ const server = createServer(async (req, res) => {
       const outbound = q.direction === "outbound";
       st.leads.lines.push({
         id: `10000000-0000-4000-8000-${String(st.leads.lines.length + 1).padStart(12, "0")}`, lead_id: lead.id, kind: q.kind ?? "whatsapp", direction: q.direction ?? "inbound", outcome: null, duration_seconds: null,
-        body_enc: q.body_enc ?? null, detail: null, actor_id: outbound ? "00000000-0000-4000-8000-0000000000a3" : null, actor_kind: outbound ? "staff" : "system", occurred_at: new Date(Date.now() - Number(q.ago ?? 0)).toISOString(),
+        body_enc: q.body_enc ?? null, detail: null, actor_id: outbound && q.actor !== "system" ? "00000000-0000-4000-8000-0000000000a3" : null, actor_kind: outbound && q.actor !== "system" ? "staff" : "system", occurred_at: new Date(Date.now() - Number(q.ago ?? 0)).toISOString(),
         delivery_status: q.status ?? null, failure_code: q.failure ?? null, template_name: q.template ?? null,
       });
       return json(res, 200, { ok: true });

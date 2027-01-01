@@ -773,6 +773,13 @@ tables:
     insert: perm_wide:template.manage + mfa
     update: perm_wide:template.manage + mfa
     delete: none
+  # R3-M4: a marketing campaign (blueprint 7.23). Read by whoever may draft one; rows arrive and change only through definer functions.
+  campaigns:
+    class: P1
+    select: perm_wide:campaign.manage + mfa
+    insert: none
+    update: none
+    delete: none
   # The queue of messages waiting to go out, the conversations of numbers that wrote to us, and the raw inbound events.
   # No role reads or writes them through a policy: they are reached only through definer functions (api.queue_message,
   # api.lead_sends, the service-role functions of the worker), each of which checks the caller itself.
@@ -1081,6 +1088,9 @@ nav_items:
   - id: integrations
     label: Integrations
     permission: integration.manage
+  - id: campaigns
+    label: Campaigns
+    permission: campaign.manage
   - id: templates
     label: Templates
     permission: template.manage
@@ -1118,12 +1128,12 @@ nav:
     mobile: [consent_requests, breach_register, audit_log]
   MKM:
     home: communications
-    items: [communications, overview, leads, imports, templates]
-    mobile: [communications, leads, templates]
+    items: [communications, overview, leads, imports, campaigns, templates]
+    mobile: [communications, leads, campaigns, templates]
   MKE:
     home: communications
-    items: [communications, leads, imports, templates]
-    mobile: [communications, leads, templates]
+    items: [communications, leads, imports, campaigns, templates]
+    mobile: [communications, leads, campaigns, templates]
   TL:
     home: my_day
     items: [my_day, overview, leads, follow_ups, applications, duplicates, inbox, identity_checks]

@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { routes } from "./support/a11y-routes";
 import { openApplications } from "./support/apply";
 import { openBreach } from "./support/breach";
+import { campaignsState, seedCampaigns } from "./support/campaigns";
 import { confirmWithCode, passAgeGate, sendDetails } from "./support/enquiry";
 import { seed } from "./support/documents";
 import { APP, FAKE, SESSION_SECRET } from "./support/env";
@@ -129,6 +130,9 @@ async function visit(page: Page, path: string) {
       break;
     case "/staff/leads/[id]":
       return page.getByRole("link", { name: /Asha Rao/ }).click();
+    case "/staff/campaigns/[id]":
+      path = `/staff/campaigns/${(await campaignsState())[0]!.id}`;
+      break;
     case "/staff/inbox/[id]":
       path = `/staff/inbox/${PARENT_CONV}`;
       break;
@@ -165,11 +169,12 @@ for (const colorScheme of ["light", "dark"] as const) {
         await signInAccounts(page);
       }
       if (group === "dpo") await makePrivacyRequest(page);
+      if (group === "marketing") await seedCampaigns("states");
       if (group === "officer") {
         await seedCases([{ name: "Asha Verma", number: "NA-27-000102", hoursAgo: 30, documents: [{ type: "class_10", bytes: await picture(page, ["Marks"]) }] }]);
         await signInOfficer(page);
       }
-      if (["admin", "director", "ravi", "dpo"].includes(group)) await signInAndEnrol(page, `${group}@college.test`);
+      if (["admin", "director", "ravi", "dpo", "marketing"].includes(group)) await signInAndEnrol(page, `${group}@college.test`);
 
       for (const path of paths) {
         await test.step(path, async () => {

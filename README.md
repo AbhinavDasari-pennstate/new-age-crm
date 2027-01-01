@@ -565,3 +565,29 @@ The second factor is always needed. Publishing tells no applicant and changes no
 - People who replied: a person whose message failed is not counted.
 
 **Code.** `20270101200000` to `20270101220000`; `apps/web/app/staff/setup/templates`, `apps/web/app/staff/communications`. **Tests.** pgTAP: `rls_matrix_r3`, `marketing_roles`, `template_approval`, `communications`. Playwright: `templates-manager.spec.ts`, `messaging.spec.ts`, `communications.spec.ts`, `imports.spec.ts` on the fake backend.
+
+## Campaigns (R3-M4)
+
+A campaign is a saved view, one approved marketing text and a time. The marketing executive or the manager drafts it under Campaigns (`/staff/campaigns`); only the manager can test, send or stop it. The screens show counts and never a name, a number or a reference.
+
+**Who it reaches.** The draft page starts from everybody in the saved view and takes people off line by line: under 18 or no date of birth, no consent for marketing on this channel, a consent given for another number, withdrew or wrote STOP, marketing blocked, no number or address, an open handover at 18, a profile that is closed, a second profile on the same number. What is left is the audience. Restricted, frozen and deleted profiles are not in the view at all.
+
+**How it leaves.** Sending writes one row per person in the same queue every message uses, and nothing else. `app.queued_send_block_reason` decides, once in each messaging cycle while a message waits and again as it goes: the same check as for every other message, and for a campaign also these reasons to refuse:
+
+| Code | When |
+|---|---|
+| `campaign_stopped` | the manager stopped the campaign |
+| `template_changed` | the text is not the one the campaign was sent with |
+| `too_late` | it still waits three days after its time |
+| `handover_open`, `lead_unavailable`, `withdrawn` | `app.outreach_allowed` says no, or the last answer on that number was a withdrawal |
+
+- So somebody who withdraws, writes STOP, or is restricted or frozen after the campaign was sent gets nothing more of it.
+- An SMS text needs its DLT id, header and class. The do-not-disturb register is asked as each SMS leaves, so the audience cannot show it beforehand; the campaign page counts those people afterwards.
+- Campaign messages leave after every other message, 20 a minute, between 9:00 and 21:00 India time. At most 10,000 wait at once. A view with more than 20,000 people who might be written to is not counted: the page asks for a narrower one.
+- While `MESSAGING_PROVIDER` is off a campaign can be drafted, and neither tested nor sent: it is sent only once, and its messages would wait for ever.
+- A large send takes the row of every profile in its audience before it writes, and gives up after a fifth of a second of waiting for a lock: somebody saving one of those profiles never loses what they typed, and the manager presses again. Stop passes over the messages a worker holds.
+- A campaign message is the system's, not a counsellor's contact: the enquiry still counts as not contacted.
+- A campaign keeps a copy of the view's filters and of the text, so a view or text changed later does not change what was sent.
+- Not measured, and said so instead of showing 0: enquiries and applications that came from a campaign, clicks, replies by email.
+
+**Code.** `20270102100000` and `20270102110000`; `apps/web/app/staff/campaigns`. **Tests.** pgTAP: `campaign_audience`, `campaign_send`. Through PostgREST: `campaign-send.int.test.ts` (`vitest.flows.config.ts`, needs Docker, so CI only). Playwright: `campaigns.spec.ts` on the fake backend.
