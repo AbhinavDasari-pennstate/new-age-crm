@@ -1,7 +1,7 @@
 -- R2-M8 (roadmap): a merit list is published by a director, and only if everything it was made from is still true. Nobody else
 -- can, nobody can publish their own draft, and a published list takes no second draft.
 begin;
-select plan(46);
+select plan(47);
 set local timezone = 'UTC';
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2', p_role text default 'authenticated') returns text
 language plpgsql as $fn$
@@ -133,6 +133,15 @@ select is(pg_temp.denied('merit_publish'), 14::bigint, 'each refusal, and the fi
 select is(pg_temp.published(), 0::bigint, 'and nothing is published');
 select is((select count(*) from app.waitlist_entries), 0::bigint, 'nor waiting');
 select is(pg_temp.publish(1, pg_temp.uid(999)), 'changed', 'another run id: a newer draft was made');
+
+-- ---- who reads no list, with a draft there to read -------------------------------------------------------------------------------
+select is(
+  (select string_agg(distinct concat_ws(' ',
+     pg_temp.call(u, format('api.merit_list(%L, %L, %L)', pg_temp.uid(31), pg_temp.uid(41), 'general')) ->> 'code', pg_temp.inputs(u) ->> 'code',
+     pg_temp.call(u, 'api.merit_home()') ->> 'code', pg_temp.call(u, 'api.merit_waiting()')::text), ',')
+   from unnest(array[2, 3, 4, 5, 7, 8, 9, 11, 14, 21]) u),
+  'no_access no_access no_access 0',
+  'the administrator, DPO, team leader, counsellor, tele-caller, scrutiny officer, viewer, accounts, an ended director and an applicant read nothing and count nothing');
 
 -- ---- each thing that makes a draft stale ----------------------------------------------------------------------------------------
 create temp table changes (what text, sql text);
