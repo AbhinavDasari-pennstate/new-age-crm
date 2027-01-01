@@ -117,7 +117,7 @@ test("a person withdraws WhatsApp marketing in one tap on their Privacy and Cons
   await expect(page.locator("dl > div", { has: page.getByText("Withdrawals not yet applied") })).toContainText("Target 0");
   await expect(page.locator("dl > div", { has: page.getByText("Withdrawals not yet applied") })).not.toContainText("Not yet available");
   await expect(figure(page, "Parent starts not completed")).toHaveText("0");
-  await expect(page.locator("dl > div", { has: page.getByText("Parent starts not completed") })).toContainText("Opened more than 7 days ago and not finished.");
+  await expect(page.locator("dl > div", { has: page.getByText("Parent starts not completed") })).toContainText("Opened more than 7 days ago.");
   await expect(figure(page, "Profiles frozen by verified date of birth")).toHaveText("0");
   await expect(page.getByText("Not yet available")).toHaveCount(0);
   await expect(page.getByText("WhatsApp messages from the college:")).toBeVisible();
