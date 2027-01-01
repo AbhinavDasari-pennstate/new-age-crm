@@ -117,7 +117,7 @@ select is(pg_temp.drafts('44444444-4444-4444-8444-000000000004'), '2/4', 'the te
 select is(pg_temp.drafts('44444444-4444-4444-8444-000000000009'), '0/1', 'the team B leader sees team B only');
 select is(pg_temp.drafts('44444444-4444-4444-8444-000000000005'), '1/2', 'a counsellor sees their own');
 select is(pg_temp.drafts('44444444-4444-4444-8444-000000000001', (now() - interval '60 days')::date), '3/6', 'a longer period takes in the one left 40 days ago');
-select is(pg_temp.drafts('44444444-4444-4444-8444-000000000001', (now() + interval '1 day')::date), 'bad_range', 'a bad period is refused, with no figure');
+select is(pg_temp.drafts('44444444-4444-4444-8444-000000000001', (now() at time zone 'Asia/Kolkata')::date + 1), 'bad_range', 'a bad period is refused, with no figure');
 select is(pg_temp.drafts('44444444-4444-4444-8444-000000000010'), '2/5', 'the DPO sees the two counts for the college, as the funnel');
 
 select * from finish();
