@@ -327,3 +327,433 @@ grant execute on function
   app.fee_setup_refusal(), app.fee_settings_impl(), app.save_intake_fees_impl(uuid, bigint, bigint), app.payer_profile_live(uuid), app.office_refusal(text),
   app.find_payer_impl(text), app.record_office_payment_impl(uuid, text, text, text, text, date, text), app.check_office_payment_impl(uuid, boolean, text)
 to app_owner;
+
+-- ---- what staff read ------------------------------------------------------------------------------------------------------------
+-- Rows follow payment.view, worked out once for the caller (app.applications_scope_impl), not row by row. A fee not charged, or a smaller
+-- one, can give away a category, so a reader without every row or a programme grant (a team leader, a counsellor) reads of each payment only
+-- its ids, application number, name, fee, state and dates. No answer holds a category, a quota or an offer's category seat.
+
+-- The words staff read for a payment.
+create function app.payment_state(p_status text, p_channel text, p_method text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case
+    when p_status = 'captured' and p_method = 'waiver' then 'waived'
+    when p_status = 'captured' then 'paid'
+    when p_status = 'created' and p_channel = 'office' then 'to_check'
+    when p_status = 'created' then 'started'
+    when p_status = 'authorized' then 'confirming'
+    when p_status in ('duplicate', 'captured_no_seat') then 'returning'
+    when p_status = 'refunded' then 'returned'
+    when p_channel = 'office' then 'refused'
+    else 'failed' end
+$$;
+
+-- What the caller may see of payments: every row, the programmes of a programme grant, and whether they get a list at all (leadership,
+-- whose grant is of the figures only, does not).
+create function app.payment_reader()
+returns table (every_row boolean, programmes uuid[], has_rows boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select (g.x).every_row, g.p,
+    (g.x).every_row or (g.x).owner_id is not null or cardinality((g.x).team_ids) > 0 or cardinality(g.p) > 0 or cardinality((g.x).queues) > 0
+  from (select app.lead_grants_for('payment.view') as x, app.grant_programmes('payment.view') as p) g
+$$;
+
+-- One payment as staff read it; cut unless p_full. The list and the payment page build it here, so the cut is one thing.
+create function app.payment_item(m app.payments, p_application_number text, p_name text, p_full boolean)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object('id', m.id, 'application_id', m.application_id, 'application_number', p_application_number, 'name', p_name, 'purpose', m.purpose,
+      'state', case when not p_full and m.method = 'waiver' and m.status = 'captured' then 'paid' else app.payment_state(m.status, m.channel, m.method) end,
+      'paid_at', m.captured_at, 'made_at', m.created_at)
+    || case when p_full then jsonb_build_object('amount_paise', m.amount_paise, 'method', m.method, 'channel', m.channel,
+      'receipt_number', m.receipt_number, 'settled_at', m.settled_at) else '{}'::jsonb end
+$$;
+
+create function app.list_payments_impl(p_filters jsonb, p_limit int, p_offset int)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_filters jsonb := coalesce(p_filters, '{}'::jsonb);
+  r record;
+  v_code text;
+  v_state text := nullif(v_filters ->> 'state', '');
+  v_purpose text := nullif(v_filters ->> 'purpose', '');
+  v_channel text := nullif(v_filters ->> 'channel', '');
+  v_q text := upper(nullif(left(btrim(v_filters ->> 'q'), 80), ''));
+  v_from date;
+  v_to date;
+  v_out jsonb;
+begin
+  select * into r from app.payment_reader();
+  if not app.is_staff() or not r.has_rows then
+    v_code := 'no_access';
+  elsif not app.mfa_ok() then
+    v_code := 'mfa_required';
+  else
+    -- A date is written as a date: 'yesterday' or 'infinity' is not a filter.
+    begin
+      if coalesce(nullif(v_filters ->> 'from', ''), '2000-01-01') !~ '^\d{4}-\d{2}-\d{2}$' or coalesce(nullif(v_filters ->> 'to', ''), '2000-01-01') !~ '^\d{4}-\d{2}-\d{2}$' then
+        v_code := 'bad_filter';
+      else
+        v_from := nullif(v_filters ->> 'from', '')::date;
+        v_to := nullif(v_filters ->> 'to', '')::date;
+      end if;
+    exception when others then
+      v_code := 'bad_filter';
+    end;
+    if coalesce(v_state, 'paid') not in ('paid', 'waived', 'to_check', 'confirming', 'returning', 'returned', 'failed', 'refused', 'started')
+       or coalesce(v_purpose, 'application_fee') not in ('application_fee', 'admission_fee') or coalesce(v_channel, 'online') not in ('online', 'office')
+       -- A reader who sees no row in full may not narrow by what they do not read, so nothing is found out by filtering.
+       or (not r.every_row and cardinality(r.programmes) = 0 and (v_channel is not null or v_state = 'waived' or v_q like 'NA-R%')) then
+      v_code := 'bad_filter';
+    end if;
+  end if;
+  if v_code is not null then
+    perform app.audit_denied('payment_list', v_code, 'payments');
+    return jsonb_build_object('granted', false, 'code', v_code);
+  end if;
+
+  with found as materialized (
+    select m.id, coalesce(m.captured_at, m.created_at) as at, x.full
+    from app.payments m
+    join app.applications a on a.id = m.application_id
+    cross join lateral (select r.every_row or a.programme_ids && r.programmes as full) x
+    cross join lateral (select app.payment_state(m.status, m.channel, m.method) as state) s
+    where m.tenant_id = app.tenant_id() and m.application_id in (select app.applications_scope_impl('payment.view'))
+      and case when v_state is null then s.state <> 'started'
+               when x.full then s.state = v_state
+               else (case when s.state = 'waived' then 'paid' else s.state end) = v_state end
+      and (v_purpose is null or m.purpose = v_purpose)
+      and (v_channel is null or (x.full and m.channel = v_channel))
+      and (v_from is null or (coalesce(m.captured_at, m.created_at) at time zone 'Asia/Kolkata')::date >= v_from)
+      and (v_to is null or (coalesce(m.captured_at, m.created_at) at time zone 'Asia/Kolkata')::date <= v_to)
+      and (v_q is null or a.application_number = v_q or (x.full and m.receipt_number = v_q))
+  ), page as (
+    select * from found order by at desc, id
+    limit least(greatest(coalesce(p_limit, 50), 0), 200) offset greatest(coalesce(p_offset, 0), 0)
+  )
+  select jsonb_build_object('total', (select count(*) from found),
+    'rows', coalesce(jsonb_agg(app.payment_item(m, a.application_number, concat_ws(' ', l.first_name, l.last_name), q.full) order by q.at desc, q.id), '[]'::jsonb))
+  into v_out
+  from page q
+  join app.payments m on m.id = q.id
+  join app.applications a on a.id = m.application_id
+  join app.leads l on l.id = a.lead_id;
+  return jsonb_build_object('granted', true, 'code', 'ok') || v_out;
+end
+$$;
+
+create function app.get_payment_impl(p_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+  v_code text;
+  p app.payments;
+  a app.applications;
+  v_name text;
+  v_full boolean;
+  v_record boolean;
+  v_check boolean;
+  v_due text;
+  v_out jsonb;
+begin
+  select * into r from app.payment_reader();
+  if not app.is_staff() or not r.has_rows then
+    v_code := 'no_access';
+  elsif not app.mfa_ok() then
+    v_code := 'mfa_required';
+  else
+    select * into p from app.payments x where x.id = p_id and x.tenant_id = app.tenant_id()
+      and x.application_id in (select app.applications_scope_impl('payment.view'));
+    if not found then
+      v_code := 'no_access';
+    end if;
+  end if;
+  if v_code is not null then
+    perform app.audit_denied('payment', v_code, 'payments', p_id::text);
+    return jsonb_build_object('granted', false, 'code', v_code);
+  end if;
+  select * into a from app.applications x where x.id = p.application_id;
+  select concat_ws(' ', l.first_name, l.last_name) into v_name from app.leads l where l.id = a.lead_id;
+  v_full := r.every_row or a.programme_ids && r.programmes;
+  v_record := app.staff_holds(app.uid(), 'payment.record');
+  v_check := app.staff_holds(app.uid(), 'payment.check');
+  select d.code into v_due from app.fee_due(a.id, p.purpose) d;
+  v_out := jsonb_build_object('granted', true, 'code', 'ok',
+    'payment', app.payment_item(p, a.application_number, v_name, v_full),
+    'others', coalesce((
+      select jsonb_agg(app.payment_item(m, a.application_number, v_name, v_full) order by m.created_at desc, m.id)
+      from app.payments m
+      where m.application_id = a.id and m.purpose = p.purpose and m.id <> p.id and app.payment_state(m.status, m.channel, m.method) <> 'started'), '[]'::jsonb),
+    'can_check', v_check and p.channel = 'office' and p.status = 'created' and p.recorded_by <> app.uid(),
+    'can_record', v_record and v_due in ('due', 'answer_first')
+      and not exists (select 1 from app.payments m where m.application_id = a.id and m.purpose = p.purpose and m.channel = 'office' and m.status = 'created'));
+  if v_full then
+    v_out := v_out || jsonb_build_object('refund', (
+      select jsonb_build_object('status', f.status, 'amount_paise', f.amount_paise, 'requested_at', f.created_at, 'processed_at', f.processed_at)
+      from app.refunds f where f.payment_id = p.id order by f.created_at desc, f.id limit 1));
+    if v_record or v_check then
+      v_out := v_out || jsonb_build_object(
+        'office', case when p.channel = 'office' then jsonb_build_object('reference', p.reference, 'bank', p.bank, 'received_on', p.received_on, 'note', p.note,
+          'recorded_by', app.staff_display_name(p.recorded_by), 'recorded_at', p.recorded_at,
+          'checked_by', app.staff_display_name(p.checked_by), 'checked_at', p.checked_at, 'check_note', p.check_note) end,
+        'gateway', jsonb_build_object('order_id', p.razorpay_order_id, 'payment_id', p.razorpay_payment_id));
+    end if;
+  end if;
+  return v_out;
+end
+$$;
+
+-- The receipt, for whoever may pay and for staff who read the payment in full. A waiver, a duplicate and an unpaid one have none.
+create function app.payment_receipt_impl(p_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+  v_code text;
+  p app.payments;
+  a app.applications;
+  v_name text;
+  v_tax bigint;
+begin
+  select * into p from app.payments x where x.id = p_id and x.tenant_id = app.tenant_id();
+  select * into a from app.applications x where x.id = p.application_id;
+  if a.id is null or app.may_pay(a.lead_id) is null then
+    select * into r from app.payment_reader();
+    if a.id is null or not app.is_staff() or not (r.every_row or a.programme_ids && r.programmes)
+       or a.id not in (select app.applications_scope_impl('payment.view')) then
+      v_code := 'no_access';
+    elsif not app.mfa_ok() then
+      v_code := 'mfa_required';
+    end if;
+  end if;
+  if v_code is null and p.receipt_number is null then
+    v_code := 'no_receipt';
+  end if;
+  if v_code is not null then
+    perform app.audit_denied('receipt', v_code, 'payments', p_id::text);
+    return jsonb_build_object('granted', false, 'code', v_code);
+  end if;
+  select concat_ws(' ', l.first_name, l.last_name) into v_name from app.leads l where l.id = a.lead_id;
+  -- The amount includes the tax; round() takes a half up.
+  v_tax := round(p.amount_paise * p.gst_percent / (100 + p.gst_percent));
+  return jsonb_build_object('granted', true, 'code', 'ok', 'receipt_number', p.receipt_number, 'paid_on', (p.captured_at at time zone 'Asia/Kolkata')::date,
+    'name', v_name, 'application_number', a.application_number, 'purpose', p.purpose, 'method', p.method, 'amount_paise', p.amount_paise, 'payer', p.payer,
+    'returned_on', (select (max(f.processed_at) at time zone 'Asia/Kolkata')::date from app.refunds f where f.payment_id = p.id and f.status = 'processed'),
+    'tax', case when p.gst_percent is not null then jsonb_build_object('percent', p.gst_percent, 'gstin', p.gstin, 'tax_paise', v_tax, 'rest_paise', p.amount_paise - v_tax) end);
+end
+$$;
+
+-- Whoever reads the figures: payment.view over every row, or as aggregates (leadership).
+create function app.payment_sees_figures()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from app.staff_users su
+    join app.memberships m on m.staff_user_id = su.id and m.tenant_id = su.tenant_id
+    join app.role_permissions rp on rp.role_id = m.role_id
+    join app.permissions p on p.id = rp.permission_id
+    where su.id = app.uid() and su.status = 'active' and su.deleted_at is null and su.tenant_id = app.tenant_id()
+      and p.code = 'payment.view' and rp.scope in ('A', 'Y', 'Agg') and not rp.limited
+      and m.revoked_at is null and m.valid_from <= now() and (m.valid_to is null or m.valid_to > now())
+  )
+$$;
+
+-- The payments of live profiles, as the figures and the export count them.
+create function app.live_payments()
+returns setof app.payments
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select m.* from app.payments m
+  join app.applications a on a.id = m.application_id and a.deleted_at is null
+  join app.leads l on l.id = a.lead_id and l.deleted_at is null and l.restricted_at is null and l.frozen_at is null
+  where m.tenant_id = app.tenant_id()
+$$;
+
+-- What was collected in a range of India days (the day paid), by fee and by channel, and what is going back. A waiver, a duplicate and a
+-- returned payment are not collected. Null for whoever may not read the figures.
+create function app.payment_summary_impl(p_from date, p_to date)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_out jsonb;
+begin
+  if not app.is_staff() or not app.payment_sees_figures() or not app.mfa_ok() then
+    perform app.audit_denied('payment_summary', 'no_access', 'payments');
+    return null;
+  end if;
+  if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 365 then
+    return jsonb_build_object('code', 'bad_input');
+  end if;
+  with m as (
+    select x.purpose, x.channel, x.amount_paise, x.status, x.method from app.live_payments() x
+    where x.captured_at >= (p_from::timestamp at time zone 'Asia/Kolkata') and x.captured_at < ((p_to + 1)::timestamp at time zone 'Asia/Kolkata')
+  ), c as (
+    select * from m where status in ('captured', 'captured_no_seat') and method is distinct from 'waiver'
+  )
+  select jsonb_build_object(
+    'collected_paise', (select coalesce(sum(amount_paise), 0) from c), 'count', (select count(*) from c),
+    'by_purpose', (select jsonb_object_agg(k.k, jsonb_build_object('paise', coalesce(t.paise, 0), 'count', coalesce(t.n, 0)))
+      from (values ('application_fee'), ('admission_fee')) k(k)
+      left join (select purpose, sum(amount_paise) as paise, count(*) as n from c group by purpose) t on t.purpose = k.k),
+    'by_channel', (select jsonb_object_agg(k.k, jsonb_build_object('paise', coalesce(t.paise, 0), 'count', coalesce(t.n, 0)))
+      from (values ('online'), ('office')) k(k)
+      left join (select channel, sum(amount_paise) as paise, count(*) as n from c group by channel) t on t.channel = k.k),
+    'returning_paise', (select coalesce(sum(amount_paise), 0) from m where status in ('duplicate', 'captured_no_seat')),
+    'returned_paise', (select coalesce(sum(amount_paise), 0) from m where status = 'refunded'))
+  into v_out;
+  return v_out || jsonb_build_object(
+    'to_check', (select count(*) from app.live_payments() x where x.channel = 'office' and x.status = 'created'),
+    'open_gaps', case when app.can_wide('payment.view') then (select count(*) from app.payment_gaps g where g.tenant_id = app.tenant_id() and g.closed_at is null) end);
+end
+$$;
+
+-- Rows for a file: no name, phone or email. One privileged_read row says the range and how many rows.
+create function app.export_payments_impl(p_from date, p_to date)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_code text;
+  v_rows jsonb;
+  v_n integer;
+  v_cap constant integer := 50000;
+begin
+  if not app.is_staff() or not app.can_wide('payment.view') then
+    v_code := 'no_access';
+  elsif not app.mfa_ok() then
+    v_code := 'mfa_required';
+  elsif p_from is null or p_to is null or p_to < p_from or p_to - p_from > 365 then
+    v_code := 'bad_input';
+  end if;
+  if v_code is not null then
+    perform app.audit_denied('export', v_code, 'payments');
+    return jsonb_build_object('granted', false, 'code', v_code);
+  end if;
+  with found as (
+    select x.*, coalesce(x.captured_at, x.created_at) as at from app.live_payments() x
+    where (coalesce(x.captured_at, x.created_at) at time zone 'Asia/Kolkata')::date between p_from and p_to
+      and app.payment_state(x.status, x.channel, x.method) <> 'started'
+    order by coalesce(x.captured_at, x.created_at), x.id
+    limit v_cap + 1
+  ), page as (
+    select * from found order by at, id limit v_cap
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'application_number', a.application_number, 'receipt_number', m.receipt_number, 'purpose', m.purpose, 'channel', m.channel, 'method', m.method,
+      'amount_paise', m.amount_paise, 'state', app.payment_state(m.status, m.channel, m.method), 'paid_at', m.captured_at, 'settled_at', m.settled_at,
+      'settlement_id', m.settlement_id, 'gateway_payment_id', m.razorpay_payment_id, 'returned_paise', f.paise, 'returned_at', f.at) order by m.at, m.id), '[]'::jsonb),
+    (select count(*) from found)
+  into v_rows, v_n
+  from page m
+  join app.applications a on a.id = m.application_id
+  cross join lateral (select sum(r.amount_paise) as paise, max(r.processed_at) as at from app.refunds r where r.payment_id = m.id and r.status = 'processed') f;
+  perform app.audit_event('privileged_read', 'payments', null,
+    array['amount_paise', 'application_number', 'method', 'purpose', 'razorpay_payment_id', 'receipt_number', 'settlement_id'], null,
+    jsonb_build_object('kind', 'export', 'from', p_from, 'to', p_to, 'rows', least(v_n, v_cap)));
+  return jsonb_build_object('granted', true, 'code', 'ok', 'rows', v_rows, 'cut', v_n > v_cap);
+end
+$$;
+
+-- The number beside Payments in the menu: open gaps for those who read them and office payments this person may check. It runs on every
+-- staff page, so it reads only the two partial indexes of open things.
+create function app.payment_attention_impl()
+returns integer
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_n integer := 0;
+begin
+  if not app.is_staff() or not app.mfa_ok() then
+    return 0;
+  end if;
+  if app.can_wide('payment.view') then
+    select count(*) into v_n from app.payment_gaps g where g.tenant_id = app.tenant_id() and g.closed_at is null;
+  end if;
+  if app.staff_holds(app.uid(), 'payment.check') then
+    v_n := v_n + (select count(*) from app.payments m
+      join app.applications a on a.id = m.application_id and a.deleted_at is null
+      where m.tenant_id = app.tenant_id() and m.channel = 'office' and m.status = 'created' and m.recorded_by <> app.uid() and app.payer_profile_live(a.lead_id));
+  end if;
+  return v_n;
+end
+$$;
+
+create function api.list_payments(p_filters jsonb default '{}', p_limit int default 50, p_offset int default 0)
+returns jsonb language sql security definer set search_path = '' as $$ select app.list_payments_impl(p_filters, p_limit, p_offset) $$;
+create function api.get_payment(p_id uuid)
+returns jsonb language sql security definer set search_path = '' as $$ select app.get_payment_impl(p_id) $$;
+create function api.payment_receipt(p_id uuid)
+returns jsonb language sql security definer set search_path = '' as $$ select app.payment_receipt_impl(p_id) $$;
+create function api.payment_summary(p_from date, p_to date)
+returns jsonb language sql security definer set search_path = '' as $$ select app.payment_summary_impl(p_from, p_to) $$;
+create function api.export_payments(p_from date, p_to date)
+returns jsonb language sql security definer set search_path = '' as $$ select app.export_payments_impl(p_from, p_to) $$;
+create function api.payment_attention()
+returns integer language sql stable security definer set search_path = '' as $$ select app.payment_attention_impl() $$;
+
+do
+$$
+declare
+  f text;
+begin
+  foreach f in array array[
+    'api.list_payments(jsonb, int, int)', 'api.get_payment(uuid)', 'api.payment_receipt(uuid)', 'api.payment_summary(date, date)',
+    'api.export_payments(date, date)', 'api.payment_attention()'
+  ]
+  loop
+    execute format('alter function %s owner to app_owner', f);
+    execute format('revoke all on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated', f);
+  end loop;
+end
+$$;
+
+revoke all on function
+  app.payment_state(text, text, text), app.payment_reader(), app.payment_item(app.payments, text, text, boolean), app.list_payments_impl(jsonb, int, int),
+  app.get_payment_impl(uuid), app.payment_receipt_impl(uuid), app.payment_sees_figures(), app.live_payments(), app.payment_summary_impl(date, date),
+  app.export_payments_impl(date, date), app.payment_attention_impl()
+from public;
+grant execute on function
+  app.payment_state(text, text, text), app.payment_reader(), app.payment_item(app.payments, text, text, boolean), app.list_payments_impl(jsonb, int, int),
+  app.get_payment_impl(uuid), app.payment_receipt_impl(uuid), app.payment_sees_figures(), app.live_payments(), app.payment_summary_impl(date, date),
+  app.export_payments_impl(date, date), app.payment_attention_impl()
+to app_owner;
