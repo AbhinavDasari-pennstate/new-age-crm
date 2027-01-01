@@ -301,7 +301,7 @@ const C = {
   sendTemplate: ["Template", "टेम्पलेट"],
   sendValue: ["[{n}]", "[{n}]"],
   sendGo: ["Queue the message", "संदेश कतार में डालें"],
-  sendNone: ["No template is ready to send. An administrator adds them under Templates.", "भेजने के लिए कोई टेम्पलेट तैयार नहीं है। एडमिनिस्ट्रेटर उन्हें टेम्पलेट में जोड़ता है।"],
+  sendNone: ["No template is ready to send. The administrator or the marketing manager approves them under Templates.", "भेजने के लिए कोई टेम्पलेट तैयार नहीं है। एडमिनिस्ट्रेटर या मार्केटिंग प्रबंधक उन्हें टेम्पलेट में मंज़ूर करते हैं।"],
   sendHint: ["It goes only to a number or address this person agreed to be contacted on. That is checked again just before it goes out.", "यह केवल उसी नंबर या पते पर जाता है जिस पर इस व्यक्ति ने संपर्क की सहमति दी है। भेजने से ठीक पहले यह फिर जाँचा जाता है।"],
   sendOff: ["Sending is not switched on yet. Call instead.", "भेजना अभी चालू नहीं है। इसके बजाय कॉल करें।"],
   sendPreview: ["What goes out. Each [1], [2] is a value you fill in below.", "यह जाएगा। हर [1], [2] एक मान है जो आप नीचे भरेंगे।"],
