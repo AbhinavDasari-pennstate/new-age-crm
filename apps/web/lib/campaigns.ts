@@ -55,11 +55,14 @@ export function audienceTable(lang: Lang, inView: number, leftOut: Count[], chan
 /** "5 July, 10:30": an India date and time. */
 const when = (iso: string, lang: Lang): string => `${new Intl.DateTimeFormat(lang === "hi" ? "hi-IN" : "en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long" }).format(new Date(iso))}, ${new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }).format(new Date(iso))}`;
 
+// The database stamps "Send now" with its own clock, which may be a little ahead of this server's: a start within a minute is now.
+export const startsLater = (iso: string | null, now: Date): boolean => iso !== null && new Date(iso).getTime() - now.getTime() > 60_000;
+
 export function stateLine(lang: Lang, c: { state: CampaignState; waiting: number | null; scheduled_at: string | null }, now: Date): string {
   if (c.state === "draft") return cmtext(lang, "stDraft");
   if (c.state === "stopped") return cmtext(lang, "stStopped");
   if (!c.waiting) return cmtext(lang, "stSent");
-  if (c.scheduled_at && new Date(c.scheduled_at) > now) return cmfill(cmtext(lang, "stScheduled"), { when: when(c.scheduled_at, lang) });
+  if (startsLater(c.scheduled_at, now)) return cmfill(cmtext(lang, "stScheduled"), { when: when(c.scheduled_at!, lang) });
   return cmfill(cmtext(lang, "stLeaving"), { n: fmtCount(c.waiting) });
 }
 

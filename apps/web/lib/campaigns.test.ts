@@ -44,6 +44,12 @@ describe("the state in words", () => {
     expect(stateLine("en", row("sent", 0, at), now)).toBe("Sent");
     expect(stateLine("en", row("stopped", 0, at), now)).toBe("Stopped");
   });
+
+  it("says leaving now for a start a few seconds ahead: the database clock stamps Send now, and may run ahead of this one", () => {
+    const start = new Date(at).getTime();
+    expect(stateLine("en", row("sent", 4, at), new Date(start - 45_000))).toBe("Leaving now, 4 waiting");
+    expect(stateLine("en", row("sent", 4, at), new Date(start - 120_000))).toBe("Scheduled for 5 July, 10:30");
+  });
 });
 
 describe("what a saved view filters on", () => {

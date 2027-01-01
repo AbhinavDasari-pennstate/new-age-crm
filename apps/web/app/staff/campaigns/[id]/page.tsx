@@ -12,7 +12,7 @@ import { MarginHeading, MarginRow, PageHeader } from "../../../../components/ui/
 import { StatusText } from "../../../../components/ui/status-text";
 import { CAMPAIGN_FORM_COOKIE, keptCampaignForm, type CampaignFormValues } from "../../../../lib/campaign-form";
 import { readCampaign, type CampaignData, type Count } from "../../../../lib/campaigns-api";
-import { ACTION, audienceTable, CAMPAIGNS, dateTime, filterLines, stateLine } from "../../../../lib/campaigns";
+import { ACTION, audienceTable, CAMPAIGNS, dateTime, filterLines, startsLater, stateLine } from "../../../../lib/campaigns";
 import { campaignDone, campaignError, cmfill, cmtext, type CampaignKey } from "../../../../lib/campaigns-copy";
 import { failureLines, percent } from "../../../../lib/communications-api";
 import { kfill, ktext } from "../../../../lib/communications-copy";
@@ -121,7 +121,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
         <MarginRow columnClassName="pt-1">
           {head}
           {c.sent_at ? <p className="text-body">{cmfill(t("sentBy"), { name: c.sent_by_name ?? "", when: dateTime(c.sent_at, lang) })}</p> : null}
-          {c.state === "sent" && c.scheduled_at && new Date(c.scheduled_at) > now ? <p className="text-body">{cmfill(t("startsAt"), { when: dateTime(c.scheduled_at, lang) })}</p> : null}
+          {c.state === "sent" && startsLater(c.scheduled_at, now) ? <p className="text-body">{cmfill(t("startsAt"), { when: dateTime(c.scheduled_at!, lang) })}</p> : null}
           {c.state === "stopped" && c.stopped_at ? <p className="text-body">{cmfill(t("stoppedBy"), { name: c.stopped_by_name ?? "", when: dateTime(c.stopped_at, lang), n: fmtCount(figures.sent) })}</p> : null}
         </MarginRow>
         <MarginHeading>{t("figuresHeading")}</MarginHeading>
