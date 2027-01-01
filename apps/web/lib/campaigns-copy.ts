@@ -37,7 +37,7 @@ const C = {
   message: ["Message", "संदेश"],
   chooseView: ["Choose a saved view", "सहेजा हुआ व्यू चुनें"],
   chooseMessage: ["Choose a message", "संदेश चुनें"],
-  keepView: ["Keep the copy of {view}", "{view} की रखी हुई प्रति रहने दें"],
+  keepView: ["{view} (kept copy)", "{view} (रखी प्रति)"],
   viewTeam: ["{view} (team)", "{view} (टीम)"],
   saveDraft: ["Save draft", "ड्राफ़्ट सहेजें"],
   saveChanges: ["Save changes", "बदलाव सहेजें"],

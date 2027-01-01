@@ -37,6 +37,21 @@ const draft = async (page: Page, name: string): Promise<string> => {
 // An India date, days from the instant given, with the time typed. The clock is read once by the caller.
 const istDay = (from: number, days: number): string => new Date(from + days * DAY + 330 * 60_000).toISOString().slice(0, 10);
 
+// A closed choice box shows its option on one line: the words must fit between its padding and the arrow.
+async function expectChoicesFit(page: Page): Promise<void> {
+  const cut = await page.locator("main select").evaluateAll((all) =>
+    all.flatMap((el) => {
+      const s = el as HTMLSelectElement;
+      const cs = getComputedStyle(s);
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const room = s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 24;
+      return [...s.options].map((o) => o.text).filter((text) => ctx.measureText(text).width > room);
+    }),
+  );
+  expect(cut, "choices cut off").toEqual([]);
+}
+
 // Nothing of a person is anywhere on the page: no name, number or enquiry reference of the fake leads.
 async function holdsNobody(page: Page, where: string): Promise<void> {
   const { leads } = await backendState();
@@ -86,6 +101,11 @@ test("the executive drafts from a saved view, sees the count fall, and has no wa
   await expectFits(page);
   await holdsNobody(page, "executive draft");
   await lookWhenShooting(page, info, "campaigns-draft-executive");
+
+  for (const lang of ["hi", "en"]) {
+    await page.goto(`${LIST}/${id}?lang=${lang}`);
+    await expectChoicesFit(page);
+  }
 
   // A post made by hand is refused by the database and written to the audit log.
   const seen = await page.locator('input[name="seen"]').first().inputValue();
