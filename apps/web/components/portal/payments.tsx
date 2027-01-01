@@ -77,7 +77,13 @@ function DueRow({ d, methods = [], lang, online, admissions, child }: { d: Due; 
   );
 }
 
-const stateKey = (p: Paid): PayKey => (p.state === "checking" ? (byOffice(p.method) ? "state_office" : "state_confirming") : `state_${p.state}`);
+function stateKey(p: Paid): PayKey {
+  if (p.state === "checking") return byOffice(p.method) ? "state_office" : "state_confirming";
+  if (p.state === "no_seat") return `state_no_seat${p.on_waitlist ? "_waiting" : ""}${byOffice(p.method) ? "_office" : ""}` as PayKey;
+  if (p.state === "refunding" && byOffice(p.method)) return "returningOffice";
+  return `state_${p.state}`;
+}
+const partKey = (p: Paid): PayKey => (byOffice(p.method) ? "part_office" : p.part_returned ? "part_returned" : "part");
 const methodKey = (method: string): PayKey => `method_${method}` as PayKey;
 
 function PaidRow({ p, lang }: { p: Paid; lang: Lang }) {
@@ -90,7 +96,10 @@ function PaidRow({ p, lang }: { p: Paid; lang: Lang }) {
         <p className="text-lead">
           <StatusText tone={p.state === "paid" ? "ok" : "plain"}>{pay(lang, stateKey(p))}</StatusText>
         </p>
-        {p.receipt ? (
+        {p.state === "no_seat" && p.on_waitlist ? <p className="text-lead">{pay(lang, "onWaitlist")}</p> : null}
+        {p.part_paise ? <p className="text-body">{pay(lang, partKey(p), { amount: money(p.part_paise, lang) })}</p> : null}
+        {/* A payment that got no seat is not a paid fee, so its receipt is not offered. */}
+        {p.receipt && p.state !== "no_seat" ? (
           <a className={link} href={withQuery(`/account/payments/${p.id}`, { lang })}>
             {pay(lang, "receiptLink", { number: p.receipt })}
           </a>

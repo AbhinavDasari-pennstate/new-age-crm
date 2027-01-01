@@ -9,15 +9,20 @@ export type Purpose = Extract<PortalKey, "application_fee" | "admission_fee">;
 export type Due = { application_id: string; application_number: string; purpose: Purpose; amount_paise: number; due_at: string | null; code: "due" | "answer_first" | "expired"; waiting: "office" | "gateway" | null };
 export type Paid = {
   id: string; application_number: string; purpose: Purpose; amount_paise: number; method: string | null;
-  state: "paid" | "waived" | "checking" | "refunding" | "refunded"; paid_at: string | null; receipt: string | null;
+  state: "paid" | "waived" | "checking" | "refunding" | "refunded" | "no_seat"; paid_at: string | null; receipt: string | null;
+  /** With no_seat: the person is on the waitlist for that seat, ahead of those who did not lose one. */
+  on_waitlist?: boolean;
+  /** A cheaper seat: the difference that goes back, and whether the gateway has returned it. */
+  part_paise?: number; part_returned?: boolean;
 };
 export type MyPayments = { granted: boolean; code: string; online: boolean; due: Due[]; payments: Paid[] };
-export type Checkout = { granted: false; code: string } | { granted: true; state: "open" | "waiting" | "paid" | "closed"; failed: boolean; order_id: string | null; amount_paise: number; purpose: Purpose; application_number: string; lead_id: string };
+export type Checkout = { granted: false; code: string } | { granted: true; state: "open" | "waiting" | "paid" | "closed" | "no_seat"; failed: boolean; order_id: string | null; amount_paise: number; purpose: Purpose; application_number: string; lead_id: string };
 export type Receipt =
   | { granted: false; code: string }
   | {
       granted: true; receipt_number: string; paid_on: string; name: string; application_number: string; purpose: Purpose; method: string; amount_paise: number;
       payer: "applicant" | "guardian" | null; returned_on: string | null; tax: { percent: number; gstin: string | null; tax_paise: number; rest_paise: number } | null;
+      part_returned_paise?: number; part_returned_on?: string | null;
     };
 
 /** The office's own ways of taking a fee, which a second person checks. */
@@ -35,14 +40,15 @@ export function feeState(v: MyPayments | null, a: { id: string; application_numb
   return rows.some((p) => p.state === "checking") ? "confirming" : "none";
 }
 
-export type PaymentView = "receipt" | "waived" | "returning" | "returned" | "office" | "confirming" | "already" | "failed" | "failed_closed";
+export type PaymentView = "receipt" | "waived" | "returning" | "returned" | "office" | "confirming" | "already" | "failed" | "failed_closed" | "no_seat" | "no_seat_other";
 
 /** What the page of one payment shows: its line in the list when it has one, and for a try that was only made or refused, the checkout's answer. */
-export function paymentView(checkout: { state: "open" | "waiting" | "paid" | "closed"; failed: boolean }, row: Paid | undefined): PaymentView {
+export function paymentView(checkout: { state: "open" | "waiting" | "paid" | "closed" | "no_seat"; failed: boolean }, row: Paid | undefined): PaymentView {
   if (row) {
+    // It carries a receipt number, and is still not a paid fee: the money goes back.
+    if (row.state === "no_seat") return "no_seat";
     if (row.receipt) return "receipt";
     if (row.state === "waived") return "waived";
-    // ponytail: "paid twice" is the only return there is until seats (R2-M9) add a payment with no seat.
     if (row.state === "refunding") return "returning";
     if (row.state === "refunded") return "returned";
     if (byOffice(row.method)) return "office";
@@ -50,6 +56,7 @@ export function paymentView(checkout: { state: "open" | "waiting" | "paid" | "cl
     return checkout.state === "paid" ? "already" : "confirming";
   }
   if (checkout.state === "paid") return "already";
+  if (checkout.state === "no_seat") return "no_seat_other";
   if (checkout.failed && checkout.state !== "waiting") return checkout.state === "open" ? "failed" : "failed_closed";
   return "confirming";
 }
@@ -83,7 +90,7 @@ export type PaymentDetail =
   | Refused
   | {
       granted: true; code: string; payment: StaffPayment; others: StaffPayment[]; can_check: boolean; can_record: boolean;
-      refund?: { status: string; amount_paise: number; requested_at: string; processed_at: string | null } | null;
+      refund?: { status: string; amount_paise: number; requested_at: string; processed_at: string | null; reason?: "duplicate_capture" | "captured_no_seat" | "upgrade_difference"; by_hand?: boolean } | null;
       office?: Office | null; gateway?: { order_id: string | null; payment_id: string | null };
     };
 export type PayerFound =
@@ -94,6 +101,8 @@ export type PayerFound =
     };
 export type Gap = {
   id: string; kind: string; gateway_payment_id: string | null; payment_id: string | null; application_number: string | null; gateway_paise: number | null; our_paise: number | null;
+  /** Of a seat_over gap only: the programme and year, nothing else of the cell. */
+  programme?: { en: string; hi: string }; academic_year?: string;
   found_at: string; closed_at?: string; closed_how?: "matched" | "note"; closed_by?: string | null; close_note?: string | null;
 };
 export type Night = {
@@ -182,6 +191,9 @@ export function paymentsCsv(rows: readonly ExportPayment[]): string {
   );
   return [EXPORT_HEAD.join(","), ...lines].join("\r\n") + "\r\n";
 }
+
+/** A gap of the seat checks (R2-M9): nothing of it is compared with the payment gateway. */
+export const isSeatGap = (kind: string): boolean => ["seat_over", "seat_no_payment", "payment_no_seat", "seat_twice"].includes(kind);
 
 /** Whether the fee of a payment waiting for its check is already paid: by another payment, or as the database just answered an approval. */
 export const paidElsewhere = (others: readonly Pick<StaffPayment, "state">[], error: string | undefined): boolean =>

@@ -8,7 +8,8 @@ import { MarginRow } from "../../../../components/ui/margin";
 import { applicant, ApplyFrame, NothingFound, UUID } from "../../../../lib/apply-page";
 import { withQuery } from "../../../../lib/http";
 import { H1 } from "../../../../lib/page-bits";
-import { paymentView, type Checkout, type MyPayments, type PaymentView, type Receipt } from "../../../../lib/payments";
+import type { Lang } from "../../../../lib/messages";
+import { byOffice, paymentView, type Checkout, type MyPayments, type Paid, type PaymentView, type Receipt } from "../../../../lib/payments";
 import { money, pay, type PayKey } from "../../../../lib/payments-copy";
 import { onlineOpen } from "../../../../lib/payments-server";
 import { pt } from "../../../../lib/portal-copy";
@@ -28,7 +29,7 @@ const read = cache(async (id: string, asked: string | undefined) => {
   const row = mine.granted ? mine.payments.find((p) => p.id === id) : undefined;
   const view = paymentView(checkout, row);
   const receipt = view === "receipt" ? await api<Receipt>(session, "payment_receipt", { p_id: id }) : null;
-  return { lang, found: { checkout, view, receipt: receipt?.granted ? receipt : null, online: onlineOpen(mine) } };
+  return { lang, found: { checkout, view, row, receipt: receipt?.granted ? receipt : null, online: onlineOpen(mine) } };
 });
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
@@ -37,15 +38,27 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 }
 
 const link = "inline-flex min-h-11 min-w-11 items-center font-semibold text-pri underline underline-offset-4";
-const SAYS: Record<Exclude<PaymentView, "receipt">, PayKey> = {
+const SAYS: Record<Exclude<PaymentView, "receipt" | "no_seat">, PayKey> = {
   waived: "waived", returning: "returning", returned: "returned", office: "officeChecking", confirming: "confirming", already: "already", failed: "failed", failed_closed: "failed",
+  no_seat_other: "noSeatOther",
 };
+
+/** What is said of a payment that got no seat, and of the waitlist. */
+function noSeat(row: Paid | undefined, lang: Lang) {
+  const office = byOffice(row?.method ?? null) ? "_office" : "";
+  return (
+    <>
+      <p>{pay(lang, `state_no_seat${row?.on_waitlist ? "_waiting" : ""}${office}` as PayKey)}</p>
+      {row?.on_waitlist ? <p className="mt-2">{pay(lang, "onWaitlist")}</p> : null}
+    </>
+  );
+}
 
 export default async function Payment({ params, searchParams }: Props) {
   const { id } = await params;
   const { lang, found } = await read(id, (await searchParams).lang);
   if (!found) return <NothingFound lang={lang} />;
-  const { checkout, view, receipt, online } = found;
+  const { checkout, view, row, receipt, online } = found;
   const back = (
     <a className={link} href={withQuery("/account/payments", { child: checkout.lead_id, lang })}>
       {pay(lang, "backToPayments")}
@@ -69,7 +82,9 @@ export default async function Payment({ params, searchParams }: Props) {
           </p>
           <p className="text-body text-mut">{keepWhole(pay(lang, "applicationNo", { number: checkout.application_number }), checkout.application_number)}</p>
           {/* A receipt the database would not give is treated as not known yet. */}
-          <p role="status" className="my-3 text-lead">{pay(lang, SAYS[view === "receipt" ? "confirming" : view])}</p>
+          <div role="status" className="my-3 text-lead">
+            {view === "no_seat" ? noSeat(row, lang) : <p>{pay(lang, view === "returning" && byOffice(row?.method ?? null) ? "returningOffice" : SAYS[view === "receipt" ? "confirming" : view])}</p>}
+          </div>
           {view === "confirming" || view === "receipt" ? (
             <p>
               <a className={link} href={withQuery(`/account/payments/${id}`, { lang })}>{pay(lang, "lookAgain")}</a>

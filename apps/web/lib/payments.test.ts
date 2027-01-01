@@ -65,6 +65,12 @@ describe("paymentView: one payment after coming back", () => {
     // An authorisation that went back, whose fee was then paid by another try: the gateway sends the payer to this page.
     expect(paymentView({ state: "paid", failed: false }, row({ state: "checking", receipt: null }))).toBe("already");
   });
+  it("never reads as paid when the payment got no seat, even though it carries a receipt number", () => {
+    expect(paymentView(open, row({ state: "no_seat", purpose: "admission_fee" }))).toBe("no_seat");
+    expect(paymentView({ state: "no_seat", failed: false }, row({ state: "no_seat", purpose: "admission_fee", receipt: null }))).toBe("no_seat");
+    // Another try of that offer, which the list does not carry: no "pay again" and no "confirming".
+    expect(paymentView({ state: "no_seat", failed: true }, undefined)).toBe("no_seat_other");
+  });
   it("for a try the list does not carry, asks the checkout", () => {
     expect(paymentView(open, undefined)).toBe("confirming");
     expect(paymentView({ state: "waiting", failed: false }, undefined)).toBe("confirming");

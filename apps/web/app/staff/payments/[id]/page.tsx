@@ -39,11 +39,11 @@ export default async function Payment({ params, searchParams }: { params: Promis
   const d: PaymentDetail = UUID.test(id) ? await api<PaymentDetail>(session, "get_payment", { p_id: id }) : { granted: false, code: "no_access" };
   const back = <a href="/staff/payments" className={LINK}>{pay(lang, "s_back")}</a>;
   const title = pay(lang, "s_paymentTitle");
-  const done = q.done === "recorded" ? pay(lang, "s_recorded") : q.done === "approved" ? pay(lang, "s_approved") : q.done === "refused" ? pay(lang, "s_refusedDone") : null;
+  const done = q.done === "recorded" ? pay(lang, "s_recorded") : q.done === "approved" ? pay(lang, "s_approved") : q.done === "refused" ? pay(lang, "s_refusedDone") : q.done === "no_seat" ? pay(lang, "s_noSeatDone") : null;
 
   if (!d.granted) {
     // A closed record's money no longer opens once it is checked: say what was done, not that it cannot be shown.
-    const checked = d.code === "no_access" && (q.done === "approved" || q.done === "refused");
+    const checked = d.code === "no_access" && (q.done === "approved" || q.done === "refused" || q.done === "no_seat");
     return (
       <StaffFrame session={session} roles={roles} current="/staff/payments" title={title}>
         <PageHeader title={title} hideTitleOnPhone />
@@ -74,7 +74,9 @@ export default async function Payment({ params, searchParams }: { params: Promis
     [pay(lang, "s_item"), pt(lang, p.purpose)],
   ];
   if (p.amount_paise !== undefined) lines.push([pay(lang, "s_amount"), <b key="a" className="font-semibold">{money(p.amount_paise, lang)}</b>]);
-  lines.push([pay(lang, "s_state"), pay(lang, `s_state_${p.state}` as PayKey)]);
+  // Office money is returned by a person: nothing sends it.
+  const byHand = !!refund?.by_hand && refund.status !== "processed";
+  lines.push([pay(lang, "s_state"), pay(lang, p.state === "returning" && byHand ? "s_state_byHand" : (`s_state_${p.state}` as PayKey))]);
   if (p.method) lines.push([pay(lang, "s_how"), pay(lang, `method_${p.method}` as PayKey)]);
   // An office payment's day is the day it was entered, not the draft's own date.
   lines.push(p.paid_at ? [pay(lang, "s_paidOn"), fmtLong(p.paid_at, lang)] : [pay(lang, p.channel === "office" ? "s_recordedOn" : "s_madeOn"), fmtLong(p.made_at, lang)]);
@@ -145,9 +147,13 @@ export default async function Payment({ params, searchParams }: { params: Promis
           <MarginHeading>{pay(lang, "s_refund")}</MarginHeading>
           <MarginRow>
             <p className="py-2 text-lead">
-              {pay(lang, "s_refundOf", { amount: money(refund.amount_paise, lang), state: pay(lang, `s_refund_${refund.status}` as PayKey), day: fmtLong(refund.requested_at, lang) })}
+              {byHand
+                ? pay(lang, "s_refundByHand", { amount: money(refund.amount_paise, lang), day: fmtLong(refund.requested_at, lang) })
+                : pay(lang, "s_refundOf", { amount: money(refund.amount_paise, lang), state: pay(lang, `s_refund_${refund.status}` as PayKey), day: fmtLong(refund.requested_at, lang) })}
               {refund.processed_at ? `. ${pay(lang, "s_refund_processed")}: ${fmtLong(refund.processed_at, lang)}` : ""}
             </p>
+            {refund.reason ? <p className="text-body">{pay(lang, `s_why_${refund.reason}`)}</p> : null}
+            {byHand ? <p className="pb-2 text-body">{pay(lang, "s_byHand")}</p> : null}
           </MarginRow>
         </>
       ) : null}
@@ -167,7 +173,7 @@ export default async function Payment({ params, searchParams }: { params: Promis
           {d.others.map((o) => (
             <MarginRow key={o.id} columnClassName="border-t border-line">
               <a href={`/staff/payments/${o.id}`} className={`${LINK} gap-x-3`}>
-                {fmtLong(o.paid_at ?? o.made_at, lang)}, {pay(lang, `s_state_${o.state}` as PayKey)}
+                {fmtLong(o.paid_at ?? o.made_at, lang)}, {pay(lang, o.state === "returning" && o.channel === "office" ? "s_state_byHand" : (`s_state_${o.state}` as PayKey))}
                 {o.amount_paise === undefined ? "" : `, ${money(o.amount_paise, lang)}`}
               </a>
             </MarginRow>
