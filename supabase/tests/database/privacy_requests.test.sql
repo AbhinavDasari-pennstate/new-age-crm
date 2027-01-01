@@ -275,11 +275,11 @@ insert into app.payments (id, tenant_id, application_id, payer, purpose, channel
 create temp table export_pay as select (pg_temp.val('55555555-5555-4555-8555-000000000001', 'aal1', $$select (api.privacy_export('77777777-7777-4777-8777-000000000001'))::text$$))::jsonb -> 'data' as d;
 select is((select d -> 'payments' -> 0 from export_pay), jsonb_build_object('purpose', 'application_fee', 'payer', 'guardian', 'method', 'upi', 'amount_paise', 59000, 'status', 'refunded',
     'created_at', '2027-06-05T03:00:00+00:00'::timestamptz, 'paid_at', '2027-06-05T04:00:00+00:00'::timestamptz, 'receipt_number', 'NA-R27-000001', 'reference', null, 'bank', null,
-    'tax', jsonb_build_object('percent', 18.00, 'gstin', '32ABCDE1234F1Z5', 'tax_paise', 9000), 'returned_at', '2027-06-07T04:00:00+00:00'::timestamptz),
-  'an online payment by a parent: item, amount, how, state, when, receipt, tax and when it came back');
+    'tax', jsonb_build_object('percent', 18.00, 'gstin', '32ABCDE1234F1Z5', 'tax_paise', 9000), 'returned_at', '2027-06-07T04:00:00+00:00'::timestamptz, 'returned_paise', 59000),
+  'an online payment by a parent: item, amount, how, state, when, receipt, tax, and when and how much came back');
 select is((select d -> 'payments' -> 1 from export_pay), jsonb_build_object('purpose', 'admission_fee', 'payer', 'applicant', 'method', 'bank_transfer', 'amount_paise', 100000, 'status', 'captured',
     'created_at', '2027-06-06T04:00:00+00:00'::timestamptz, 'paid_at', '2027-06-06T05:00:00+00:00'::timestamptz, 'receipt_number', 'NA-R27-000002', 'reference', 'UTR778899', 'bank', 'State Bank',
-    'tax', null, 'returned_at', null), 'an office payment carries the reference the payer gave');
+    'tax', null, 'returned_at', null, 'returned_paise', null), 'an office payment carries the reference the payer gave');
 select is((select d::text ~ 'zz-|pay_zz|order_zz|44444444-|"Dir"|"Adm"|recorded|checked|note":"zz' from export_pay), false, 'and no office note, no checker, no staff name or id, no gateway id');
 
 select * from finish();

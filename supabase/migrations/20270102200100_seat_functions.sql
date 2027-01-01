@@ -56,7 +56,8 @@ as $$
     from app.seat_matrix s where s.id = p_cell and s.tenant_id = app.tenant_id()), 0)
 $$;
 
--- Published winners of a cell who have had no row in it yet. Only promotion and "fewer seats" look at this.
+-- Published winners of a cell who have had no row in it yet. Only promotion and "fewer seats" look at this. A profile that is being erased or
+-- is frozen is owed nothing: neither is ever lifted, and it can be offered no seat (app.seat_open).
 create function app.seats_owed(p_cell uuid)
 returns integer
 language sql
@@ -68,8 +69,9 @@ as $$
   from app.merit_list_entries e
   join app.merit_lists l on l.id = e.merit_list_id and l.tenant_id = e.tenant_id
   join app.applications a on a.id = e.application_id and a.tenant_id = e.tenant_id
+  join app.leads p on p.id = a.lead_id and p.tenant_id = a.tenant_id
   where e.seat_matrix_id = p_cell and e.tenant_id = app.tenant_id() and l.published_at is not null and l.deleted_at is null
-    and a.deleted_at is null and a.status not in ('withdrawn', 'rejected')
+    and a.deleted_at is null and a.status not in ('withdrawn', 'rejected') and p.deleted_at is null and p.erasure_state = 'none'
     and not exists (select 1 from app.seat_allocations r where r.application_id = e.application_id and r.seat_matrix_id = p_cell)
 $$;
 
@@ -200,8 +202,24 @@ as $$
     where w.promoted_at is not null or (excluded.reason = 'lost_last_seat' and w.reason <> 'lost_last_seat')
 $$;
 
+-- Has this application a confirmed seat in this programme, or in one it puts higher?
+create function app.seat_settled(p_application_id uuid, p_programme_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from app.seat_allocations r
+    join app.seat_matrix s on s.id = r.seat_matrix_id
+    join app.applications a on a.id = r.application_id
+    where r.application_id = p_application_id and r.tenant_id = app.tenant_id() and r.status = 'allocated'
+      and array_position(a.programme_ids, s.programme_id) <= array_position(a.programme_ids, p_programme_id))
+$$;
+
 -- Who waits in one category's queue, in order: those who lost the last seat, then by rank on the published list. With p_horizontal,
--- only the people that seat is for (defence: nobody, no form field says it).
+-- only the people that seat is for (defence: nobody, no form field says it). Somebody with a confirmed seat as good does not wait any more,
+-- or the seat would never pass to the next category; somebody who only holds one does, because that hold may still run out.
 create function app.seat_waiting(p_programme_id uuid, p_intake_id uuid, p_quota text, p_round integer, p_category text, p_horizontal text)
 returns table (entry_id uuid, application_id uuid)
 language sql
@@ -220,7 +238,7 @@ as $$
     order by e.rank_overall limit 1
   ) k on true
   where w.tenant_id = app.tenant_id() and w.programme_id = p_programme_id and w.intake_id = p_intake_id and w.quota = p_quota
-    and w.round = p_round and w.category = p_category and w.promoted_at is null and app.seat_open(w.application_id)
+    and w.round = p_round and w.category = p_category and w.promoted_at is null and app.seat_open(w.application_id) and not app.seat_settled(w.application_id, p_programme_id)
     and case p_horizontal
       when 'women' then exists (select 1 from app.applicants g where g.lead_id = a.lead_id and g.tenant_id = w.tenant_id and g.gender = 'female')
       when 'pwd' then exists (select 1 from app.documents d where d.tenant_id = w.tenant_id and d.application_id = a.id and d.doc_type = 'pwd_certificate'
@@ -280,8 +298,7 @@ as $$
     where a.id = p_application_id and a.tenant_id = app.tenant_id() and app.seat_open(a.id)
       and a.intake_id = c.intake_id and a.quota = c.quota and c.programme_id = any (a.programme_ids)
       and not (app.one_seat_policy() and exists (select 1 from app.seat_allocations r where r.lead_id = a.lead_id and r.intake_id = a.intake_id and r.status = 'held'))
-      and not exists (select 1 from app.seat_allocations r join app.seat_matrix s on s.id = r.seat_matrix_id
-        where r.application_id = a.id and r.status = 'allocated' and array_position(a.programme_ids, s.programme_id) <= array_position(a.programme_ids, c.programme_id)))
+      and not app.seat_settled(a.id, c.programme_id))
 $$;
 
 -- Does this application still wait for the last seat it lost (of one programme, or any)? Not while the person holds another seat, and not
@@ -1022,7 +1039,7 @@ begin
     'app.seat_person_key(uuid, uuid)', 'app.admission_fee(uuid)', 'app.seats_taken(uuid)', 'app.seats_left(uuid)', 'app.seats_owed(uuid)', 'app.seat_open(uuid)',
     'app.seat_round(uuid, uuid, text)', 'app.seat_lock(uuid)', 'app.seat_rows_free(uuid, uuid, uuid)', 'app.release_row(uuid, text)',
     'app.seat_enqueue(uuid, uuid, text)', 'app.seat_waiting(uuid, uuid, text, integer, text, text)', 'app.seat_queue(uuid, integer, jsonb)',
-    'app.seat_eligible(uuid, uuid)', 'app.seat_lost_waits(uuid, uuid)', 'app.hold_seat(uuid, uuid, timestamptz)', 'app.offer_seat(uuid, uuid, timestamptz)', 'app.seat_to_give(uuid)', 'app.promote_waitlist(uuid)',
+    'app.seat_settled(uuid, uuid)', 'app.seat_eligible(uuid, uuid)', 'app.seat_lost_waits(uuid, uuid)', 'app.hold_seat(uuid, uuid, timestamptz)', 'app.offer_seat(uuid, uuid, timestamptz)', 'app.seat_to_give(uuid)', 'app.promote_waitlist(uuid)',
     'app.release_seat(uuid, text)', 'app.release_seats(uuid, text)', 'app.seat_payments(uuid, uuid)', 'app.seat_credit(uuid, uuid)',
     'app.accept_offer(uuid)', 'app.decline_offer(uuid)', 'app.confirm_seat(uuid, uuid)', 'app.expire_holds_impl(integer)'
   ]

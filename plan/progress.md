@@ -370,7 +370,7 @@ Acceptance, each with its check: 50 parallel confirmations at one free seat give
 Readings taken (the safer one where the blueprint is silent; Abhinav can change them):
 1. Real money for an offer that was not answered yet counts as the yes; a waiver does not, the person must accept.
 2. A waitlisted person who gets a released seat has 7 days to accept and pay (`offer_days`, set in the database).
-3. A released seat is offered by itself only when it is not owed to somebody on the published list who has no offer yet.
+3. A released seat is offered by itself only when it is not owed to somebody on the published list who has no offer yet. A person on that list whose profile is being erased or is frozen is owed nothing: neither is ever lifted. A seat of a category passes to the next one by the college's rules as soon as everybody left waiting in it has a confirmed seat as good; while one of them only holds a seat, it waits, because that hold may still run out.
 4. Seats a director adds later are not offered by themselves.
 5. Upgrades are allowed. Somebody with a confirmed seat is offered another only on a programme they put higher in the same application, or through another application of theirs.
 6. A dearer upgrade asks for the difference. A cheaper one returns the difference from the payment already made. A waiver carries over for the amount it waived, and nothing is returned for it.
@@ -386,6 +386,7 @@ Readings taken (the safer one where the blueprint is silent; Abhinav can change 
 16. An applicant who lost the last seat reads that they are among those at the front of the waitlist, not first: two people can lose a seat of the same programme. While they hold another seat, or have paid for one they put higher, they keep that place and nobody tells them that they wait.
 17. A payment that got no seat offers no receipt while the money is on its way back; once it is back, the receipt says when.
 18. The message about a lost seat goes only in the college's own approved text (Templates, "Payment that got no seat"), and only while the person still waits for that seat. The payment page always says it.
+19. An admission fee the college has already returned in full on the gateway's own page, before the news of the payment reached us, gives no seat and no receipt: it reads as returned, the hold stays as it was, the fee can be paid again, and the nightly check asks why the money went back. An application fee in the same case still counts as paid, as R2-M6 decided.
 
 Not built, and why:
 - offers, letters, offer screens and the six admission states (R2-M10); refunds by policy, cancellation and a record of money returned by hand (R2-M7); the ERP handover (R2-M11);

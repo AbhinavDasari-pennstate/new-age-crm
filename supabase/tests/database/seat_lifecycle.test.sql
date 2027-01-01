@@ -1,7 +1,7 @@
 -- R2-M9 acceptance: the life of a seat (blueprint 7.17a). A seat is taken by a Held or an Allocated row and by nothing else, so
 -- no application status can free it. Holds end in our database only; what is freed is offered to the next person who waits.
 begin;
-select plan(55);
+select plan(62);
 -- People and places are made up. Functions are called as the migration role; every person holds one application.
 create function pg_temp.uid(p integer) returns uuid language sql immutable as $$ select ('00000000-0000-4000-8000-' || lpad(p::text, 12, '0'))::uuid $$;
 create function pg_temp.lead(n integer) returns uuid language sql immutable as $$ select pg_temp.uid(1000 + n) $$;
@@ -232,6 +232,49 @@ select pg_temp.lapse(41);
 select pg_temp.expire();
 select is(concat_ws(' ', pg_temp.rows(42), pg_temp.rows(43), pg_temp.left(6)), 'held 1', 'the winner''s seat is not given away');
 select is(app.seats_owed(pg_temp.cell(6)), 1, 'it is owed');
+
+-- A winner whose profile is restricted or frozen can never be offered it (neither is ever lifted), so it is owed to nobody: the waitlist goes on.
+select pg_temp.programme(8);
+select pg_temp.add_cell(8, 8, 'gen', 2);
+select pg_temp.published(8);
+select pg_temp.person(n, '{8}') from generate_series(60, 63) n;
+select pg_temp.ranked(8, 60, 'gen', 1, 8);
+select pg_temp.ranked(8, 61, 'gen', 2, 8);
+select pg_temp.waits(8, 63, 'gen', 1);
+select pg_temp.offer(60, 8);
+select pg_temp.offer(62, 8);
+select pg_temp.lapse(62);
+update app.leads set restricted_at = now(), erasure_state = 'restricted' where id = pg_temp.lead(61);
+select pg_temp.expire();
+select is(pg_temp.rows(63), 'held', 'a winner being erased is owed no seat: the next person is offered it');
+update app.leads set restricted_at = null, erasure_state = 'none' where id = pg_temp.lead(61);
+select is(app.seats_owed(pg_temp.cell(8)), 1, 'a live winner is owed one');
+update app.leads set frozen_at = now(), erasure_state = 'restricted' where id = pg_temp.lead(61);
+select is(app.seats_owed(pg_temp.cell(8)), 0, 'a frozen one is not');
+
+-- ---- somebody with a confirmed seat does not wait any more ------------------------------------------------------------------------
+-- An SC person without a seat stands on the general and on the SC waitlist. They are given a general seat; the SC queue then holds only them.
+select pg_temp.programme(9);
+select pg_temp.add_cell(9, 9, 'gen', 1);
+select pg_temp.add_cell(10, 9, 'sc', 1);
+select pg_temp.published(9, '[{"from": "sc", "to": "gen"}]');
+select pg_temp.person(n, '{9}') from generate_series(70, 74) n;
+select pg_temp.waits(9, 72, 'gen', 1);
+select pg_temp.waits(9, 72, 'sc', 1);
+select pg_temp.waits(9, 73, 'gen', 2);
+select pg_temp.offer(70, 9);
+select pg_temp.offer(71, 10);
+select pg_temp.lapse(70);
+select pg_temp.expire();
+select is(pg_temp.rows(72), 'held', 'the general seat goes to the SC person who is first');
+select pg_temp.lapse(71);
+select pg_temp.expire();
+select is(pg_temp.rows(73), null::text, 'while they only hold it the SC seat waits for them: that hold may still run out');
+insert into last_offer select 72, o.id from app.offers o where o.application_id = pg_temp.app(72);
+select pg_temp.accept(72);
+select is(pg_temp.confirm(72, pg_temp.pay(72)), 'allocated', 'they pay');
+select pg_temp.expire();
+select is(pg_temp.rows(73), 'held', 'now nobody of the category waits, and the rule sends the SC seat to the next');
 
 -- ---- many seats in one run ------------------------------------------------------------------------------------------------------
 -- Three seats run out together, one person waits in the category and three in the next one. The queue is read once, and again only when

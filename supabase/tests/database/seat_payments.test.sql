@@ -7,7 +7,7 @@
 --   E. money after a decline
 --   F. the office: approved after the hold ran out
 begin;
-select plan(73);
+select plan(82);
 
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text language plpgsql as $fn$
 declare v text; v_state text;
@@ -258,6 +258,9 @@ select is((select (p ->> 'part_paise') || ':' || (p ->> 'part_returned') from js
 select is(pg_temp.svc(format($$select api.svc_refund_result(%L, 'processed', 'rfnd_7') ->> 'status'$$, (select r.id from app.refunds r join app.payments m on m.id = r.payment_id where m.razorpay_payment_id = 'pay_7'))),
   'processed', 'the difference is returned');
 select is(pg_temp.pay_status('pay_7'), 'captured', 'the payment stays captured');
+select is((select concat_ws(':', p ->> 'status', p ->> 'amount_paise', p ->> 'returned_paise', (p ->> 'returned_at') is not null)
+    from jsonb_array_elements(pg_temp.val(pg_temp.holder(7), format('select api.privacy_export(%L)::text', pg_temp.lead(7)))::jsonb -> 'data' -> 'payments') p),
+  'captured:100000:40000:t', 'and their copy of their data says how much came back, not only when');
 select is((select (p ->> 'state') || ':' || (p ->> 'part_returned') from jsonb_array_elements(pg_temp.mine(7) -> 'payments') p), 'paid:true', 'the payer reads paid, with a part returned');
 select is((select (r ->> 'returned_on' is null)::text || ':' || (r ->> 'part_returned_paise')
   from (select pg_temp.val(pg_temp.holder(7), format('select api.payment_receipt(%L)::text', (select id from app.payments where razorpay_payment_id = 'pay_7')))::jsonb r) x), 'true:40000', 'the receipt says a part, not the whole');
@@ -361,6 +364,29 @@ select is(pg_temp.news('pay_14b', 'order_14b', 100000), 'captured', 'the better 
 select is(pg_temp.waits(14), 'false', 'and they still wait for nothing');
 update app.seat_allocations set status = 'released', released_at = now(), released_reason = 'lapsed' where application_id = pg_temp.app(14) and status in ('held', 'allocated');
 select is(pg_temp.waits(14), 'true', 'with that seat gone too, they do wait');
+
+-- ---- I. money the gateway gave back before we heard of it ---------------------------------------------------------------------------
+-- The office returned the whole amount on the gateway's own page, and only then does the news of the payment reach us.
+create function pg_temp.returned(p_id text, p_order text) returns jsonb language sql immutable as $$
+  select jsonb_build_object('id', p_id, 'order_id', p_order, 'amount', 100000, 'currency', 'INR', 'status', 'refunded', 'method', 'upi',
+    'captured', true, 'amount_refunded', 100000, 'created_at', floor(extract(epoch from now() - interval '1 minute'))::bigint) $$;
+select pg_temp.programme(7, 1);
+select pg_temp.person(15, '{7}');
+select pg_temp.offer(15, 7);
+select pg_temp.accept(15);
+select pg_temp.start(15);
+select pg_temp.order_for(15, 'order_15');
+select is(pg_temp.svc(format('select api.svc_apply_payment(%L::jsonb) ->> ''status''', pg_temp.returned('pay_15', 'order_15'))), 'refunded', 'an admission fee already returned in full is taken as returned');
+select is(concat_ws(' ', pg_temp.rows(15), pg_temp.pay_status('pay_15'), pg_temp.refunds_of('pay_15')), 'held refunded', 'it gives no seat and queues nothing: the hold stays as it was');
+select is((select concat_ws(':', p ->> 'state', p ->> 'receipt', (p ->> 'paid_at') is not null) from jsonb_array_elements(pg_temp.mine(15) -> 'payments') p), 'refunded:t', 'the payer reads that it was returned');
+select is(pg_temp.svc(format('select api.svc_reconcile_missing(%L::jsonb)::text', jsonb_build_array(pg_temp.returned('pay_15', 'order_15')))), '[]', 'the nightly run does not look for it again');
+select pg_temp.svc(format('select api.svc_reconcile(%L::date, %L::jsonb, ''[]'', 0)::text', (now() at time zone 'Asia/Kolkata')::date, jsonb_build_array(pg_temp.returned('pay_15', 'order_15'))));
+select is((select string_agg(g.kind, ',') from app.payment_gaps g where g.gateway_payment_id = 'pay_15'), 'refund_unknown', 'and asks the office why it went back');
+select is(pg_temp.adm(15), '100000:due', 'the fee is still to pay');
+select pg_temp.start(15);
+select pg_temp.order_for(15, 'order_15b');
+select is(pg_temp.news('pay_15b', 'order_15b', 100000), 'captured', 'it can be paid again');
+select is(pg_temp.rows(15), 'allocated', 'and that gives the seat');
 
 select * from finish();
 rollback;

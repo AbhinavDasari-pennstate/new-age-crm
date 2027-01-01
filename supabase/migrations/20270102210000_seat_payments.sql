@@ -216,7 +216,8 @@ begin
 end
 $$;
 
--- From 20270101300200: the seat lock instead of the application lock alone, and the offer goes to the row of another attempt.
+-- From 20270101300200: the seat lock instead of the application lock alone, the offer goes to the row of another attempt, and an admission
+-- fee the gateway has given back in full already gets no seat.
 create or replace function app.apply_payment_impl(p_payment jsonb, p_event_id text, p_now timestamptz)
 returns jsonb
 language plpgsql
@@ -299,7 +300,11 @@ begin
     v_status := case when p_payment ->> 'captured' = 'true' then 'captured' else 'failed' end;
   end if;
   if p.status not in ('captured', 'captured_no_seat', 'duplicate', 'refunded') then
-    if v_status = 'captured' then
+    if p.purpose = 'admission_fee' and v_status = 'captured' and p_payment ->> 'status' = 'refunded' then
+      -- The college holds none of it. The hold stays as it was, and the nightly check asks why the money went back.
+      update app.payments set status = 'refunded', captured_at = least(v_created, v_now), method = v_method, updated_at = v_now where id = p.id;
+      v_result := 'refunded';
+    elsif v_status = 'captured' then
       v_result := app.capture_payment(p.id, v_method, v_created, v_now);
     elsif array_position(array['created', 'authorized', 'failed'], v_status) > array_position(array['created', 'authorized', 'failed'], p.status) then
       update app.payments set status = v_status, method = v_method, updated_at = v_now where id = p.id;
