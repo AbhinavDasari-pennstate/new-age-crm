@@ -361,6 +361,44 @@ Closed from earlier milestones: what finance keeps when a lead is purged is deci
 
 Verified: TO BE FILLED IN BY THE CONDUCTOR (whole checks, browser suite, review).
 
+## R2-M9 Seat allocations and payment races (branch `r2-m9`)
+
+Built: `seat_allocations` as the only source of availability; the smallest `offers` and `waitlist_entries` the rules need; holding, accepting, declining, confirming and releasing a seat, promotion from the waitlist, and expiry; the admission payment wired to seats at every place where money is recorded (webhook, return page, nightly run, office approval); automatic refunds for a lost seat and for a cheaper upgrade through the refund queue of R2-M6; the nightly seat check; the minute job in the worker; the words for all of it on the Seat Matrix, the payer's pages and the staff's payment pages. How it works is in the README section of the same name.
+
+Acceptance, each with its check: 50 parallel confirmations at one free seat give one seat and 49 refunds (`seat-race.int.test.ts`); a seat walks from payment to handover and the count of the cell never moves (`seat_lifecycle.test.sql`, with the status set by the test, because the six states are R2-M10 and the handover is R2-M11); one seat a person, upgrades and the skip at promotion (`one_seat_per_applicant.test.sql`); money after the hold ran out (`late-capture.int.test.ts`); failed then captured, and captured twice (`webhook-replay.int.test.ts`); over-offering cannot be enabled (`over_offer_locked.test.sql`); held plus allocated never above the seats, every seat with its payment, and a full waiver that reaches a seat with no row written by hand (`seat_invariants.test.sql`).
+
+Readings taken (the safer one where the blueprint is silent; Abhinav can change them):
+1. Real money for an offer that was not answered yet counts as the yes; a waiver does not, the person must accept.
+2. A waitlisted person who gets a released seat has 7 days to accept and pay (`offer_days`, set in the database).
+3. A released seat is offered by itself only when it is not owed to somebody on the published list who has no offer yet.
+4. Seats a director adds later are not offered by themselves.
+5. Upgrades are allowed. Somebody with a confirmed seat is offered another only on a programme they put higher in the same application, or through another application of theirs.
+6. A dearer upgrade asks for the difference. A cheaper one returns the difference from the payment already made. A waiver carries over for the amount it waived, and nothing is returned for it.
+7. Money that arrives after the person declined or withdrew is returned in full and gives no place on the waitlist.
+8. A late payment never swaps a newer confirmed seat for an older offer.
+9. An office payment whose seat was lost is on the payments page and in the nightly checks, and the office returns it by hand: the gateway cannot. Recording that return comes with R2-M7.
+10. An office payment whose hold ran out while it waited for the second check can still be approved: the seat if it is free, the money back if not.
+11. Women and disability seats go to people they are for, and defence seats to nobody by themselves, because nothing records who they are for; all of them, and seats of a category nobody waits for, move on only as the college's rules say.
+12. The Seat Matrix counts only held and confirmed seats: right after a list is published every seat reads as left until offers go out. Seats cannot be set below taken plus promised on a published list.
+13. The expiry job is in the worker, every minute, not pg_cron: nothing else in this project uses pg_cron.
+14. Application status is not touched here (the six admission states are R2-M10); offers made here have no letter and no message.
+15. Turning the one seat policy off changes only seats given after that.
+16. An applicant who lost the last seat reads that they are among those at the front of the waitlist, not first: two people can lose a seat of the same programme.
+17. A payment that got no seat offers no receipt while the money is on its way back; once it is back, the receipt says when.
+18. The message about a lost seat goes only in the college's own approved text (Templates, "Payment that got no seat"), and only while the person still waits for that seat. The payment page always says it.
+
+Not built, and why:
+- offers, letters, offer screens and the six admission states (R2-M10); refunds by policy, cancellation and a record of money returned by hand (R2-M7); the ERP handover (R2-M11);
+- nothing in the product calls `app.offer_seat`, `app.accept_offer`, `app.decline_offer` or `app.release_seats` yet: R2-M10 and R2-M7 do.
+
+The next milestones inherit:
+- R2-M7: a cancelled admission calls `app.release_seats`; until its money is settled, the nightly check names that payment as one without a seat;
+- R2-M10: decides what happens to the seat owed to somebody on a published list who has confirmed another one meanwhile, and gives an offer its letter and message.
+
+Closed from earlier milestones: seats left is counted from `seat_allocations` (R2-M8); `app.payment_captured`, the hold check in `app.fee_due` and the seat checks in the nightly run (R2-M6).
+
+Verified: TO BE FILLED IN ON THE FINAL HEAD.
+
 ## R3-M3 Marketing roles, Templates and DLT manager, Communications (branch `r3-m3`)
 
 Built: the roles MKM and MKE with the grants of blueprint 4.3; the approval of templates in the database and its pages, with a page per text and both languages side by side; the Communications page; imports and Add lead for both roles. How it works is in the README section of the same name.

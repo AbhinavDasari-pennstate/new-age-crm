@@ -312,6 +312,19 @@ No way past the database rules or sign-in was found. Three findings. The review 
 4. **The Hindi of the Templates and Communications pages needs a native reader.**
 5. **Communications took 1.3 seconds for 30 days and 2.9 seconds for a year on made-up data** (50,000 leads, 200,000 messages sent, 30,000 threads; a developer PC with nothing else running). The reply time is the largest part. Look at it again when a college sends that many.
 
+## From R2-M9 build
+
+1. **Other functions may deadlock with publishing a merit list.** Found by reading, not reproduced: `20261223110200_application_writes.sql:527`, `20261223200200_r2_documents_person.sql:63`, `20261223200400_r2_documents_service.sql:107`, `20261224210100_r2_scrutiny.sql:281` and `20261224210200_r2_scrutiny_applicant.sql:94` lock the application `for update` before an audited write, while publishing holds the audit lock and needs a key share of the same row. In this branch the same pattern did deadlock (reproduced with two sessions), and `for no key update` cured it. The same one word change is likely right there; reproduce each first.
+2. **The nightly reconciliation may meet a webhook for the same payment.** Not reproduced: `app.reconcile_impl` updates payment rows after its first audited write, so the two can wait for each other. Postgres then stops one, and both are tried again.
+3. **After a cancellation the nightly seat check names the payment every night** (`payment_no_seat`) until R2-M7 settles the money.
+4. **An office refund that is late stays an open gap until somebody closes it by hand:** the gateway cannot return that money, and R2-M7 gives the record of it.
+5. **A purge frees a seat but does not offer it to the next person,** and the person's copy of their data says nothing of a seat or a waitlist place.
+6. **The lost seat message needs a text the college has had approved** (Templates, use "Payment that got no seat", nothing to fill in). Without one, no message goes; the payment page always says it.
+7. **A seat given by a direct offer is not marked as passed on,** so the history of the seat before it reads "released" and no more.
+8. **Four worker jobs log that they failed but not why.** `apps/worker/src/index.ts` writes `{ error: name }` for privacy-purge, abandonment, overview-refresh and audit-alerts; the logger keeps only `err`. On main before this branch.
+9. **The Hindi of the new sentences needs a native reader.**
+10. **The three integration tests run in CI only** (Docker); they also passed against a local Postgres with a small scratch server in place of the stack.
+
 ## Tests that will fail on a date (sweep of main `fc36b4d`, 2027-01-01)
 
 In each of these the test is wrong and the product is right. They come from reading and were not reproduced: reproduce one before changing it. Three others were reproduced and fixed in branch `fix-india-date-tests` (`onboarding_gate`, `recovered_drafts`, `messaging_send`). Times are UTC.
