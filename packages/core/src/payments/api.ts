@@ -1,7 +1,7 @@
 import { rpc } from "../auth/api-client";
 import type { GatewayPayment, SettlementItem } from "./types";
 
-// What the routes and the worker ask of the database (the api.svc_* functions of 20270101100200 and 20270101120100), with the service key.
+// What the routes and the worker ask of the database (the api.svc_* functions of 20270101300200 and 20270101320100), with the service key.
 
 export type ApplyResult = { status: string; payment_id: string | null };
 export type ClaimedEvent = { id: string; event_id: string; payment_ref: string; attempts: number };

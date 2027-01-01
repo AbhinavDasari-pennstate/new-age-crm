@@ -1,5 +1,5 @@
-// The payment functions of R2-M6 for the end-to-end run, answering as the SQL does (20270101100200_payments_collect.sql and the receipt of
-// 20270101120000_payments_office.sql): the same answers, the same codes, the same order of checks. Only what the payer's side reaches: the
+// The payment functions of R2-M6 for the end-to-end run, answering as the SQL does (20270101300200_payments_collect.sql and the receipt of
+// 20270101320000_payments_office.sql): the same answers, the same codes, the same order of checks. Only what the payer's side reaches: the
 // events, refunds, office entry and nightly check are the worker's and the staff's. The pgTAP tests prove the real ones.
 import { randomUUID } from "node:crypto";
 import type { Due, Gap, MyPayments, Night, Paid, Purpose, StaffPayment, StaffState } from "../../lib/payments";
@@ -137,7 +137,7 @@ export function paymentsRpc(e: PaymentsEnv, name: string, args: Record<string, u
   }
 }
 
-// --- the staff's functions (20270101120100): who reads what, and the same codes in the same order ---
+// --- the staff's functions (20270101320100): who reads what, and the same codes in the same order ---
 
 const isWide = (roles: string[]): boolean => roles.some((r) => r === "DIR" || r === "ACC");
 const isFull = (roles: string[]): boolean => isWide(roles) || roles.includes("MOF");

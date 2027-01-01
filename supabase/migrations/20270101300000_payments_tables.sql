@@ -1,5 +1,5 @@
 -- R2-M6: the data of payments and reconciliation (blueprint 7.17a, 7.19, 7.34, C-11). Money is whole paise. Nothing of a card and none of the
--- payer's contact has a column here (no_card_columns.test.sql keeps it so). The functions that write follow in 20270101100200 (T1) and T2's files.
+-- payer's contact has a column here (no_card_columns.test.sql keeps it so). The functions that write follow in 20270101300200 (T1) and T2's files.
 
 -- ---- the switches ---------------------------------------------------------------------------------------------------------
 -- payments_ready_ref   online payment is off until this is set by hand in the database (the pattern of handover_notices_ref).

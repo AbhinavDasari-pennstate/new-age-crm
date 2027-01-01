@@ -426,7 +426,7 @@ POST documents/open    -->   the row rule and an audit row, then a 60 s link
 - It is checked again as it leaves: a draft touched, sent or removed since then, an intake or a lead closed since then, a withdrawal, a handover, or three days past its time, and it is cancelled.
 - The link is `/account/resume/<application id>`: no name, no number, no answer. Signed out, it goes through sign-in and then to the section and field the draft was left at.
 
-**The unpaid fee (R2-M6).** A sent application whose application fee is unpaid for 24 hours gets the same treatment, once: one counsellor task and one reminder with the use "Unpaid fee reminder" (`fee_reminder`), under the same consent, quiet hours, minor and restriction rules. Only while online payment is on and the fee can be paid: not while a payment waits. The link opens the person's account. The task closes, and a queued reminder is cancelled, when the application leaves `submitted` (paid, waived, withdrawn). The recovered drafts figure counts drafts only. A linked parent gets nothing. `20270101140000_fee_reminder.sql`; pgTAP `abandonment`.
+**The unpaid fee (R2-M6).** A sent application whose application fee is unpaid for 24 hours gets the same treatment, once: one counsellor task and one reminder with the use "Unpaid fee reminder" (`fee_reminder`), under the same consent, quiet hours, minor and restriction rules. Only while online payment is on and the fee can be paid: not while a payment waits. The link opens the person's account. The task closes, and a queued reminder is cancelled, when the application leaves `submitted` (paid, waived, withdrawn). The recovered drafts figure counts drafts only. A linked parent gets nothing. `20270101340000_fee_reminder.sql`; pgTAP `abandonment`.
 
 **Before a reminder can go out.** The administrator or the marketing manager adds the college's own registered text under Templates, with the use "Unfinished application reminder", and records its approval (see Marketing roles, Templates and Communications), once per channel and language. None is seeded. Without one the counsellor still gets the task.
 
@@ -526,7 +526,7 @@ The second factor is always needed. Publishing tells no applicant and changes no
 
 | What | Where |
 |---|---|
-| Tables and rules | `supabase/migrations/20270101100000` to `20270101140100` |
+| Tables and rules | `supabase/migrations/20270101300000` to `20270101340100` |
 | Gateway client, webhook, event, refund and nightly passes | `packages/core/src/payments`; `apps/worker/src/payments.ts` |
 | Routes | `apps/web/app/api/v1/hooks/payments`, `apps/web/app/api/v1/payments` |
 | Payer's pages | `apps/web/app/account/payments` |
