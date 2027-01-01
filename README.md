@@ -509,7 +509,7 @@ The second factor is always needed. Publishing tells no applicant and changes no
 | What | Where |
 |---|---|
 | Rules and ranking | `packages/core/src/merit` |
-| Database | `supabase/migrations/20261231100000` to `20261231110000` |
+| Database | `supabase/migrations/20261231230000` to `20261231231000` |
 | Pages | `apps/web/app/staff/seat-matrix`, `apps/web/app/staff/merit` |
 
 **Tests.** pgTAP: the merit, seat and score files in `supabase/tests/database`. Vitest: the engine, the score file and the two pages' handlers. Playwright: `seat-matrix.spec.ts`, `merit-list.spec.ts` on the fake backend (`apps/web/e2e/support/fake-merit.ts`). Integration: `apps/worker/test/score-import.int.test.ts`.

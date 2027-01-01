@@ -1,6 +1,6 @@
 import { CATEGORIES, HORIZONTALS, TIE_BREAKS, type Category, type Horizontal } from "@newage/core/merit";
 
-// What api.seat_matrix and api.merit_rules answer (20261231100200), and the plain sums and form reading of the Seat Matrix pages.
+// What api.seat_matrix and api.merit_rules answer (20261231230200), and the plain sums and form reading of the Seat Matrix pages.
 export const QUOTA_CODES = ["general", "management", "nri", "foreign", "supernumerary"] as const;
 export type Quota = (typeof QUOTA_CODES)[number];
 export const parseQuota = (v: string | undefined): Quota => QUOTA_CODES.find((q) => q === v) ?? "general";

@@ -1,5 +1,5 @@
 -- R2-M8: merit rules, entrance scores and what a merit list keeps (blueprint 7.17, 7.18). The functions that write these are
--- in 20261231100200; the list functions come after. Rules and scores are new tables; the list tables of R2-M1 gain what a
+-- in 20261231230200; the list functions come after. Rules and scores are new tables; the list tables of R2-M1 gain what a
 -- published list must remember.
 
 -- Each save of a programme and intake's rules is a new version. A saved version is never changed.

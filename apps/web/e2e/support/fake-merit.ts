@@ -1,6 +1,6 @@
 // The Seat Matrix and merit rules functions of the fake backend: the same answers and codes as api.seat_matrix, api.save_seats,
-// api.merit_rules and api.save_merit_rules (supabase/migrations/20261231100200), with the real rules check of
-// packages/core/src/merit, and the merit list and score functions (the same file and 20261231110000), ranked by the real engine.
+// api.merit_rules and api.save_merit_rules (supabase/migrations/20261231230200), with the real rules check of
+// packages/core/src/merit, and the merit list and score functions (the same file and 20261231231000), ranked by the real engine.
 // The pgTAP files prove the real ones.
 import { CATEGORIES, rankMerit, rulesProblem, type Category, type Horizontal, type MeritApplicant, type MeritCell, type MeritEntry, type Rules } from "@newage/core/merit";
 

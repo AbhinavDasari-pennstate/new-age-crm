@@ -3,7 +3,7 @@ import type { Lang } from "./messages";
 import { categorySaid, categoryShort, merit, mfill, type MeritKey } from "./merit-copy";
 import type { Intake, Name, Quota } from "./seat-matrix";
 
-// What the merit list and score functions answer (20261231100200 and 20261231110000), and the words of a row.
+// What the merit list and score functions answer (20261231230200 and 20261231231000), and the words of a row.
 
 export type HomeRow = {
   programme_id: string; name: Name; quota: Quota; seats: number; ready: number; not_ready: number; state: "none" | "draft" | "published";
