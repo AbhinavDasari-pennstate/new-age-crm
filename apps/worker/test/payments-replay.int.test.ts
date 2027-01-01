@@ -30,7 +30,7 @@ describe("the gateway's news, replayed", () => {
 
     const failed = w.gateway.webhook("payment.failed", p.id);
     expect((await deliver(failed, randomBytes(32).toString("hex"))).status).toBe(401);
-    expect(sql(storedEvents(p.id))).toBe("0");
+    expect(sql(storedEvents(failed.eventId))).toBe("0");
     expect((await deliver(failed)).status).toBe(200);
     await pass();
     expect(sql(paymentsOf(a.applicationId))).toBe("failed:false");
@@ -40,10 +40,12 @@ describe("the gateway's news, replayed", () => {
     expect((await deliver(captured)).status).toBe(200);
     expect((await deliver(captured)).status).toBe(200);
     // The failed event and the captured one: the captured one delivered twice is stored once.
-    expect(sql(storedEvents(p.id))).toBe("2");
+    expect(sql(storedEvents(failed.eventId, captured.eventId))).toBe("2");
     await pass();
     expect((await deliver(captured)).status).toBe(200);
     await pass();
+    // Once handled, the same event is still known and not stored again.
+    expect(sql(storedEvents(failed.eventId, captured.eventId))).toBe("2");
     expect(sql(paymentsOf(a.applicationId))).toBe("captured:true");
     expect(sql(applicationState(a.applicationId))).toBe("fee_paid:1");
     expect(sql(refundsOf(a.applicationId))).toBe("");

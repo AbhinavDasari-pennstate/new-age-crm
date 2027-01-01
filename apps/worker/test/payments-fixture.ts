@@ -53,4 +53,6 @@ export const refundsOf = (applicationId: string): string =>
   `select coalesce(string_agg(r.status || ':' || r.amount_paise, ',' order by r.status), '') from app.refunds r where r.application_id = '${applicationId}' and r.reason = 'duplicate_capture'`;
 export const applicationState = (applicationId: string): string =>
   `select a.status || ':' || (select count(*) from app.application_status_history h where h.application_id = a.id and h.to_status = 'fee_paid' and h.reason = 'application_fee_paid') from app.applications a where a.id = '${applicationId}'`;
-export const storedEvents = (paymentRef: string): string => `select count(*) from app.inbound_events where provider = 'razorpay' and subject_ref = '${paymentRef}'`;
+/** Counted by the events' own ids: a handled event no longer names its payment (app.finish_payment_event_impl clears it). */
+export const storedEvents = (...eventIds: string[]): string =>
+  `select count(*) from app.inbound_events where provider = 'razorpay' and event_id in (${eventIds.map((id) => `'${id}'`).join(", ")})`;
