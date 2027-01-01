@@ -84,7 +84,7 @@ select is((select onboarding_finished_at from app.settings), null::timestamptz, 
 
 -- ---- D. the agreement ------------------------------------------------------------------------------------------------------------
 select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (api.record_processing_agreement('', current_date, 'A', 'B', 2, 'filed/x'))->>'code'$$), 'bad_version', 'a version is required');
-select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (api.record_processing_agreement('v1', current_date + 1, 'A', 'B', 2, 'filed/x'))->>'code'$$), 'bad_date', 'it cannot be signed tomorrow');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (api.record_processing_agreement('v1', (now() at time zone 'Asia/Kolkata')::date + 1, 'A', 'B', 2, 'filed/x'))->>'code'$$), 'bad_date', 'it cannot be signed tomorrow');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (api.record_processing_agreement('v1', current_date, '', 'B', 2, 'filed/x'))->>'code'$$), 'bad_signatory', 'both signatories are named');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (api.record_processing_agreement('v1', current_date, 'A', 'B', 3, 'filed/x'))->>'code'$$), 'bad_hours', 'a breach notice slower than 2 hours is not the contract');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000002', 'aal2', $$select (api.record_processing_agreement('v1', current_date, 'A', 'B', 0, 'filed/x'))->>'code'$$), 'bad_hours', 'and 0 is not an hour');
