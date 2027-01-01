@@ -46,6 +46,8 @@ insert into app.consent_notices (id, tenant_id, version, language, body) values 
 insert into app.templates (id, tenant_id, code, name, channel, language, category, body, variable_count, consent_purpose, wa_template_name, wa_approval_status) values
   (pg_temp.uid('b', 1), pg_temp.uid('1', 1), 'open_day', 'Open day', 'whatsapp', 'en', 'marketing', 'Visit us. {{ref}} {{withdraw}}', 0, 'marketing_whatsapp', 'open_day', 'approved');
 
+-- A minor's date of birth on any day the test runs: twelve years ago today, in India.
+create function pg_temp.twelve() returns date language sql stable as $fn$ select ((now() at time zone 'Asia/Kolkata')::date - interval '12 years')::date $fn$;
 -- A profile: adult, number 'p-n' (or the one given), city Pune, programme 1.
 create function pg_temp.lead(p_n int, p_phone text default null, p_city text default 'Pune', p_prog int default 1, p_stage text default 'new', p_dob date default '2000-01-01') returns void language sql as $fn$
   insert into app.leads (id, tenant_id, enquiry_ref, first_name, phone_bidx, phone_masked, city, interested_programme_ids, stage, dob_declared)
@@ -82,9 +84,9 @@ $fn$;
 -- ---- the cases --------------------------------------------------------------------------------------------------------
 select pg_temp.lead(1);                                     -- may be sent
 select pg_temp.lead(2, p_city => 'Nagpur');                 -- may be sent
-select pg_temp.lead(3, p_dob => '2012-01-01');              -- a minor by declared date
+select pg_temp.lead(3, p_dob => pg_temp.twelve());              -- a minor by declared date
 select pg_temp.lead(4);                                     -- a minor by verified date, although the declared one says adult
-update app.leads set dob_verified = '2012-01-01' where id = pg_temp.lid(4);
+update app.leads set dob_verified = pg_temp.twelve() where id = pg_temp.lid(4);
 select pg_temp.lead(5, p_dob => null);                      -- no date of birth
 select pg_temp.lead(6);                                     -- no marketing consent at all
 select pg_temp.lead(7);                                     -- a consent for another channel only
@@ -226,8 +228,8 @@ update app.leads set duplicate_of = pg_temp.lid(31), merged_at = now() where id 
 select pg_temp.handover(42);
 update app.leads set phone_bidx = null where id = pg_temp.lid(43);
 update app.leads set phone_bidx = 'p-44-new' where id = pg_temp.lid(44);
-update app.leads set dob_declared = '2012-01-01' where id = pg_temp.lid(45);
-update app.leads set dob_verified = '2012-01-01' where id = pg_temp.lid(46);
+update app.leads set dob_declared = pg_temp.twelve() where id = pg_temp.lid(45);
+update app.leads set dob_verified = pg_temp.twelve() where id = pg_temp.lid(46);
 update app.leads set dob_declared = null where id = pg_temp.lid(47);
 select pg_temp.withdrawn(61, 'link');
 

@@ -153,7 +153,7 @@ update app.campaigns set template_id = pg_temp.uid('b', 1) where id = (select id
 
 -- ---- testing ------------------------------------------------------------------------------------------------------------
 select is(pg_temp.try(5, (select id from d), 'NA-27-XX9999') ->> 'code', 'no_profile', 'an unknown reference');
-update app.leads set dob_declared = '2012-01-01' where id = pg_temp.lid(2);
+update app.leads set dob_declared = ((now() at time zone 'Asia/Kolkata')::date - interval '12 years')::date where id = pg_temp.lid(2);
 select is(pg_temp.try(5, (select id from d), ' na-27-cs0002 ') ->> 'code', 'minor_marketing', 'a test goes through the same check; the reference is trimmed and upper-cased');
 update app.leads set dob_declared = '2000-01-01' where id = pg_temp.lid(2);
 select ok((pg_temp.try(5, (select id from d), 'NA-27-CS0001') ->> 'tested')::boolean, 'a test to one profile is queued');
