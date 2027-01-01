@@ -107,8 +107,8 @@ test("a person withdraws WhatsApp marketing in one tap on their Privacy and Cons
   expect(file.consents.some((c) => c.purpose === "marketing_whatsapp" && c.kind === "withdrawn")).toBe(true);
 
   // The DPO's figures: the withdrawal is counted. Whether one is still waiting to be applied is read from the messaging queue (nothing is
-  // queued here), so that figure is a real zero with its target; the two figures that need the parent start and the verified date of birth
-  // still say "Not yet available".
+  // queued here), so that figure is a real zero with its target. The parent starts and the frozen profiles are counts too, and the first
+  // says what it counts.
   await context.clearCookies();
   await signInAndEnrol(page, "dpo@college.test");
   await page.goto("/staff/privacy");
@@ -116,7 +116,10 @@ test("a person withdraws WhatsApp marketing in one tap on their Privacy and Cons
   await expect(figure(page, "Withdrawals not yet applied")).toHaveText("0");
   await expect(page.locator("dl > div", { has: page.getByText("Withdrawals not yet applied") })).toContainText("Target 0");
   await expect(page.locator("dl > div", { has: page.getByText("Withdrawals not yet applied") })).not.toContainText("Not yet available");
-  await expect(figure(page, "Parent starts not completed")).toHaveText("-");
+  await expect(figure(page, "Parent starts not completed")).toHaveText("0");
+  await expect(page.locator("dl > div", { has: page.getByText("Parent starts not completed") })).toContainText("Opened more than 7 days ago and not finished.");
+  await expect(figure(page, "Profiles frozen by verified date of birth")).toHaveText("0");
+  await expect(page.getByText("Not yet available")).toHaveCount(0);
   await expect(page.getByText("WhatsApp messages from the college:")).toBeVisible();
   await expectFits(page);
   await shot(page, info, "dpo-desk");

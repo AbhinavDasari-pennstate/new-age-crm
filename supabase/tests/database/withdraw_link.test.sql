@@ -5,7 +5,7 @@
 --      (once, however many messages are queued), a fresh one, a consent still given or a message already sent does not. The queue is
 --      R1-M10's (app.message_sends); the cancel step of the messaging job is what brings the figure back to zero.
 begin;
-select plan(32);
+select plan(35);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -98,6 +98,16 @@ insert into app.privacy_requests (tenant_id, kind, lead_id, enquiry_ref, raised_
   ('11111111-1111-4111-8111-000000000001', 'access', '77777777-7777-4777-8777-000000000003', 'NA-27-WL0003', 'dpo', 'enquiry_ref_otp', now() - interval '30 days', now() + interval '60 days', 'completed', now() - interval '20 days', 'fulfilled', '44444444-4444-4444-8444-000000000003');
 insert into app.privacy_requests (tenant_id, kind, lead_id, enquiry_ref, raised_by, verification_method, due_at, status, first_approver_id, created_by) values
   ('11111111-1111-4111-8111-000000000001', 'erasure', '77777777-7777-4777-8777-000000000003', 'NA-27-WL0003', 'dpo', 'enquiry_ref_otp', now() + interval '80 days', 'awaiting_second', '44444444-4444-4444-8444-000000000003', '44444444-4444-4444-8444-000000000003');
+-- Parents who opened a start: 6 days ago, 8 days ago, and 8 days ago but finished since. Only the second is "not completed".
+insert into app.parent_starts (tenant_id, link_ref, opened_at, completed_at) values
+  ('11111111-1111-4111-8111-000000000001', '0000000000000006', now() - interval '6 days', null),
+  ('11111111-1111-4111-8111-000000000001', '0000000000000008', now() - interval '8 days', null),
+  ('11111111-1111-4111-8111-000000000001', '0000000000000009', now() - interval '8 days', now() - interval '1 day');
+-- Lead 4 is frozen under 18; lead 5 is held for an approved erasure (restricted, not frozen); lead 6 was frozen and its 15 days are over.
+insert into app.leads (id, tenant_id, enquiry_ref, first_name, stage, erasure_state, frozen_at, restricted_at, erase_after) values
+  ('77777777-7777-4777-8777-000000000004', '11111111-1111-4111-8111-000000000001', 'NA-27-WL0004', 'Chitra', 'new', 'restricted', now() - interval '1 day', null, current_date + 14),
+  ('77777777-7777-4777-8777-000000000005', '11111111-1111-4111-8111-000000000001', 'NA-27-WL0005', 'Dev', 'new', 'restricted', null, now() - interval '1 day', current_date + 30),
+  ('77777777-7777-4777-8777-000000000006', '11111111-1111-4111-8111-000000000001', 'NA-27-WL0006', 'Ela', 'new', 'restricted', now() - interval '16 days', null, current_date - 1);
 select is(pg_temp.val('44444444-4444-4444-8444-000000000001', 'aal2', $$select (api.privacy_kpis())->>'code'$$), 'not_permitted', 'the director does not read the DPO''s figures');
 select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal1', $$select (api.privacy_kpis())->>'code'$$), 'not_permitted', 'the DPO needs a second factor');
 select is(pg_temp.val(null, null, $$select (api.privacy_kpis())->>'code'$$), 'error:42501', 'a request with no sign-in cannot call it');
@@ -110,7 +120,11 @@ select is((select j ->> 'median_days_to_close' from k), '10.0', 'median days to 
 select is((select j -> 'withdrawals_by_purpose' ->> 'marketing_whatsapp' from k), '2', 'withdrawals by purpose: two WhatsApp withdrawals (one per profile of the person)');
 select is((select j ->> 'erasures_awaiting_second' from k), '1', 'erasures awaiting second approval: one');
 select is((select j -> 'withdrawals_not_applied' from k)::text, '0', 'withdrawals not yet applied: measured against the real queue, which is empty');
-select is((select j -> 'parent_starts_not_completed' from k)::text, 'null', 'figures that need later milestones are null, not zero');
+select is((select j -> 'parent_starts_not_completed' from k)::text, '1', 'parent starts not completed: the one opened 8 days ago, not the one of 6 days and not the finished one');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.privacy_kpis(now() - interval '1 day'))->'kpis'->>'parent_starts_not_completed'$$), '1', 'whatever period is asked for');
+select is((select j -> 'profiles_frozen_by_verified_dob' from k)::text, '2', 'profiles frozen by a verified date of birth: the two frozen ones, not the one held for an approved erasure');
+select pg_temp.svc($$select (api.svc_erase_frozen(current_date))::text$$);
+select is(pg_temp.val('44444444-4444-4444-8444-000000000003', 'aal2', $$select (api.privacy_kpis())->'kpis'->>'profiles_frozen_by_verified_dob'$$), '1', 'a frozen profile that has been erased since is no longer counted');
 
 -- ---- C. withdrawals not yet applied ------------------------------------------------------------------------------------------------------
 -- The queue (R1-M10): two WhatsApp marketing messages for lead 1 (just withdrawn), one for lead 3 (consent still given), one email for lead 1 (consent still
