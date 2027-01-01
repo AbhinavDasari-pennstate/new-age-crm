@@ -184,8 +184,8 @@ begin
     when p_type = 'text' and p_name in (
       'p_action', 'p_auth', 'p_city', 'p_code', 'p_college_signatory', 'p_consent_basis', 'p_containment', 'p_digilocker_ref', 'p_direction', 'p_document_type',
       'p_email', 'p_email_bidx', 'p_email_masked', 'p_endpoint', 'p_file_key', 'p_filter', 'p_first_name', 'p_item', 'p_lang', 'p_last_name', 'p_method',
-      'p_name', 'p_name_en', 'p_name_hi', 'p_nature', 'p_outcome', 'p_p256dh', 'p_phone_bidx', 'p_phone_masked', 'p_processor_signatory', 'p_recipient',
-      'p_ref', 'p_role_code', 'p_route', 'p_rule', 'p_rule_key', 'p_scope', 'p_signoff_ref', 'p_sort', 'p_source', 'p_stage', 'p_state', 'p_status', 'p_sub_reason', 'p_upload_id',
+      'p_name', 'p_name_en', 'p_name_hi', 'p_nature', 'p_outcome', 'p_p256dh', 'p_phone_bidx', 'p_phone_masked', 'p_processor_signatory', 'p_quota', 'p_recipient',
+      'p_ref', 'p_role_code', 'p_route', 'p_rule', 'p_show', 'p_rule_key', 'p_scope', 'p_signoff_ref', 'p_sort', 'p_source', 'p_stage', 'p_state', 'p_status', 'p_sub_reason', 'p_upload_id',
       'p_value', 'p_version', 'p_via') then 'x'
   end;
   if v is null then

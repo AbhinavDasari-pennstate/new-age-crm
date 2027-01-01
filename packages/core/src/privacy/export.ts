@@ -23,6 +23,10 @@ export type RawExport = {
   document_requests: Record<string, unknown>[];
   /** Each file held, without the file: its type, where it came from and what the college decided on it. */
   documents: Record<string, unknown>[];
+  /** Entrance scores with the label of the file they came in. */
+  entrance_scores: Record<string, unknown>[];
+  /** Their place on each published merit list. */
+  merit_places: Record<string, unknown>[];
   /** The names of what is held and is not in the file (the sensitive fields and the sealed contacts), never a value. */
   held_not_included: string[];
 };
@@ -46,6 +50,10 @@ export type PersonalExport = {
   document_requests: Record<string, unknown>[];
   /** Each file held, without the file: its type, where it came from and what the college decided on it. */
   documents: Record<string, unknown>[];
+  /** Entrance scores with the label of the file they came in. */
+  entrance_scores: Record<string, unknown>[];
+  /** Their place on each published merit list. */
+  merit_places: Record<string, unknown>[];
   /** The names of what is held and is not in the file (the sensitive fields and the sealed contacts), never a value. */
   held_not_included: string[];
   /** Notes that could not be opened (a key that is gone): counted, never guessed at. */
@@ -84,6 +92,8 @@ export async function openExport(env: Envelope, raw: RawExport, now: Date = new 
     offers: raw.offers,
     document_requests: raw.document_requests,
     documents: raw.documents,
+    entrance_scores: raw.entrance_scores,
+    merit_places: raw.merit_places,
     held_not_included: raw.held_not_included,
     unreadable_notes: unreadable,
   };

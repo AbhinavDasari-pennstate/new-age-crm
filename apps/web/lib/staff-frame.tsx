@@ -20,6 +20,7 @@ import { copy, text, type CopyKey } from "./leads-copy";
 import { mtext, type MyDayKey } from "./myday-copy";
 import { otext } from "./overview-copy";
 import { college, LogOut } from "./portal";
+import { merit } from "./merit-copy";
 import { ptext, type PrivacyKey } from "./privacy-copy";
 import type { Summary } from "./scrutiny";
 import { st } from "./scrutiny-copy";
@@ -99,6 +100,8 @@ const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: Label;
   leads: { href: "/staff/leads", icon: "user", label: L("navLeads") },
   follow_ups: { href: "/staff/follow-ups", icon: "flag", label: L("navFollowUps") },
   applications: { href: "/staff/applications", icon: "doc", label: (lang) => apps(lang)("title") },
+  merit_lists: { href: "/staff/merit", icon: "doc", label: (lang) => merit(lang)("meritTitle"), short: (lang) => merit(lang)("meritShort") },
+  seat_matrix: { href: "/staff/seat-matrix", icon: "matrix", label: (lang) => merit(lang)("title"), short: (lang) => merit(lang)("seats") },
   inbox: { href: "/staff/inbox", icon: "inbox", label: I },
   document_scrutiny: { href: "/staff/scrutiny", icon: "doc", label: (lang) => st(lang)("nav"), short: (lang) => st(lang)("navShort") },
   duplicates: { href: "/staff/duplicates", icon: "doc", label: L("navDuplicates") },
@@ -136,12 +139,14 @@ export const canOpenOverview = (roles: string[]): boolean => hasItem(roles, "ove
 /** The roles whose home in rbac.yaml is the Overview (the director and the leadership viewer): it is the first button on Staff home. */
 export const overviewIsHome = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.home === "overview");
 
-/** The roles whose home is the list of applications or the scrutiny queue (scrutiny, merit and offers): Staff home has nothing for them. */
+/** The roles whose home is the merit lists, the list of applications or the scrutiny queue (scrutiny, merit and offers): Staff home has nothing for them. */
 // The page that is home for them, or null when Staff home has something for them.
-export const homeFor = (roles: string[]): "/staff/scrutiny" | "/staff/applications" | null =>
-  roles.length === 0 || !roles.every((r) => ["applications", "document_scrutiny"].includes(navByRole[r]?.home ?? ""))
+export const homeFor = (roles: string[]): "/staff/scrutiny" | "/staff/merit" | "/staff/applications" | null =>
+  roles.length === 0 || !roles.every((r) => ["applications", "document_scrutiny", "merit_lists"].includes(navByRole[r]?.home ?? ""))
     ? null
-    : scrutinyFirst(roles) ? "/staff/scrutiny" : "/staff/applications";
+    : scrutinyFirst(roles) ? "/staff/scrutiny" : meritFirst(roles) ? "/staff/merit" : "/staff/applications";
+/** The merit officer's Merit Lists stand before Applications in the menu; the director's stand after. */
+const meritFirst = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.home === "merit_lists");
 /** A scrutiny officer's queue stands before Applications in the menu; the merit officer's stands after. */
 const scrutinyFirst = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.home === "document_scrutiny");
 export const canScrutinise = (roles: string[]): boolean => hasItem(roles, "document_scrutiny");
@@ -150,6 +155,46 @@ export const canScrutinise = (roles: string[]): boolean => hasItem(roles, "docum
 export const seesLeadHistory = (roles: string[]): boolean => !roles.every((r) => r === "MKM" || r === "MKE");
 
 export const canAddLead = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "TL", "CNS", "TC", "MKM", "MKE"].includes(r));
+
+/** Document scrutiny and Applications, the home one first. */
+const workOrder = (roles: string[]): string[] => (scrutinyFirst(roles) ? ["document_scrutiny", "applications"] : ["applications", "document_scrutiny"]);
+
+// The phone bar holds up to five places with one short word each: Home, Overview, My Day, Leads, Seat Matrix, Inbox, Follow-ups, Identity checks, Setup and Users. Applications
+// is there for the roles whose mobile list names it (scrutiny, merit and offers), and so is Document scrutiny, the home one first. Overview
+// is there for the roles whose mobile list in rbac.yaml names it (the director and the leadership viewer), second after Home. A person
+// whose roles hold more than five loses Users first, then the last of the rest. Inbox comes before Follow-ups for everyone who answers messages
+// (a counsellor, team lead, tele-caller or director), and Identity checks then has a button on Staff home instead. An administrator's phone is for
+// Identity checks, Setup and Users, so for a person who holds that role Inbox comes after Identity checks (R1-M7 pinned that bar), unless they also
+// lead a team and so answer messages (decided 2026-12-22). Setup opens the setup home
+// (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
+export function phoneBar(roles: string[], lang: Lang): NavItem[] {
+  const t = FRAME[lang];
+  const work = workOrder(roles);
+  const setupHref = canSetup(roles) ? "/staff/setup" : canOpenStages(roles) ? "/staff/setup/stages" : null;
+  const inboxFirst = !roles.includes("ADM") || roles.includes("TL");
+  // Templates is on the bar only where rbac.yaml's mobile list names it (marketing, who have no Setup home to reach it from).
+  // The merit officer's phone list names Applications only; scrutiny goes beside it, as it has no Staff home to be reached from.
+  const onPhone = (id: string): boolean => roles.some((r) => navByRole[r]?.mobile.includes(id));
+  const phonePlaces = ["home", ...(onPhone("merit_lists") ? ["merit_lists"] : []), ...(roles.some((r) => navByRole[r]?.mobile.includes("overview")) ? ["overview"] : []), "my_day", "leads", ...(onPhone("seat_matrix") && !onPhone("applications") ? ["seat_matrix"] : []), ...(inboxFirst ? ["inbox"] : []), "follow_ups", ...(onPhone("templates") ? ["templates"] : []),
+    ...work.filter((id) => onPhone(id) || (id === "document_scrutiny" && onPhone("applications"))).flatMap((id) => (id === "applications" && onPhone("seat_matrix") ? [id, "seat_matrix"] : [id])), "identity_checks", ...(inboxFirst ? [] : ["inbox"]), "consent_requests", "erasure_approvals", "breach_register", "audit_log", "setup", "users_roles"]
+    .flatMap((id) => {
+      if (id === "home") return homeFor(roles) ? [] : [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
+      if (id === "identity_checks") return canCheckIdentity(roles) ? [{ label: t.claimsShort, href: "/staff/claims", icon: "user" as const }] : [];
+      if (id === "setup") return setupHref ? [{ label: t.setup, href: setupHref, icon: "doc" as const }] : [];
+      const comp = COMPLIANCE_PAGES[id];
+      if (comp) return hasItem(roles, id) ? [{ label: ctext(lang, comp.short ?? comp.label), href: comp.href, icon: comp.icon }] : [];
+      const own = PRIVACY_PAGES[id];
+      if (own) return hasItem(roles, id) ? [{ label: ptext(lang, own.short ?? own.label), href: own.href, icon: own.icon }] : [];
+      const p = PAGES[id];
+      return p && hasItem(roles, id) ? [{ label: (p.short ?? p.label)(lang), href: p.href, icon: p.icon }] : [];
+    });
+  // More than five: Users goes first, then, for the people with the Seat Matrix on their phone, My Day, which Staff home links to.
+  const dropped = ["/staff/users", ...(onPhone("seat_matrix") ? ["/staff/my-day"] : [])];
+  return dropped.reduce((places, href) => (places.length > 5 ? places.filter((i) => i.href !== href) : places), phonePlaces).slice(0, 5);
+}
+
+/** In the menu of these roles and not on their phone bar: Staff home then leads there. */
+export const notOnPhone = (roles: string[], id: string): boolean => hasItem(roles, id) && !phoneBar(roles, "en").some((i) => i.href === PAGES[id]?.href);
 
 // The staff shell with the pages that exist today. More pages join the nav as their milestones land. The follow-up count beside
 // the nav item is the number of overdue follow-ups the person can see, or nothing when it cannot be read.
@@ -188,6 +233,15 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       toScrutinise = undefined;
     }
   }
+  // For the director, the drafts that wait for them to publish; nothing when it cannot be read.
+  let toPublish: number | undefined;
+  if (roles.includes("DIR")) {
+    try {
+      toPublish = await api<number>(session, "merit_waiting");
+    } catch {
+      toPublish = undefined;
+    }
+  }
   const privacy = (id: string): NavItem[] => {
     const p = PRIVACY_PAGES[id];
     return p && hasItem(roles, id) ? [{ label: ptext(lang, p.label), href: p.href, icon: p.icon }] : [];
@@ -198,7 +252,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   };
   const item = (id: string): NavItem[] => {
     const p = PAGES[id];
-    return p && hasItem(roles, id) ? [{ label: p.label(lang), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue ? { count: fmtCount(overdue), urgent: true } : {}), ...(id === "inbox" && unread ? { count: unread > 99 ? "99+" : unread } : {}), ...(id === "document_scrutiny" && toScrutinise ? { count: fmtCount(toScrutinise) } : {}) }] : [];
+    return p && hasItem(roles, id) ? [{ label: p.label(lang), href: p.href, icon: p.icon, ...(id === "follow_ups" && overdue ? { count: fmtCount(overdue), urgent: true } : {}), ...(id === "inbox" && unread ? { count: unread > 99 ? "99+" : unread } : {}), ...(id === "document_scrutiny" && toScrutinise ? { count: fmtCount(toScrutinise) } : {}), ...(id === "merit_lists" && toPublish ? { count: fmtCount(toPublish) } : {}) }] : [];
   };
   // Programmes and Intakes is the Setup home; it sits first in the Setup group.
   const programmes: NavItem[] = canSetup(roles) ? [{ label: t.programmes, href: "/staff/setup", icon: "doc" as const }] : [];
@@ -206,44 +260,23 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   const parentPath: NavItem[] = canSetup(roles) ? [{ label: t.parentPath, href: "/staff/setup/parent-path", icon: "lock" as const }] : [];
   const documents: NavItem[] = canSetup(roles) ? [{ label: t.documents, href: "/staff/setup/documents", icon: "doc" as const }] : [];
   const people: NavItem[] = canCheckIdentity(roles) ? [{ label: t.claims, href: "/staff/claims", icon: "user" as const }] : [];
-  const work = scrutinyFirst(roles) ? ["document_scrutiny", "applications"] : ["applications", "document_scrutiny"];
+  const work = workOrder(roles);
   // A person with Applications and no Leads page searches applications from the top bar.
   const searchesApplications = canOpenApplications(roles) && !hasItem(roles, "leads");
+  // The Seat Matrix follows Applications for the director and the merit officer, Imports for the administrator, and Overview otherwise.
+  const seatAfter = canOpenApplications(roles) ? "applications" : canImport(roles) ? "imports" : "overview";
+  const withSeats = (ids: string[]): string[] => ids.flatMap((id) => (id === seatAfter ? [id, "seat_matrix"] : [id]));
+  // Merit Lists: first for the merit officer, and after Applications (and before the Seat Matrix) for the director.
+  const withMerit = (ids: string[]): string[] => (meritFirst(roles) ? ["merit_lists", ...ids] : ids.flatMap((id) => (id === "applications" ? [id, "merit_lists"] : [id])));
   const groups: NavGroup[] = [
-    { label: t.home, items: [...item("overview"), ...item("my_day"), ...(homeFor(roles) ? [] : [{ label: t.staffHome, href: "/staff", icon: "home" as const }])] },
-    { label: c("groupLeads"), items: ["leads", "inbox", "follow_ups", ...work, "duplicates", "imports"].flatMap(item) },
+    { label: t.home, items: [...withSeats(["overview"]).flatMap(item), ...item("my_day"), ...(homeFor(roles) ? [] : [{ label: t.staffHome, href: "/staff", icon: "home" as const }])] },
+    { label: c("groupLeads"), items: withMerit(withSeats(["leads", "inbox", "follow_ups", ...work, "duplicates", "imports"])).flatMap(item) },
     { label: ptext(lang, "groupPrivacy"), items: ["consent_requests", "erasure_approvals", "retention_periods"].flatMap(privacy) },
     { label: ctext(lang, "groupAudit"), items: ["breach_register", "audit_log"].flatMap(compliance) },
     { label: t.people, items: people },
     { label: t.setup, items: [...programmes, ...["application_forms", "stages_rules", "nba_rules", "templates"].flatMap(item), ...parentPath, ...documents, ...["users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
-  // The phone bar holds up to five places with one short word each: Home, Overview, My Day, Leads, Inbox, Follow-ups, Identity checks, Setup and Users. Applications
-  // is there for the roles whose mobile list names it (scrutiny, merit and offers), and so is Document scrutiny, the home one first. Overview
-  // is there for the roles whose mobile list in rbac.yaml names it (the director and the leadership viewer), second after Home. A person
-  // whose roles hold more than five loses Users first, then the last of the rest. Inbox comes before Follow-ups for everyone who answers messages
-  // (a counsellor, team lead, tele-caller or director), and Identity checks then has a button on Staff home instead. An administrator's phone is for
-  // Identity checks, Setup and Users, so for a person who holds that role Inbox comes after Identity checks (R1-M7 pinned that bar), unless they also
-  // lead a team and so answer messages (decided 2026-12-22). Setup opens the setup home
-  // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
-  const setupHref = canSetup(roles) ? "/staff/setup" : canOpenStages(roles) ? "/staff/setup/stages" : null;
-  const inboxFirst = !roles.includes("ADM") || roles.includes("TL");
-  // Templates is on the bar only where rbac.yaml's mobile list names it (marketing, who have no Setup home to reach it from).
-  // The merit officer's phone list names Applications only; scrutiny goes beside it, as it has no Staff home to be reached from.
-  const onPhone = (id: string): boolean => roles.some((r) => navByRole[r]?.mobile.includes(id));
-  const phonePlaces = ["home", ...(roles.some((r) => navByRole[r]?.mobile.includes("overview")) ? ["overview"] : []), "my_day", "leads", ...(inboxFirst ? ["inbox"] : []), "follow_ups", ...(onPhone("templates") ? ["templates"] : []), ...work.filter((id) => onPhone(id) || (id === "document_scrutiny" && onPhone("applications"))), "identity_checks", ...(inboxFirst ? [] : ["inbox"]), "consent_requests", "erasure_approvals", "breach_register", "audit_log", "setup", "users_roles"]
-    .flatMap((id) => {
-      if (id === "home") return homeFor(roles) ? [] : [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
-      if (id === "identity_checks") return canCheckIdentity(roles) ? [{ label: t.claimsShort, href: "/staff/claims", icon: "user" as const }] : [];
-      if (id === "setup") return setupHref ? [{ label: t.setup, href: setupHref, icon: "doc" as const }] : [];
-      const comp = COMPLIANCE_PAGES[id];
-      if (comp) return hasItem(roles, id) ? [{ label: ctext(lang, comp.short ?? comp.label), href: comp.href, icon: comp.icon }] : [];
-      const own = PRIVACY_PAGES[id];
-      if (own) return hasItem(roles, id) ? [{ label: ptext(lang, own.short ?? own.label), href: own.href, icon: own.icon }] : [];
-      const p = PAGES[id];
-      return p && hasItem(roles, id) ? [{ label: (p.short ?? p.label)(lang), href: p.href, icon: p.icon }] : [];
-    })
-    .map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) || (i.href === "/staff/leads" && current === "/staff/duplicates") || (i.href === "/staff/privacy" && current.startsWith("/staff/privacy") && !current.startsWith("/staff/privacy/approvals")) || (i.href === "/staff/breach" && current.startsWith("/staff/breach")) }));
-  const phoneNav = (phonePlaces.length > 5 ? phonePlaces.filter((i) => i.href !== "/staff/users") : phonePlaces).slice(0, 5);
+  const phoneNav = phoneBar(roles, lang).map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) || (i.href === "/staff/leads" && current === "/staff/duplicates") || (i.href === "/staff/privacy" && current.startsWith("/staff/privacy") && !current.startsWith("/staff/privacy/approvals")) || (i.href === "/staff/breach" && current.startsWith("/staff/breach")) || (i.href === "/staff/seat-matrix" && current.startsWith("/staff/seat-matrix")) || (i.href === "/staff/merit" && current.startsWith("/staff/merit")) }));
   const shell = (
     <StaffShell
       lang={lang}

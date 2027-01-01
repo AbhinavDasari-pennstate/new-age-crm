@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { replaceCookie, safePath, sameOrigin, withQuery } from "./http";
+import { addQuery, replaceCookie, safePath, sameOrigin, withQuery } from "./http";
 
 const h = (o: Record<string, string>) => new Headers(o);
 
@@ -37,5 +37,12 @@ describe("withQuery", () => {
     expect(withQuery("/sign-in", { error: "locked", wait: 30, lang: "hi", by: "email" })).toBe("/sign-in?error=locked&wait=30&lang=hi&by=email");
     expect(withQuery("/sign-in", { error: undefined, wait: undefined, lang: "en", by: "" })).toBe("/sign-in");
     expect(withQuery("/x", { error: "a b&c" })).toBe("/x?error=a+b%26c");
+  });
+});
+
+describe("addQuery", () => {
+  it("sets values on a path, keeping what is there and the place on the page it names", () => {
+    expect(addQuery("/staff/x?a=1", { done: "ok", error: undefined })).toBe("/staff/x?a=1&done=ok");
+    expect(addQuery("/staff/x#rules", { error: "changed" })).toBe("/staff/x?error=changed#rules");
   });
 });

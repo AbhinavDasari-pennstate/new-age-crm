@@ -840,6 +840,26 @@ tables:
     insert: none
     update: none
     delete: none
+  # R2-M8: setup, and the entrance scores, which are read as the academic records are.
+  merit_rules:
+    class: P1
+    select: staff
+    insert: none
+    update: none
+    delete: none
+  score_imports:
+    class: P1
+    select: perm_wide:merit.publish + mfa
+    insert: none
+    update: none
+    delete: none
+  entrance_scores:
+    class: P2
+    scope: application_child
+    select: perm:academics.view + mfa
+    insert: none
+    update: none
+    delete: none
   applicants:
     class: P2
     scope: applicant
@@ -983,6 +1003,12 @@ nav_items:
   - id: applications
     label: Applications
     permission: application.manage
+  - id: seat_matrix
+    label: Seat Matrix
+    permission: report.aggregate
+  - id: merit_lists
+    label: Merit Lists
+    permission: offer.issue
   - id: document_scrutiny
     label: Document Scrutiny
     permission: documents.verify
@@ -1052,15 +1078,15 @@ nav_items:
 nav:
   DIR:
     home: overview
-    items: [my_day, overview, leads, follow_ups, applications, imports, inbox, communications, identity_checks, erasure_approvals, audit_log]
-    mobile: [overview, leads]
+    items: [my_day, overview, leads, follow_ups, applications, merit_lists, seat_matrix, imports, inbox, communications, identity_checks, erasure_approvals, audit_log]
+    mobile: [overview, leads, seat_matrix]
   LDR:
     home: overview
-    items: [overview]
-    mobile: [overview]
+    items: [overview, seat_matrix]
+    mobile: [overview, seat_matrix]
   ADM:
     home: setup_home
-    items: [overview, leads, duplicates, imports, communications, setup_home, application_forms, stages_rules, nba_rules, templates, users_roles, integrations, audit_log]
+    items: [overview, leads, duplicates, imports, seat_matrix, communications, setup_home, application_forms, stages_rules, nba_rules, templates, users_roles, integrations, audit_log]
     mobile: [setup_home, integrations, users_roles, audit_log]
   DPO:
     home: consent_requests
@@ -1087,9 +1113,9 @@ nav:
     items: [document_scrutiny, applications]
     mobile: [document_scrutiny, applications]
   MOF:
-    home: applications
-    items: [applications, document_scrutiny]
-    mobile: [applications]
+    home: merit_lists
+    items: [merit_lists, applications, seat_matrix, document_scrutiny]
+    mobile: [merit_lists, applications, seat_matrix]
   TC:
     home: my_day
     items: [my_day, leads, inbox]

@@ -323,7 +323,7 @@ test("a merit officer rejects a file of a finished application, and the page say
   await signInAsStaff(page, "merit@college.test");
   await page.getByLabel("6 digit code").fill(TOTP_CODE);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page).toHaveURL(/\/staff\/applications$/);
+  await expect(page).toHaveURL(/\/staff\/merit$/);
   const [id] = Object.keys((await scrutinyState()).cases);
   await page.goto(`/staff/scrutiny/${id}?doc=class_10`);
   await expect(page.getByRole("main")).toContainText("Documents are complete. Rejecting a file opens them again.");
