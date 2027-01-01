@@ -161,11 +161,11 @@ test("the whole way works without JavaScript, and an online payment taken meanwh
   await second.goto(address);
   await seedPayments({ taken: { number: DEV.number, method: "upi" } });
   await second.getByRole("button", { name: "Approve" }).click();
-  await expect(main(second)).toContainText("This fee was paid meanwhile. Refuse this one, with a note.");
+  await expect(main(second)).toContainText("Another payment of this fee is already on record. Refuse this one, with a note.");
   await expect(second.getByRole("button", { name: "Approve" })).toHaveCount(0);
   // Opened again, the page knows from the other payment.
   await second.goto(address);
-  await expect(main(second)).toContainText("This fee was paid meanwhile. Refuse this one, with a note.");
+  await expect(main(second)).toContainText("Another payment of this fee is already on record. Refuse this one, with a note.");
   await expect(main(second)).not.toContainText("Approving says");
   await expect(second.getByRole("button", { name: "Approve" })).toHaveCount(0);
   // The picture needs scripts: the same page in a browser that has them.
@@ -191,7 +191,7 @@ test("the morning after a mismatch the accounts officer and the director cannot 
   await seedPayments({ taken: { number: ASHA.number, method: "card", amount: 487_500_000, returning: 125_000_000 } });
   await signInAccounts(page);
   await page.goto("/staff/payments/checks");
-  await expect(main(page)).toContainText("No night has been checked.");
+  await expect(main(page)).toContainText("No night has been checked against the payment gateway.");
   await lookWhenShooting(page, info, "staff-pay-checks-never");
 
   const day = (back: number) => new Date(Date.now() + 330 * 60_000 - back * 86_400_000).toISOString().slice(0, 10);
@@ -314,6 +314,82 @@ test("the administrator sets the fees, is told who is waiting, and a wrong amoun
   await first.getByRole("button").click();
   await expect(main(page)).toContainText("Fees saved. The applications that were waiting");
   await expect(first.getByLabel("Admission fee (₹)")).toHaveValue("45000");
+});
+
+test("a draft whose seat is gone when it is checked is a result: the office returns the money, and the page says why", async ({ page }, info) => {
+  test.setTimeout(240_000);
+  await seedPayments({ seats: [{ number: MEERA.number, method: "dd", amount: 5_000_000, status: "created", seatGone: true }] });
+  await signInAccounts(page);
+  await page.goto("/staff/payments?state=to_check");
+  await main(page).getByRole("link", { name: /Meera Iyer/ }).click();
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(main(page)).toContainText("This payment did not get a seat. The office has to return the whole amount by hand: the payment gateway cannot.");
+  await expect(main(page)).not.toContainText("That did not work");
+  await expect(main(page)).toContainText("To be returned by the office");
+  await expect(main(page)).toContainText("₹50,000 to be returned, from ");
+  await expect(main(page)).toContainText("Why: this payment did not get a seat.");
+  await expect(main(page)).toContainText("The office has to return this by hand.");
+  await expect(main(page)).not.toContainText("Waiting to be sent");
+  await clean(page);
+  await lookWhenShooting(page, info, "staff-pay-no-seat");
+  await page.goto("/staff/payments");
+  await expect(main(page)).toContainText("To be returned by the office");
+  await clean(page);
+  await lookWhenShooting(page, info, "staff-pay-list-by-hand");
+});
+
+test("money going back says why: paid twice, no seat, or a cheaper seat", async ({ page }, info) => {
+  test.setTimeout(240_000);
+  await seedPayments({
+    taken: { number: ASHA.number, method: "card", returning: 100_000 },
+    seats: [
+      { number: DEV.number, method: "upi", amount: 5_000_000, status: "captured_no_seat" },
+      { number: MEERA.number, method: "upi", amount: 5_000_000, status: "captured", part: { paise: 1_000_000, returned: false } },
+    ],
+  });
+  await signInAccounts(page);
+  const open = async (who: string, state: RegExp) => {
+    await page.goto("/staff/payments");
+    await main(page).locator("li").filter({ hasText: who }).filter({ hasText: state }).getByRole("link").click();
+  };
+  await open("Asha Rao", /Being returned/);
+  await expect(main(page)).toContainText("Why: it was paid twice.");
+  await open("Dev Kumar", /Being returned/);
+  await expect(main(page)).toContainText("Why: this payment did not get a seat.");
+  await expect(main(page)).toContainText("Waiting to be sent");
+  await lookWhenShooting(page, info, "staff-pay-no-seat-online");
+  await open("Meera Iyer", /Paid/);
+  await expect(main(page)).toContainText("₹10,000, Waiting to be sent");
+  await expect(main(page)).toContainText("Why: the new seat costs less.");
+  await clean(page);
+  await lookWhenShooting(page, info, "staff-pay-part");
+});
+
+test("the four seat disagreements are on the checks page with what to do, and no category or count", async ({ page }, info) => {
+  test.setTimeout(240_000);
+  const gap = (n: number, kind: string, over: Record<string, unknown> = {}) =>
+    ({ id: `00000000-0000-4000-8000-00000000b00${n}`, kind, gateway_payment_id: null, payment_id: null, application_number: null, gateway_paise: null, our_paise: null, found_at: new Date().toISOString(), ...over });
+  await seedPayments({ gaps: [
+    gap(1, "seat_over", { programme: { en: "BSc Physics", hi: "बीएससी भौतिकी" }, academic_year: "2027-28" }),
+    gap(2, "seat_no_payment", { application_number: ASHA.number }),
+    gap(3, "payment_no_seat", { application_number: DEV.number, our_paise: 5_000_000 }),
+    gap(4, "seat_twice", { application_number: MEERA.number }),
+  ] });
+  await signInAccounts(page);
+  await page.goto("/staff/payments/checks");
+  // Seats are checked with no gateway night at all.
+  await expect(main(page)).toContainText("Seats and admission payments are checked every night.");
+  for (const words of ["More seats taken than there are", "BSc Physics, intake 2027-28", "A confirmed seat with no payment covering it", "Admission money with no seat", "Amount: ₹50,000", "One person on two seats"]) {
+    await expect(main(page)).toContainText(words);
+  }
+  await expect(main(page)).not.toContainText("Gateway:");
+  for (const word of [/categor/i, /\bEWS\b/, /\bOBC\b/, /\bSC\b/, /\bST\b/, /General/, /श्रेणी/]) await expect(main(page)).not.toContainText(word);
+  await clean(page);
+  await lookWhenShooting(page, info, "staff-pay-checks-seats");
+  await seedPayments({ nights: [{ day: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), status: "done", gateway_count: 0, gateway_paise: 0, our_count: 0, our_paise: 0, recovered: 0, gaps: 0 }] });
+  await page.goto("/staff/payments/checks");
+  await expect(main(page)).toContainText("These nights compare with the payment gateway. Seats are checked every night too");
+  await lookWhenShooting(page, info, "staff-pay-checks-seats-nights");
 });
 
 test("the file of the days chosen names nobody", async ({ page }) => {

@@ -407,7 +407,8 @@ const server = createServer(async (req, res) => {
     // Payments: switch online payment on or off, add an offer's fee, an office entry or a sent application, or mark a try as refused.
     if (path === "/__test/payments") {
       const s = JSON.parse((await body(req)) || "{}") as { on?: boolean; offer?: { index?: number; amount: number; status: "issued" | "accepted"; expiresAt: string }; office?: { index?: number; method: string }; refused?: string; application?: { leadId: string; by: string };
-        applicants?: { number: string; name: string }[]; taken?: { number: string; method: string; amount?: number; returning?: number }; nights?: Night[]; gaps?: Gap[]; closed?: string[] };
+        applicants?: { number: string; name: string }[]; taken?: { number: string; method: string; amount?: number; returning?: number }; nights?: Night[]; gaps?: Gap[]; closed?: string[];
+        seats?: { number: string; method: string; amount: number; status: "created" | "captured" | "captured_no_seat"; onWaitlist?: boolean; part?: { paise: number; returned: boolean }; seatGone?: boolean }[] };
       if (s.on !== undefined) st.pay.on = s.on;
       if (s.application) {
         st.apply.apps.push({ id: randomUUID(), leadId: s.application.leadId, intakeId: st.intakes[0]!.id, programmeIds: [st.programmes[0]!.id], status: "submitted", feeCharged: true, number: "NA-A27-000007", submittedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), answers: {}, resumeKey: null });
@@ -425,6 +426,18 @@ const server = createServer(async (req, res) => {
         st.pay.rows.push({ id: randomUUID(), appId: a.id, payer: "applicant", purpose: "application_fee", amount: s.taken.amount ?? 100_000, channel: "online", method: s.taken.method, status: "captured", orderId: "order_T1", ref: "pay_T1", receipt: `NA-R27-${String(++st.pay.receipts).padStart(6, "0")}`, capturedAt: now, updatedAt: now });
         a.status = "fee_paid";
         if (s.taken.returning) st.pay.rows.push({ id: randomUUID(), appId: a.id, payer: "applicant", purpose: "application_fee", amount: s.taken.returning, channel: "online", method: s.taken.method, status: "duplicate", orderId: "order_T2", ref: "pay_T2", receipt: null, capturedAt: now, updatedAt: now });
+      }
+      // Admission fees as the seats leave them (R2-M9). A demand draft or a transfer is the office's.
+      for (const p of s.seats ?? []) {
+        const a = st.apply.apps.find((x) => x.number === p.number)!;
+        const now = new Date().toISOString();
+        const office = p.method === "dd" || p.method === "bank_transfer";
+        st.pay.rows.push({
+          id: randomUUID(), appId: a.id, payer: "applicant", purpose: "admission_fee", amount: p.amount, channel: office ? "office" : "online", method: p.method, status: p.status,
+          orderId: office ? null : "order_S", ref: office ? null : "pay_S", receipt: p.status === "created" ? null : `NA-R27-${String(++st.pay.receipts).padStart(6, "0")}`,
+          capturedAt: p.status === "created" ? null : now, updatedAt: now, ...(p.onWaitlist ? { onWaitlist: true } : {}), ...(p.part ? { part: p.part } : {}), ...(p.seatGone ? { seatGone: true } : {}),
+          ...(office ? { office: { reference: "0045127781", bank: "State Bank of India", receivedOn: now.slice(0, 10), note: null, recordedBy: "other" } } : {}),
+        });
       }
       // The person's record is restricted, frozen or removed from here on.
       for (const n of s.closed ?? []) st.apply.apps.find((x) => x.number === n)!.closed = true;

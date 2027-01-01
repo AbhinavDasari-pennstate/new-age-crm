@@ -25,13 +25,33 @@ test("the director reads what is left, by category, and opens a programme", asyn
   await expect(row(page, "BSc Physics").getByRole("cell")).toContainText(["38 left", "30", "20", "12", "12", "6", "6", "2", "0", "50", "38"]);
   await expect(row(page, "BSc Physics")).toContainText("Published 3 Jan");
   await expect(row(page, "MA English")).toContainText("No list yet");
-  await expect(page.getByText("Left: seats not yet given on a published list.")).toBeVisible();
+  await expect(page.getByText("Taken: seats held by an offer or confirmed. Left: all the others.")).toBeVisible();
+  await expect(page.getByText("Publishing a merit list does not by itself take a seat.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "In brief" })).toBeVisible();
   await expectAccessible(page);
   await lookWhenShooting(page, info, "seat-matrix-director");
   await page.getByRole("link", { name: "BSc Physics" }).click();
   await expect(page).toHaveURL(new RegExp(`${programmePage(PHYSICS)}`));
-  await expect(page.getByText("8 taken, 12 left")).toBeVisible();
+  await expect(page.getByText("8 taken, 3 of them held by an offer, 12 left")).toBeVisible();
+});
+
+test("right after a list is published, with no offer yet, every seat reads as left and the page says why", async ({ page }, info) => {
+  await seedMeritSeats({ ...COLLEGE, allotted: [] });
+  await signInAndEnrol(page, "director@college.test");
+  await page.goto(PAGE);
+  await expect(row(page, "BSc Physics")).toContainText("50 left");
+  await expect(row(page, "BSc Physics")).toContainText("Published 3 Jan");
+  await expect(page.getByText("Publishing a merit list does not by itself take a seat.")).toBeVisible();
+  await lookWhenShooting(page, info, "seat-matrix-published-no-offers");
+  // A seat promised on the list cannot be removed, though none is taken: the box that was lowered is marked.
+  await page.goto(programmePage(PHYSICS));
+  await expect(page.getByText("0 taken, 20 left")).toBeVisible();
+  await block(page, "General").getByLabel("Ordinary seats").fill("7");
+  await page.getByRole("button", { name: "Save the seats" }).click();
+  await expect(page.getByRole("status")).toHaveText("Fewer than the seats taken and those promised on a published list. Nothing was changed.");
+  await expect(block(page, "General").getByLabel("Ordinary seats")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator('input[aria-invalid="true"]')).toHaveCount(1);
+  await lookWhenShooting(page, info, "programme-below-promised");
 });
 
 test("the merit officer sees and changes only their own programme", async ({ page }) => {
@@ -211,13 +231,13 @@ test("somebody else's newer rules are not overwritten", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("Saved as a new version.");
 });
 
-test("fewer seats than a published list has given are refused, in words for who asks", async ({ page }, info) => {
+test("fewer seats than are taken or promised are refused, in words for who asks", async ({ page }, info) => {
   await seedMeritSeats(COLLEGE);
   await signInAndEnrol(page);
   await page.goto(programmePage(PHYSICS));
   await block(page, "OBC").getByLabel("Ordinary seats").fill("11");
   await page.getByRole("button", { name: "Save the seats" }).click();
-  const words = "A list for these seats is published, so you can add seats here but not take any away. Ask the director.";
+  const words = "A list for these seats is published or a seat has been offered, so you can add seats here but not take any away. Ask the director.";
   await expect(page.getByRole("status")).toHaveText(words);
   await expect(block(page, "OBC").getByLabel("Ordinary seats")).toHaveValue("11");
   // The box at fault is marked and read with the words; no other is.
@@ -230,8 +250,8 @@ test("fewer seats than a published list has given are refused, in words for who 
   await page.goto(programmePage(PHYSICS));
   await block(page, "General").getByLabel("Ordinary seats").fill("7");
   await page.getByRole("button", { name: "Save the seats" }).click();
-  await expect(page.getByRole("status")).toHaveText("Fewer than the published list has given. Nothing was changed.");
-  await expect(block(page, "General").getByLabel("Ordinary seats")).toHaveAccessibleDescription(/^Fewer than the published list has given\..* taken, .* left$/);
+  await expect(page.getByRole("status")).toHaveText("Fewer than the seats taken and those promised on a published list. Nothing was changed.");
+  await expect(block(page, "General").getByLabel("Ordinary seats")).toHaveAccessibleDescription(/^Fewer than the seats taken and those promised on a published list\..* taken, .* left$/);
   await expect(page.locator('input[aria-invalid="true"]')).toHaveCount(1);
   await lookWhenShooting(page, info, "programme-below-director");
 });

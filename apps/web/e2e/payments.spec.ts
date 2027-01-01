@@ -340,3 +340,50 @@ test("somebody who is not the payer learns nothing", async ({ page, browser }, i
   await expect(other.locator("main")).toContainText("Nothing to pay, and no payments yet.");
   await other.context().close();
 });
+
+test("a payment that got no seat never reads as paid; the waitlist is named only when it is so; a difference going back is said", async ({ page }, info) => {
+  test.setTimeout(300_000);
+  await feeDue(page);
+  await pay({ seats: [
+    { number: NUMBER, method: "upi", amount: 5_000_000, status: "captured_no_seat", onWaitlist: true },
+    { number: NUMBER, method: "dd", amount: 4_500_000, status: "captured_no_seat" },
+    { number: NUMBER, method: "card", amount: 6_000_000, status: "captured", part: { paise: 1_000_000, returned: false } },
+  ] });
+  await page.goto("/account/payments");
+  const main = page.locator("main");
+  await expect(main).toContainText("The last seat was gone before this payment reached the college. The whole amount is being returned.");
+  await expect(main).toContainText("This application is among those at the front of the waitlist.");
+  await expect(main).toContainText("This payment did not get a seat. The admissions office has to return the whole amount.");
+  await expect(main).toContainText("₹10,000 of this is being returned, because the new seat costs less.");
+  // Only the payment that has a seat offers its receipt.
+  await expect(main.getByRole("link", { name: /^Receipt / })).toHaveCount(1);
+  await clean(page);
+  await lookWhenShooting(page, info, "pay-no-seat-list");
+
+  const rows = await pay();
+  const lost = rows.find((r) => r.status === "captured_no_seat")!;
+  await page.goto(`/account/payments/${lost.id}`);
+  await expect(main.getByRole("status")).toContainText("The last seat was gone before this payment reached the college.");
+  await expect(main.getByRole("status")).toContainText("front of the waitlist");
+  await expect(main).not.toContainText("Fee receipt");
+  await expect(main).not.toContainText("Paid");
+  await expect(payButton(page)).toHaveCount(0);
+  await clean(page);
+  await lookWhenShooting(page, info, "pay-no-seat-return");
+  await page.goto(`/account/payments/checkout?payment=${lost.id}`);
+  await expect(main).toContainText("A payment of this fee did not get a seat. Do not pay it again.");
+  await clean(page);
+  await lookWhenShooting(page, info, "pay-no-seat-checkout");
+});
+
+test("a difference the gateway has returned is on the receipt", async ({ page }, info) => {
+  await feeDue(page);
+  await pay({ seats: [{ number: NUMBER, method: "upi", amount: 6_000_000, status: "captured", part: { paise: 1_000_000, returned: true } }] });
+  await page.goto("/account/payments");
+  await expect(page.locator("main")).toContainText("₹10,000 of this was returned, because the new seat costs less.");
+  await page.getByRole("link", { name: /^Receipt / }).click();
+  await expect(page.getByTestId("receipt")).toContainText("Returned in part");
+  await expect(page.getByTestId("receipt")).toContainText("₹10,000 on ");
+  await clean(page);
+  await lookWhenShooting(page, info, "pay-part-receipt");
+});

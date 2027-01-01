@@ -5,6 +5,8 @@
 import { CATEGORIES, rankMerit, rulesProblem, type Category, type Horizontal, type MeritApplicant, type MeritCell, type MeritEntry, type Rules } from "@newage/core/merit";
 
 type Seat = { programme_id: string; intake_id: string; quota: string; category: string; horizontal: string; sanctioned: number };
+/** Seats an offer holds and seats confirmed, by "category:horizontal": what is taken (R2-M9). A published list takes none. */
+type Allotment = { programme_id: string; intake_id: string; quota: string; held: Record<string, number>; confirmed: Record<string, number> };
 /** A published list: how many seats it gave from each cell, by "category:horizontal". */
 type Publication = { programme_id: string; intake_id: string; quota: string; at: string; taken: Record<string, number> };
 type RuleRow = { programme_id: string; intake_id: string; version: number; rules: Rules; saved_at: string; saved_by_name: string };
@@ -13,6 +15,7 @@ type Intake = { id: string; academic_year: string; opens_on: string | null; clos
 export type MeritSeed = {
   seats?: { programme: string; quota?: string; category: string; horizontal?: string; sanctioned: number }[];
   published?: { programme: string; quota?: string; at?: string; taken: Record<string, number> }[];
+  allotted?: { programme: string; quota?: string; held?: Record<string, number>; confirmed?: Record<string, number> }[];
   rules?: { programme: string; rules: Rules; saved_by_name?: string; saved_at?: string }[];
   /** The programmes the merit officer works. */
   mine?: string[];
@@ -40,6 +43,7 @@ type Import = Record<string, unknown> & { intake_id: string; programme_ids: stri
 
 let seats: Seat[] = [];
 let published: Publication[] = [];
+let allotted: Allotment[] = [];
 let versions: RuleRow[] = [];
 let mine: string[] = [];
 let intakes: Intake[] | null = null;
@@ -57,6 +61,7 @@ export function resetMerit(): void {
   imports = [];
   seats = [];
   published = [];
+  allotted = [];
   versions = [];
   mine = [];
   intakes = null;
@@ -72,6 +77,7 @@ export function seedMerit(seed: MeritSeed, baseIntakes: Intake[]): void {
   mine = seed.mine ?? mine;
   const intake = pickIntake(intakes ?? baseIntakes)!.id;
   for (const s of seed.seats ?? []) seats.push({ programme_id: s.programme, intake_id: intake, quota: s.quota ?? "general", category: s.category, horizontal: s.horizontal ?? "none", sanctioned: s.sanctioned });
+  for (const a of seed.allotted ?? []) allotted.push({ programme_id: a.programme, intake_id: intake, quota: a.quota ?? "general", held: a.held ?? {}, confirmed: a.confirmed ?? {} });
   for (const p of seed.published ?? []) published.push({ programme_id: p.programme, intake_id: intake, quota: p.quota ?? "general", at: p.at ?? new Date().toISOString(), taken: p.taken });
   for (const r of seed.rules ?? []) {
     const n = versions.filter((v) => v.programme_id === r.programme && v.intake_id === intake).length;
@@ -219,7 +225,9 @@ export function meritRpc(name: string, args: Record<string, unknown>, who: Calle
         const canManage = manage.includes(p.id);
         const detail = publish || generate.includes(p.id);
         const own = seats.filter((s) => s.programme_id === p.id && s.intake_id === intake?.id);
-        const takenOf = (s: Seat) => published.filter((x) => x.programme_id === p.id && x.intake_id === intake?.id && x.quota === s.quota).reduce((n, x) => n + (x.taken[`${s.category}:${s.horizontal}`] ?? 0), 0);
+        const ofCell = (s: Seat, which: "held" | "confirmed") =>
+          allotted.filter((x) => x.programme_id === p.id && x.intake_id === intake?.id && x.quota === s.quota).reduce((n, x) => n + (x[which][`${s.category}:${s.horizontal}`] ?? 0), 0);
+        const takenOf = (s: Seat) => ofCell(s, "held") + ofCell(s, "confirmed");
         const total = own.reduce((n, s) => n + s.sanctioned, 0);
         const filled = own.reduce((n, s) => n + takenOf(s), 0);
         const quotas = QUOTAS.filter((q) => own.some((s) => s.quota === q)).map((q) => ({
@@ -228,7 +236,7 @@ export function meritRpc(name: string, args: Record<string, unknown>, who: Calle
           cells: own
             .filter((s) => s.quota === q)
             .sort((a, b) => CATEGORIES.indexOf(a.category as never) - CATEGORIES.indexOf(b.category as never) || HORIZONTALS.indexOf(a.horizontal) - HORIZONTALS.indexOf(b.horizontal))
-            .map((s) => ({ id: `${p.id}:${q}:${s.category}:${s.horizontal}`, category: s.category, horizontal: s.horizontal, sanctioned: s.sanctioned, ...(detail ? { filled: takenOf(s), remaining: s.sanctioned - takenOf(s) } : {}) })),
+            .map((s) => ({ id: `${p.id}:${q}:${s.category}:${s.horizontal}`, category: s.category, horizontal: s.horizontal, sanctioned: s.sanctioned, ...(detail ? { filled: takenOf(s), held: ofCell(s, "held"), confirmed: ofCell(s, "confirmed"), remaining: s.sanctioned - takenOf(s) } : {}) })),
         }));
         return { id: p.id, name: names(p), can_manage: canManage, detail, total, filled, remaining: total - filled, ...(canManage || detail ? { quotas } : {}) };
       });
@@ -325,8 +333,12 @@ export function meritRpc(name: string, args: Record<string, unknown>, who: Calle
     const below = cells.some((c) => {
       const old = at(c);
       if (!old) return false;
-      const taken = lists.reduce((n, x) => n + (x.taken[`${c.category}:${c.horizontal}`] ?? 0), 0);
-      return c.sanctioned < taken || (!detail && c.sanctioned < old.sanctioned && lists.length > 0);
+      const cell = `${c.category}:${c.horizontal}`;
+      const here = allotted.filter((x) => x.programme_id === programme && x.intake_id === intakeId && x.quota === quota);
+      const taken = here.reduce((n, x) => n + (x.held[cell] ?? 0) + (x.confirmed[cell] ?? 0), 0);
+      // ponytail: the database adds taken and promised, leaving out who is both; the fake takes the larger of the two.
+      const promised = lists.reduce((n, x) => n + (x.taken[cell] ?? 0), 0);
+      return c.sanctioned < Math.max(taken, promised) || (!detail && c.sanctioned < old.sanctioned && (lists.length > 0 || here.length > 0));
     });
     if (below) return ok({ status: "below_filled" });
     for (const c of cells) {

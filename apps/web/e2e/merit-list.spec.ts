@@ -118,7 +118,8 @@ test("scores come in, a draft is made, the director publishes it and the Seat Ma
   await page.goto(HOME);
   await expect(page.getByText("Published, 6 seats given, 2 waiting")).toBeVisible();
   await page.goto("/staff/seat-matrix");
-  await expect(page.getByRole("row").filter({ hasText: "BSc Physics" })).toContainText("0 left");
+  await expect(page.getByRole("row").filter({ hasText: "BSc Physics" })).toContainText("6 left");
+  await expect(page.getByText("Publishing a merit list does not by itself take a seat.")).toBeVisible();
 });
 
 test("the one who made the draft is told why there is no Publish, also if the press arrives anyway", async ({ page, baseURL }, info) => {
