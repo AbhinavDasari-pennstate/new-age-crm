@@ -7,7 +7,7 @@ import { SAMPLE_FORM } from "@newage/core/forms-sample";
 import { checksumOf, importScores, type ScoreCandidate, type ScorePort } from "@newage/core/merit";
 import { ID } from "@newage/core/rbac";
 import { auditRows, crypto as keys, holderToken, rpc, serviceKey, staffToken, type AuditRow } from "./privacy-support";
-import { anonKey, apiUrl, newUser, stackFetch } from "./support/stack";
+import { apiUrl, newUser, stackFetch } from "./support/stack";
 
 // R2-M8 through PostgREST: a score file whose checksum fails stores nothing; the same file with the right one stores its scores and
 // the import; a second file replaces the value. The import runs as the web server does it (packages/core/src/merit): the candidates
@@ -44,7 +44,7 @@ beforeAll(async () => {
 
   const user = await newUser("scores");
   const leadId = randomUUID();
-  const writer = new PostgrestEnquiryWriter({ baseUrl: apiUrl, serviceKey, anonKey, fetch: stackFetch });
+  const writer = new PostgrestEnquiryWriter({ baseUrl: apiUrl, serviceKey, fetch: stackFetch });
   const made = await writer.createAdultEnquiry({
     userId: user.id, leadId, contact: await new FakeContactProtector().protect(leadId, { email: user.email }),
     draft: { firstName: "Int", lastName: "Scores", state: "Telangana", programmeId: null, dob: "2000-01-01", channel: "email", contact: user.email, purposes: ["counselling_contact"], noticeId: notice.en, source: "web_enquiry" },
