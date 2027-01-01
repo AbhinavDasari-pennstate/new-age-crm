@@ -5,9 +5,11 @@
 --   B. the frozen profile job: the person goes whole, a thread only they held is cleared, a shared one is kept.
 --   C. the automatic reply to an unknown sender does not stop the deletion of the person who later enquired.
 --   D. a lead deleted for age leaves no thread with its number.
+--   F. a number the person no longer holds: the thread they were on goes with them all the same.
+--   G. an approved erasure takes the account a student made for a claim at 18 that was not finished.
 --   E. the application rows of a purged and of a frozen profile go with it, and the log names no person.
 begin;
-select plan(33);
+select plan(45);
 
 create function pg_temp.uid(n integer) returns uuid language sql immutable as $fn$ select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $fn$;
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
@@ -191,10 +193,10 @@ select pg_temp.val(pg_temp.uid(101), 'aal2', format('select api.decide_erasure(%
 select is((select (restricted_at is not null)::text || ':' || (frozen_at is null)::text from app.leads where id = pg_temp.uid(412)), 'true:true', 'an approved erasure restricts and sets no frozen_at');
 
 -- ---- C. the automatic reply -------------------------------------------------------------------------------------------------------------
-create function pg_temp.writes(p_n integer, p_bidx text) returns text language sql as $fn$
+create function pg_temp.writes(p_n integer, p_bidx text, p_thread integer default null) returns text language sql as $fn$
   insert into app.inbound_events (id, tenant_id, provider, event_id, kind, phone_bidx, payload_enc)
   values (pg_temp.uid(p_n), pg_temp.uid(1), 'whatsapp', 'wamid.' || p_n, 'message', p_bidx, decode('00', 'hex'));
-  select pg_temp.svc(format($$select api.svc_apply_inbound_message(%L, %L, 'whatsapp', 'wamid.%s', %L, '98xxxxxx01', decode('c0de', 'hex'), decode('beef', 'hex'), now())->>'reply_queued'$$, pg_temp.uid(p_n), pg_temp.uid(p_n + 1), p_n, p_bidx));
+  select pg_temp.svc(format($$select api.svc_apply_inbound_message(%L, %L, 'whatsapp', 'wamid.%s', %L, '98xxxxxx01', decode('c0de', 'hex'), decode('beef', 'hex'), now())->>'reply_queued'$$, pg_temp.uid(p_n), pg_temp.uid(coalesce(p_thread, p_n + 1)), p_n, p_bidx));
 $fn$;
 select is(concat_ws(' ', pg_temp.writes(910, 'zz-501'), pg_temp.writes(912, 'zz-502')), 'true true', 'two unknown senders write and each is owed the one reply');
 create temp table claimed as select pg_temp.svc($$select api.svc_claim_sends(10)::text$$)::jsonb as r;
@@ -218,6 +220,50 @@ select pg_temp.svc(format('select api.svc_purge_run(now(), array[%L]::uuid[])::t
 select pg_temp.svc(format('select api.svc_privacy_notice_done(%L, true, now())::text', (select id from app.privacy_notices where lead_id = pg_temp.uid(601))));
 select is(pg_temp.svc(format($$select api.svc_purge_run(now() + interval '3 days', array[%L]::uuid[])->>'deleted_by_retention'$$, pg_temp.uid(601))), '1', 'the aged lead is deleted after its notice');
 select is(pg_temp.left_of(1601), 'cleared', 'and no thread keeps its number');
+
+-- ---- F. a number that was corrected -----------------------------------------------------------------------------------------------------
+-- 611 (purge) and 612 (frozen job) write, and staff correct their number. 613 does too, while a live sibling (615) holds the old one.
+-- 614's thread only has them selected.
+select pg_temp.thread(n + 1000, 'zz-' || n) from unnest(array[611, 612, 613, 614]) n;
+select pg_temp.lead(n, 'zz-' || n) from generate_series(611, 614) n;
+update app.conversations set selected_lead_id = pg_temp.uid(614) where id = pg_temp.uid(1614);
+select pg_temp.writes(930, 'zz-611', 1611), pg_temp.writes(932, 'zz-612', 1612), pg_temp.writes(934, 'zz-613', 1613);
+select is((select count(*) from app.interactions where (lead_id, conversation_id) in ((pg_temp.uid(611), pg_temp.uid(1611)), (pg_temp.uid(612), pg_temp.uid(1612)), (pg_temp.uid(613), pg_temp.uid(1613)))), 3::bigint,
+          'what they write goes on their timeline, in the thread of their number');
+select pg_temp.lead(615, 'zz-613');
+select is((select string_agg(pg_temp.val(pg_temp.uid(101), 'aal2', format($$select api.update_lead_contact(%L, decode('c0de', 'hex'), 'zz-%s', '98xxxxxx01', null, null, null)->>'updated'$$, pg_temp.uid(n), n + 100)), ' ' order by n)
+           from generate_series(611, 614) n), 'true true true true', 'staff correct the numbers');
+select pg_temp.due(array[611, 613, 614]);
+select pg_temp.purge(array[611, 613, 614]);
+select pg_temp.freeze(612);
+select pg_temp.svc($$select api.svc_erase_frozen(current_date + 15)::text$$);
+select is(concat_ws(' ', pg_temp.there(611), pg_temp.left_of(1611), (select octet_length(payload_enc) from app.inbound_events where id = pg_temp.uid(930))), 'f cleared 0',
+          'the purge clears the thread on the old number, with its raw message');
+select is(concat_ws(' ', pg_temp.there(612), pg_temp.left_of(1612), (select octet_length(payload_enc) from app.inbound_events where id = pg_temp.uid(932))), 'f cleared 0',
+          'and so does the frozen profile job');
+select is(concat_ws(' ', pg_temp.there(613), pg_temp.left_of(1613)), 'f kept', 'the old number a live sibling holds keeps its thread whole');
+select is(concat_ws(' ', pg_temp.there(614), pg_temp.left_of(1614)), 'f cleared', 'a thread that only had them selected is cleared too');
+select pg_temp.writes(936, 'zz-611');
+select is((select (hold_until - first_inbound_at)::text || '|' || (select count(*) from app.interactions i where i.conversation_id = c.id) from app.conversations c where c.phone_bidx = 'zz-611'), '7 days|1',
+          'the next message from the old number starts a new thread with the hold');
+
+-- ---- G. a claim at 18 that was not finished ---------------------------------------------------------------------------------------------
+-- 222 claims 621. 223 claims 622 and 623, of which only 622 is erased. 103 is staff and is named on the case of 624.
+insert into auth.users (id, email) select pg_temp.uid(n), n || '@dl.invalid' from unnest(array[221, 222, 223]) n;
+select pg_temp.holder(221), pg_temp.holder(103);
+select pg_temp.lead(n) from generate_series(621, 624) n;
+insert into app.handover_cases (tenant_id, lead_id, parent_account_id, opened_on, window_ends_on, student_account_id)
+select pg_temp.uid(1), pg_temp.uid(n), pg_temp.uid(221), current_date - 5, current_date + 25, case when n = 624 then pg_temp.uid(103) end from generate_series(621, 624) n;
+select is((select string_agg(pg_temp.svc(format($$select api.svc_turning18_claim_start(%L, 'NA-27-DL%s', (current_date - interval '25 years')::date, '97xxxxxx09')->>'status'$$, pg_temp.uid(v.u), v.l)), ' ' order by v.l)
+           from (values (222, 621), (223, 622), (223, 623)) v(u, l)), 'started started started', 'students make their account and start the claim');
+insert into app.privacy_requests (id, tenant_id, kind, lead_id, enquiry_ref, requester_id, raised_by, verification_method, due_at, created_by)
+select pg_temp.uid(n + 1000), pg_temp.uid(1), 'erasure', pg_temp.uid(n), 'NA-27-DL' || n, null, 'dpo', 'enquiry_ref_otp', now() + interval '90 days', pg_temp.uid(103) from unnest(array[621, 622, 624]) n;
+select pg_temp.val(pg_temp.uid(103), 'aal2', format('select api.submit_erasure(%L)->>''submitted''', pg_temp.uid(n + 1000))) from unnest(array[621, 622, 624]) n;
+select is((select string_agg(pg_temp.val(pg_temp.uid(101), 'aal2', format('select api.decide_erasure(%L, true)->>''status''', pg_temp.uid(n + 1000))), ' ') from unnest(array[621, 622, 624]) n),
+          'approved approved approved', 'their erasures are approved');
+select is(pg_temp.signin(222), '0:0', 'the account and sign-in of an unfinished claim go at approval');
+select is(pg_temp.signin(223), '1:1', 'a claimant another child''s case still names keeps both');
+select is(pg_temp.signin(103), '0:1', 'a staff member keeps the sign-in and loses the account');
 
 -- ---- E. the application rows and the log ------------------------------------------------------------------------------------------------
 insert into app.intakes (id, tenant_id, academic_year, opens_on) values (pg_temp.uid(4), pg_temp.uid(1), '2027-28', '2020-01-01');
