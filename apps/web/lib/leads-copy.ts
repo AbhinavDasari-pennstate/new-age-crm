@@ -328,6 +328,11 @@ const C = {
   whyRejected: ["the operator refused the text", "ऑपरेटर ने पाठ स्वीकार नहीं किया"],
   whyOther: ["could not be sent", "भेजा नहीं जा सका"],
   whyNothingAsked: ["nothing is asked for any more", "अब कोई दस्तावेज़ नहीं माँगा जा रहा"],
+  // R3-M4: what stops a queued campaign message.
+  whyStopped: ["the campaign was stopped", "अभियान रोक दिया गया"],
+  whyTextChanged: ["the campaign's text was changed after it was sent", "भेजने के बाद अभियान का पाठ बदल दिया गया"],
+  whyTooLate: ["its time passed more than three days ago", "इसका समय तीन दिन से ज़्यादा पहले निकल गया"],
+  whyHandover: ["they turned 18 and their own consent is awaited", "वे 18 के हो गए हैं और उनकी अपनी सहमति का इंतज़ार है"],
   tlSmsOut: ["SMS sent", "SMS भेजा"],
   tlSmsIn: ["SMS received", "SMS मिला"],
   tlWaOut: ["WhatsApp sent", "WhatsApp भेजा"],
@@ -470,5 +475,6 @@ const WHY: Record<string, CopyKey> = {
   no_opt_in: "whyNoOptIn", no_opt_in_for_number: "whyNoOptInNumber", withdrawn: "whyWithdrawn", minor_marketing: "whyMinor", marketing_blocked: "whyMarketing", template_unregistered: "whyUnregistered",
   contact_changed: "whyContact", no_contact: "whyContact", template_unavailable: "whyGone", lead_unavailable: "whyGone", dnd: "whyDnd",
   dnd_not_configured: "whyDndMissing", dnd_unavailable: "whyDndMissing", no_provider: "whyNoProvider", dlt_rejected: "whyRejected", nothing_asked: "whyNothingAsked",
+  campaign_stopped: "whyStopped", template_changed: "whyTextChanged", too_late: "whyTooLate", handover_open: "whyHandover",
 };
 export const whyNotSent = (code: string | null): CopyKey => (code && Object.hasOwn(WHY, code) ? WHY[code]! : "whyOther");
