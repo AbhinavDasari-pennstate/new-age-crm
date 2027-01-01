@@ -143,7 +143,8 @@ test("an administrator sets seats and rules without JavaScript", async ({ browse
   await expect(page.getByRole("status")).toHaveText("Seats saved.");
   await expect(block(page, "General").getByLabel("Ordinary seats")).toHaveValue("30");
   const seats = (await meritStateNow()).seats;
-  expect(seats).toHaveLength(20);
+  // Only the boxes that were changed are written.
+  expect(seats).toHaveLength(3);
   expect(seats.find((s) => s.category === "gen" && s.horizontal === "women")?.sanctioned).toBe(4);
 
   // Another quota is its own grid and its own save.
@@ -152,7 +153,7 @@ test("an administrator sets seats and rules without JavaScript", async ({ browse
   await block(page, "General").getByLabel("Ordinary seats").fill("3");
   await page.getByRole("button", { name: "Save the seats" }).click();
   await expect(page.getByRole("status")).toHaveText("Seats saved.");
-  expect((await meritStateNow()).seats.filter((s) => s.quota === "nri")).toHaveLength(20);
+  expect((await meritStateNow()).seats.filter((s) => s.quota === "nri")).toHaveLength(1);
 
   await expect(page.getByText("Set the rules")).toBeVisible();
   await expect(page.getByText("Change the rules")).toHaveCount(0);
@@ -225,6 +226,53 @@ test("fewer seats than a published list has given are refused, in words for who 
   await block(page, "General").getByLabel("Ordinary seats").fill("7");
   await page.getByRole("button", { name: "Save the seats" }).click();
   await expect(page.getByRole("status")).toHaveText("Fewer than the published list has given. Nothing was changed.");
+});
+
+const OPENED = { seats: [{ programme: PHYSICS, category: "obc_ncl", sanctioned: 10 }, { programme: PHYSICS, category: "ews", sanctioned: 5 }] };
+/** The ordinary seats of each category. */
+const seatsNow = async () => Object.fromEntries((await meritStateNow()).seats.filter((s) => s.horizontal === "none").map((s) => [s.category, s.sanctioned]));
+
+// Two people hold the same quota's page open. What one of them did not touch is left as the other saved it.
+test("a page opened earlier does not undo another person's seat numbers", async ({ page, browser }, info) => {
+  await seedMeritSeats(OPENED);
+  await signInAndEnrol(page);
+  await page.goto(programmePage(PHYSICS));
+  const context = await browser.newContext({ viewport: info.project.use.viewport });
+  const other = await context.newPage();
+  await signInAndEnrol(other, "director@college.test");
+  await other.goto(programmePage(PHYSICS));
+
+  await block(other, "OBC").getByLabel("Ordinary seats").fill("15");
+  await other.getByRole("button", { name: "Save the seats" }).click();
+  await expect(other.getByRole("status")).toHaveText("Seats saved.");
+  await block(page, "EWS").getByLabel("Ordinary seats").fill("6");
+  await page.getByRole("button", { name: "Save the seats" }).click();
+  await expect(page.getByRole("status")).toHaveText("Seats saved.");
+  expect(await seatsNow()).toMatchObject({ obc_ncl: 15, ews: 6 });
+  await context.close();
+});
+
+test("a refused form, put right and sent again, still sends only what was changed", async ({ page, browser }, info) => {
+  await seedMeritSeats(OPENED);
+  await signInAndEnrol(page);
+  await page.goto(programmePage(PHYSICS));
+  await block(page, "EWS").getByLabel("Ordinary seats").fill("10001");
+  await page.getByRole("button", { name: "Save the seats" }).click();
+  await expect(page.getByText("Use whole numbers from 0 to 10,000. Nothing was changed.")).toBeVisible();
+
+  const context = await browser.newContext({ viewport: info.project.use.viewport });
+  const other = await context.newPage();
+  await signInAndEnrol(other, "director@college.test");
+  await other.goto(programmePage(PHYSICS));
+  await block(other, "OBC").getByLabel("Ordinary seats").fill("15");
+  await other.getByRole("button", { name: "Save the seats" }).click();
+  await expect(other.getByRole("status")).toHaveText("Seats saved.");
+
+  await block(page, "EWS").getByLabel("Ordinary seats").fill("6");
+  await page.getByRole("button", { name: "Save the seats" }).click();
+  await expect(page.getByRole("status")).toHaveText("Seats saved.");
+  expect(await seatsNow()).toMatchObject({ obc_ncl: 15, ews: 6 });
+  await context.close();
 });
 
 test("the programme page with seats, rules and earlier versions", async ({ page }, info) => {

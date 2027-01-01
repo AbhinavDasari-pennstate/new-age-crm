@@ -13,6 +13,8 @@ async function saveSeats(c: StaffPost, programme: string, page: string, intake: 
   const refused = (error: string) => c.go(page, { error, keep: { intake, quota, form: "seats", ...keptSeats(c.form) } });
   const cells = seatCells(c.form);
   if (!cells) return refused("bad_input");
+  // Nothing was changed, so there is nothing to write over what is there now.
+  if (cells.length === 0) return c.go(page, { done: "seats", keep: { intake, quota } });
   const r = await c.call<{ status: string }>("save_seats", { p_programme_id: programme, p_intake_id: intake, p_quota: quota, p_cells: cells });
   return r.status === "saved" ? c.go(page, { done: "seats", keep: { intake, quota } }) : refused(r.status);
 }

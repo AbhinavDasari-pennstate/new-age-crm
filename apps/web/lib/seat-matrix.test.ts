@@ -37,6 +37,34 @@ describe("seat matrix figures", () => {
     }
   });
 
+  it("gives back only the boxes whose number was changed since the page was opened", () => {
+    const form = new FormData();
+    const box = (field: string, typed: string, opened?: string) => {
+      form.set(`s_${field}`, typed);
+      if (opened !== undefined) form.set(`was_${field}`, opened);
+    };
+    // Every box the page draws carries what it was opened with, empty where nothing was saved.
+    for (const c of ["gen", "ews", "obc_ncl", "sc", "st"]) for (const h of ["none", "pwd", "women", "defence"]) box(`${c}_${h}`, "", "");
+    box("gen_none", "60", "60");
+    box("obc_ncl_none", "10", "10");
+    box("ews_none", "6", "5");
+    box("sc_none", "", "4");
+    box("st_none", "0", "");
+    box("st_women", "2", "");
+    expect(seatCells(form)).toEqual([
+      { category: "ews", horizontal: "none", sanctioned: 6 },
+      { category: "sc", horizontal: "none", sanctioned: 0 },
+      { category: "st", horizontal: "women", sanctioned: 2 },
+    ]);
+    // A box that arrives without what it was opened with is sent.
+    form.delete("was_gen_none");
+    expect(seatCells(form)!.map((c) => `${c.category}_${c.horizontal}`)).toEqual(["gen_none", "ews_none", "sc_none", "st_women"]);
+    // The numbers the page was opened with come back with a refused form, plain numbers only.
+    form.set("was_gen_pwd", "free text");
+    expect(keptSeats(form)).toMatchObject({ was_obc_ncl_none: "10", was_ews_none: "5" });
+    expect(keptSeats(form)).not.toHaveProperty("was_gen_pwd");
+  });
+
   it("keeps only numbers and known codes from a refused form", () => {
     const form = new FormData();
     form.set("s_gen_none", "60");

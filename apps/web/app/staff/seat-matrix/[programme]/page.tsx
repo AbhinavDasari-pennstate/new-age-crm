@@ -12,7 +12,7 @@ import { fmtDate, fmtTime } from "../../../../lib/dates";
 import type { Lang } from "../../../../lib/messages";
 import { categoryShort, merit, mfill, ruleLines, tieName, type MeritKey } from "../../../../lib/merit-copy";
 import {
-  CELL_HORIZONTALS, CONVERSION_FROM, CONVERSION_TO, parseQuota, QUOTA_CODES, seatField,
+  CELL_HORIZONTALS, CONVERSION_FROM, CONVERSION_TO, openedField, parseQuota, QUOTA_CODES, seatField,
   type MeritRules, type Programme, type Refused, type RuleVersion, type SeatMatrix,
 } from "../../../../lib/seat-matrix";
 import { api, requireStaff } from "../../../../lib/session-server";
@@ -181,18 +181,22 @@ function Seats({ p, intake, quota, lang, typed }: { p: Programme; intake: string
             {CELL_HORIZONTALS.map((h) => {
               const cell = cells.find((x) => x.category === c && x.horizontal === h);
               const field = seatField(c, h);
+              // A refused form keeps the numbers the page was first opened with.
+              const opened = openedField(c, h);
               return (
-                <Input
-                  key={`${quota}-${field}`}
-                  label={t(`h_${h}`)}
-                  name={field}
-                  inputMode="numeric"
-                  autoComplete="off"
-                  maxLength={6}
-                  readOnly={!p.can_manage}
-                  defaultValue={typed ? typed(field) : (cell?.sanctioned ?? "")}
-                  hint={p.detail && cell ? mfill(t("takenLeft"), { taken: cell.filled ?? 0, left: cell.remaining ?? 0 }) : undefined}
-                />
+                <div key={`${quota}-${field}`}>
+                  <input type="hidden" name={opened} value={typed ? typed(opened) : (cell?.sanctioned ?? "")} />
+                  <Input
+                    label={t(`h_${h}`)}
+                    name={field}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={6}
+                    readOnly={!p.can_manage}
+                    defaultValue={typed ? typed(field) : (cell?.sanctioned ?? "")}
+                    hint={p.detail && cell ? mfill(t("takenLeft"), { taken: cell.filled ?? 0, left: cell.remaining ?? 0 }) : undefined}
+                  />
+                </div>
               );
             })}
           </div>

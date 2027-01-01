@@ -44,17 +44,28 @@ export function openPairs(programmes: Programme[], closesOn: string | null, now:
 }
 
 export const seatField = (category: string, horizontal: string): string => `s_${category}_${horizontal}`;
+/** The hidden field beside a box: the number it was opened with. */
+export const openedField = (category: string, horizontal: string): string => `was_${category}_${horizontal}`;
 
 const text = (form: { get(name: string): unknown }, name: string): string => {
   const v = form.get(name);
   return typeof v === "string" ? v.trim() : "";
 };
 
-/** All twenty cells of the quota that was posted (an empty box is 0 seats), or null when one is not a whole number up to 10,000. */
+/**
+ * The cells of the posted quota whose number was changed since the page was opened (an empty box is 0 seats), so that a page opened
+ * earlier does not undo what somebody else saved since. A box that arrives without its opening number is sent. null when a box is
+ * not a whole number up to 10,000.
+ * ponytail: two people changing the same box: the last one wins.
+ */
 export function seatCells(form: { get(name: string): unknown }): { category: Category; horizontal: string; sanctioned: number }[] | null {
   const cells = CATEGORIES.flatMap((category) => CELL_HORIZONTALS.map((horizontal) => ({ category, horizontal, typed: text(form, seatField(category, horizontal)) || "0" })));
   if (cells.some((c) => !/^\d{1,5}$/.test(c.typed) || Number(c.typed) > 10000)) return null;
-  return cells.map(({ typed, ...c }) => ({ ...c, sanctioned: Number(typed) }));
+  const changed = cells.filter((c) => {
+    const name = openedField(c.category, c.horizontal);
+    return typeof form.get(name) !== "string" || Number(text(form, name) || "0") !== Number(c.typed);
+  });
+  return changed.map(({ typed, ...c }) => ({ ...c, sanctioned: Number(typed) }));
 }
 
 // A refused form goes back into the address, so only plain numbers and known codes are kept, never text somebody typed.
@@ -67,7 +78,7 @@ function kept(form: { get(name: string): unknown }, names: string[], ok: (name: 
 }
 
 export const keptSeats = (form: { get(name: string): unknown }): Record<string, string> =>
-  kept(form, CATEGORIES.flatMap((c) => CELL_HORIZONTALS.map((h) => seatField(c, h))), (_, v) => /^\d{1,6}$/.test(v));
+  kept(form, CATEGORIES.flatMap((c) => CELL_HORIZONTALS.flatMap((h) => [seatField(c, h), openedField(c, h)])), (_, v) => /^\d{1,6}$/.test(v));
 
 export const RULE_FIELDS = {
   weights: ["weight_class_10", "weight_class_12", "weight_degree", "weight_entrance", "entrance_out_of"],
