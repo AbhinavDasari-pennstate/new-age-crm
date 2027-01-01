@@ -25,11 +25,13 @@ describe("openExport", () => {
       payments: [{ status: "captured" }], offers: [{ status: "issued" }], held_not_included: ["category"],
       document_requests: [{ type: "category_certificate", reason_code: "unclear", note: "Stamp.", asked_at: "2027-06-01T00:00:00Z", closed_at: null }],
       documents: [{ type: "photo", source: "upload", uploaded_at: "2027-05-30T00:00:00Z", verification_status: "rejected", rejection_code: "wrong_person", rejection_reason: "Someone else.", decided_at: "2027-06-04T00:00:00Z" }],
+      entrance_scores: [{ programme: "BA", score: 612.5, label: "CUET UG 2027", at: "2027-06-05T00:00:00Z" }],
+      merit_places: [{ programme: "BA", academic_year: "2027-28", quota: "general", category: "gen", rank_overall: 3, rank_category: 3, score: 88.5, left_out: null, published_at: "2027-06-20T00:00:00Z" }],
     };
     const out = await openExport(env, raw, new Date("2027-03-01T00:00:00Z"));
     expect(out).toMatchObject({
       applications: raw.applications, applicants: raw.applicants, academic_records: raw.academic_records, guardians: raw.guardians,
-      payments: raw.payments, offers: raw.offers, held_not_included: ["category"], document_requests: raw.document_requests, documents: raw.documents,
+      payments: raw.payments, offers: raw.offers, held_not_included: ["category"], document_requests: raw.document_requests, documents: raw.documents, entrance_scores: raw.entrance_scores, merit_places: raw.merit_places,
     });
     expect(out.timeline.map((l) => l.note)).toEqual(["asked about fees", "second profile of the same person", null]);
     expect(out.follow_ups[0]?.note).toBe("ring on Monday");
@@ -44,7 +46,7 @@ describe("openExport", () => {
   it("counts a note it cannot open and goes on, instead of failing the whole file or guessing", async () => {
     const raw: RawExport = {
       enquiry_ref: "NA-27-000001", profiles: [], consents: [], requests: [], follow_ups: [],
-      applications: [], applicants: [], academic_records: [], guardians: [], payments: [], offers: [], held_not_included: [], document_requests: [], documents: [],
+      applications: [], applicants: [], academic_records: [], guardians: [], payments: [], offers: [], held_not_included: [], document_requests: [], documents: [], entrance_scores: [], merit_places: [],
       timeline: [{ subject_id: B, kind: "note", direction: null, outcome: null, duration_seconds: null, occurred_at: "2027-01-01T00:00:00Z", body_enc: await seal(A, "written under another profile") }],
     };
     const out = await openExport(env, raw);
