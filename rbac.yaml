@@ -964,6 +964,9 @@ nav_items:
   - id: applications
     label: Applications
     permission: application.manage
+  - id: seat_matrix
+    label: Seat Matrix
+    permission: report.aggregate
   - id: document_scrutiny
     label: Document Scrutiny
     permission: documents.verify
@@ -1030,15 +1033,15 @@ nav_items:
 nav:
   DIR:
     home: overview
-    items: [my_day, overview, leads, follow_ups, applications, imports, inbox, identity_checks, erasure_approvals, audit_log]
-    mobile: [overview, leads]
+    items: [my_day, overview, leads, follow_ups, applications, seat_matrix, imports, inbox, identity_checks, erasure_approvals, audit_log]
+    mobile: [overview, leads, seat_matrix]
   LDR:
     home: overview
-    items: [overview]
-    mobile: [overview]
+    items: [overview, seat_matrix]
+    mobile: [overview, seat_matrix]
   ADM:
     home: setup_home
-    items: [overview, leads, duplicates, imports, setup_home, application_forms, stages_rules, nba_rules, templates, users_roles, integrations, audit_log]
+    items: [overview, leads, duplicates, imports, seat_matrix, setup_home, application_forms, stages_rules, nba_rules, templates, users_roles, integrations, audit_log]
     mobile: [setup_home, integrations, users_roles, audit_log]
   DPO:
     home: consent_requests
@@ -1058,8 +1061,8 @@ nav:
     mobile: [document_scrutiny, applications]
   MOF:
     home: applications
-    items: [applications, document_scrutiny]
-    mobile: [applications]
+    items: [applications, seat_matrix, document_scrutiny]
+    mobile: [applications, seat_matrix]
   TC:
     home: my_day
     items: [my_day, leads, inbox]

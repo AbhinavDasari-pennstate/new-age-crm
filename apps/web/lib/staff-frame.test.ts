@@ -35,7 +35,7 @@ describe("the phone bar", () => {
 
   it("gives scrutiny and merit officers their own work, the home one first, and no Staff home", async () => {
     expect(await phoneBar(["SCR"])).toEqual(["Scrutiny", "Applications"]);
-    expect(await phoneBar(["MOF"])).toEqual(["Applications", "Scrutiny"]);
+    expect(await phoneBar(["MOF"])).toEqual(["Applications", "Seats", "Scrutiny"]);
   });
 
   it("shows the count of the queue beside scrutiny, and nothing when the figures are refused", async () => {
@@ -61,8 +61,27 @@ describe("the phone bar", () => {
     expect(homeFor(["SCR", "CNS"])).toBeNull();
   });
 
-  it("keeps the bar of a counsellor and a director as it was before the Applications page", async () => {
+  it("keeps the bar of a counsellor, and gives a director the Seat Matrix in place of My Day, which Staff home links", async () => {
     expect(await phoneBar(["CNS"])).toEqual(["Staff home", "My Day", "Leads", "Inbox", "Follow-ups"]);
-    expect(await phoneBar(["DIR"])).toEqual(["Staff home", "Overview", "My Day", "Leads", "Inbox"]);
+    expect(await phoneBar(["DIR"])).toEqual(["Staff home", "Overview", "Leads", "Seats", "Inbox"]);
+  });
+
+  // R2-M8: the Seat Matrix is in the menu of the director, the leadership viewer, the administrator and the merit officer, and on the
+  // phone bar of all but the administrator.
+  it("puts the Seat Matrix in the menu and on the phone bar of the people who read it", async () => {
+    expect(await phoneBar(["LDR"])).toEqual(["Staff home", "Overview", "Seats"]);
+    const menu = async (role: string) => {
+      vi.stubGlobal("fetch", fakeFetch({ overdue_follow_ups: { json: 0 }, inbox_unread_count: { json: 0 }, scrutiny_summary: { json: { granted: false } } }).fetch);
+      const session = { kind: "staff" as const, sub: "u1", accessToken: jwt({ sub: "u1", email: "a@college.test" }), refreshToken: "RT", accessExp: 9999999999, issuedAt: 0, lastActive: 0 };
+      const html = renderToStaticMarkup((await StaffFrame({ session, roles: [role], current: "/staff", title: "x", children: null })) as ReactElement);
+      return [...(html.match(/<nav aria-label="Main".*?<\/nav>/s)?.[0] ?? "").matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    };
+    const at = (links: (string | undefined)[], href: string) => links.indexOf(href);
+    for (const role of ["DIR", "MOF", "ADM", "LDR"]) expect(await menu(role), role).toContain("/staff/seat-matrix");
+    for (const role of ["CNS", "TL", "SCR"]) expect(await menu(role), role).not.toContain("/staff/seat-matrix");
+    for (const [role, before] of [["DIR", "/staff/applications"], ["MOF", "/staff/applications"], ["ADM", "/staff/imports"], ["LDR", "/staff/overview"]] as const) {
+      const links = await menu(role);
+      expect(at(links, "/staff/seat-matrix"), role).toBe(at(links, before) + 1);
+    }
   });
 });
