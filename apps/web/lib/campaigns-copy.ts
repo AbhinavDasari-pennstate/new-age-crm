@@ -14,7 +14,7 @@ const C = {
   stDraft: ["Draft", "ड्राफ़्ट"],
   stScheduled: ["Scheduled for {when}", "{when} के लिए तय"],
   stLeaving: ["{n} waiting to leave", "{n} संदेश जाने बाकी"],
-  stSent: ["Sent", "भेजा गया"],
+  stFinished: ["Finished", "पूरा हुआ"],
   stStopped: ["Stopped", "रोका गया"],
   english: ["English", "अंग्रेज़ी"],
   hindi: ["Hindi", "हिंदी"],
@@ -29,7 +29,6 @@ const C = {
   applications: ["Applications attributed", "इससे आए आवेदन"],
   notMeasured: ["Not measured yet", "अभी मापा नहीं जाता"],
   ofSent: ["{p}% of sent", "भेजे गए का {p}%"],
-  nothingSent: ["Nothing sent", "कुछ नहीं भेजा गया"],
   notRecorded: ["The enquiry form does not record the campaign a person came from, and clicks are not measured.", "पूछताछ फ़ॉर्म यह दर्ज नहीं करता कि व्यक्ति किस अभियान से आया, और क्लिक भी मापे नहीं जाते।"],
 
   name: ["Campaign name", "अभियान का नाम"],

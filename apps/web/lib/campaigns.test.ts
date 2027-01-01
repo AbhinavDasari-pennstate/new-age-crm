@@ -33,19 +33,26 @@ describe("the falling table", () => {
 describe("the state in words", () => {
   const at = "2027-07-05T05:00:00+00:00"; // 10:30 in India
   const now = new Date("2027-07-04T00:00:00Z");
-  const row = (state: "draft" | "sent" | "stopped", waiting: number | null, scheduled_at: string | null, sent: number | null = 480) => ({ state, waiting, sent, scheduled_at });
+  const row = (state: "draft" | "sent" | "stopped", waiting: number | null, scheduled_at: string | null) => ({ state, waiting, scheduled_at });
 
   it("says draft, scheduled with the India date and time, leaving, sent and stopped", () => {
     expect(stateLine("en", row("draft", null, null), now)).toBe("Draft");
     expect(stateLine("en", row("sent", 120, at), now)).toBe("Scheduled for 5 Jul, 10:30\u00a0am");
     expect(stateLine("en", row("sent", 120, at), new Date("2027-07-05T06:00:00Z"))).toBe("120 waiting to leave");
-    expect(stateLine("en", row("sent", 0, at), new Date("2027-07-05T06:00:00Z"))).toBe("Sent");
+    expect(stateLine("en", row("sent", 0, at), new Date("2027-07-05T06:00:00Z"))).toBe("Finished");
     // Nothing waits any more, so nothing is scheduled, whatever its time says.
-    expect(stateLine("en", row("sent", 0, at), now)).toBe("Sent");
-    // Our own checks stopped every one of them: it does not say "Sent" beside a 0.
-    expect(stateLine("en", row("sent", 0, at, 0), new Date("2027-07-05T06:00:00Z"))).toBe("Nothing sent");
-    expect(stateLine("en", row("sent", 120, at, 0), new Date("2027-07-05T06:00:00Z"))).toBe("120 waiting to leave");
-    expect(stateLine("en", row("stopped", 0, at, 0), now)).toBe("Stopped");
+    expect(stateLine("en", row("sent", 0, at), now)).toBe("Finished");
+    expect(stateLine("en", row("stopped", 0, at), now)).toBe("Stopped");
+  });
+
+  it("claims neither that it was sent nor that it was not, when every message was refused", () => {
+    const refused = { ...row("sent", 0, at), audience: 3, sent: 0, not_sent: [{ code: "dnd_not_configured", n: 3 }] };
+    for (const lang of ["en", "hi"] as const) expect(stateLine(lang, refused, now)).toBe(lang === "en" ? "Finished" : "पूरा हुआ");
+  });
+
+  it("nor when the person it reached was erased since, and is not counted any more", () => {
+    const gone = { ...row("sent", 0, at), audience: 1, sent: 0, not_sent: [] };
+    for (const lang of ["en", "hi"] as const) expect(stateLine(lang, gone, now)).toBe(lang === "en" ? "Finished" : "पूरा हुआ");
   });
 
   it("writes a time one way, with am and pm kept on the line of their number", () => {

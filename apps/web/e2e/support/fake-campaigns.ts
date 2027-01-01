@@ -232,6 +232,9 @@ export function seedCampaigns(st: LeadsState, what: string, now: number): void {
   add("Nobody to send to", 6 * H, { fixed: { in_view: 12, left_out: [{ code: "no_opt_in", n: 12 }], audience: 0 } });
   add("The whole college", 7 * H, { fixed: { in_view: 48_000, left_out: [{ code: "no_opt_in", n: 2000 }], audience: null } });
   add("Last year offer", 8 * H, {}, old);
+  // Nothing of these two is counted as sent: our own checks refused every message, and the one person reached was erased since.
+  add("No register yet", 10 * H, sentAt(60, now - 60 * H, { counts: { ...noCounts(), not_sent: [{ code: "dnd_not_configured", n: 495 }] } }));
+  add("One person", 11 * H, sentAt(70, now - 70 * H, { audience: 1, left_out: [] }));
   // Pressed five hours ago for a start two hours later, which has passed.
   add("Early reminder", 9 * H, sentAt(5, now - 3 * H, { counts: { ...noCounts(), sent: 495, delivered: 480 } }));
 }

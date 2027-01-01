@@ -55,11 +55,12 @@ export function audienceTable(lang: Lang, inView: number, leftOut: Count[], chan
 // The database stamps "Send now" with its own clock, which may be a little ahead of this server's: a start within a minute is now.
 export const startsLater = (iso: string | null, now: Date): boolean => iso !== null && new Date(iso).getTime() - now.getTime() > 60_000;
 
-export function stateLine(lang: Lang, c: { state: CampaignState; waiting: number | null; sent: number | null; scheduled_at: string | null }, now: Date): string {
+export function stateLine(lang: Lang, c: { state: CampaignState; waiting: number | null; scheduled_at: string | null }, now: Date): string {
   if (c.state === "draft") return cmtext(lang, "stDraft");
   if (c.state === "stopped") return cmtext(lang, "stStopped");
-  // Every message may have been stopped by our own checks: then nothing was sent, and the page does not say it was.
-  if (!c.waiting) return cmtext(lang, c.sent ? "stSent" : "nothingSent");
+  // Not "Sent" and not "Nothing sent": our own checks may have stopped every message, and people erased or restricted since are not
+  // counted any more, so a count of 0 says neither. The figures and the reasons say the rest.
+  if (!c.waiting) return cmtext(lang, "stFinished");
   if (startsLater(c.scheduled_at, now)) return cmfill(cmtext(lang, "stScheduled"), { when: dateTime(c.scheduled_at!, lang) });
   return cmfill(cmtext(lang, "stLeaving"), { n: fmtCount(c.waiting) });
 }

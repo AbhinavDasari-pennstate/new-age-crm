@@ -232,8 +232,8 @@ test("every state is shown, and no campaign page holds a person's name, number o
   await as(page, "marketing");
   await page.goto(LIST);
   const rows = page.locator("main li");
-  await expect(rows).toHaveCount(9);
-  for (const [name, state] of [["Open day for Kerala", "Draft"], ["Scholarship news", "Sent"], ["Counselling week", "120 waiting to leave"], ["Hostel visit day", "Scheduled for "], ["Fee waiver", "Stopped"]]) {
+  await expect(rows).toHaveCount(11);
+  for (const [name, state] of [["Open day for Kerala", "Draft"], ["Scholarship news", "Finished"], ["No register yet", "Finished"], ["One person", "Finished"], ["Counselling week", "120 waiting to leave"], ["Hostel visit day", "Scheduled for "], ["Fee waiver", "Stopped"]]) {
     await expect(rows.filter({ hasText: name! })).toContainText(state!);
   }
   await expect(rows.filter({ hasText: "Scholarship news" })).toContainText("Delivered 460");
@@ -279,7 +279,7 @@ test("every state is shown, and no campaign page holds a person's name, number o
   await lookWhenShooting(page, info, "campaigns-draft-unusable");
 
   await open(page, "Scholarship news");
-  await expect(page.locator("[data-state]")).toHaveText("Sent");
+  await expect(page.locator("[data-state]")).toHaveText("Finished");
   const main = page.locator("main");
   await expect(main).toContainText("96% of sent");
   // Two lists, each adding up to its own figure: the 15 of the 495 that did not go, and the 12 that failed.
@@ -314,7 +314,14 @@ test("every state is shown, and no campaign page holds a person's name, number o
     await expect(page.getByText(/^Scheduled by Mira Marketing on .+, to start on .+\.$/), name).toBeVisible();
     await expect(page.getByText(/^Sent by /), name).toHaveCount(0);
   }
-  await expect(page.locator("[data-state]")).toHaveText("Sent");
+  await expect(page.locator("[data-state]")).toHaveText("Finished");
+  // No count of sent messages is no proof that nothing was sent: the page does not say so, and shows the reasons where there are any.
+  for (const [name, why] of [["No register yet", 1], ["One person", 0]] as const) {
+    await open(page, name);
+    await expect(page.locator("[data-state]"), name).toHaveText("Finished");
+    await expect(page.locator("main"), name).not.toContainText("Nothing sent");
+    await expect(page.locator('[data-why="not_sent"] li'), name).toHaveCount(why);
+  }
 
   // The executive sees the same figures and no way to stop.
   await as(page, "executive");

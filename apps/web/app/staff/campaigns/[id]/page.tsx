@@ -103,7 +103,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   const sendOn = messagingOn(process.env as Record<string, string | undefined>);
   const head = (
     <>
-      <p data-state className="text-name font-semibold">{stateLine(lang, { state: c.state, waiting: figures?.waiting ?? null, sent: figures?.sent ?? null, scheduled_at: c.scheduled_at }, now)}</p>
+      <p data-state className="text-name font-semibold">{stateLine(lang, { state: c.state, waiting: figures?.waiting ?? null, scheduled_at: c.scheduled_at }, now)}</p>
       <p className="text-body text-mut [overflow-wrap:anywhere]">{`${text(lang, CHANNEL_KEY[c.channel])}, ${t(c.language === "hi" ? "hindi" : "english")}${c.template_name ? `, ${c.template_name}` : ""}`}</p>
     </>
   );
@@ -144,7 +144,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                 { label: t("audience"), value: value(figures.audience) },
                 { label: t("waiting"), value: value(figures.waiting) },
                 { label: t("sent"), value: value(figures.sent) },
-                { label: t("delivered"), value: value(figures.delivered), compare: share === null ? t("nothingSent") : cmfill(t("ofSent"), { p: share }) },
+                { label: t("delivered"), value: value(figures.delivered), compare: share === null ? undefined : cmfill(t("ofSent"), { p: share }) },
                 { label: t("failed"), value: value(figures.failed) },
                 { label: t("replied"), value: value(replied === null ? notMeasured : replied) },
                 { label: t("leadsCreated"), value: value(notMeasured) },
