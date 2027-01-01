@@ -377,7 +377,7 @@ insert into classified (fn, how) values
   ('svc_otp_consume', 'no profile'), ('svc_otp_gate', 'no profile'), ('svc_otp_purge', 'no profile'), ('svc_otp_record_verify', 'no profile'),
   ('svc_otp_verify_status', 'no profile'), ('svc_publish_consent_notice', 'no profile'), ('svc_seed_sub_processors', 'no profile'), ('whoami', 'no profile'),
   -- R1-M7 to R1-M10: setup, imports, templates, the raw message events, push and the parent path's settings. None of them names a profile.
-  ('delete_push_subscription', 'no profile'), ('get_import', 'no profile'), ('import_begin', 'no profile'), ('import_cancel', 'no profile'), ('import_checked', 'no profile'),
+  ('check_push_subscription', 'no profile'), ('delete_push_subscription', 'no profile'), ('get_import', 'no profile'), ('import_begin', 'no profile'), ('import_cancel', 'no profile'), ('import_checked', 'no profile'),
   ('import_fail', 'no profile'), ('import_finish', 'no profile'), ('import_start', 'no profile'), ('list_imports', 'no profile'), ('list_templates', 'no profile'),
   ('nba_rules', 'no profile'), ('parent_path_settings', 'no profile'), ('parent_path_status', 'no profile'), ('parent_start_kpi', 'no profile'), ('public_parent_notice', 'no profile'),
   ('publish_nba_rules', 'no profile'), ('save_push_subscription', 'no profile'), ('save_template', 'no profile'), ('set_parent_path', 'no profile'),

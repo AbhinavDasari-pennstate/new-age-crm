@@ -39,6 +39,15 @@ describe("POST /staff/my-day/push", () => {
     expect(JSON.parse(f.calls[0]?.body ?? "{}")).toEqual({ p_endpoint: sub.endpoint });
   });
 
+  it("asks whose a device's subscription is", async () => {
+    const f = fakeFetch({ check_push_subscription: { json: { mine: false } } });
+    vi.stubGlobal("fetch", f.fetch);
+    const res = await POST(post({ intent: "check", endpoint: sub.endpoint }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ mine: false });
+    expect(JSON.parse(f.calls[0]?.body ?? "{}")).toEqual({ p_endpoint: sub.endpoint });
+  });
+
   it("answers a refusal from the database as a 400 with its code", async () => {
     const f = fakeFetch({ save_push_subscription: { json: { saved: false, code: "not_permitted" } } });
     vi.stubGlobal("fetch", f.fetch);
