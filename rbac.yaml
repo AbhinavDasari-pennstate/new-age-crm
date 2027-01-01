@@ -801,6 +801,26 @@ tables:
     insert: none
     update: none
     delete: none
+  # R2-M8: setup, and the entrance scores, which are read as the academic records are.
+  merit_rules:
+    class: P1
+    select: staff
+    insert: none
+    update: none
+    delete: none
+  score_imports:
+    class: P1
+    select: perm_wide:merit.publish + mfa
+    insert: none
+    update: none
+    delete: none
+  entrance_scores:
+    class: P2
+    scope: application_child
+    select: perm:academics.view + mfa
+    insert: none
+    update: none
+    delete: none
   applicants:
     class: P2
     scope: applicant
