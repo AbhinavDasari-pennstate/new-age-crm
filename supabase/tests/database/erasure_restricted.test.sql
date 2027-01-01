@@ -9,7 +9,7 @@
 -- The restriction here is set by a bare update, with the contact index and owner left in place, so the test proves the policies and
 -- helpers do the hiding, not the clearing of columns that the approval also does.
 begin;
-select plan(87);
+select plan(90);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -119,6 +119,11 @@ insert into app.consents (tenant_id, lead_id, purpose, given_at, notice_id, chan
   ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'marketing_whatsapp', now() - interval '3 days', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'web_enquiry'),
   ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'application_processing', now() - interval '3 days', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'portal');
 
+-- R2-M6: a payment of L1 that has been started, and online payment on, so that starting one answers about the fee.
+update app.settings set payments_ready_ref = 'OWNER-1';
+insert into app.payments (id, tenant_id, application_id, payer, purpose, amount_paise) values
+  ('d0d0d0d0-0000-4000-8000-000000000001', '11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000001', 'applicant', 'application_fee', 50000);
+
 -- ---- B. reads: before ---------------------------------------------------------------------------------------------------------
 -- Each probe counts what a caller gets back about L1 (by its id or its reference); the same probe runs again after the restriction.
 create temp table probes (n serial primary key, label text, sub uuid, aal text, stmt text, before_seen text, after_seen text);
@@ -165,7 +170,11 @@ insert into probes (label, sub, aal, stmt) values
   ('my_messages', '55555555-5555-4555-8555-000000000001', 'aal1', $$select coalesce(r ->> 'code', 'ok') from (select api.my_messages('77777777-7777-4777-8777-000000000001') as r) x$$),
   ('remove_parent_link', '55555555-5555-4555-8555-000000000001', 'aal1', $$select r ->> 'code' from (select api.remove_parent_link('77777777-7777-4777-8777-000000000001') as r) x$$),
   -- Nobody may read it here (the owner is not a linked parent); adult_linked_parent.test.sql shows the one who may, and each state that hides the profile.
-  ('linked_profile', '55555555-5555-4555-8555-000000000001', 'aal1', $$select api.linked_profile('77777777-7777-4777-8777-000000000001') ->> 'code'$$);
+  ('linked_profile', '55555555-5555-4555-8555-000000000001', 'aal1', $$select api.linked_profile('77777777-7777-4777-8777-000000000001') ->> 'code'$$),
+  -- R2-M6: the owner's fees and payments, starting one, and the checkout page of one already started.
+  ('my_payments', '55555555-5555-4555-8555-000000000001', 'aal1', $$select api.my_payments('77777777-7777-4777-8777-000000000001') ->> 'code'$$),
+  ('start_payment', '55555555-5555-4555-8555-000000000001', 'aal1', $$select api.start_payment('abababab-abab-4bab-8bab-000000000001', 'application_fee') ->> 'status'$$),
+  ('my_checkout', '55555555-5555-4555-8555-000000000001', 'aal1', $$select api.my_checkout('d0d0d0d0-0000-4000-8000-000000000001') ->> 'code'$$);
 
 -- The same call on a profile of the same shape that is never restricted, so a probe that answers "nothing" because it is built wrong
 -- cannot pass: the control L2 must show up in the probes that name a profile. (Probes that count what the caller may see in all are
@@ -221,6 +230,9 @@ $do$;
 select is((select before_seen || ',' || after_seen from probes where label = 'my_messages'), 'ok,no_access', 'my_messages: the person''s own messages, and not once restricted');
 select is((select before_seen || ',' || after_seen from probes where label = 'remove_parent_link'), 'none,no_access', 'remove_parent_link: nothing to remove, and not once restricted');
 select is((select before_seen || ',' || after_seen from probes where label = 'linked_profile'), 'no_access,no_access', 'linked_profile: not for the owner, before or after');
+select is((select before_seen || ',' || after_seen from probes where label = 'my_payments'), 'ok,no_access', 'my_payments: the owner''s own, and not once restricted');
+select is((select before_seen || ',' || after_seen from probes where label = 'start_payment'), 'not_due,no_access', 'start_payment: nothing starts once restricted');
+select is((select before_seen || ',' || after_seen from probes where label = 'my_checkout'), 'ok,no_access', 'my_checkout: nor does the page of one already started');
 select is((select after_seen from probes where label = 'list_leads'), '0', 'after: L1 is not in the list');
 select is((select after_seen from probes where label = 'search_leads'), '0', 'after: nor in the search');
 select is((select after_seen from probes where label = 'search_leads by name'), '0', 'after: nor found by name');
@@ -362,6 +374,11 @@ insert into classified (fn, how) values
   ('save_application_fields', 'exercised'), ('submit_application', 'exercised'), ('my_applications', 'exercised'),
   ('list_applications', 'exercised'), ('application_counts', 'exercised'), ('accessibility_support', 'exercised'),
   ('my_messages', 'exercised'), ('remove_parent_link', 'exercised'), ('linked_profile', 'exercised'),
+  -- R2-M6: collecting. News of a payment is applied whatever has happened to the profile since (the money is real), which
+  -- payments_collect.test.sql shows on a restricted profile; the rest of the server's functions take a payment, a refund or an event.
+  ('my_payments', 'exercised'), ('start_payment', 'exercised'), ('my_checkout', 'exercised'), ('svc_apply_payment', 'elsewhere'),
+  ('svc_attach_order', 'no profile'), ('svc_store_payment_event', 'no profile'), ('svc_claim_payment_events', 'no profile'), ('svc_finish_payment_event', 'no profile'),
+  ('svc_retry_payment_event', 'no profile'), ('svc_claim_refunds', 'no profile'), ('svc_refund_result', 'no profile'),
   -- R2-M3: the abandonment job takes live profiles only; abandonment.test.sql runs it beside a restricted and a frozen profile, and shows
   -- neither gets a row, a task or a message and that a queued reminder is cancelled when the profile is restricted afterwards.
   ('svc_abandonment_run', 'elsewhere'),

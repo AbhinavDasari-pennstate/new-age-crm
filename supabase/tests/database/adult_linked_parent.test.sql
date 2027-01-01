@@ -201,8 +201,9 @@ select p.proname::text as fn,
     coalesce((select string_agg(a.name || ' => ' || pg_temp.arg(a.name, format_type(a.type, null)), ', ' order by a.n)
       from unnest(p.proargnames[1:p.pronargs], p.proargtypes::oid[]) with ordinality a(name, type, n)), '')) as stmt
 from pg_proc p where p.pronamespace = 'api'::regnamespace and has_function_privilege('authenticated', p.oid, 'execute')
-  -- The two that are theirs: the adult-linked view above and the switcher (turning18.test.sql holds its keys).
-  and p.proname not in ('linked_profile', 'my_profiles');
+  -- The three that are theirs: the adult-linked view above, the switcher (turning18.test.sql holds its keys) and, since a linked parent may
+  -- pay, the fees and payments (R2-M6, payments_collect.test.sql holds its keys).
+  and p.proname not in ('linked_profile', 'my_profiles', 'my_payments');
 
 -- What would give Asha away: her name, her reference, her ids, her numbers, the words of a message, the money.
 create temp table marks as
