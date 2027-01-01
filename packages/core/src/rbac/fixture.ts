@@ -235,7 +235,7 @@ export function fixtureRows(): Record<string, Row[]> {
   rows.leads = LEADS.map((l, i) => ({
     label: l.key, id: ID.lead[l.key], tenant: l.tenant,
     cols: {
-      id: ID.lead[l.key], tenant_id: t(l.tenant), enquiry_ref: `NA-27-00000${i + 1}`, first_name: `First${l.key}`, last_name: `Last${l.key}`,
+      id: ID.lead[l.key], tenant_id: t(l.tenant), first_name: `First${l.key}`, last_name: `Last${l.key}`,
       phone_masked: `98xxxxxx0${i + 1}`, email_masked: `f***@g***.com`, stage: l.stage, owner_id: l.owner ? ID.staff[l.owner] : null,
       team_id: l.teamId, interested_programme_ids: arr(l.programmeIds), dob_declared: l.dob,
     },
