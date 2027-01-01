@@ -28,6 +28,7 @@ const run = randomBytes(4).toString("hex");
 const many = `camp-${run}`;
 const few = `few-${run}`;
 const header = "CAMPGN";
+const text = "Open day on Saturday. {{ref}} {{withdraw}}";
 const dltId = (): string => `1107${String(randomBytes(6).readUIntBE(0, 6)).padStart(15, "0")}`;
 const withdraw = { baseUrl: "https://college.example.test", secret: randomBytes(32).toString("hex") };
 const local = new LocalProvider({ webhookSecret: randomBytes(24).toString("hex") });
@@ -79,8 +80,9 @@ from app.consent_notices n where n.id = '${ID.notice.n1}' and not exists (${list
 
 const refOf = (p: Person): string => sql(`select enquiry_ref from app.leads where id = '${p.id}'`);
 
-async function template(): Promise<{ id: string; updated_at: string; state: string }> {
-  const r = await manager<{ id: string; updated_at: string; state: string }[]>("list_templates");
+type Text = { id: string; updated_at: string; state: string; active: boolean; dlt_template_id: string | null };
+async function template(): Promise<Text> {
+  const r = await manager<Text[]>("list_templates");
   return r.json.find((t) => t.id === templateId)!;
 }
 async function moveTemplate(action: "approve" | "reopen", fields: Record<string, string> = {}): Promise<void> {
@@ -155,11 +157,11 @@ async function textStop(p: Person, now: Date): Promise<void> {
 describe("a campaign, from a saved view to the phone", () => {
   let big = "";
 
-  it("is not drafted on a text with no DLT id, and is once the manager approves it with one", async () => {
+  it("is not drafted on a text nobody has approved, and is once the manager approves it with its DLT id", async () => {
     const code = `camp_${run}`;
     const made = await executive<{ saved: boolean; id: string }>("save_template", {
       p_id: null,
-      p_fields: { code, name: `Int ${code}`, channel: "sms", language: "en", category: "marketing", body: "Open day on Saturday. {{ref}} {{withdraw}}", dlt_header: header, dlt_category: "promotional" },
+      p_fields: { code, name: `Int ${code}`, channel: "sms", language: "en", category: "marketing", body: text, dlt_header: header, dlt_category: "promotional" },
     });
     expect(made.json).toMatchObject({ saved: true });
     templateId = made.json.id;
@@ -256,10 +258,19 @@ describe("a campaign, from a saved view to the phone", () => {
   it("sends nothing once the text has lost its DLT id", async () => {
     const id = await draft(few);
     expect(await send(id)).toBe(3);
-    await moveTemplate("reopen");
+    // Approved and switched on, the same words, and only the DLT id gone: nothing but the DLT rule can stop it now.
+    const r = await manager("save_template", {
+      p_id: templateId,
+      p_fields: { code: `camp_${run}`, name: `Int camp_${run}`, channel: "sms", language: "en", category: "marketing", body: text, dlt_header: header, dlt_category: "promotional", active: true },
+    });
+    expect(r.json).toMatchObject({ saved: true });
+    expect(await template()).toMatchObject({ state: "approved", active: true, dlt_template_id: null });
     const before = local.sent.length;
     await cycle(ist(1, "11:20"));
     expect(textsTo(small, before)).toEqual([]);
-    expect((await read(id)).figures).toMatchObject({ waiting: 0, sent: 0, not_sent: [{ code: "template_unavailable", n: 3 }] });
+    expect((await read(id)).figures).toMatchObject({ waiting: 0, sent: 0, not_sent: [{ code: "template_unregistered", n: 3 }] });
+    // Nor is a new campaign drafted on it.
+    expect((await saveCampaign(await saveView(few))).json).toEqual({ saved: false, code: "template_unregistered" });
+    await moveTemplate("reopen");
   });
 });
