@@ -29,13 +29,25 @@ describe("the score", () => {
     expect(of(e, "A").score).toBe(74.25);
   });
 
-  it("rounds half up at the fourth decimal, and two people equal only after rounding are tied", () => {
+  it("rounds half up at the eighth decimal, and two people equal only after rounding are tied", () => {
     const r = rules({ weights: { entrance: 100 }, entrance_out_of: 800 });
-    // 612.0004 / 8 = 76.50005, which rounds up to 76.5001; 612.0008 / 8 = 76.5001 exactly.
-    const e = run([person("A", { entrance: 612.0004 }), person("B", { entrance: "612.0008" })], r);
-    expect(e.map((x) => [x.application_id, x.score, x.tied_by])).toEqual([["id-A", 76.5001, null], ["id-B", 76.5001, "application_number"]]);
-    // Below the half it rounds down: 612.0003 / 8 = 76.500037..., 76.5000.
-    expect(of(run([person("C", { entrance: 612.0003 })], r), "C").score).toBe(76.5);
+    // 612.00000004 / 8 = 76.500000005, which rounds up to 76.50000001; 612.00000008 / 8 = 76.50000001 exactly.
+    const e = run([person("A", { entrance: "612.00000004" }), person("B", { entrance: 612.00000008 })], r);
+    expect(e.map((x) => [x.application_id, x.score, x.tied_by])).toEqual([["id-A", 76.50000001, null], ["id-B", 76.50000001, "application_number"]]);
+    // Below the half it rounds down: 612.00000003 / 8 = 76.50000000375, 76.5.
+    expect(of(run([person("C", { entrance: "612.00000003" })], r), "C").score).toBe(76.5);
+  });
+
+  it("keeps two percentiles apart that differ only after the fourth decimal", () => {
+    // Both would be 98.1235 or 98.1234 at four decimals. B has the higher one and the higher application number.
+    const e = run([person("A", { entrance: "98.1234321" }), person("B", { entrance: 98.1234567 })], rules({ weights: { entrance: 100 }, entrance_out_of: 100 }));
+    expect(e.map((x) => [x.application_id, x.score, x.tied_by])).toEqual([["id-B", 98.1234567, null], ["id-A", 98.1234321, null]]);
+  });
+
+  it("reads a mark that JavaScript would write with an exponent", () => {
+    // String(1e-7) is "1e-7".
+    const e = run([person("A", { class_12: 1e-7 })]);
+    expect(of(e, "A")).toMatchObject({ score: 1e-7, parts: { class_12: "0.0000001" } });
   });
 });
 
@@ -187,8 +199,32 @@ describe("conversions", () => {
     const e = run(ranked(["A"], ["B"]), convert({ from: "st", to: "sc" }, { from: "sc", to: "gen" }), [cell("sc", "none", 1), cell("st", "none", 1)]);
     expect(seats(e)).toEqual(["A:sc-none", "B:st-none"]);
     // The other way round the ST seat reaches SC after SC has already been converted, and stays there.
+    // The other way round the ST seat reaches SC after SC has been converted: the list is gone through again and it moves on.
     const back = run(ranked(["A"], ["B"]), convert({ from: "sc", to: "gen" }, { from: "st", to: "sc" }), [cell("sc", "none", 1), cell("st", "none", 1)]);
-    expect(seats(back)).toEqual(["A:sc-none"]);
+    expect(seats(back)).toEqual(["A:sc-none", "B:st-none"]);
+  });
+
+  it("keeps a category's seat while one of its own people waits", () => {
+    // One ST seat for women, no ST woman, an ST man without a seat.
+    const people = ranked(["A", "sc"], ["B", "st"]);
+    const cells = [cell("st", "women", 1)];
+    expect(seats(run(people, convert({ from: "st", to: "sc" }), cells))).toEqual([]);
+    // Women to the ordinary seats first: the ST man takes it.
+    expect(seats(run(people, convert({ from: "women", to: "same" }, { from: "st", to: "sc" }), cells))).toEqual(["B:st-women"]);
+  });
+
+  it("does not strand a seat that a later conversion frees", () => {
+    // The EWS seat goes to general, S moves up into it and frees the ST seat, which then goes to SC for C.
+    const e = run(ranked(["G"], ["S", "st"], ["C", "sc"]), convert({ from: "st", to: "sc" }, { from: "ews", to: "gen" }), [cell("gen", "none", 1), cell("ews", "none", 1), cell("st", "none", 1)]);
+    expect(seats(e)).toEqual(["C:st-none", "G:gen-none", "S:ews-none"]);
+  });
+
+  it("ends when two categories hand their seats to each other and nobody can take them", () => {
+    const e = run(ranked(["A"]), convert({ from: "st", to: "sc" }, { from: "sc", to: "st" }), [cell("st", "none", 1), cell("sc", "none", 1)]);
+    expect(seats(e)).toEqual([]);
+    // And when one of the two does have somebody, they get both seats' worth of people in.
+    const some = run(ranked(["A", "st"], ["B", "st"]), convert({ from: "st", to: "sc" }, { from: "sc", to: "st" }), [cell("st", "none", 1), cell("sc", "none", 1)]);
+    expect(seats(some)).toEqual(["A:st-none", "B:sc-none"]);
   });
 });
 
@@ -248,6 +284,26 @@ describe("the whole", () => {
       const ranks = e.flatMap((x) => (x.rank_overall === null ? [] : [x.rank_overall]));
       expect(ranks).toEqual(ranks.map((_, k) => k + 1));
       for (const c of cells) expect(e.filter((x) => x.seat_matrix_id === c.id).length).toBeLessThanOrEqual(c.sanctioned);
+    }
+  });
+
+  it("leaves no converted seat empty while somebody the written rules let in waits, on 300 made-up inputs", () => {
+    const r = rng(13);
+    for (const conversions of [MIXED.conversions, [...MIXED.conversions].reverse()]) {
+      for (let i = 0; i < 300; i++) {
+        const { applicants, cells } = generate(r, Math.floor(r() * 40), 5);
+        const e = run(applicants, { ...MIXED, conversions }, cells);
+        const waiting = applicants.filter((a) => e.some((x) => x.application_id === a.application_id && x.rank_overall !== null && x.seat_matrix_id === null));
+        const waits = (c: Category) => (c === "gen" ? waiting.length > 0 : waiting.some((a) => a.category === c));
+        for (const c of cells) {
+          if (e.filter((x) => x.seat_matrix_id === c.id).length === c.sanctioned) continue;
+          // women to same: the seat is an ordinary one of its category.
+          if (c.horizontal === "women") expect(waits(c.category), c.id).toBe(false);
+          // ews to gen and st to sc: only once nobody of the seat's own category waits.
+          if (c.category === "ews" && !waits("ews")) expect(waiting.length, c.id).toBe(0);
+          if (c.category === "st" && !waits("st")) expect(waits("sc"), c.id).toBe(false);
+        }
+      }
     }
   });
 

@@ -3,7 +3,7 @@ import { CATEGORIES, HORIZONTALS, PARTS, type Category, type Horizontal, type Pa
 // The merit engine (blueprint 7.17, one round): who ranks where and which seat each takes. Pure: no clock, no randomness, and no
 // float in a comparison. The same people and seats in any order give the same answer.
 
-/** A mark as the database gives it: a JSON number or text with at most 4 decimals. */
+/** A mark as the database gives it: a JSON number or text with at most 8 decimals. */
 export type Mark = number | string | null;
 export type MeritCell = { id: string; category: Category; horizontal: "none" | Horizontal; sanctioned: number };
 export type MeritApplicant = {
@@ -37,11 +37,16 @@ export type MeritEntry = {
   left_out: LeftOut | null;
 };
 
-/** Ten-thousandths, read from the text of a mark, so that no float is ever multiplied. */
+/** A mark in plain decimals. String() would write a very small JSON number with an exponent. */
+const textOf = (v: number | string): string => (typeof v === "number" ? v.toFixed(8).replace(/\.?0+$/, "") : v.trim());
+
+const ONE = 100_000_000n;
+
+/** Hundred-millionths, read from the text of a mark, so that no float is ever multiplied. */
 function scaled(v: number | string): bigint {
-  const m = /^(\d+)(?:\.(\d{1,4})0*)?$/.exec(String(v).trim());
-  if (!m) throw new Error("a mark is not a number with at most 4 decimals");
-  return BigInt(m[1] as string) * 10_000n + BigInt((m[2] ?? "").padEnd(4, "0"));
+  const m = /^(\d+)(?:\.(\d{1,8})0*)?$/.exec(textOf(v));
+  if (!m) throw new Error("a mark is not a number with at most 8 decimals");
+  return BigInt(m[1] as string) * ONE + BigInt((m[2] ?? "").padEnd(8, "0"));
 }
 
 const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -70,7 +75,7 @@ function assess(a: MeritApplicant, rules: Rules, weighted: Part[], outOf: bigint
     const used = rules.weights[p] !== undefined || rules.tie_breaks.includes(p);
     const v = used ? a[p] : null;
     marks[p] = v === null ? null : scaled(v);
-    if (v !== null) parts[p] = String(v);
+    if (v !== null) parts[p] = typeof v === "number" ? textOf(v) : v;
   }
   const keys = rules.tie_breaks.map((t) => {
     if (t === "older") return a.born === null ? null : -BigInt(a.born.replaceAll("-", ""));
@@ -81,15 +86,15 @@ function assess(a: MeritApplicant, rules: Rules, weighted: Part[], outOf: bigint
   const above = marks.entrance !== null && marks.entrance > outOf;
   const leftOut: LeftOut | null = missing ? `no_${missing}` : above ? "entrance_above_max" : null;
 
-  // Sum of weight x mark / its maximum (100, or entrance_out_of), rounded half up at the fourth decimal, all in whole numbers.
-  const hundred = 100n * 10_000n;
+  // Sum of weight x mark / its maximum (100, or entrance_out_of), rounded half up at the eighth decimal, all in whole numbers.
+  const hundred = 100n * ONE;
   const maxEntrance = outOf || 1n;
   let top = 0n;
   if (!leftOut) {
     for (const p of weighted) top += BigInt(rules.weights[p] as number) * (marks[p] as bigint) * (p === "entrance" ? hundred : maxEntrance);
   }
   const bottom = hundred * maxEntrance;
-  return { a, parts, keys, score: (2n * top * 10_000n + bottom) / (2n * bottom), leftOut };
+  return { a, parts, keys, score: (2n * top * ONE + bottom) / (2n * bottom), leftOut };
 }
 
 /** The first tie-break that puts the two apart, and which comes first. */
@@ -135,11 +140,17 @@ function seatsFor(ranked: Person[], cells: MeritCell[], rules: Rules): (string |
     .sort((a, b) => byCodeUnit(a.id, b.id))
     .map((c) => ({ cell: c.id, pool: c.category, horizontal: c.horizontal, seats: c.sanctioned, taken: 0 }));
   let seat = allocate(ranked, slots);
-  for (const { from, to } of rules.conversions) {
+  const seated = () => seat.filter((s) => s !== null).length;
+  const waits = (pool?: string) => ranked.some((p, i) => seat[i] === null && (pool === undefined || p.a.category === pool));
+
+  /** What nobody took in `from` goes to `to`, and all is worked out again, until `from` has nothing it may give. */
+  const convert = ({ from, to }: Rules["conversions"][number]): boolean => {
     const horizontal = to === "same";
-    // What nobody took in `from` goes to `to`, and all is worked out again, until `from` has nothing left over. Each round moves at
-    // least one seat out of `from` and none back in, so it ends.
-    for (;;) {
+    let moved = false;
+    // Each turn moves at least one seat out of `from` and none back in, so it ends.
+    while (waits()) {
+      // A category's seat does not leave it while one of its own people waits.
+      if (!horizontal && waits(from)) break;
       const over = slots.filter((s) => (horizontal ? s.horizontal : s.pool) === from && s.seats > s.taken);
       if (over.length === 0) break;
       for (const s of over) {
@@ -151,7 +162,22 @@ function seatsFor(ranked: Person[], cells: MeritCell[], rules: Rules): (string |
         else slots.push({ cell: s.cell, pool, horizontal: "none", seats: free, taken: 0 });
       }
       seat = allocate(ranked, slots);
+      moved = true;
     }
+    return moved;
+  };
+
+  // A later conversion can free a seat an earlier one would move, so the list is gone through again. Two categories that hand
+  // their seats to each other would go round for ever: stop after as many rounds in a row as there are conversions in which no
+  // more people got a seat than before.
+  let most = seated();
+  for (let idle = 0; idle < rules.conversions.length; ) {
+    let moved = false;
+    for (const c of rules.conversions) moved = convert(c) || moved;
+    if (!moved) break;
+    const now = seated();
+    idle = now > most ? 0 : idle + 1;
+    most = Math.max(most, now);
   }
   return seat;
 }
@@ -176,7 +202,7 @@ export function rankMerit({ rules, cells, applicants }: { rules: Rules; cells: M
     inCategory.set(p.a.category, rank);
     const above = ranked[i - 1];
     return {
-      ...entry(p), rank_overall: i + 1, rank_category: rank, score: Number(p.score) / 10_000, seat_matrix_id: seat[i] ?? null,
+      ...entry(p), rank_overall: i + 1, rank_category: rank, score: Number(p.score) / Number(ONE), seat_matrix_id: seat[i] ?? null,
       tied_by: above && above.score === p.score ? tie(above, p, rules).by : null,
     };
   });
