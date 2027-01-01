@@ -35,7 +35,7 @@ describe("the phone bar", () => {
 
   it("gives scrutiny and merit officers their own work, the home one first, and no Staff home", async () => {
     expect(await phoneBar(["SCR"])).toEqual(["Scrutiny", "Applications"]);
-    expect(await phoneBar(["MOF"])).toEqual(["Merit", "Applications", "Seats", "Scrutiny"]);
+    expect(await phoneBar(["MOF"])).toEqual(["Merit", "Applications", "Seats", "Scrutiny", "Payments"]);
   });
 
   it("shows the count of the queue beside scrutiny, and nothing when the figures are refused", async () => {
@@ -132,14 +132,14 @@ describe("payments in the frame", () => {
     expect(html).toContain("Accounts Officer");
   });
 
-  it("puts Payments after Applications, Merit Lists and the Seat Matrix for the director and the merit officer, and not on their phones", async () => {
+  it("puts Payments after Applications, Merit Lists and the Seat Matrix for the director and the merit officer, and on the phone of whoever has no Staff home to reach it from", async () => {
     for (const role of ["DIR", "MOF"]) {
       const { links } = await draw([role]);
       const at = (href: string) => links.indexOf(href);
       expect(at("/staff/payments"), role).toBe(Math.max(at("/staff/applications"), at("/staff/merit"), at("/staff/seat-matrix")) + 1);
-      expect(await phoneBar([role]), role).not.toContain("Payments");
     }
     expect(notOnPhone(["DIR"], "payments")).toBe(true);
+    expect(notOnPhone(["MOF"], "payments")).toBe(false);
     expect(notOnPhone(["ACC"], "payments")).toBe(false);
   });
 

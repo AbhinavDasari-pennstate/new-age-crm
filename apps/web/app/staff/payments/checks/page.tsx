@@ -163,7 +163,7 @@ function GapFacts({ lang, gap: g, closed }: { lang: Lang; gap: Gap; closed?: boo
       </p>
       {g.gateway_paise !== null || g.our_paise !== null ? (
         <p className="tabular-nums">
-          {pay(lang, "s_gatewayPaise")}: {g.gateway_paise === null ? "-" : money(g.gateway_paise, lang)}, {pay(lang, "s_ourPaise")}: {g.our_paise === null ? "-" : money(g.our_paise, lang)}
+          {pay(lang, "s_gatewayPaise")}: {g.gateway_paise === null ? pay(lang, "s_nothingThere") : money(g.gateway_paise, lang)}, {pay(lang, "s_ourPaise")}: {g.our_paise === null ? pay(lang, "s_nothingThere") : money(g.our_paise, lang)}
         </p>
       ) : null}
       {closed || !g.payment_id ? null : (
