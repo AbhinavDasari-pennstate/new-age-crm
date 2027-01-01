@@ -11,6 +11,7 @@ import { defaultNotices, isAdultOn, isoToday, type NoticeBody } from "@newage/co
 import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTILE_OK, appEnv } from "./env";
 import { accountParentRpc, handedOverEnquiry, takenOver, ownedProfiles, parentState, publicParentRpc, resetParent, serviceParentRpc, setPath, staffParentRpc, turnEighteen } from "./fake-parent";
 import { templateRpc } from "./fake-templates";
+import { communicationsRpc } from "./fake-communications";
 import { arrive, deliverPending, inboxRpc, type FakeConversation } from "./fake-inbox";
 import { freshLeads, leadRpc, withdrawnAtOf, type Lead, type LeadsState, type Tpl } from "./fake-leads";
 import { applicantRpc, formsRpc, freshApply, seedApply, seedStaffApplications, staffApplicationsRpc, type ApplyState, type FakeMessage, type FormsState, type LinkedFacts } from "./fake-applications";
@@ -157,6 +158,8 @@ export type State = {
   compliance: ComplianceState;
   forms: FormsState;
   apply: ApplyState;
+  // Communications with no message in it, for the spec that reads the empty page.
+  noMessages?: boolean;
 };
 // A spec moves the sign-in gate's clock forward instead of waiting out the resend cooldown.
 let skewMs = 0;
@@ -302,7 +305,7 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   const who = { id: c.sub ?? "", name: account?.email ?? "", roles: account?.roles ?? [], aal: c.aal ?? "aal1" };
   // What the staff screens ask the consent ledger (the person's page and a test both write to it).
   const withdrawnAt = (leadId: string): string | null => withdrawnAtOf(st.consents, leadId);
-  const led = templateRpc(st.leads, name, args, who) ?? leadRpc(st.leads, name, args, who, withdrawnAt) ?? mydayRpc(st.leads, name, args, who, withdrawnAt) ?? inboxRpc(st.leads, name, args, who, Date.now() + skewMs) ?? overviewRpc(st.leads, name, args, who, Date.now() + skewMs);
+  const led = templateRpc(st.leads, name, args, who) ?? leadRpc(st.leads, name, args, who, withdrawnAt) ?? mydayRpc(st.leads, name, args, who, withdrawnAt) ?? inboxRpc(st.leads, name, args, who, Date.now() + skewMs) ?? overviewRpc(st.leads, name, args, who, Date.now() + skewMs) ?? communicationsRpc(name, args, who, Date.now() + skewMs, st.noMessages === true);
   if (led) return json(res, led.status, led.data);
   if (!aal2) return fail(res, 403, "42501", "second factor required");
   const theirs = staffParentRpc(st, name, args, holder);
@@ -443,6 +446,7 @@ const server = createServer(async (req, res) => {
     if (path === "/__test/myday-drafts") { seedMyDayDrafts(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/overview-seed") { seedOverview(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/overview-empty") { emptyOverview(st.leads); return json(res, 200, { ok: true }); }
+    if (path === "/__test/communications-empty") { st.noMessages = true; return json(res, 200, { ok: true }); }
     if (path === "/__test/message-line") {
       // What the worker would have written after a send or a reply: one message line on a lead's timeline, its text already encrypted by the spec.
       const q = Object.fromEntries(url.searchParams);

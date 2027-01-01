@@ -110,9 +110,28 @@ describe("the phone bar", () => {
 });
 
 describe("the marketing roles", () => {
-  it("reach Leads and Templates from the phone bar, and no page that is not built", async () => {
-    expect(await phoneBar(["MKM"])).toEqual(["Staff home", "Leads", "Templates"]);
-    expect(await phoneBar(["MKE"])).toEqual(["Staff home", "Leads", "Templates"]);
+  it("reach Communications (as Messages), Leads, Templates and Imports from the phone bar, with no Staff home", async () => {
+    expect(await phoneBar(["MKM"])).toEqual(["Messages", "Leads", "Templates", "Imports"]);
+    expect(await phoneBar(["MKE"])).toEqual(["Messages", "Leads", "Templates", "Imports"]);
+    // A person who also holds another kind of role keeps that role's bar.
+    expect(await phoneBar(["CNS", "MKE"])).toEqual(["Staff home", "My Day", "Leads", "Inbox", "Follow-ups"]);
+    // The manager's Overview is not on the bar: Communications links to it there.
+    expect(notOnPhone(["MKM"], "overview")).toBe(true);
+  });
+
+  it("find Communications first under Messages, the director and the administrator in the lead group", async () => {
+    vi.stubGlobal("fetch", fakeFetch({ overdue_follow_ups: { json: 0 }, inbox_unread_count: { json: 0 }, merit_waiting: { json: 0 } }).fetch);
+    const session = { kind: "staff" as const, sub: "u1", accessToken: jwt({ sub: "u1", email: "a@college.test" }), refreshToken: "RT", accessExp: 9999999999, issuedAt: 0, lastActive: 0 };
+    const group = async (role: string, label: string) => {
+      const html = renderToStaticMarkup((await StaffFrame({ session, roles: [role], current: "/staff", title: "t", children: null })) as ReactElement);
+      return [...(html.match(new RegExp(`<ul aria-label="${label}".*?</ul>`, "s"))?.[0] ?? "").matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    };
+    for (const role of ["MKM", "MKE"]) expect(await group(role, "Messages"), role).toEqual(["/staff/communications", "/staff/setup/templates"]);
+    const director = await group("DIR", "Leads");
+    expect(director.indexOf("/staff/communications")).toBe(director.indexOf("/staff/inbox") + 1);
+    expect(await group("ADM", "Leads")).toContain("/staff/communications");
+    expect(await group("DIR", "Messages")).toEqual([]);
+    expect(await group("CNS", "Leads")).not.toContain("/staff/communications");
   });
 
   it("find Templates in a group called Messages, not under Setup, and the manager alone publishes", async () => {
@@ -133,6 +152,8 @@ describe("the marketing roles", () => {
     }
     expect(roleName("MKM", "hi")).toBe("मार्केटिंग प्रबंधक");
     expect(roleName("MKE", "hi")).toBe("मार्केटिंग कार्यकारी");
-    expect(homeFor(["MKE"])).toBeNull();
+    expect(homeFor(["MKE"])).toBe("/staff/communications");
+    expect(homeFor(["MKM", "MKE"])).toBe("/staff/communications");
+    expect(homeFor(["MKM", "CNS"])).toBeNull();
   });
 });
