@@ -14,6 +14,9 @@ const sane = (iso: string, now: Date): string => {
   return Number.isFinite(t) && t > Date.parse("2020-01-01") ? new Date(Math.min(t, now.getTime())).toISOString() : now.toISOString();
 };
 
+/** The word STOP and nothing else, in any case, with spaces or punctuation around it. "Please stop calling" is a sentence for staff to read. */
+export const isStop = (text: string): boolean => /^[\s\p{P}]*stop[\s\p{P}]*$/iu.test(text);
+
 export type InboundSummary = { applied: number; duplicates: number; statuses: number; waiting: number; failed: number };
 
 export async function processInbound(d: { api: MessagingApi; env: Envelope; bidx: BlindIndexer; now?: Date; limit?: number }): Promise<InboundSummary> {
@@ -45,7 +48,7 @@ export async function processInbound(d: { api: MessagingApi; env: Envelope; bidx
         const r = await d.api.applyMessage(
           {
             eventId: e.id, conversationId, channel: ev.channel, messageId: ev.messageId, phoneBidx: number.leads.phone_bidx as string, phoneMasked: number.leads.phone_masked as string,
-            phoneEnc: number.leadContact.phone_enc as Buffer, bodyEnc, occurredAt: sane(ev.occurredAt, now),
+            phoneEnc: number.leadContact.phone_enc as Buffer, bodyEnc, occurredAt: sane(ev.occurredAt, now), optOut: isStop(text),
           },
           d.now,
         );
