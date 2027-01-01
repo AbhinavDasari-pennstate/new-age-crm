@@ -171,7 +171,7 @@ function Seats({ p, intake, quota, lang, typed }: { p: Programme; intake: string
       {CATEGORIES.map((c) => (
         <fieldset key={c} className="border-t border-line pt-1">
           <legend className="pr-2 font-serif text-name font-semibold">{categoryShort(lang, c)}</legend>
-          <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-4">
             {CELL_HORIZONTALS.map((h) => {
               const cell = cells.find((x) => x.category === c && x.horizontal === h);
               const field = seatField(c, h);

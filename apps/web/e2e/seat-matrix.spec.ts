@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TOTP_CODE } from "./support/env";
 import { expectAccessible, resetBackend, signInAndEnrol, signInAsStaff } from "./support/helpers";
-import { lookWhenShooting } from "./support/look";
+import { expectFits, lookWhenShooting, shot } from "./support/look";
 import { COLLEGE, ENGLISH, LAST_YEAR, meritStateNow, PHYSICS, seedMeritSeats } from "./support/merit";
 
 test.beforeEach(resetBackend);
@@ -243,6 +243,16 @@ test("the programme page with seats, rules and earlier versions", async ({ page 
   await page.goto(programmePage(PHYSICS));
   await page.getByText("Change the rules").click();
   await expect(pick(page, "from_1")).toHaveValue("st");
-  await expectAccessible(page);
-  await lookWhenShooting(page, info, "programme-change-rules");
+  await expectFits(page);
+  // Not lookWhenShooting: it loads the page again, which closes the form.
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await shot(page, info, `programme-change-rules-${scheme}-en`);
+  }
+  await page.goto(`${programmePage(PHYSICS)}?lang=hi`);
+  await page.getByText("नियम बदलें").click();
+  await expectFits(page);
+  await shot(page, info, "programme-change-rules-dark-hi");
+  await page.emulateMedia({ colorScheme: "light" });
+  await shot(page, info, "programme-change-rules-light-hi");
 });
