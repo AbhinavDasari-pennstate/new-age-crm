@@ -164,11 +164,40 @@ test("the sign-in code and breach notice texts are only read by anybody but the 
   await setTemplates("system");
   await as(page, "marketing");
   await page.goto(`${LIST}/new`);
-  await expect(page.getByLabel("The system uses it for").locator("option")).toHaveCount(5);
+  await expect(page.getByLabel("The system uses it for").locator("option")).toHaveCount(6);
   await expect(page.getByLabel("The system uses it for").locator("option", { hasText: "Unpaid fee reminder" })).toHaveCount(1);
   await as(page, "admin");
   await page.goto(`${LIST}/new`);
-  await expect(page.getByLabel("The system uses it for").locator("option")).toHaveCount(7);
+  await expect(page.getByLabel("The system uses it for").locator("option")).toHaveCount(8);
+});
+
+test("the message about a payment that got no seat is saved with its use, and the form says when it goes", async ({ page }, info) => {
+  await as(page, "marketing");
+  await page.goto(`${LIST}/new`);
+  await page.getByLabel("Code", { exact: true }).fill("seat_gone");
+  await page.getByLabel("Name", { exact: true }).fill("Seat gone");
+  await page.getByLabel("Channel").selectOption("email");
+  await page.getByLabel("Subject (email only)").fill("Your payment");
+  await page.getByLabel("Text", { exact: true }).fill("Your admission payment did not get a seat. Ref {{ref}}");
+  await page.getByLabel("Kind of message").selectOption("utility");
+  await page.getByLabel("The system uses it for").selectOption({ label: "Payment that got no seat" });
+  await expect(page.getByText("Sent by itself when an admission payment gets no seat.")).toBeVisible();
+  await expectFits(page);
+  await lookWhenShooting(page, info, "templates-seat-lost-form");
+  // Taking the picture loaded the page again.
+  await page.getByLabel("Code", { exact: true }).fill("seat_gone");
+  await page.getByLabel("Name", { exact: true }).fill("Seat gone");
+  await page.getByLabel("Channel").selectOption("email");
+  await page.getByLabel("Subject (email only)").fill("Your payment");
+  await page.getByLabel("Text", { exact: true }).fill("Your admission payment did not get a seat. Ref {{ref}}");
+  await page.getByLabel("Kind of message").selectOption("utility");
+  await page.getByLabel("The system uses it for").selectOption({ label: "Payment that got no seat" });
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("status")).toHaveText("Draft saved.");
+  const saved = (await backendState()).templates.find((t) => t.code === "seat_gone");
+  expect(saved).toMatchObject({ system_use: "seat_lost", consent_purpose: "application_processing" });
+  await expect(page.getByText("Payment that got no seat").first()).toBeVisible();
+  await lookWhenShooting(page, info, "templates-seat-lost-saved");
 });
 
 test("an empty list says so", async ({ page }, info) => {
