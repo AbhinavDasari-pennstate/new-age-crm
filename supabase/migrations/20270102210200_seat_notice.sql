@@ -89,7 +89,7 @@ $$;
 revoke all on function app.queue_seat_lost(uuid), app.seat_lost_send_block_reason(app.message_sends) from public;
 grant execute on function app.queue_seat_lost(uuid), app.seat_lost_send_block_reason(app.message_sends) to app_owner;
 
--- The latest definition (20261224220000) with that one branch added.
+-- The latest definition (20270102110000) with that one branch added.
 create or replace function app.queued_send_block_reason(s app.message_sends, p_now timestamptz)
 returns text
 language plpgsql
@@ -101,6 +101,9 @@ declare
   v_code text;
   v_now_bidx text;
 begin
+  if s.campaign_id is not null then
+    return app.campaign_queued_reason(s, p_now);
+  end if;
   if s.purpose = 'breach_notice' then
     return app.breach_send_block_reason(s);
   end if;
