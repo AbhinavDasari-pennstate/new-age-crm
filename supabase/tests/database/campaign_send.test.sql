@@ -1,7 +1,7 @@
 -- R3-M4: drafting, sending, testing and stopping a campaign: who may, which text, when it leaves, what it changes on the
 -- profile, and the figures. The profiles a campaign reaches are campaign_audience.test.sql.
 begin;
-select plan(92);
+select plan(95);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text
 language plpgsql as $fn$
@@ -333,6 +333,20 @@ select is((select concat_ws(' ', f ->> 'sent', f ->> 'delivered', f ->> 'failed'
 select is(
   (select array_agg(m[1] order by m[1]) from regexp_matches(substring(pg_get_functiondef('app.communications_impl(date, date)'::regprocedure) from 'cancel_code in \(([^)]*)\)'), '''([a-z0-9_]+)''', 'g') m),
   (select array_agg(c order by c) from unnest(app.campaign_own_refusals()) c), 'the same list as api.communications');
+
+-- ---- the list: who sent, and the newest by the day that counts -------------------------------------------------------------
+-- Made by the executive before the draft below, and sent by the manager after it.
+create temp table sent_last as select (pg_temp.save(6, 'Made early, sent last', 4, 1) ->> 'id')::uuid as id;
+select is(pg_temp.send(5, (select id from sent_last)) ->> 'sent', 'true', 'sent');
+create temp table made_between as select pg_temp.draft(1) as id;
+-- now() is one instant for the whole test: the three times are set apart from it.
+update app.campaigns set created_at = now() - interval '2 hours' where id = (select id from sent_last);
+update app.campaigns set created_at = now() - interval '1 hour' where id = (select id from made_between);
+create temp table listed as select x.v, x.n from jsonb_array_elements(pg_temp.call(5, 'api.list_campaigns()') -> 'campaigns') with ordinality x(v, n);
+select is((select concat_ws(', ', l.v ->> 'created_by_name', l.v ->> 'sent_by_name') from listed l where l.v ->> 'id' = (select id from sent_last)::text),
+  'Staff 6, Staff 5', 'the list says who drafted and who sent');
+select is((select string_agg(l.v ->> 'id', ',' order by l.n) from listed l where l.v ->> 'id' in ((select id from sent_last)::text, (select id from made_between)::text)),
+  (select id from sent_last)::text || ',' || (select id from made_between)::text, 'a draft made before a campaign was sent comes after it');
 
 -- ---- nothing names a person -------------------------------------------------------------------------------------------------
 select is(

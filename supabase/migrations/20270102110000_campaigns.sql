@@ -598,7 +598,7 @@ set search_path = ''
 as $$
   select jsonb_build_object(
     'id', c.id, 'name', c.name, 'state', c.state, 'view_name', c.view_name, 'channel', t.channel, 'language', t.language, 'template_name', t.name,
-    'created_by_name', app.staff_display_name(c.created_by), 'created_at', c.created_at, 'updated_at', c.updated_at, 'scheduled_at', c.scheduled_at,
+    'created_by_name', app.staff_display_name(c.created_by), 'sent_by_name', app.staff_display_name(c.sent_by), 'created_at', c.created_at, 'updated_at', c.updated_at, 'scheduled_at', c.scheduled_at,
     'sent_at', c.sent_at, 'stopped_at', c.stopped_at, 'audience', c.audience)
   from (select 1) one
   left join app.templates t on t.id = c.template_id
@@ -647,7 +647,7 @@ begin
   end if;
   -- ponytail: the newest 100; paging comes when a college has more campaigns than that.
   with shown as (
-    select c.* from app.campaigns c order by c.created_at desc, c.id limit 100
+    select c.* from app.campaigns c order by coalesce(c.sent_at, c.created_at) desc, c.id limit 100
   ), counted as (
     select l.campaign_id, count(*) filter (where l.waiting) as waiting, count(*) filter (where l.sent) as sent, count(*) filter (where l.delivered) as delivered
     from app.campaign_lines(array(select s.id from shown s where s.state <> 'draft')) l
@@ -658,7 +658,7 @@ begin
            'waiting', case when c.state <> 'draft' then coalesce(k.waiting, 0) end,
            'sent', case when c.state <> 'draft' then coalesce(k.sent, 0) end,
            'delivered', case when c.state <> 'draft' then coalesce(k.delivered, 0) end)
-         order by c.created_at desc, c.id), '[]'::jsonb) into v_out
+         order by coalesce(c.sent_at, c.created_at) desc, c.id), '[]'::jsonb) into v_out
   from app.campaigns c
   join shown s on s.id = c.id
   left join counted k on k.campaign_id = c.id;
@@ -735,7 +735,7 @@ begin
       'filters', c.filters,
       'subject', case when c.state = 'draft' then t.subject else c.subject end,
       'text', case when c.state = 'draft' then t.body else c.text end,
-      'sent_by_name', app.staff_display_name(c.sent_by), 'stopped_by_name', app.staff_display_name(c.stopped_by)),
+      'stopped_by_name', app.staff_display_name(c.stopped_by)),
     'template', jsonb_build_object('id', c.template_id, 'usable', case when c.state = 'draft' then v_tcode is null end, 'code', v_tcode),
     'draft', v_draft,
     'figures', v_figures,
