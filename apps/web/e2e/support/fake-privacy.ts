@@ -15,7 +15,7 @@ export type Req = {
 export type PrivacyState = { requests: Req[]; retention: { rule_key: string; period_days: number | null }[]; holds: string[] };
 export const freshPrivacy = (): PrivacyState => ({ requests: [], retention: ["non_converted_lead", "rejected_application", "admitted_record"].map((rule_key) => ({ rule_key, period_days: null })), holds: [] });
 
-type Enquiry = { userId: string; leadId: string; ref: string; firstName: string };
+type Enquiry = { userId: string; leadId: string; ref: string; firstName: string; frozenOn?: string };
 type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string; retiredAt?: string; at?: string };
 type Notice = { version: number; language: string; body: { purposes: { purpose: string; label: string }[] } };
 export type Env = { p: PrivacyState; leads: LeadsState; enquiries: Enquiry[]; consents: Consent[]; notices: Notice[] };
