@@ -34,8 +34,8 @@ export default async function Privacy({ searchParams }: { searchParams: Promise<
         { value: String(kpis.median_days_to_close ?? "-"), label: t("kpiMedian") },
         { value: kpis.erasures_awaiting_second, label: t("kpiAwaiting") },
         { value: kpis.withdrawals_not_applied ?? "-", label: t("kpiNotApplied"), compare: kpis.withdrawals_not_applied === null ? t("kpiNotYet") : t("kpiNotAppliedHint"), urgent: (kpis.withdrawals_not_applied ?? 0) > 0 },
-        { value: kpis.parent_starts_not_completed ?? "-", label: t("kpiParent"), compare: kpis.parent_starts_not_completed === null ? t("kpiNotYet") : undefined },
-        { value: kpis.profiles_frozen_by_verified_dob ?? "-", label: t("kpiFrozen"), compare: kpis.profiles_frozen_by_verified_dob === null ? t("kpiNotYet") : undefined },
+        { value: kpis.parent_starts_not_completed, label: t("kpiParent"), compare: t("kpiParentHint") },
+        { value: kpis.profiles_frozen_by_verified_dob, label: t("kpiFrozen") },
       ]
     : [];
   const byPurpose = kpis ? Object.entries(kpis.withdrawals_by_purpose) : [];

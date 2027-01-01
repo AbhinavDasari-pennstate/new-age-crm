@@ -8,7 +8,7 @@
 --   (C and D also prove that the student's own contact, sealed at the claim, replaces the parent's at the handover, and E that a
 --   consent a person gave for themselves is not worded as "my child's".)
 begin;
-select plan(125);
+select plan(129);
 
 create function pg_temp.call(p_role text, p_sub uuid, p_stmt text, p_aal text default null) returns text language plpgsql as $fn$
 declare v text;
@@ -105,8 +105,13 @@ select is(pg_temp.call('service_role', null, $$ select api.svc_turning18_scan(cu
 select is((select count(*) from app.handover_cases), 2::bigint, 'two cases so far: Chitra and Dev are not 18');
 create temp table pend as select pg_temp.call('service_role', null, $$ select api.svc_turning18_pending(100)::text $$)::jsonb as v;
 select is((select jsonb_array_length(v) from pend), 7, 'the outbox lists every notice not yet delivered');
-select is((select string_agg(distinct k, ',' order by k) from pend, jsonb_array_elements(v) e, jsonb_object_keys(e) k), 'audience,case_id,due_on,id,kind,lead_id', 'a notice names the case, the audience and the kind: no name and no contact');
+select is((select string_agg(distinct k, ',' order by k) from pend, jsonb_array_elements(v) e, jsonb_object_keys(e) k), 'audience,case_id,cleared,due_on,id,kind,lead_id', 'a notice names the case, the audience and the kind: no name and no contact');
 select is((select v::text like '%Asha%' or v::text like '%98xx%' from pend), false, 'neither a name nor a number is in what the delivery channel is handed');
+-- No notice may go out until the written clearance is recorded (gate item 5): every notice says so, and the list itself stays as it is.
+select is((select count(*) from pend, jsonb_array_elements(v) e where e ->> 'cleared' = 'false'), 7::bigint, 'with no reference recorded, which is how a college starts, no notice is cleared to be sent');
+select throws_ok($$ update app.settings set handover_notices_ref = '   ' $$, '23514', null, 'a blank reference is refused');
+select lives_ok($$ update app.settings set handover_notices_ref = 'CLEARANCE-1' $$, 'the reference of the written clearance is recorded by hand');
+select is((select count(*) from jsonb_array_elements(pg_temp.call('service_role', null, $$ select api.svc_turning18_pending(100)::text $$)::jsonb) e where e ->> 'cleared' = 'true'), 7::bigint, 'and with it recorded every notice is cleared');
 select is(pg_temp.call('service_role', null, format($$ select api.svc_turning18_sent(%L::uuid) ->> 'status' $$, (select v -> 0 ->> 'id' from pend))), 'sent', 'a delivered notice is marked');
 select is(pg_temp.call('service_role', null, format($$ select api.svc_turning18_sent(%L::uuid) ->> 'status' $$, (select v -> 0 ->> 'id' from pend))), 'sent', 'marking it again is harmless');
 select is((select count(*) from app.handover_notices where sent_at is not null), 1::bigint, 'one is marked');

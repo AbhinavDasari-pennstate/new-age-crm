@@ -2,6 +2,7 @@ import { decodeClaims, type SessionData } from "@newage/core/auth";
 import { navByRole, roleNames } from "@newage/core/nav";
 import type { ReactNode } from "react";
 import { OfflineBanner } from "../components/offline-banner";
+import { ReminderOwnerCheck } from "../components/reminder-owner-check";
 import { LanguageToggle } from "../components/ui/language-toggle";
 import { MarginRow } from "../components/ui/margin";
 import type { NavGroup, NavItem } from "../components/shell/staff-nav";
@@ -303,5 +304,10 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
       </MarginRow>
     </StaffShell>
   );
-  return <OfflineBanner lang={lang} seal={college().seal}>{shell}</OfflineBanner>;
+  return (
+    <OfflineBanner lang={lang} seal={college().seal}>
+      <ReminderOwnerCheck />
+      {shell}
+    </OfflineBanner>
+  );
 }

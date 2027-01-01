@@ -9,7 +9,8 @@ import { addDays, eighteenthBirthday, minorDob, newUser } from "./support/stack"
 //   match the claim goes to staff and nothing moves; the parent's link becomes a view-only adult-linked one; the parent's
 //   consents are marked superseded; marketing stays paused in the window (that rule is the SQL predicate app.outreach_allowed,
 //   proven in turning18.test.sql and frozen_profile.test.sql: it is not reachable from the API on purpose).
-// It runs in the postgrest-flows CI job, against a fresh local stack with the probe fixture. It makes its own people.
+// It runs in the postgrest-flows CI job, against a fresh local stack with the probe fixture. It makes its own people. The last test
+// needs handover_notices_ref recorded in that stack, which the job does after loading the fixture: nothing is delivered without it.
 describe("turning 18 through PostgREST", () => {
   it("the path is open here because the fixture holds a sign-off reference", async () => {
     expect(await parentWriter.pathState()).toMatchObject({ open: true });

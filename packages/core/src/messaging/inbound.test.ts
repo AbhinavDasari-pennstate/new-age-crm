@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { verhoeffCheckDigit } from "../aadhaar";
-import { processInbound } from "./inbound";
+import { PostgrestMessagingApi } from "./api";
+import { isStop, processInbound } from "./inbound";
 import { LocalProvider, whatsappMessageBody } from "./local-provider";
 import { StubApi, testCrypto, testSecret } from "./test-support";
 import type { ParsedEvent, RawEvent } from "./types";
@@ -106,5 +107,37 @@ describe("applying stored events", () => {
     await processInbound({ api, ...c, now: NOW });
     const a = api.applied[0]!;
     expect((await c.env.decrypt(a.bodyEnc, { field: "message_body", subjectId: a.conversationId })).length).toBe(4096);
+  });
+});
+
+describe("STOP (a person who answers it gets no more marketing on that number)", () => {
+  it.each(["stop", "STOP", "Stop", " Stop. ", "STOP!!", "\nstop\n", "(stop)", "\"Stop\"", "STOP 🙏", "stop👍🏽"])("reads %j as the word alone", (text) => {
+    expect(isStop(text)).toBe(true);
+  });
+
+  it.each(["", "Please stop calling", "stop it", "nonstop", "stop stop", "stopped", "s t o p", "stop2", "2 stop", "don't stop"])("does not read %j as STOP", (text) => {
+    expect(isStop(text)).toBe(false);
+  });
+
+  it("tells the database when a message is STOP, and only then, and still gives it the text", async () => {
+    const c = await testCrypto();
+    const api = new StubApi();
+    api.inbound = [await event(c.env, msg({ text: " Stop. " })), await event(c.env, msg({ channel: "sms", eventId: "s2", messageId: "s2", text: "Please stop calling" }))];
+    await processInbound({ api, ...c, now: NOW });
+    expect(api.applied.map((a) => a.optOut)).toEqual([true, false]);
+    expect(await c.env.decrypt(api.applied[0]!.bodyEnc, { field: "message_body", subjectId: api.applied[0]!.conversationId })).toBe(" Stop. ");
+  });
+
+  it("sends the flag to the database function", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const api = new PostgrestMessagingApi({
+      baseUrl: "http://api.invalid", serviceKey: testSecret(),
+      fetch: (async (_url: unknown, init?: RequestInit) => {
+        sent.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+        return new Response(JSON.stringify({ status: "duplicate" }), { headers: { "content-type": "application/json" } });
+      }) as typeof fetch,
+    });
+    await api.applyMessage({ eventId: "e", conversationId: "c", channel: "sms", messageId: "m", phoneBidx: "b", phoneMasked: "x", phoneEnc: Buffer.from("01", "hex"), bodyEnc: Buffer.from("02", "hex"), occurredAt: NOW.toISOString(), optOut: true });
+    expect(sent[0]).toMatchObject({ p_opt_out: true });
   });
 });

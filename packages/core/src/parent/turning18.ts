@@ -10,8 +10,11 @@ import { DigiLockerError, type DigiLockerVerifier } from "./digilocker";
 
 export type NoticeAudience = "parent" | "student";
 export type NoticeKind = "first" | "reminder" | "recovery_started" | "recovery_approved" | "recovery_rejected" | "claimed";
-/** A notice names the case, who it is for and what it says. No name and no contact: the delivery channel looks the person up. */
-export type PendingNotice = { id: string; caseId: string; leadId: string; audience: NoticeAudience; kind: NoticeKind; dueOn: IsoDate };
+/**
+ * A notice names the case, who it is for and what it says. No name and no contact: the delivery channel looks the person up.
+ * `cleared` is true once the written clearance is recorded in the database; until then the notice may not be sent.
+ */
+export type PendingNotice = { id: string; caseId: string; leadId: string; audience: NoticeAudience; kind: NoticeKind; dueOn: IsoDate; cleared: boolean };
 
 export type ClaimStatus = "started" | "not_found" | "taken" | "has_profile" | "rate_limited";
 export type ClaimDigiLockerStatus = "claimed" | "no_match" | "not_started" | "rate_limited";
@@ -29,7 +32,10 @@ export interface Turning18Writer {
   recordVerifiedDob(leadId: string, dob: IsoDate, on: IsoDate): Promise<"recorded" | "frozen" | "not_found">;
 }
 
-/** Delivery is the messaging milestone's (R1-M10). Until a notifier is given the notices stay queued, which is the safe answer. */
+/**
+ * Delivery is the messaging milestone's (R1-M10). A notifier is given cleared notices only; the rest stay queued, as all do until a
+ * notifier exists.
+ */
 export interface Notifier {
   send(n: PendingNotice): Promise<void>;
 }
@@ -39,7 +45,7 @@ export type DailyResult = { casesOpened: number; reminders: number; erased: numb
 export class Turning18Job {
   constructor(private readonly deps: { writer: Turning18Writer; notifier?: Notifier; today?: () => IsoDate }) {}
 
-  /** One day's work. `on` defaults to today; a test passes any date. A notice is marked sent only after the notifier took it. */
+  /** One day's work. `on` defaults to today; a test passes any date. A cleared notice is marked sent only after the notifier took it. */
   async run(on: IsoDate = this.deps.today?.() ?? isoToday()): Promise<DailyResult> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(on)) throw new Error("the daily job needs a date as YYYY-MM-DD");
     const scanned = await this.deps.writer.scan(on);
@@ -48,7 +54,7 @@ export class Turning18Job {
     let failed = 0;
     const waiting = await this.deps.writer.pending(500);
     if (this.deps.notifier) {
-      for (const n of waiting) {
+      for (const n of waiting.filter((w) => w.cleared)) {
         try {
           await this.deps.notifier.send(n);
           await this.deps.writer.markSent(n.id);
@@ -167,7 +173,7 @@ export class PostgrestTurning18Writer implements Turning18Writer {
     return r.map((x) => {
       const o = x as Record<string, unknown>;
       if (!isStr(o.id) || !isStr(o.case_id) || !isStr(o.lead_id) || !isStr(o.due_on) || (o.audience !== "parent" && o.audience !== "student") || !isStr(o.kind)) throw bad();
-      return { id: o.id, caseId: o.case_id, leadId: o.lead_id, audience: o.audience, kind: o.kind as NoticeKind, dueOn: o.due_on };
+      return { id: o.id, caseId: o.case_id, leadId: o.lead_id, audience: o.audience, kind: o.kind as NoticeKind, dueOn: o.due_on, cleared: o.cleared === true };
     });
   }
   async markSent(noticeId: string): Promise<boolean> {

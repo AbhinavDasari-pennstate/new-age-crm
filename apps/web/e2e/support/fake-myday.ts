@@ -143,6 +143,13 @@ export function mydayRpc(st: LeadsState, name: string, a: Record<string, unknown
       audit(st, "insert", "push_subscriptions", null);
       return ok({ saved: true });
     }
+    case "check_push_subscription": {
+      if (!staff(who) || !aal2(who)) return ok({ mine: null, code: "not_permitted" });
+      if (my.pushes.some((p) => p.endpoint === a.p_endpoint && p.staff_id === who.id)) return ok({ mine: true });
+      // Somebody else's, or nobody's: whatever is held for this device goes.
+      my.pushes = my.pushes.filter((p) => p.endpoint !== a.p_endpoint);
+      return ok({ mine: false });
+    }
     case "delete_push_subscription": {
       if (!staff(who) || !aal2(who)) return ok({ deleted: false, code: "not_permitted" });
       const before = my.pushes.length;

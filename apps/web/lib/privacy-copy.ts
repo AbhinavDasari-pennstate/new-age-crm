@@ -29,6 +29,7 @@ const C = {
   kpiNotApplied: ["Withdrawals not yet applied", "वापसी जो अभी लागू नहीं हुई"],
   kpiNotAppliedHint: ["Target 0. A withdrawal older than one job cycle with a message still scheduled.", "लक्ष्य 0। एक जॉब-चक्र से पुरानी वापसी, जिसका संदेश अब भी निर्धारित है।"],
   kpiParent: ["Parent starts not completed", "माता-पिता की शुरुआत जो पूरी नहीं हुई"],
+  kpiParentHint: ["Opened more than 7 days ago.", "7 दिन से अधिक पहले खोली गई।"],
   kpiFrozen: ["Profiles frozen by verified date of birth", "सत्यापित जन्मतिथि से रोकी गई प्रोफ़ाइलें"],
   kpiNotYet: ["Not yet available", "अभी उपलब्ध नहीं"],
   kpiByPurpose: ["Withdrawals by purpose", "उद्देश्य के अनुसार वापसी"],
