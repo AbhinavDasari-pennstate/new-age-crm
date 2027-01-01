@@ -6,7 +6,7 @@ import { MarginHeading, MarginRow, PageHeader } from "../../../../components/ui/
 import { StatusText } from "../../../../components/ui/status-text";
 import { baseConfig } from "../../../../lib/config";
 import { fmtCount } from "../../../../lib/count";
-import type { FeeSettings } from "../../../../lib/payments";
+import { parseRupees, type FeeSettings } from "../../../../lib/payments";
 import { pay } from "../../../../lib/payments-copy";
 import { FEE_FORM, typed } from "../../../../lib/payments-server";
 import { staffError } from "../../../../lib/payments-staff";
@@ -67,14 +67,17 @@ export default async function Fees({ searchParams }: { searchParams: Promise<{ d
       {d.intakes.map((i) => {
         const mine = kept.intake === i.intake_id ? kept : {};
         const error = feeError(i.intake_id);
+        // Only the box that cannot be read is marked; if both can, the database refused the amounts and both are.
+        const badApp = Boolean(error) && (parseRupees(mine.application_fee ?? "") === null || parseRupees(mine.admission_fee ?? "") !== null);
+        const badAdm = Boolean(error) && (parseRupees(mine.admission_fee ?? "") === null || parseRupees(mine.application_fee ?? "") !== null);
         return (
           <div key={i.intake_id}>
             <MarginHeading>{pay(lang, "s_intake", { year: i.academic_year })}</MarginHeading>
             <MarginRow columnClassName="pb-4">
               <form method="post" action="/staff/setup/fees/action" className="grid gap-3 sm:max-w-md">
                 <input type="hidden" name="intake_id" value={i.intake_id} />
-                <Input label={pay(lang, "s_appFee")} name="application_fee" inputMode="decimal" autoComplete="off" defaultValue={mine.application_fee ?? rupees(i.application_fee_paise)} hint={pay(lang, "s_feeHint")} error={error} />
-                <Input label={pay(lang, "s_admFee")} name="admission_fee" inputMode="decimal" autoComplete="off" defaultValue={mine.admission_fee ?? rupees(i.admission_fee_paise)} hint={pay(lang, "s_feeHint")} invalid={Boolean(error)} />
+                <Input label={pay(lang, "s_appFee")} name="application_fee" inputMode="decimal" autoComplete="off" defaultValue={mine.application_fee ?? rupees(i.application_fee_paise)} hint={pay(lang, "s_feeHint")} error={badApp ? error : undefined} />
+                <Input label={pay(lang, "s_admFee")} name="admission_fee" inputMode="decimal" autoComplete="off" defaultValue={mine.admission_fee ?? rupees(i.admission_fee_paise)} hint={pay(lang, "s_feeHint")} error={badAdm ? error : undefined} />
                 {i.waiting > 0 ? <p className="text-warn">{i.waiting === 1 ? pay(lang, "s_waitingOne") : pay(lang, "s_waiting", { n: fmtCount(i.waiting) })}</p> : null}
                 <div>
                   <Button type="submit" variant="primary" wrap>{pay(lang, "s_saveFees", { year: i.academic_year })}</Button>
