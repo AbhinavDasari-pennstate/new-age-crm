@@ -178,7 +178,7 @@ test("the message about a payment that got no seat is saved with its use, and th
   await page.getByLabel("Name", { exact: true }).fill("Seat gone");
   await page.getByLabel("Channel").selectOption("email");
   await page.getByLabel("Subject (email only)").fill("Your payment");
-  await page.getByLabel("Text", { exact: true }).fill("Your admission payment did not get a seat. Ref {{ref}}");
+  await page.getByLabel("Text", { exact: true }).fill("Your admission payment did not get a seat. The whole amount is being returned. Ref {{ref}}");
   await page.getByLabel("Kind of message").selectOption("utility");
   await page.getByLabel("The system uses it for").selectOption({ label: "Payment that got no seat" });
   await expect(page.getByText("Sent by itself when the last seat was gone before an admission payment reached the college.")).toBeVisible();
@@ -190,7 +190,7 @@ test("the message about a payment that got no seat is saved with its use, and th
   }
   await page.goto(`${LIST}/new?lang=hi`);
   await page.locator('[name="system_use"]').selectOption("seat_lost");
-  await expect(page.getByText("प्रवेश फ़ीस का भुगतान कॉलेज तक पहुँचने से पहले आख़िरी सीट भर चुकी हो, तो अपने आप भेजा जाता है।")).toBeVisible();
+  await expect(page.getByText("प्रवेश फ़ीस के भुगतान के कॉलेज तक पहुँचने से पहले आख़िरी सीट भर चुकी हो, तो अपने आप भेजा जाता है।")).toBeVisible();
   await expectFits(page);
   await shot(page, info, "templates-seat-lost-form-dark-hi");
   await page.emulateMedia({ colorScheme: "light" });
@@ -200,7 +200,7 @@ test("the message about a payment that got no seat is saved with its use, and th
   await page.getByLabel("Name", { exact: true }).fill("Seat gone");
   await page.getByLabel("Channel").selectOption("email");
   await page.getByLabel("Subject (email only)").fill("Your payment");
-  await page.getByLabel("Text", { exact: true }).fill("Your admission payment did not get a seat. Ref {{ref}}");
+  await page.getByLabel("Text", { exact: true }).fill("Your admission payment did not get a seat. The whole amount is being returned. Ref {{ref}}");
   await page.getByLabel("Kind of message").selectOption("utility");
   await page.getByLabel("The system uses it for").selectOption({ label: "Payment that got no seat" });
   await page.getByRole("button", { name: "Save draft" }).click();

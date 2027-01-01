@@ -48,7 +48,7 @@ test("right after a list is published, with no offer yet, every seat reads as le
   await expect(page.getByText("0 taken, 20 left")).toBeVisible();
   await block(page, "General").getByLabel("Ordinary seats").fill("7");
   await page.getByRole("button", { name: "Save the seats" }).click();
-  await expect(page.getByRole("status")).toHaveText("Fewer than the seats taken and those promised on a published list. Nothing was changed.");
+  await expect(page.getByRole("status")).toHaveText("Fewer than the seats taken and those promised on a published list. Merit Lists shows how many are promised. Nothing was changed.");
   await expect(block(page, "General").getByLabel("Ordinary seats")).toHaveAttribute("aria-invalid", "true");
   await expect(page.locator('input[aria-invalid="true"]')).toHaveCount(1);
   await lookWhenShooting(page, info, "programme-below-promised");
@@ -250,7 +250,7 @@ test("fewer seats than are taken or promised are refused, in words for who asks"
   await page.goto(programmePage(PHYSICS));
   await block(page, "General").getByLabel("Ordinary seats").fill("7");
   await page.getByRole("button", { name: "Save the seats" }).click();
-  await expect(page.getByRole("status")).toHaveText("Fewer than the seats taken and those promised on a published list. Nothing was changed.");
+  await expect(page.getByRole("status")).toHaveText("Fewer than the seats taken and those promised on a published list. Merit Lists shows how many are promised. Nothing was changed.");
   await expect(block(page, "General").getByLabel("Ordinary seats")).toHaveAccessibleDescription(/^Fewer than the seats taken and those promised on a published list\..* taken, .* left$/);
   await expect(page.locator('input[aria-invalid="true"]')).toHaveCount(1);
   await lookWhenShooting(page, info, "programme-below-director");

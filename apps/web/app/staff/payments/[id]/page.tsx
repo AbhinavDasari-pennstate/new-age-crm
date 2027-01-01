@@ -63,7 +63,8 @@ export default async function Payment({ params, searchParams }: { params: Promis
 
   const { payment: p, office, gateway, refund } = d;
   const full = p.amount_paise !== undefined;
-  const receipt = full && p.receipt_number ? await api<Receipt>(session, "payment_receipt", { p_id: id }) : null;
+  // Money on its way back is not a paid fee: its receipt is shown again once the money is back, and says so.
+  const receipt = full && p.receipt_number && p.state !== "returning" ? await api<Receipt>(session, "payment_receipt", { p_id: id }) : null;
   const kept = q.error ? typed<{ id: string; note: string }>((await cookies()).get(CHECK_FORM.cookie)?.value, baseConfig().sessionSecret, CHECK_FORM, session.sub) : {};
   const checkError = q.error && CHECK_ERRORS.includes(q.error) ? pay(lang, `s_chk_${q.error}` as PayKey) : null;
   const noteError = q.error === "bad_input" || q.error === "aadhaar" ? (checkError ?? undefined) : undefined;

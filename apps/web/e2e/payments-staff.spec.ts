@@ -323,13 +323,16 @@ test("a draft whose seat is gone when it is checked is a result: the office retu
   await page.goto("/staff/payments?state=to_check");
   await main(page).getByRole("link", { name: /Meera Iyer/ }).click();
   await page.getByRole("button", { name: "Approve" }).click();
-  await expect(main(page)).toContainText("This payment did not get a seat. The office has to return the whole amount by hand: the payment gateway cannot.");
+  await expect(main(page)).toContainText("This payment did not get a seat. The office has to return the whole amount itself: the payment gateway cannot.");
   await expect(main(page)).not.toContainText("That did not work");
   await expect(main(page)).toContainText("To be returned by the office");
-  await expect(main(page)).toContainText("₹50,000 to be returned, from ");
+  await expect(main(page)).toContainText("₹50,000 to be returned. Owed since ");
   await expect(main(page)).toContainText("Why: this payment did not get a seat.");
-  await expect(main(page)).toContainText("The office has to return this by hand.");
+  await expect(main(page)).toContainText("The office has to return this itself.");
   await expect(main(page)).not.toContainText("Waiting to be sent");
+  // Money on its way back is not a paid fee: its number is there, no receipt to print.
+  await expect(main(page)).toContainText("NA-R27-");
+  await expect(main(page)).not.toContainText("Print or save");
   await clean(page);
   await lookWhenShooting(page, info, "staff-pay-no-seat");
   await page.goto("/staff/payments");
