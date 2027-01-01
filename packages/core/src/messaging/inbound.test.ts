@@ -111,7 +111,7 @@ describe("applying stored events", () => {
 });
 
 describe("STOP (a person who answers it gets no more marketing on that number)", () => {
-  it.each(["stop", "STOP", "Stop", " Stop. ", "STOP!!", "\nstop\n", "(stop)", "\"Stop\""])("reads %j as the word alone", (text) => {
+  it.each(["stop", "STOP", "Stop", " Stop. ", "STOP!!", "\nstop\n", "(stop)", "\"Stop\"", "STOP 🙏", "stop👍🏽"])("reads %j as the word alone", (text) => {
     expect(isStop(text)).toBe(true);
   });
 

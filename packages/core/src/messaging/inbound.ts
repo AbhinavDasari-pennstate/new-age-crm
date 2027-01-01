@@ -14,8 +14,8 @@ const sane = (iso: string, now: Date): string => {
   return Number.isFinite(t) && t > Date.parse("2020-01-01") ? new Date(Math.min(t, now.getTime())).toISOString() : now.toISOString();
 };
 
-/** The word STOP and nothing else, in any case, with spaces or punctuation around it. "Please stop calling" is a sentence for staff to read. */
-export const isStop = (text: string): boolean => /^[\s\p{P}]*stop[\s\p{P}]*$/iu.test(text);
+/** The word STOP and nothing else, in any case, with spaces, punctuation or emoji around it. "Please stop calling" is a sentence for staff to read. */
+export const isStop = (text: string): boolean => /^[^\p{L}\p{N}]*stop[^\p{L}\p{N}]*$/iu.test(text);
 
 export type InboundSummary = { applied: number; duplicates: number; statuses: number; waiting: number; failed: number };
 
