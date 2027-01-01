@@ -320,6 +320,7 @@ No way past the database rules or sign-in was found. Three findings. The review 
 4. **The cancel step asks the whole check again for every waiting message, every minute:** 1.8 seconds for 9,800 on a developer PC, including those set for a later day. Look at it again before the limit of 10,000 is raised.
 5. **The Hindi of the Campaigns pages needs a native reader.**
 6. **`app.send_block_reason` does not ask whether a handover at 18 is open.** Campaigns ask `app.outreach_allowed` as well, which does. Whether a marketing text a counsellor sends by hand should be stopped by it too is a question for the owner.
+7. **Try one full-size send on the real Supabase.** 9,800 people took 3.5 seconds on an idle PC, and 4 to 10 seconds (once 19.5) on a loaded one. If the signed-in role there has a statement limit shorter than that, the send stops with nothing queued, and the manager has to choose a narrower view.
 
 ## Tests that will fail on a date (sweep of main `fc36b4d`, 2027-01-01)
 
