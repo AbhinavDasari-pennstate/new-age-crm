@@ -42,7 +42,7 @@ async function check(d: { gateway: PaymentGateway; api: PaymentsApi }, day: stri
   let recovered = 0;
   for (const id of await d.api.reconcileMissing(rows)) {
     const r = await applyPayment(d, id, undefined, now);
-    if (r.status === "captured" || r.status === "duplicate") recovered += 1;
+    if (r.status === "captured" || r.status === "duplicate" || r.status === "no_seat") recovered += 1;
   }
   const settlements = [...(await d.gateway.settlements(daysBefore(day, 1))), ...(await d.gateway.settlements(day))];
   await d.api.reconcile(day, rows, settlements, recovered, now);

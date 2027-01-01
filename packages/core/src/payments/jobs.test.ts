@@ -235,6 +235,16 @@ describe("the nightly run", () => {
     expect(tooEarly.id).not.toBe(tooLate.id);
   });
 
+  it("counts a payment that found no seat as recovered: it was missing and is now on our books", async () => {
+    const s = setup();
+    const p = s.fake.pay((await order(s)).id, { at: at("2027-03-05T10:00:00+05:30") });
+    s.api.due = { on: true, days: ["2027-03-05"] };
+    s.api.missing = [p.id];
+    s.api.applied[p.id] = "no_seat";
+    await runPaymentNightly(s);
+    expect(named(s.api, "reconcile")[0]![4]).toBe(1);
+  });
+
   it("records nothing for an authorisation the gateway gave back uncaptured", async () => {
     const s = setup();
     const p = s.fake.authorise((await order(s)).id, { at: at("2027-03-05T10:00:00+05:30") });
