@@ -20,6 +20,7 @@ import { emptyOverview, overviewRpc, seedOverview } from "./fake-overview";
 import { meritRpc, meritService, meritState, resetMerit, seedMerit, type MeritSeed } from "./fake-merit";
 import { digilockerGateway, documentSettingsRpc, documentsRpc, documentsService, documentsState, resetDocuments, seedDocuments, type DocumentSeed } from "./fake-documents";
 import { freshPayments, paymentsRpc, paymentsService, type PaymentRow, type PaymentsEnv, type PaymentsState } from "./fake-payments";
+import type { Gap, Night } from "../../lib/payments";
 import { decideBehindTheirBack, resetScrutiny, scrutinyRpc, scrutinyState, seedScrutiny, type ScrutinySeed } from "./fake-scrutiny";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
@@ -41,6 +42,8 @@ const ACCOUNTS: Record<string, Account> = {
   merit: { id: "00000000-0000-4000-8000-0000000000ab", email: "merit@college.test", staff: true, roles: ["MOF"] },
   // R2-M8: the leadership viewer, who reads totals and nothing else.
   viewer: { id: "00000000-0000-4000-8000-0000000000ac", email: "viewer@college.test", staff: true, roles: ["LDR"] },
+  // R2-M6: the accounts officer, whose only page is Payments.
+  accounts: { id: "00000000-0000-4000-8000-0000000000ad", email: "accounts@college.test", staff: true, roles: ["ACC"] },
 };
 const PEOPLE = [
   { id: ACCOUNTS.admin!.id, name: "Asha Admin", work_email: ACCOUNTS.admin!.email, status: "active", roles: [{ membership_id: "00000000-0000-4000-8000-0000000000c1", role: "ADM", team_id: null, valid_to: null }], mfa_enrolled: false, deleted_at: null },
@@ -198,11 +201,13 @@ const complianceEnv = () => ({ c: st.compliance, leads: st.leads, people: PEOPLE
 const privacyEnv = () => ({ p: st.privacy, leads: st.leads, enquiries: st.enquiries, consents: st.consents, notices: st.notices });
 
 // Who may pay for a profile, as app.may_pay says it: its owner, or the parent an adult still lets pay (the fake's former parent).
-const paymentsEnv = (sub: string | undefined): PaymentsEnv => ({
+const paymentsEnv = (sub: string | undefined, staff: PaymentsEnv["staff"] = null): PaymentsEnv => ({
+  staff, intakes: st.intakes, staffName: (id) => Object.values(ACCOUNTS).find((a) => a.id === id)?.email.split("@")[0] ?? "",
   p: st.pay, apps: st.apply.apps, linked: st.apply.linked,
   mayPay: (leadId) => (ownedProfiles(st, sub).includes(leadId) ? "applicant" : parentState().children.some((c) => c.leadId === leadId && c.formerParent === sub) ? "guardian" : null),
   consented: (leadId) => st.consents.filter((c) => c.leadId === leadId && c.purpose === "application_processing").at(-1)?.kind === "given",
   name: (leadId) => {
+    if (st.pay.names[leadId]) return st.pay.names[leadId]!;
     const own = st.enquiries.find((e) => e.leadId === leadId) ?? parentState().children.find((c) => c.leadId === leadId);
     return own ? `${own.firstName} ${own.lastName ?? ""}`.trim() : "";
   },
@@ -272,7 +277,7 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   if (scrutiny) return json(res, scrutiny.status, scrutiny.body);
   const docs = documentsRpc(name, args, c.sub ?? "") ?? documentSettingsRpc(name, args, holder, st.programmes);
   if (docs) return json(res, docs.status, docs.body);
-  const pays = paymentsRpc(paymentsEnv(c.sub), name, args);
+  const pays = paymentsRpc(paymentsEnv(c.sub, holder.isStaff ? { id: c.sub!, roles: holder.roles, aal: holder.aal ?? "aal1" } : null), name, args);
   if (pays !== undefined) return json(res, 200, pays);
   const mine = accountParentRpc(st, name, args, holder);
   if (mine) return json(res, mine.status, mine.body);
@@ -394,12 +399,27 @@ const server = createServer(async (req, res) => {
     if (path === "/__test/apply-status") { for (const a of st.apply.apps) Object.assign(a, { status: url.searchParams.get("s"), number: a.number ?? "NA-A27-000001", submittedAt: a.submittedAt ?? new Date().toISOString() }); return json(res, 200, { ok: true }); }
     // Payments: switch online payment on or off, add an offer's fee, an office entry or a sent application, or mark a try as refused.
     if (path === "/__test/payments") {
-      const s = JSON.parse((await body(req)) || "{}") as { on?: boolean; offer?: { index?: number; amount: number; status: "issued" | "accepted"; expiresAt: string }; office?: { index?: number; method: string }; refused?: string; application?: { leadId: string; by: string } };
+      const s = JSON.parse((await body(req)) || "{}") as { on?: boolean; offer?: { index?: number; amount: number; status: "issued" | "accepted"; expiresAt: string }; office?: { index?: number; method: string }; refused?: string; application?: { leadId: string; by: string };
+        applicants?: { number: string; name: string }[]; taken?: { number: string; method: string }; nights?: Night[]; gaps?: Gap[] };
       if (s.on !== undefined) st.pay.on = s.on;
       if (s.application) {
         st.apply.apps.push({ id: randomUUID(), leadId: s.application.leadId, intakeId: st.intakes[0]!.id, programmeIds: [st.programmes[0]!.id], status: "submitted", feeCharged: true, number: "NA-A27-000007", submittedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), answers: {}, resumeKey: null });
         st.consents.push({ leadId: s.application.leadId, purpose: "application_processing", kind: "given", noticeId: st.notices[0]!.id, channel: s.application.by });
       }
+      // For the staff's pages: sent applications that owe the application fee, an online payment taken for one, and what the nightly check found.
+      for (const who of s.applicants ?? []) {
+        const leadId = randomUUID();
+        st.pay.names[leadId] = who.name;
+        st.apply.apps.push({ id: randomUUID(), leadId, intakeId: st.intakes[0]!.id, programmeIds: [st.programmes[0]!.id], status: "submitted", feeCharged: true, number: who.number, submittedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), answers: {}, resumeKey: null });
+      }
+      if (s.taken) {
+        const a = st.apply.apps.find((x) => x.number === s.taken!.number)!;
+        const now = new Date().toISOString();
+        st.pay.rows.push({ id: randomUUID(), appId: a.id, payer: "applicant", purpose: "application_fee", amount: 100_000, channel: "online", method: s.taken.method, status: "captured", orderId: "order_T1", ref: "pay_T1", receipt: `NA-R27-${String(++st.pay.receipts).padStart(6, "0")}`, capturedAt: now, updatedAt: now });
+        a.status = "fee_paid";
+      }
+      if (s.nights) st.pay.nights.push(...s.nights);
+      if (s.gaps) st.pay.gaps.push(...s.gaps);
       if (s.offer) st.pay.offers[st.apply.apps[s.offer.index ?? 0]!.id] = s.offer;
       if (s.office) {
         const row: PaymentRow = { id: randomUUID(), appId: st.apply.apps[s.office.index ?? 0]!.id, payer: "applicant", purpose: "application_fee", amount: 100_000, channel: "office", method: s.office.method, status: "created", orderId: null, ref: null, receipt: null, capturedAt: null, updatedAt: new Date().toISOString() };

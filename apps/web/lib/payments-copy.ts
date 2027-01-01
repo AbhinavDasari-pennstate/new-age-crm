@@ -141,7 +141,7 @@ const T = {
   s_record: ["Record an office payment", "कार्यालय का भुगतान दर्ज करें"],
   s_download: ["Download the list", "सूची डाउनलोड करें"],
   s_checks: ["Nightly checks", "रात की जाँच"],
-  s_home: ["Payments, {n} need you", "भुगतान, {n} को आपकी ज़रूरत"],
+  s_home: ["Payments: {n} waiting for you", "भुगतान: {n} आपकी प्रतीक्षा में"],
   s_err_mfa_required: ["Finish your authenticator step first.", "पहले अपना ऑथेंटिकेटर सेट करें।"],
   s_err_no_access: ["You cannot do that for this payment.", "आप इस भुगतान के लिए यह नहीं कर सकते।"],
   s_err_too_many: ["There are too many payments for one file. Choose fewer days.", "एक फ़ाइल के लिए भुगतान बहुत ज़्यादा हैं। कम दिन चुनें।"],
