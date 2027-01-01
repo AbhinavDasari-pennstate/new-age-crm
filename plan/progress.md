@@ -326,7 +326,7 @@ The next milestones inherit:
 
 ## R2-M6 Payments and reconciliation (branch `r2-m6`)
 
-Built: what is due and who may pay, decided by the database; online payment through a Razorpay client with an in-memory stand-in for tests; the signed webhook, the return page and the worker's passes over events and refunds; the nightly check with gaps for the accounts officer and the director; office payments (demand draft, bank transfer, waiver) with a second person's check; receipts, fee settings per intake, the staff's lists and export (database side); the payer's pages; the unpaid fee reminder and task; the payments in a person's copy of their data. How it works is in the README section of the same name.
+Built: what is due and who may pay, decided by the database; online payment through a Razorpay client with an in-memory stand-in for tests; the signed webhook, the return page and the worker's passes over events and refunds; the nightly check with gaps for the accounts officer and the director; office payments (demand draft, bank transfer, waiver) with a second person's check; receipts, fee settings per intake, the staff's lists and export; the staff's pages (Payments, one payment, Record an office payment, Nightly checks, fees of each intake) with the menu entry for the accounts officer, director and merit officer; the payer's pages; the unpaid fee reminder and task; the payments in a person's copy of their data. How it works is in the README section of the same name.
 
 Online payment is off: there is no gateway account, and `payments_ready_ref` is unset.
 
@@ -350,7 +350,6 @@ Readings taken (the safer one where the blueprint is silent; Abhinav can change 
 - an unpaid fee is reminded from 24 hours after sending, whatever the intake's closing date, because it can still be paid; if a college switches payments on late, everything already unpaid for a day is taken up in batches.
 
 Not built:
-- the staff's payment pages at the time of writing;
 - refunds by policy (R2-M7), seats and the admission fee's effect (R2-M9), figures per officer (R2-M12);
 - a PDF receipt (the page prints);
 - staff push or email for a gap.
