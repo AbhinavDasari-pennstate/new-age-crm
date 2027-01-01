@@ -2,7 +2,7 @@
 // approved text is offered for sending. Nothing is sent to a portal from here.
 import { expect, test, type Page } from "@playwright/test";
 import { backendState, resetBackend, signInAndEnrol } from "./support/helpers";
-import { expectFits, lookWhenShooting } from "./support/look";
+import { expectFits, lookWhenShooting, shot } from "./support/look";
 import { setTemplates } from "./support/messaging";
 
 test.beforeEach(resetBackend);
@@ -183,8 +183,19 @@ test("the message about a payment that got no seat is saved with its use, and th
   await page.getByLabel("The system uses it for").selectOption({ label: "Payment that got no seat" });
   await expect(page.getByText("Sent by itself when an admission payment gets no seat.")).toBeVisible();
   await expectFits(page);
-  await lookWhenShooting(page, info, "templates-seat-lost-form");
-  // Taking the picture loaded the page again.
+  // Not lookWhenShooting: it loads the page again, which drops the chosen use and the hint with it.
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await shot(page, info, `templates-seat-lost-form-${scheme}-en`);
+  }
+  await page.goto(`${LIST}/new?lang=hi`);
+  await page.locator('[name="system_use"]').selectOption("seat_lost");
+  await expect(page.getByText("प्रवेश फ़ीस के भुगतान पर सीट न मिलने पर अपने आप भेजा जाता है।")).toBeVisible();
+  await expectFits(page);
+  await shot(page, info, "templates-seat-lost-form-dark-hi");
+  await page.emulateMedia({ colorScheme: "light" });
+  await shot(page, info, "templates-seat-lost-form-light-hi");
+  await page.goto(`${LIST}/new?lang=en`);
   await page.getByLabel("Code", { exact: true }).fill("seat_gone");
   await page.getByLabel("Name", { exact: true }).fill("Seat gone");
   await page.getByLabel("Channel").selectOption("email");

@@ -436,7 +436,7 @@ const server = createServer(async (req, res) => {
           id: randomUUID(), appId: a.id, payer: "applicant", purpose: "admission_fee", amount: p.amount, channel: office ? "office" : "online", method: p.method, status: p.status,
           orderId: office ? null : "order_S", ref: office ? null : "pay_S", receipt: p.status === "created" ? null : `NA-R27-${String(++st.pay.receipts).padStart(6, "0")}`,
           capturedAt: p.status === "created" ? null : now, updatedAt: now, ...(p.onWaitlist ? { onWaitlist: true } : {}), ...(p.part ? { part: p.part } : {}), ...(p.seatGone ? { seatGone: true } : {}),
-          ...(office ? { office: { reference: "0045127781", bank: "State Bank of India", receivedOn: now.slice(0, 10), note: null, recordedBy: "other" } } : {}),
+          ...(office ? { office: { reference: "0045127781", bank: "State Bank of India", receivedOn: now.slice(0, 10), note: null, recordedBy: ACCOUNTS.counsellor!.id } } : {}),
         });
       }
       // The person's record is restricted, frozen or removed from here on.
