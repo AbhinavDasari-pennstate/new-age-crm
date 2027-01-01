@@ -323,3 +323,40 @@ Readings taken (the safer one where the blueprint is silent):
 The next milestones inherit:
 - R2-M9 makes its holds from `merit_list_entries.seat_matrix_id` and the waitlists, and the count of seats left moves to `seat_allocations`;
 - R2-M10 checks at the offer that the application is still `docs_verified`, because a published list is not redone when a document is reopened; the page is renamed Merit and Offers then.
+
+## R2-M6 Payments and reconciliation (branch `r2-m6`)
+
+Built: what is due and who may pay, decided by the database; online payment through a Razorpay client with an in-memory stand-in for tests; the signed webhook, the return page and the worker's passes over events and refunds; the nightly check with gaps for the accounts officer and the director; office payments (demand draft, bank transfer, waiver) with a second person's check; receipts, fee settings per intake, the staff's lists and export (database side); the payer's pages; the unpaid fee reminder and task; the payments in a person's copy of their data. How it works is in the README section of the same name.
+
+Online payment is off: there is no gateway account, and `payments_ready_ref` is unset.
+
+Acceptance: to be filled in by the conductor against `plan/roadmap.md` "R2-M6".
+
+Readings taken (the safer one where the blueprint is silent; Abhinav can change them):
+- online payment stays off until `payments_ready_ref` is set by hand in the database;
+- GST is off and set by hand in the database; when on, the fee includes the tax;
+- a deleted person's payments go with the person: the blueprint gives financial records no rule of their own (the whole profile is hard-deleted after the college's period, never under one year, and a legal hold stops it);
+- the raw webhook body is not kept, only its id and the payment's id (it can hold part of a card and the payer's contact);
+- nothing personal is sent to the gateway with an order;
+- office payments take the exact fee, no part payments; the proof is the written reference, no scan;
+- recorded by an accounts officer, checked by another accounts officer or the director;
+- the admission fee can be paid online only after the offer is accepted and before it ends;
+- an application fee captured for an application withdrawn meanwhile is kept until refunds (R2-M7);
+- the alert is a count beside Payments in the menu, a line on the page and the existing alarm in the log; staff push and email are not connected;
+- a payment the webhook missed and the night recorded is shown in that night's figures and is not an alert;
+- counsellors and team leaders read only whether a fee is settled, for what and when, and a waived fee reads "paid"; the merit officer, accounts officer and director read all of it;
+- an admission fee gets no status change here (R2-M9 gives the seat, R2-M10 the state "Fee received");
+- a restricted, frozen or removed person stays out of every list, page and receipt, but the money stays in the totals and the accounts file, without the application and receipt number;
+- an unpaid fee is reminded from 24 hours after sending, whatever the intake's closing date, because it can still be paid; if a college switches payments on late, everything already unpaid for a day is taken up in batches.
+
+Not built:
+- the staff's payment pages at the time of writing;
+- refunds by policy (R2-M7), seats and the admission fee's effect (R2-M9), figures per officer (R2-M12);
+- a PDF receipt (the page prints);
+- staff push or email for a gap.
+
+Never run: `payments-replay.int.test.ts` and `reconcile.int.test.ts` (no Docker here; they first run in CI); anything against the real gateway. The hosted page's answer after a failed payment is not documented, so the return page believes only a signed success and otherwise says the payment was not completed.
+
+Closed from earlier milestones: what finance keeps when a lead is purged is decided (the reading above, R2-M1); the accounts officer reads the applicant's name where a payment needs it (part of the R2-M1 note; seats and handovers are still not read); the access export now says what was paid, the receipt and what came back.
+
+Verified: TO BE FILLED IN BY THE CONDUCTOR (whole checks, browser suite, review).

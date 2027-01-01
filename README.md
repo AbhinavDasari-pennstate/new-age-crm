@@ -415,7 +415,7 @@ POST documents/open    -->   the row rule and an audit row, then a 60 s link
 | Where a reminder link lands | `apps/web/app/account/resume/[id]/route.ts`, through `apps/web/proxy.ts` when signed out |
 | "Remind" and "Chase" on My Day, "Recovered drafts" on the Overview, the reminder text in Templates | `20261224120000` and up; `packages/core/src/nba` |
 
-**What an applicant is told.** Shortlisted, waitlisted and rejected all read as Review: a decision is not published by a status leaking out before the college says it (`app.applicant_status`). There is no page to pay on yet, so a fee step says what is due and to ask the admissions office.
+**What an applicant is told.** Shortlisted, waitlisted and rejected all read as Review: a decision is not published by a status leaking out before the college says it (`app.applicant_status`). A fee that is due is paid on the Payments page where online payment is on (see Payments below), else at the admissions office.
 
 **The reminder**
 - It is a service message under the consent to application processing, never marketing. The database refuses a `draft_reminder` template with another category or consent, or without the `{{resume}}` link, and refuses that link in any other text.
@@ -425,6 +425,8 @@ POST documents/open    -->   the row rule and an audit row, then a 60 s link
 - Nothing leaves between 21:00 and 09:00 India time: it is scheduled outside those hours, and the queue keeps it until 09:00 if it is asked for later than planned.
 - It is checked again as it leaves: a draft touched, sent or removed since then, an intake or a lead closed since then, a withdrawal, a handover, or three days past its time, and it is cancelled.
 - The link is `/account/resume/<application id>`: no name, no number, no answer. Signed out, it goes through sign-in and then to the section and field the draft was left at.
+
+**The unpaid fee (R2-M6).** A sent application whose application fee is unpaid for 24 hours gets the same treatment, once: one counsellor task and one reminder with the use "Unpaid application fee reminder" (`fee_reminder`), under the same consent, quiet hours, minor and restriction rules. Only while online payment is on and the fee can be paid: not while a payment waits. The link opens the person's account. The task closes, and a queued reminder is cancelled, when the application leaves `submitted` (paid, waived, withdrawn). The recovered drafts figure counts drafts only. A linked parent gets nothing. `20270101140000_fee_reminder.sql`; pgTAP `abandonment`.
 
 **Before a reminder can go out.** The administrator enters the college's own registered text in Setup, Templates, with the use "Unfinished application reminder", once per channel and language. None is seeded. Without one the counsellor still gets the task.
 
@@ -513,3 +515,20 @@ The second factor is always needed. Publishing tells no applicant and changes no
 | Pages | `apps/web/app/staff/seat-matrix`, `apps/web/app/staff/merit` |
 
 **Tests.** pgTAP: the merit, seat and score files in `supabase/tests/database`. Vitest: the engine, the score file and the two pages' handlers. Playwright: `seat-matrix.spec.ts`, `merit-list.spec.ts` on the fake backend (`apps/web/e2e/support/fake-merit.ts`). Integration: `apps/worker/test/score-import.int.test.ts`.
+
+## Payments (R2-M6)
+
+**What is built.** The database says what is due and who may pay. A person, or a parent who may pay, sees it at `/account/payments`, pays on the gateway's own page and gets a receipt. The office records a demand draft, a bank transfer or a waiver and a second person checks it. A signed webhook, the return page and a nightly check all fetch the payment from the gateway before anything changes. A second capture of the same fee is refunded. The database side of the staff's lists, receipts, fee settings and gaps is there; the staff's pages were not built when this was written.
+
+**Online payment is off** until both of these are set, and neither is today: a gateway for the web server and the worker (`PAYMENT_GATEWAY`, with `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`), and `payments_ready_ref` set by hand in the database. There is no merchant account. Nothing has ever talked to the real gateway. The steps to switch on are in `plan/followups.md`.
+
+**Rules that hold everywhere.** Money is whole paise; the browser never sends an amount. No card data and none of the payer's contact is kept, and no applicant name, phone or email is sent to the gateway. A counsellor or team leader reads only whether a fee is settled. Every payment row is audited.
+
+| What | Where |
+|---|---|
+| Tables and rules | `supabase/migrations/20270101100000` to `20270101140100` |
+| Gateway client, webhook, event, refund and nightly passes | `packages/core/src/payments`; `apps/worker/src/payments.ts` |
+| Routes | `apps/web/app/api/v1/hooks/payments`, `apps/web/app/api/v1/payments` |
+| Payer's pages | `apps/web/app/account/payments` |
+
+**Tests.** pgTAP: `payments_*`, `intake_fees`, `no_card_columns`, and additions to `abandonment` and `privacy_requests`. Vitest: `packages/core/src/payments`, the routes and the worker loop, against an in-memory stand-in. Playwright: `payments.spec.ts`, with a stand-in payment page. Through PostgREST: `payments-replay.int.test.ts` and `reconcile.int.test.ts` (`vitest.flows.config.ts`); both need Docker and have never run, so they first run in CI.
