@@ -316,7 +316,9 @@ Readings taken (the safer one where the blueprint is silent):
 - the administrator and the leadership viewer see seats taken by programme only;
 - each quota has its own list and seats;
 - the checksum is required;
-- people who become ready after publication wait for a later round.
+- people who become ready after publication wait for a later round;
+- one fallback for each category in the rules for seats nobody takes (a true second choice would be an engine change; asked of Abhinav);
+- a draft with nobody ranked cannot be published.
 
 The next milestones inherit:
 - R2-M9 makes its holds from `merit_list_entries.seat_matrix_id` and the waitlists, and the count of seats left moves to `seat_allocations`;
