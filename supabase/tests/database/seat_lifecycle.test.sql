@@ -1,7 +1,7 @@
 -- R2-M9 acceptance: the life of a seat (blueprint 7.17a). A seat is taken by a Held or an Allocated row and by nothing else, so
 -- no application status can free it. Holds end in our database only; what is freed is offered to the next person who waits.
 begin;
-select plan(52);
+select plan(54);
 -- People and places are made up. Functions are called as the migration role; every person holds one application.
 create function pg_temp.uid(p integer) returns uuid language sql immutable as $$ select ('00000000-0000-4000-8000-' || lpad(p::text, 12, '0'))::uuid $$;
 create function pg_temp.lead(n integer) returns uuid language sql immutable as $$ select pg_temp.uid(1000 + n) $$;
@@ -232,6 +232,34 @@ select pg_temp.lapse(41);
 select pg_temp.expire();
 select is(concat_ws(' ', pg_temp.rows(42), pg_temp.rows(43), pg_temp.left(6)), 'held 1', 'the winner''s seat is not given away');
 select is(app.seats_owed(pg_temp.cell(6)), 1, 'it is owed');
+
+-- ---- many seats in one run ------------------------------------------------------------------------------------------------------
+-- Three seats run out together, one person waits in the category and three in the next one. The queue is read once, and again only when
+-- it has run out: the job holds the audit chain while it reads, and every other audited write waits for it.
+select pg_temp.programme(7);
+select pg_temp.add_cell(7, 7, 'sc', 3);
+select pg_temp.published(7, '[{"from": "sc", "to": "gen"}]');
+select pg_temp.person(n, '{7}') from generate_series(50, 56) n;
+select pg_temp.offer(n, 7) from generate_series(50, 52) n;
+select pg_temp.waits(7, 53, 'sc', 1);
+select pg_temp.waits(7, n, 'gen', n - 53) from generate_series(54, 56) n;
+select pg_temp.lapse(n) from generate_series(50, 52) n;
+create sequence pg_temp.queue_reads;
+alter function app.seat_waiting(uuid, uuid, text, integer, text, text) rename to seat_waiting_counted;
+do $do$
+begin
+  execute format($f$
+    create function app.seat_waiting(a uuid, b uuid, c text, d integer, e text, f text) returns table (entry_id uuid, application_id uuid)
+    language plpgsql security definer set search_path = '' as $b$
+    begin
+      perform nextval('%s.queue_reads');
+      return query select * from app.seat_waiting_counted(a, b, c, d, e, f);
+    end $b$ $f$, (select nspname from pg_namespace where oid = pg_my_temp_schema()));
+end $do$;
+grant execute on function app.seat_waiting(uuid, uuid, text, integer, text, text) to app_owner;
+select pg_temp.expire();
+select is((select string_agg(n || coalesce(':' || pg_temp.rows(n), ''), ' ' order by n) from generate_series(53, 56) n), '53:held 54:held 55:held 56', 'one in the category, then two of the next');
+select is((select last_value from pg_temp.queue_reads), 3::bigint, 'the queue was read once, and again for the next category');
 
 -- ---- no fee, and who may run the job ------------------------------------------------------------------------------------------
 update app.fee_items set deleted_at = now() where id = pg_temp.uid(801);

@@ -536,7 +536,7 @@ The second factor is always needed. Publishing tells no applicant and changes no
 
 ## Seats and payment races (R2-M9)
 
-**What is built.** Every seat is a row in `app.seat_allocations`: held by an offer, allocated by a payment, or released with a reason. That table alone says how many seats of a cell are taken; an application's status frees nothing. A payment of the admission fee confirms the seat it was paid for. If the hold ran out and a seat is still free, the late payment takes it. If none is free, the whole amount goes back and the person goes to the front of that waitlist. The worker releases holds that ran out and offers freed seats to the next person every minute, and checks seats against payments once a day, from 02:00 India time.
+**What is built.** Every seat is a row in `app.seat_allocations`: held by an offer, allocated by a payment, or released with a reason. That table alone says how many seats of a cell are taken; an application's status frees nothing. A payment of the admission fee confirms the seat it was paid for. If the hold ran out and a seat is still free, the late payment takes it. If none is free, the whole amount goes back and the person goes to the front of that waitlist. If the person has said yes to another seat since, the late payment pays that one. The worker releases holds that ran out and offers freed seats to the next person every minute, and checks seats against payments once a day, from 02:00 India time.
 
 **Nothing makes an offer yet.** Offers, their letters and their screens come with R2-M10, which calls the functions below. Until then the Seat Matrix shows every seat as left.
 

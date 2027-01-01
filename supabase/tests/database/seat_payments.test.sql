@@ -7,7 +7,7 @@
 --   E. money after a decline
 --   F. the office: approved after the hold ran out
 begin;
-select plan(62);
+select plan(66);
 
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text language plpgsql as $fn$
 declare v text; v_state text;
@@ -315,6 +315,25 @@ update app.leads set restricted_at = now(), erasure_state = 'restricted' where i
 select is((select app.queued_send_block_reason(l.s, now()) from lost l), 'lead_unavailable', 'a restricted profile is not written to');
 update app.leads set restricted_at = null, erasure_state = 'none' where id = pg_temp.lead(4);
 select is((select app.queued_send_block_reason(l.s, now()) from lost l), 'seat_lost_over', 'nor is somebody told who has been given another seat since');
+
+-- ---- H. late money for an older offer -------------------------------------------------------------------------------------------
+-- A first offer that ran out, a better one accepted and its order open: the late money for the first pays the better seat, and the money
+-- for the better seat is then a second payment and goes back whole.
+select pg_temp.person(13, '{5,4}');
+select pg_temp.offer(13, 4);
+select pg_temp.accept(13);
+select pg_temp.start(13);
+select pg_temp.order_for(13, 'order_13');
+select pg_temp.lapse(13);
+select pg_temp.expire();
+select pg_temp.offer(13, 5);
+select pg_temp.accept(13);
+select pg_temp.start(13);
+select pg_temp.order_for(13, 'order_13b');
+select is(pg_temp.news('pay_13', 'order_13', 100000), 'captured', 'the late money for the first offer is taken');
+select is((select string_agg(s.seat_matrix_id::text, ',') from app.seat_allocations s where s.application_id = pg_temp.app(13) and s.status in ('held', 'allocated')), pg_temp.cell(5)::text, 'and the better seat is the one that is paid');
+select is(pg_temp.news('pay_13b', 'order_13b', 100000), 'duplicate', 'the money for the better seat is a second payment');
+select is(concat_ws(' ', pg_temp.refunds_of('pay_13'), pg_temp.refunds_of('pay_13b')), 'duplicate_capture:100000:queued', 'and goes back whole, as that');
 
 select * from finish();
 rollback;

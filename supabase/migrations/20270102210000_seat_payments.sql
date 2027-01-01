@@ -124,7 +124,32 @@ begin
 end
 $$;
 
--- From 20270101300200: a duplicate is judged by application, fee and offer; a payment that ended with no seat answers no_seat.
+-- From 20270101300200: the application "for no key update". Publishing a merit list holds the audit chain and needs a key share of it for the
+-- person's waitlist row, while this waits for the chain.
+create or replace function app.attach_order_impl(p_payment_id uuid, p_order_id text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_application uuid;
+  v_order text;
+begin
+  if coalesce(length(p_order_id), 0) not between 1 and 100 then
+    raise exception 'bad order id' using errcode = '22023';
+  end if;
+  perform set_config('app.job', 'payments', true);
+  select m.application_id into v_application from app.payments m where m.id = p_payment_id and m.tenant_id = app.tenant_id();
+  perform 1 from app.applications a where a.id = v_application for no key update;
+  update app.payments set razorpay_order_id = p_order_id where id = p_payment_id and tenant_id = app.tenant_id() and channel = 'online' and razorpay_order_id is null;
+  select m.razorpay_order_id into v_order from app.payments m where m.id = p_payment_id and m.tenant_id = app.tenant_id();
+  return jsonb_build_object('order_id', v_order);
+end
+$$;
+
+-- From 20270101300200: a duplicate is judged by application, fee and offer, or by the offer's seat being paid already (late money for an
+-- older offer can have paid it); a payment that ended with no seat answers no_seat.
 create or replace function app.capture_payment(p_payment_id uuid, p_method text, p_captured_at timestamptz, p_now timestamptz)
 returns text
 language plpgsql
@@ -143,7 +168,8 @@ begin
     return 'unchanged';
   end if;
   v_method := coalesce(p_method, p.method);
-  if exists (select 1 from app.payments m where m.application_id = p.application_id and m.purpose = p.purpose and m.id <> p.id and m.offer_id is not distinct from p.offer_id and m.status in ('captured', 'captured_no_seat')) then
+  if exists (select 1 from app.payments m where m.application_id = p.application_id and m.purpose = p.purpose and m.id <> p.id and m.offer_id is not distinct from p.offer_id and m.status in ('captured', 'captured_no_seat'))
+     or exists (select 1 from app.offers o join app.seat_allocations r on r.id = o.seat_allocation_id where o.id = p.offer_id and r.status = 'allocated') then
     update app.payments set status = 'duplicate', captured_at = v_at, method = v_method, updated_at = p_now where id = p.id;
     insert into app.refunds (tenant_id, application_id, payment_id, reason, amount_paise, status, next_attempt_at)
     values (p.tenant_id, p.application_id, p.id, 'duplicate_capture', p.amount_paise, 'queued', p_now)

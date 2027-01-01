@@ -163,10 +163,11 @@ test("the whole way works without JavaScript, and an online payment taken meanwh
   await second.getByRole("button", { name: "Approve" }).click();
   await expect(main(second)).toContainText("Another payment of this fee is already on record. Refuse this one, with a note.");
   await expect(second.getByRole("button", { name: "Approve" })).toHaveCount(0);
-  // Opened again, the page knows from the other payment.
-  await second.goto(address);
-  await expect(main(second)).toContainText("Another payment of this fee is already on record. Refuse this one, with a note.");
   await expect(main(second)).not.toContainText("Approving says");
+  // Opened again, the other payment is on the page and the database answers the same.
+  await second.goto(address);
+  await second.getByRole("button", { name: "Approve" }).click();
+  await expect(main(second)).toContainText("Another payment of this fee is already on record. Refuse this one, with a note.");
   await expect(second.getByRole("button", { name: "Approve" })).toHaveCount(0);
   // The picture needs scripts: the same page in a browser that has them.
   const seeing = await other(browser);
@@ -339,6 +340,21 @@ test("a draft whose seat is gone when it is checked is a result: the office retu
   await expect(main(page)).toContainText("To be returned by the office");
   await clean(page);
   await lookWhenShooting(page, info, "staff-pay-list-by-hand");
+});
+
+test("the balance of a dearer seat is approved beside the payment of the first one", async ({ page }) => {
+  await seedPayments({ seats: [
+    { number: MEERA.number, method: "upi", amount: 5_000_000, status: "captured" },
+    { number: MEERA.number, method: "dd", amount: 1_000_000, status: "created", balance: true },
+  ] });
+  await signInAccounts(page);
+  await page.goto("/staff/payments?state=to_check");
+  await main(page).getByRole("link", { name: /Meera Iyer/ }).click();
+  await expect(main(page)).toContainText("₹50,000");
+  await expect(main(page)).not.toContainText("Another payment of this fee is already on record.");
+  await page.getByRole("button", { name: "Approve" }).click();
+  await expect(main(page)).toContainText("Approved");
+  await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
 });
 
 test("money going back says why: paid twice, no seat, or a cheaper seat", async ({ page }, info) => {

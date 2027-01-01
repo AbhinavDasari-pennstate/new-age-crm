@@ -408,7 +408,7 @@ const server = createServer(async (req, res) => {
     if (path === "/__test/payments") {
       const s = JSON.parse((await body(req)) || "{}") as { on?: boolean; offer?: { index?: number; amount: number; status: "issued" | "accepted"; expiresAt: string }; office?: { index?: number; method: string }; refused?: string; application?: { leadId: string; by: string };
         applicants?: { number: string; name: string }[]; taken?: { number: string; method: string; amount?: number; returning?: number }; nights?: Night[]; gaps?: Gap[]; closed?: string[];
-        seats?: { number: string; method: string; amount: number; status: "created" | "captured" | "captured_no_seat" | "refunded"; onWaitlist?: boolean; part?: { paise: number; returned: boolean }; seatGone?: boolean }[] };
+        seats?: { number: string; method: string; amount: number; status: "created" | "captured" | "captured_no_seat" | "refunded"; onWaitlist?: boolean; part?: { paise: number; returned: boolean }; seatGone?: boolean; balance?: boolean }[] };
       if (s.on !== undefined) st.pay.on = s.on;
       if (s.application) {
         st.apply.apps.push({ id: randomUUID(), leadId: s.application.leadId, intakeId: st.intakes[0]!.id, programmeIds: [st.programmes[0]!.id], status: "submitted", feeCharged: true, number: "NA-A27-000007", submittedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), answers: {}, resumeKey: null });
@@ -435,7 +435,7 @@ const server = createServer(async (req, res) => {
         st.pay.rows.push({
           id: randomUUID(), appId: a.id, payer: "applicant", purpose: "admission_fee", amount: p.amount, channel: office ? "office" : "online", method: p.method, status: p.status,
           orderId: office ? null : "order_S", ref: office ? null : "pay_S", receipt: p.status === "created" ? null : `NA-R27-${String(++st.pay.receipts).padStart(6, "0")}`,
-          capturedAt: p.status === "created" ? null : now, updatedAt: now, ...(p.onWaitlist ? { onWaitlist: true } : {}), ...(p.part ? { part: p.part } : {}), ...(p.seatGone ? { seatGone: true } : {}),
+          capturedAt: p.status === "created" ? null : now, updatedAt: now, ...(p.onWaitlist ? { onWaitlist: true } : {}), ...(p.part ? { part: p.part } : {}), ...(p.seatGone ? { seatGone: true } : {}), ...(p.balance ? { balance: true } : {}),
           ...(office ? { office: { reference: "0045127781", bank: "State Bank of India", receivedOn: now.slice(0, 10), note: null, recordedBy: ACCOUNTS.counsellor!.id } } : {}),
         });
       }

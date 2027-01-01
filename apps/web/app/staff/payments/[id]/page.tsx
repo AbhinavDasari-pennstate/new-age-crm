@@ -11,7 +11,7 @@ import { StatusText } from "../../../../components/ui/status-text";
 import { baseConfig } from "../../../../lib/config";
 import { fmtLong } from "../../../../lib/dates";
 import type { Lang } from "../../../../lib/messages";
-import { paidElsewhere, type Office, type PaymentDetail, type Receipt, type StaffPayment } from "../../../../lib/payments";
+import { type Office, type PaymentDetail, type Receipt, type StaffPayment } from "../../../../lib/payments";
 import { money, pay, type PayKey } from "../../../../lib/payments-copy";
 import { CHECK_FORM, typed } from "../../../../lib/payments-server";
 import { staffError } from "../../../../lib/payments-staff";
@@ -84,8 +84,9 @@ export default async function Payment({ params, searchParams }: { params: Promis
   if (p.receipt_number) lines.push([pay(lang, "s_receipt"), p.receipt_number]);
   if (p.settled_at) lines.push([pay(lang, "s_settledOn"), fmtLong(p.settled_at, lang)]);
 
-  // With the fee already paid, an approval can only be refused by the database, so it is not offered.
-  const refuseOnly = d.can_check && paidElsewhere(d.others, q.error);
+  // The database has just said that this fee is paid, so only refusing is left. Another paid payment alone does not say so: the balance
+  // of a dearer seat is a second payment of the same fee.
+  const refuseOnly = d.can_check && q.error === "already_paid";
 
   return (
     <StaffFrame session={session} roles={roles} current="/staff/payments" title={title}>
@@ -103,10 +104,7 @@ export default async function Payment({ params, searchParams }: { params: Promis
             <form method="post" action="/staff/payments/action" className="grid gap-3 sm:max-w-md">
               <input type="hidden" name="intent" value="check" />
               <input type="hidden" name="payment_id" value={p.id} />
-              {refuseOnly ? (
-                // The answer to an approval already says it at the top of the page.
-                q.error === "already_paid" ? null : <p className="text-lead">{pay(lang, "s_chk_already_paid")}</p>
-              ) : office && p.method ? <p className="text-lead">{vouch(lang, p, office)}</p> : null}
+              {!refuseOnly && office && p.method ? <p className="text-lead">{vouch(lang, p, office)}</p> : null}
               <TextareaField label={pay(lang, "s_checkNote")} name="note" maxLength={300} defaultValue={kept.id === p.id ? (kept.note ?? "") : ""} error={noteError} />
               <div className="flex flex-wrap gap-3">
                 {refuseOnly ? null : <Button type="submit" name="ok" value="1" variant="primary">{pay(lang, "s_approve")}</Button>}

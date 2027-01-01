@@ -375,7 +375,7 @@ Readings taken (the safer one where the blueprint is silent; Abhinav can change 
 5. Upgrades are allowed. Somebody with a confirmed seat is offered another only on a programme they put higher in the same application, or through another application of theirs.
 6. A dearer upgrade asks for the difference. A cheaper one returns the difference from the payment already made. A waiver carries over for the amount it waived, and nothing is returned for it.
 7. Money that arrives after the person declined or withdrew is returned in full and gives no place on the waitlist.
-8. A late payment never swaps a newer confirmed seat for an older offer.
+8. A late payment never swaps a newer confirmed seat for an older offer. If the person has accepted a newer offer and not paid it yet, the late money pays that one, and a second payment for it goes back whole.
 9. An office payment whose seat was lost is on the payments page and in the nightly checks, and the office returns it by hand: the gateway cannot. Recording that return comes with R2-M7.
 10. An office payment whose hold ran out while it waited for the second check can still be approved: the seat if it is free, the money back if not.
 11. Women and disability seats go to people they are for, and defence seats to nobody by themselves, because nothing records who they are for; all of them, and seats of a category nobody waits for, move on only as the college's rules say.

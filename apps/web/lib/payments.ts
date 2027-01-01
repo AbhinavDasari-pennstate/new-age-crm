@@ -194,7 +194,3 @@ export function paymentsCsv(rows: readonly ExportPayment[]): string {
 
 /** A gap of the seat checks (R2-M9): nothing of it is compared with the payment gateway. */
 export const isSeatGap = (kind: string): boolean => ["seat_over", "seat_no_payment", "payment_no_seat", "seat_twice"].includes(kind);
-
-/** Whether the fee of a payment waiting for its check is already paid: by another payment, or as the database just answered an approval. */
-export const paidElsewhere = (others: readonly Pick<StaffPayment, "state">[], error: string | undefined): boolean =>
-  error === "already_paid" || others.some((o) => o.state === "paid" || o.state === "waived");

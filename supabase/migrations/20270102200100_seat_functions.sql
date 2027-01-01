@@ -249,8 +249,8 @@ begin
   v_category := c.category;
   v_horizontal := nullif(c.horizontal, 'none');
   loop
-    if exists (select 1 from app.seat_waiting(c.programme_id, c.intake_id, c.quota, p_round, v_category, v_horizontal)) then
-      return query select * from app.seat_waiting(c.programme_id, c.intake_id, c.quota, p_round, v_category, v_horizontal);
+    return query select * from app.seat_waiting(c.programme_id, c.intake_id, c.quota, p_round, v_category, v_horizontal);
+    if found then
       return;
     end if;
     if v_horizontal is not null then
@@ -360,8 +360,35 @@ $$;
 
 -- ---- promotion ------------------------------------------------------------------------------------------------------------
 
+-- The released seat of a cell to give on next, or null: nothing is left beyond what is owed to published winners, or somebody is busy
+-- with the rows it names.
+create function app.seat_to_give(p_cell uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+begin
+  if app.seats_left(p_cell) <= app.seats_owed(p_cell) then
+    return null;
+  end if;
+  for r in select x.id, x.application_id, x.payment_id, c.programme_id from app.seat_allocations x join app.seat_matrix c on c.id = x.seat_matrix_id
+    where x.seat_matrix_id = p_cell and x.tenant_id = app.tenant_id() and x.status = 'released' and x.passed_on_at is null
+    order by x.released_at, x.id
+  loop
+    if app.seat_rows_free(r.application_id, r.programme_id, r.payment_id) then
+      return r.id;
+    end if;
+  end loop;
+  return null;
+end
+$$;
+
 -- The caller holds the cell. Each seat that was released and not yet given on goes to the next person, while more is left than is
 -- owed to published winners. Everything of another person is tried: a busy one stops the run and the minute job comes again.
+-- The queue is read once and walked for every seat: the caller may hold the audit chain, and reading it takes long when many wait.
 create function app.promote_waitlist(p_cell uuid)
 returns integer
 language plpgsql
@@ -373,7 +400,6 @@ declare
   v_round integer;
   v_conversions jsonb;
   v_days integer;
-  v_freed record;
   v_seat uuid;
   v_next record;
   v_offered boolean;
@@ -393,19 +419,8 @@ begin
     and l.published_at is not null and l.deleted_at is null
   limit 1;
   select s.offer_days into v_days from app.settings s;
-  loop
-    exit when app.seats_left(c.id) <= app.seats_owed(c.id);
-    v_seat := null;
-    for v_freed in select r.id, r.application_id, r.payment_id from app.seat_allocations r
-      where r.seat_matrix_id = c.id and r.tenant_id = c.tenant_id and r.status = 'released' and r.passed_on_at is null
-      order by r.released_at, r.id
-    loop
-      if app.seat_rows_free(v_freed.application_id, c.programme_id, v_freed.payment_id) then
-        v_seat := v_freed.id;
-        exit;
-      end if;
-    end loop;
-    exit when v_seat is null;
+  v_seat := app.seat_to_give(c.id);
+  while v_seat is not null loop
     v_offered := false;
     for v_next in select * from app.seat_queue(c.id, v_round, v_conversions) loop
       if not app.seat_rows_free(v_next.application_id, c.programme_id)
@@ -422,8 +437,10 @@ begin
       update app.seat_allocations r set passed_on_at = now(), updated_at = now() where r.id = v_seat;
       v_count := v_count + 1;
       v_offered := true;
-      exit;
+      v_seat := app.seat_to_give(c.id);
+      exit when v_seat is null;
     end loop;
+    -- The queue ran out. It is read again only when somebody was taken from it: the next category may have its turn now.
     exit when not v_offered;
   end loop;
   return v_count;
@@ -607,6 +624,7 @@ declare
   v_cell uuid;
   v_back bigint;
   v_paid record;
+  v_other uuid;
 begin
   perform app.seat_lock(p_application_id);
   select * into a from app.applications x where x.id = p_application_id and x.tenant_id = app.tenant_id();
@@ -706,6 +724,16 @@ begin
     foreach v_cell in array v_freed loop
       perform app.promote_waitlist(v_cell);
     end loop;
+    -- Late money for an older offer, when the person has said yes to another seat since: nothing more would be due on that one, so the
+    -- same money goes on to it now. Its application may be another one of theirs: tried, not waited for, as above.
+    select x.application_id into v_other from app.offers x join app.seat_allocations s on s.id = x.seat_allocation_id
+    where s.lead_id = a.lead_id and s.intake_id = a.intake_id and s.status = 'held' and x.status = 'accepted' and x.deleted_at is null
+      and app.one_seat_policy()
+    order by x.created_at desc, x.id limit 1;
+    if found then
+      perform 1 from app.applications x where x.id = v_other for no key update nowait;
+      perform app.confirm_seat(v_other, p.id);
+    end if;
     return 'allocated';
   end if;
 
@@ -910,7 +938,7 @@ begin
     'app.seat_person_key(uuid, uuid)', 'app.admission_fee(uuid)', 'app.seats_taken(uuid)', 'app.seats_left(uuid)', 'app.seats_owed(uuid)', 'app.seat_open(uuid)',
     'app.seat_round(uuid, uuid, text)', 'app.seat_lock(uuid)', 'app.seat_rows_free(uuid, uuid, uuid)', 'app.release_row(uuid, text)',
     'app.seat_enqueue(uuid, uuid, text)', 'app.seat_waiting(uuid, uuid, text, integer, text, text)', 'app.seat_queue(uuid, integer, jsonb)',
-    'app.seat_eligible(uuid, uuid)', 'app.hold_seat(uuid, uuid, timestamptz)', 'app.offer_seat(uuid, uuid, timestamptz)', 'app.promote_waitlist(uuid)',
+    'app.seat_eligible(uuid, uuid)', 'app.hold_seat(uuid, uuid, timestamptz)', 'app.offer_seat(uuid, uuid, timestamptz)', 'app.seat_to_give(uuid)', 'app.promote_waitlist(uuid)',
     'app.release_seat(uuid, text)', 'app.release_seats(uuid, text)', 'app.seat_payments(uuid, uuid)', 'app.seat_credit(uuid, uuid)',
     'app.accept_offer(uuid)', 'app.decline_offer(uuid)', 'app.confirm_seat(uuid, uuid)', 'app.expire_holds_impl(integer)'
   ]

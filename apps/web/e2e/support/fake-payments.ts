@@ -8,8 +8,8 @@ export type FakeApp = { id: string; leadId: string; status: string; number: stri
 export type PaymentRow = {
   id: string; appId: string; payer: "applicant" | "guardian"; purpose: Purpose; amount: number; channel: "online" | "office"; method: string | null;
   status: "created" | "authorized" | "failed" | "captured" | "captured_no_seat" | "duplicate" | "refunded";
-  /** R2-M9: on the waitlist for the seat it lost (given on a refunded row, the refund is for that); a cheaper seat's difference going back; an office payment whose seat is gone by the time it is checked. */
-  onWaitlist?: boolean; part?: { paise: number; returned: boolean }; seatGone?: boolean;
+  /** R2-M9: on the waitlist for the seat it lost (given on a refunded row, the refund is for that); a cheaper seat's difference going back; an office payment whose seat is gone by the time it is checked; the balance of a dearer seat, which is for another offer than the first payment. */
+  onWaitlist?: boolean; part?: { paise: number; returned: boolean }; seatGone?: boolean; balance?: boolean;
   orderId: string | null; ref: string | null; receipt: string | null; capturedAt: string | null; updatedAt: string;
   // The office's facts, for a row it recorded.
   office?: { reference: string | null; bank: string | null; receivedOn: string; note: string | null; recordedBy: string; checkedBy?: string; checkedAt?: string; checkNote?: string | null };
@@ -283,7 +283,7 @@ function staffRpc(e: PaymentsEnv, name: string, args: Record<string, unknown>): 
       if (r.office!.recordedBy === s!.id) return { status: "own" };
       const note = String(args.p_note ?? "").trim();
       if (note.length > 300 || (args.p_ok !== true && note.length < 3)) return { status: "bad_input" };
-      if (args.p_ok === true && e.p.rows.some((x) => x !== r && x.appId === r.appId && x.purpose === r.purpose && SETTLED.includes(x.status))) return { status: "already_paid" };
+      if (args.p_ok === true && e.p.rows.some((x) => x !== r && x.appId === r.appId && x.purpose === r.purpose && x.balance === r.balance && SETTLED.includes(x.status))) return { status: "already_paid" };
       Object.assign(r.office!, { checkedBy: s!.id, checkedAt: new Date().toISOString(), checkNote: note || null });
       if (args.p_ok !== true) {
         Object.assign(r, { status: "failed" });

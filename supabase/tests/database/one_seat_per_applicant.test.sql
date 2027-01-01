@@ -1,7 +1,7 @@
 -- R2-M9 acceptance (blueprint 7.17a): one Allocated seat and at most one Held upgrade for a person in an intake while the college
 -- says so, and what a covered fee does. confirm_seat is called here as the payment functions will call it.
 begin;
-select plan(62);
+select plan(68);
 -- People and places are made up. Functions are called as the migration role; every person holds one application.
 create function pg_temp.uid(p integer) returns uuid language sql immutable as $$ select ('00000000-0000-4000-8000-' || lpad(p::text, 12, '0'))::uuid $$;
 create function pg_temp.lead(n integer) returns uuid language sql immutable as $$ select pg_temp.uid(1000 + n) $$;
@@ -226,6 +226,34 @@ select pg_temp.accept(36);
 select pg_temp.confirm(36, pg_temp.pay(36));
 select is(pg_temp.confirm(36, pg_temp.pay(36, 100000, (select id from o36))), 'no_seat', 'the older offer''s late money does not swap the seat');
 select is((select concat_ws(' ', pg_temp.rows(36), (seat_matrix_id = pg_temp.cell(5))::text) from app.seat_allocations where application_id = pg_temp.app(36) and status = 'allocated'), 'allocated,released:expired true', 'the newer seat stays');
+
+-- Late money for an older offer, when the person has said yes to a better seat since: the same money goes on to that seat. Left on the
+-- old one, nothing would be due on the better seat and it would run out.
+select pg_temp.person(37, '{2,1}');
+select pg_temp.offer(37, 1);
+create temp table o37 as select pg_temp.offer_id(37) as id;
+update app.offers set created_at = now() - interval '1 day' where id = (select id from o37);
+select pg_temp.lapse(37);
+select pg_temp.expire();
+select pg_temp.offer(37, 2);
+select is(pg_temp.accept(37), 'accepted', 'the first seat ran out, and the higher one is accepted');
+create temp table p37 as select pg_temp.pay(37, 100000, (select id from o37)) as id;
+select is(pg_temp.confirm(37, (select id from p37)), 'allocated', 'then the money for the first arrives');
+select is((select string_agg(r.status || ':' || c.programme_id::text, ',') from app.seat_allocations r join app.seat_matrix c on c.id = r.seat_matrix_id
+  where r.application_id = pg_temp.app(37) and r.status in ('held', 'allocated')), 'allocated:' || pg_temp.prog(2), 'and confirms the higher seat, the only one the person has');
+select is(pg_temp.confirm(37, (select id from p37)), 'unchanged', 'the same money again moves nothing');
+-- The same when the better seat is on the person's other application.
+select pg_temp.person(38, '{1}');
+insert into app.applications (id, tenant_id, lead_id, intake_id, programme_ids, status)
+values (pg_temp.app(138), pg_temp.uid(900), pg_temp.lead(38), pg_temp.uid(41), array[pg_temp.prog(2)], 'shortlisted');
+select pg_temp.offer(38, 1);
+update app.offers set created_at = now() - interval '1 day' where id = pg_temp.offer_id(38);
+select pg_temp.lapse(38);
+select pg_temp.expire();
+select pg_temp.offer(138, 2);
+select pg_temp.accept(138);
+select is(pg_temp.confirm(38, pg_temp.pay(38)), 'allocated', 'late money, with the better seat on the other application');
+select is(concat_ws(' ', pg_temp.rows(138), pg_temp.rows(38)), 'allocated released:expired,released:upgraded', 'goes on to that one');
 
 -- ---- a seat given while the policy was off is not carried -----------------------------------------------------------------------
 select pg_temp.person(40, '{2,1}');
