@@ -163,7 +163,7 @@ describe("POST /api/v1/payments/return", () => {
 
   it("answers the cancel address with the payments page", async () => {
     world({});
-    const res = await returnGet(new Request(`https://app.test/api/v1/payments/return?payment=${PAYMENT}`));
+    const res = await returnGet();
     expect(res.status).toBe(303);
     expect(location(res)).toBe("https://app.test/account/payments");
   });

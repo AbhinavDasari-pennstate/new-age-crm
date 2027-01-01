@@ -42,7 +42,7 @@ export async function POST(req: Request): Promise<Response> {
 }
 
 /** The gateway's cancel address. */
-export async function GET(_req: Request): Promise<Response> {
+export async function GET(): Promise<Response> {
   const cfg = config();
   return cfg ? to(cfg.appUrl, BACK) : notSetUp();
 }
