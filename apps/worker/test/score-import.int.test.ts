@@ -11,8 +11,8 @@ import { apiUrl, newUser, stackFetch } from "./support/stack";
 
 // R2-M8 through PostgREST: a score file whose checksum fails stores nothing; the same file with the right one stores its scores and
 // the import; a second file replaces the value. The import runs as the web server does it (packages/core/src/merit): the candidates
-// as the merit officer, the sealed roll number opened, the save with the service key. It sends a real application first and
-// publishes a form on the fixture's second programme, so it runs after `pnpm test:int` (vitest.int-load.config.ts).
+// as the merit officer, the sealed roll number opened, the save with the service key. It publishes a notice and a form and sends a real
+// application first, so it runs in the postgrest-flows CI job (vitest.flows.config.ts).
 const admin = staffToken(ID.staff.ADM);
 const officer = staffToken(ID.staff.MOF);
 const RUN = randomBytes(4).toString("hex");
@@ -32,7 +32,7 @@ beforeAll(async () => {
   const notices = defaultNotices({ en: "Score College", hi: "स्कोर कॉलेज" });
   const notice = await ask<{ en: string }>(serviceKey, "svc_publish_consent_notice", { p_en: notices.en, p_hi: notices.hi });
 
-  await ask(admin, "save_programme", { p: { id: ID.p2, name: "MSc Data", slug: `scores-${RUN}`, level: "PG", summary: { en: "s", hi: "सा" }, listed: true } });
+  await ask(admin, "save_programme", { p: { id: ID.p2, name: "MSc Data", name_hi: "एमएससी डेटा", slug: `scores-${RUN}`, level: "PG", summary: { en: "s", hi: "सा" }, listed: true } });
   intakeId = await ask<string>(admin, "save_intake", { p: { academic_year: "2027-28", opens_on: "2020-01-01" } });
   const definition = {
     sections: [...SAMPLE_FORM.sections, { id: "test", title: { en: "Entrance test", hi: "प्रवेश परीक्षा" }, fields: [{ key: "test_roll_number", required: true, label: { en: "Roll number", hi: "रोल नंबर" } }] }],
