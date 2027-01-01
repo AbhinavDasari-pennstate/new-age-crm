@@ -6,6 +6,7 @@ import { admissionsContact, baseConfig } from "../../../../lib/config";
 import { withQuery } from "../../../../lib/http";
 import { AdmissionsLinks, H1, Say } from "../../../../lib/page-bits";
 import type { Checkout } from "../../../../lib/payments";
+import { keepWhole } from "../../../../components/payments/keep-whole";
 import { money, pay } from "../../../../lib/payments-copy";
 import { college } from "../../../../lib/portal";
 import { pt } from "../../../../lib/portal-copy";
@@ -42,7 +43,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
         <p className="mt-2 text-lead">
           {pt(lang, c.purpose)} <span className="font-semibold tabular-nums">{money(c.amount_paise, lang)}</span>
         </p>
-        <p className="text-body text-mut">{pay(lang, "applicationNo", { number: c.application_number })}</p>
+        <p className="text-body text-mut">{keepWhole(pay(lang, "applicationNo", { number: c.application_number }), c.application_number)}</p>
         {out ? (
           <>
             <p className="mt-3 mb-3 text-lead">{pay(lang, "checkoutNote")}</p>

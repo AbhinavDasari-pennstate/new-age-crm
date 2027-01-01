@@ -70,7 +70,7 @@ test("an applicant pays from the account page through the payment page on anothe
 
   await toCheckout(page);
   const checkout = page.url();
-  await expect(main).toContainText("The college never sees your card number.");
+  await expect(main).toContainText("A card number is typed there, not here, and the college never sees it.");
   // What goes to the gateway: the order, the amount, the college's name and our own addresses. Nothing of the person.
   const form = page.locator(`form[action="${GATEWAY}/v1/checkout/embedded"]`);
   expect(await form.locator('input[type="hidden"]').evaluateAll((all) => all.map((i) => (i as HTMLInputElement).name))).toEqual(["key_id", "order_id", "amount", "currency", "name", "description", "callback_url", "cancel_url"]);
@@ -277,7 +277,10 @@ test("money the college has or waits for is never called due, and an offer's fee
   const main = page.locator("main");
   await expect(page.getByRole("heading", { name: "Being confirmed" })).toBeVisible();
   await expect(main).toContainText("The office is checking a payment it recorded. You do not need to pay again.");
-  await expect(main).toContainText("Being checked by the office");
+  // The payment waited for is on the page once, in the row that says so.
+  await expect(main).toContainText("How it was paid: Bank transfer");
+  await expect(main.getByText("₹1,000")).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Payments made" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "To pay" })).toHaveCount(0);
   await expect(payButton(page)).toHaveCount(0);
   await clean(page);

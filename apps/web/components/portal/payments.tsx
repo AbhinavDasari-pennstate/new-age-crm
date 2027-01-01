@@ -7,18 +7,24 @@ import { AdmissionsLinks } from "../../lib/page-bits";
 import { byOffice, type Due, type MyPayments, type Paid } from "../../lib/payments";
 import { money, pay, type PayKey } from "../../lib/payments-copy";
 import { pt } from "../../lib/portal-copy";
+import { keepWhole } from "../payments/keep-whole";
 import { Button } from "../ui/button";
 import { MarginRow } from "../ui/margin";
 import { StatusText } from "../ui/status-text";
 import { DayNote } from "./day-note";
 
 // What is due, what waits to be confirmed and the payments made, for the payments page and for a linked parent's view (blueprint 7.34).
-// A fee that is waited for is not listed as due and has no button.
+// A fee that is waited for is not listed as due and has no button, and its payment is not listed again among those made.
 const link = "inline-flex min-h-11 min-w-11 items-center font-semibold text-pri underline underline-offset-4";
 
 type Shared = { lang: Lang; online: boolean; admissions: Admissions | null; /** Kept across the payment form, so that a parent comes back to the same child. */ child?: string | undefined; heading: (text: string) => ReactNode };
 
-const ofApplication = (lang: Lang, number: string) => <p className="text-body text-mut">{pay(lang, "applicationNo", { number })}</p>;
+const ofApplication = (lang: Lang, number: string) => <p className="text-body text-mut">{keepWhole(pay(lang, "applicationNo", { number }), number)}</p>;
+const feeOf = (f: { application_number: string; purpose: Due["purpose"] }): string => `${f.application_number} ${f.purpose}`;
+
+function HowPaid({ lang, method }: { lang: Lang; method: string | null }) {
+  return method && method !== "waiver" ? <p className="text-body text-mut">{pay(lang, "how", { method: pay(lang, methodKey(method)) })}</p> : null;
+}
 
 function What({ lang, purpose, paise }: { lang: Lang; purpose: Due["purpose"]; paise: number }) {
   return (
@@ -28,7 +34,7 @@ function What({ lang, purpose, paise }: { lang: Lang; purpose: Due["purpose"]; p
   );
 }
 
-function DueRow({ d, lang, online, admissions, child }: { d: Due } & Omit<Shared, "heading">) {
+function DueRow({ d, methods = [], lang, online, admissions, child }: { d: Due; methods?: string[] } & Omit<Shared, "heading">) {
   const ask = (text: string) => (
     <>
       <p className="mt-1 text-body text-mut">{text}</p>
@@ -41,6 +47,7 @@ function DueRow({ d, lang, online, admissions, child }: { d: Due } & Omit<Shared
       <div className="py-2">
         <What lang={lang} purpose={d.purpose} paise={d.amount_paise} />
         {ofApplication(lang, d.application_number)}
+        {methods.map((m) => <HowPaid key={m} lang={lang} method={m} />)}
         {d.waiting ? (
           <p className="mt-1 text-lead">{pay(lang, d.waiting === "office" ? "officeDue" : "confirmingDue")}</p>
         ) : d.code === "expired" ? (
@@ -79,7 +86,7 @@ function PaidRow({ p, lang }: { p: Paid; lang: Lang }) {
       <div className="py-2">
         <What lang={lang} purpose={p.purpose} paise={p.amount_paise} />
         {ofApplication(lang, p.application_number)}
-        {p.method && p.method !== "waiver" ? <p className="text-body text-mut">{pay(lang, "how", { method: pay(lang, methodKey(p.method)) })}</p> : null}
+        <HowPaid lang={lang} method={p.method} />
         <p className="text-lead">
           <StatusText tone={p.state === "paid" ? "ok" : "plain"}>{pay(lang, stateKey(p))}</StatusText>
         </p>
@@ -96,7 +103,12 @@ function PaidRow({ p, lang }: { p: Paid; lang: Lang }) {
 export function PayLists({ v, heading, ...shared }: { v: MyPayments } & Shared) {
   const toPay = v.due.filter((d) => !d.waiting);
   const waiting = v.due.filter((d) => d.waiting);
-  const rows = (list: Due[]) => list.map((d) => <DueRow key={`${d.application_id}-${d.purpose}`} d={d} {...shared} />);
+  // A payment being checked whose fee is waited for is that row: how it was paid goes there, and it is not listed a second time.
+  const waited = new Set(waiting.map(feeOf));
+  const inWaiting = (p: Paid): boolean => p.state === "checking" && waited.has(feeOf(p));
+  const made = v.payments.filter((p) => !inWaiting(p));
+  const methodsOf = (d: Due): string[] => [...new Set(v.payments.filter((p) => inWaiting(p) && feeOf(p) === feeOf(d)).flatMap((p) => p.method ?? []))];
+  const rows = (list: Due[]) => list.map((d) => <DueRow key={`${d.application_id}-${d.purpose}`} d={d} methods={d.waiting ? methodsOf(d) : []} {...shared} />);
   return (
     <>
       {toPay.length ? (
@@ -111,10 +123,10 @@ export function PayLists({ v, heading, ...shared }: { v: MyPayments } & Shared) 
           {rows(waiting)}
         </>
       ) : null}
-      {v.payments.length ? (
+      {made.length ? (
         <>
           {heading(pay(shared.lang, "made"))}
-          {v.payments.map((p) => (
+          {made.map((p) => (
             <PaidRow key={p.id} p={p} lang={shared.lang} />
           ))}
         </>

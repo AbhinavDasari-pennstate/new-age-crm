@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cache } from "react";
 import { ReceiptSheet } from "../../../../components/payments/receipt-sheet";
+import { keepWhole } from "../../../../components/payments/keep-whole";
 import { PrintButton } from "../../../../components/portal/print-button";
 import { Button } from "../../../../components/ui/button";
 import { MarginRow } from "../../../../components/ui/margin";
@@ -66,7 +67,7 @@ export default async function Payment({ params, searchParams }: Props) {
           <p className="mt-2 text-lead">
             {pt(lang, checkout.purpose)} <span className="font-semibold tabular-nums">{money(checkout.amount_paise, lang)}</span>
           </p>
-          <p className="text-body text-mut">{pay(lang, "applicationNo", { number: checkout.application_number })}</p>
+          <p className="text-body text-mut">{keepWhole(pay(lang, "applicationNo", { number: checkout.application_number }), checkout.application_number)}</p>
           {/* A receipt the database would not give is treated as not known yet. */}
           <p role="status" className="my-3 text-lead">{pay(lang, SAYS[view === "receipt" ? "confirming" : view])}</p>
           {view === "confirming" || view === "receipt" ? (

@@ -7,6 +7,7 @@ import { money, pay, type PayKey } from "../../lib/payments-copy";
 import { college } from "../../lib/portal";
 import { pt } from "../../lib/portal-copy";
 import { MarginRow } from "../ui/margin";
+import { keepWhole } from "./keep-whole";
 
 // A fee receipt, for the payer and for the staff who read the payment. `data-receipt` is what the print style keeps (globals.css). On a page that
 // has a heading of its own it is a section (h2).
@@ -18,7 +19,7 @@ export function ReceiptSheet({ r, lang, section }: { r: Extract<Receipt, { grant
     [pay(lang, "rFrom"), r.name],
     ...(r.payer ? [[pay(lang, "rPaidBy"), pay(lang, `payer_${r.payer}`)] as [string, ReactNode]] : []),
     [pay(lang, "rFor"), pt(lang, r.purpose)],
-    [pay(lang, "rApplication"), r.application_number],
+    [pay(lang, "rApplication"), keepWhole(r.application_number, r.application_number)],
     [pay(lang, "rMethod"), pay(lang, `method_${r.method}` as PayKey)],
     ...(r.tax
       ? ([
