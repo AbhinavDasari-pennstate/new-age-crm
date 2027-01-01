@@ -109,6 +109,31 @@ begin
 end
 $$;
 
+-- The latest definition (20261224200000) with the accounts officer, who can be invited from now on: their pages need no queue, and a lead stage
+-- in one would let them read enquiries. They get none, whatever the caller sends.
+create or replace function app.staff_queue(p_role_code text, p_programme_ids uuid[], p_queue_stages text[])
+returns text[]
+language plpgsql
+stable
+set search_path = ''
+as $$
+begin
+  if p_role_code = 'ACC' then
+    return '{}'::text[];
+  end if;
+  if p_role_code not in ('SCR', 'MOF') then
+    return coalesce(p_queue_stages, '{}');
+  end if;
+  if coalesce(cardinality(p_programme_ids), 0) = 0
+     or exists (
+       select 1 from unnest(p_programme_ids) x(id)
+       where not exists (select 1 from app.programmes p where p.id = x.id and p.tenant_id = app.tenant_id() and p.deleted_at is null)) then
+    raise exception 'programmes required' using errcode = '22023';
+  end if;
+  return case when p_role_code = 'SCR' then array['fee_paid', 'under_scrutiny'] else '{}'::text[] end;
+end
+$$;
+
 -- ---- money taken at the office -------------------------------------------------------------------------------------------------
 
 -- A profile an office payment may be taken for: live, as everywhere (not deleted, merged, restricted, frozen or erased).

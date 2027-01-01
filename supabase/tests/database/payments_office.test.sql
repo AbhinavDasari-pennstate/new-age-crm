@@ -4,7 +4,7 @@
 --   B. the check: never by the recorder, refused, already paid, changed
 --   C. waiver, admission fee, minor, restricted profile, find_payer
 begin;
-select plan(90);
+select plan(92);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text language plpgsql as $fn$
 declare v text; v_state text; v_role text := case when p_sub is null then 'anon' else 'authenticated' end;
@@ -206,6 +206,10 @@ update app.leads set erasure_state = 'restricted', restricted_at = now() where i
 select is(pg_temp.val(pg_temp.s(2), $$select api.find_payer('NA-A27-000003')::text$$), '{"code": "not_found", "granted": false}', 'a restricted profile answers as no such number');
 
 select is((select count(*) from app.audit_log a where a.detail::text || coalesce(a.reason, '') ~* '(Pay[0-9] Er|DD[0-9]{6}|Scholarship)'), 0::bigint, 'no audit row holds a value');
+
+-- Who may be invited: an accounts officer never gets a queue, so a lead stage sent along opens no enquiry to them.
+select is(app.staff_queue('ACC', '{}', array['new', 'submitted']), '{}'::text[], 'an accounts officer gets no queue, whatever is sent');
+select is(app.staff_queue('TC', '{}', array['new']), array['new'], 'a tele-caller keeps the one sent');
 
 select * from finish();
 rollback;
