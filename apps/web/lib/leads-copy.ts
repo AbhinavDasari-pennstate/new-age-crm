@@ -153,6 +153,7 @@ const C = {
   programmesField: ["Programmes of interest", "रुचि के कार्यक्रम"],
   detailsEdit: ["Edit", "बदलें"],
   nothingYet: ["Nothing yet.", "अभी कुछ नहीं।"],
+  historyNotShown: ["The history of a lead is not shown to your role.", "लीड का इतिहास आपकी भूमिका को नहीं दिखाया जाता।"],
   logKind: ["What happened", "क्या हुआ"],
   kCall: ["Call", "कॉल"],
   kWhatsapp: ["WhatsApp", "WhatsApp"],

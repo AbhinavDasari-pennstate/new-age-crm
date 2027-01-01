@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createLogger, LOG_FIELD_NAMES, type LogRecord } from "./logger";
 import { allValues, leaksIn, piiCorpus } from "./pii-corpus";
+import { roleNames } from "../rbac/nav.generated";
 
 // Roadmap R1-M2: a payload with name, phone, email and WhatsApp text produces log output with ids only.
 const LEAD = "6f1c2b4e-9d3a-4e57-8a0b-1c2d3e4f5a6b";
@@ -149,5 +150,13 @@ describe("logger: the kind of an audit alert (R1-M13)", () => {
     expect(records()[0]).toMatchObject({ event: "audit.alert", level: "error", alertKind: "breach_opened" });
     expect(records()[1]).not.toHaveProperty("alertKind");
     expect(JSON.stringify(records()[1])).not.toContain("Priya");
+  });
+});
+
+describe("the role field", () => {
+  it("keeps the code of every staff role of rbac.yaml, so a line about a marketing or scrutiny person says who", () => {
+    const { log, records } = capture();
+    for (const role of Object.keys(roleNames)) log.info("staff.role", { role });
+    expect(records().map((r) => r.role)).toEqual(Object.keys(roleNames));
   });
 });

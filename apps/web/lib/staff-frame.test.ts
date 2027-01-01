@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canCheckIdentity, homeFor, StaffFrame } from "./staff-frame";
+import { canAddLead, canCheckIdentity, canImport, homeFor, roleName, StaffFrame } from "./staff-frame";
 import { ENV, fakeFetch, jwt } from "./test-support";
 
 // The words on the phone bar of a person with these roles, read from the frame the staff pages are drawn in.
@@ -64,5 +64,22 @@ describe("the phone bar", () => {
   it("keeps the bar of a counsellor and a director as it was before the Applications page", async () => {
     expect(await phoneBar(["CNS"])).toEqual(["Staff home", "My Day", "Leads", "Inbox", "Follow-ups"]);
     expect(await phoneBar(["DIR"])).toEqual(["Staff home", "Overview", "My Day", "Leads", "Inbox"]);
+  });
+});
+
+describe("the marketing roles", () => {
+  it("reach Leads and Templates from the phone bar, and no page that is not built", async () => {
+    expect(await phoneBar(["MKM"])).toEqual(["Staff home", "Leads", "Templates"]);
+    expect(await phoneBar(["MKE"])).toEqual(["Staff home", "Leads", "Templates"]);
+  });
+
+  it("may add and import a lead, and have a name in Hindi", () => {
+    for (const r of ["MKM", "MKE"]) {
+      expect(canAddLead([r])).toBe(true);
+      expect(canImport([r])).toBe(true);
+    }
+    expect(roleName("MKM", "hi")).toBe("मार्केटिंग प्रबंधक");
+    expect(roleName("MKE", "hi")).toBe("मार्केटिंग कार्यकारी");
+    expect(homeFor(["MKE"])).toBeNull();
   });
 });

@@ -35,6 +35,8 @@ const ROLE_HI: Record<string, string> = {
   LDR: "नेतृत्व दर्शक",
   ADM: "सीआरएम प्रशासक",
   DPO: "डेटा संरक्षण और शिकायत अधिकारी",
+  MKM: "मार्केटिंग प्रबंधक",
+  MKE: "मार्केटिंग कार्यकारी",
   TL: "काउंसलिंग टीम लीड",
   CNS: "प्रवेश काउंसलर",
   TC: "टेली-कॉलर",
@@ -144,7 +146,10 @@ export const homeFor = (roles: string[]): "/staff/scrutiny" | "/staff/applicatio
 const scrutinyFirst = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.home === "document_scrutiny");
 export const canScrutinise = (roles: string[]): boolean => hasItem(roles, "document_scrutiny");
 
-export const canAddLead = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "TL", "CNS", "TC"].includes(r));
+/** A lead's timeline and follow-ups are read with lead.edit, which the marketing roles do not hold: for them both are always empty. */
+export const seesLeadHistory = (roles: string[]): boolean => !roles.every((r) => r === "MKM" || r === "MKE");
+
+export const canAddLead = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "TL", "CNS", "TC", "MKM", "MKE"].includes(r));
 
 // The staff shell with the pages that exist today. More pages join the nav as their milestones land. The follow-up count beside
 // the nav item is the number of overdue follow-ups the person can see, or nothing when it cannot be read.
@@ -222,9 +227,10 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
   // (Programmes and Intakes), which links Stages and Rules; the Duplicates page is reached from the Leads page on a phone.
   const setupHref = canSetup(roles) ? "/staff/setup" : canOpenStages(roles) ? "/staff/setup/stages" : null;
   const inboxFirst = !roles.includes("ADM") || roles.includes("TL");
+  // Templates is on the bar only where rbac.yaml's mobile list names it (marketing, who have no Setup home to reach it from).
   // The merit officer's phone list names Applications only; scrutiny goes beside it, as it has no Staff home to be reached from.
   const onPhone = (id: string): boolean => roles.some((r) => navByRole[r]?.mobile.includes(id));
-  const phonePlaces = ["home", ...(roles.some((r) => navByRole[r]?.mobile.includes("overview")) ? ["overview"] : []), "my_day", "leads", ...(inboxFirst ? ["inbox"] : []), "follow_ups", ...work.filter((id) => onPhone(id) || (id === "document_scrutiny" && onPhone("applications"))), "identity_checks", ...(inboxFirst ? [] : ["inbox"]), "consent_requests", "erasure_approvals", "breach_register", "audit_log", "setup", "users_roles"]
+  const phonePlaces = ["home", ...(roles.some((r) => navByRole[r]?.mobile.includes("overview")) ? ["overview"] : []), "my_day", "leads", ...(inboxFirst ? ["inbox"] : []), "follow_ups", ...(onPhone("templates") ? ["templates"] : []), ...work.filter((id) => onPhone(id) || (id === "document_scrutiny" && onPhone("applications"))), "identity_checks", ...(inboxFirst ? [] : ["inbox"]), "consent_requests", "erasure_approvals", "breach_register", "audit_log", "setup", "users_roles"]
     .flatMap((id) => {
       if (id === "home") return homeFor(roles) ? [] : [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
       if (id === "identity_checks") return canCheckIdentity(roles) ? [{ label: t.claimsShort, href: "/staff/claims", icon: "user" as const }] : [];

@@ -98,8 +98,11 @@ const refuse = (message: string) => ({ status: 403, data: { code: "42501", messa
 export const has = (who: Who, ...r: string[]): boolean => who.roles.some((x) => r.includes(x));
 export const aal2 = (who: Who): boolean => who.aal === "aal2";
 export const nameOf = (id: string | null): string | null => (id ? (NAMES[id] ?? null) : null);
+// R3-M3: marketing reads every lead of the college (masked), adds and imports. They are left out of canSee, so all that hangs on it
+// (timeline, follow-ups, contact, edits, sends) is empty or refused for them, as the database does with lead.edit and the pii rights.
+export const marketing = (who: Who): boolean => has(who, "MKM", "MKE");
 const leadName = (l: Lead): string => [l.first_name, l.last_name].filter(Boolean).join(" ");
-const visible = (st: LeadsState, who: Who): Lead[] => st.leads.filter((l) => !l.duplicate_of && !l.restricted && (has(who, "DIR", "ADM", "TL") || (has(who, "CNS") && l.owner_id === who.id)));
+const visible = (st: LeadsState, who: Who): Lead[] => st.leads.filter((l) => !l.duplicate_of && !l.restricted && (has(who, "DIR", "ADM", "TL") || marketing(who) || (has(who, "CNS") && l.owner_id === who.id)));
 export const canSee = (st: LeadsState, who: Who, id: string): Lead | undefined => st.leads.find((l) => l.id === id && !l.restricted && (has(who, "DIR", "ADM", "TL") || (has(who, "CNS") && l.owner_id === who.id)));
 export const survivor = (st: LeadsState, id: string): string => st.leads.find((l) => l.id === id)?.duplicate_of ?? id;
 const touch = (st: LeadsState, lead: Lead, who: Who, kind: string, extra: Partial<Line> = {}): Line => {
@@ -146,7 +149,7 @@ function followRow(st: LeadsState, t: Task) {
 
 // Returns undefined for a name this module does not know, so the caller can answer "no such function".
 export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>, who: Who, withdrawnAt: WithdrawnAt = () => null): { status: number; data: unknown } | undefined {
-  const staffOnly = has(who, "DIR", "ADM", "TL", "CNS", "TC", "DPO", "LDR");
+  const staffOnly = has(who, "DIR", "ADM", "TL", "CNS", "TC", "DPO", "LDR") || marketing(who);
   const writes = new Set(["create_lead", "update_lead", "update_lead_contact", "log_interaction", "schedule_follow_up", "update_follow_up", "change_stage", "assign_leads", "merge_leads", "dismiss_duplicate", "save_view", "delete_saved_view", "seed_default_stages", "save_stage", "save_assignment_rule", "delete_assignment_rule", "export_leads_masked", "read_contact", "reveal", "queue_message", "save_template"]);
   if (!staffOnly) return writes.has(name) ? refuse("permission denied") : undefined;
   const f = (a.p_filters ?? {}) as Record<string, string>;
@@ -168,11 +171,11 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       return ok({ in_view: all.length, untouched: count("untouched"), overdue: count("overdue"), unassigned: count("unassigned") });
     }
     case "get_lead": {
-      const l = canSee(st, who, String(a.p_id));
+      const l = marketing(who) ? st.leads.find((x) => x.id === String(a.p_id) && !x.restricted) : canSee(st, who, String(a.p_id));
       if (!l) return ok(null);
       const wide = has(who, "DIR", "ADM", "TL");
       return ok({ ...row(st, l), team_name: l.team_id ? "Counselling A" : null, programmes: l.programme_ids.map((id) => ({ id, name: id === PROG_PHYSICS ? "BSc Physics" : "MA English" })), adult: true, duplicate_of: l.duplicate_of, merged_at: l.merged_at,
-        can_edit: aal2(who), can_assign: aal2(who) && wide, can_merge: aal2(who) && wide, can_see_contact: aal2(who) && has(who, "CNS", "TL", "DIR"), can_reveal: aal2(who) && has(who, "ADM", "DIR", "DPO", "TL"), contact_withdrawn_at: withdrawnAt(l.id) });
+        can_edit: aal2(who) && !marketing(who), can_assign: aal2(who) && wide, can_merge: aal2(who) && wide, can_see_contact: aal2(who) && has(who, "CNS", "TL", "DIR"), can_reveal: aal2(who) && has(who, "ADM", "DIR", "DPO", "TL"), contact_withdrawn_at: withdrawnAt(l.id) });
     }
     case "lead_timeline": {
       const id = String(a.p_lead_id);
@@ -209,7 +212,7 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       return ok({ overdue: open.filter((x) => Date.parse(x.due_at) < Date.now()).length, today: open.filter((x) => Date.parse(x.due_at) >= day && Date.parse(x.due_at) < day + 86_400_000).length, upcoming: open.filter((x) => Date.parse(x.due_at) >= day + 86_400_000 && Date.parse(x.due_at) < day + 8 * 86_400_000).length, done_today: done.filter((x) => Date.parse(x.completed_at ?? "") >= day).length, due_30d: done.length + open.filter((x) => Date.parse(x.due_at) < Date.now()).length, on_time_30d: done.filter((x) => (x.completed_at ?? "") <= x.due_at).length });
     }
     case "list_stages": return ok(st.stages.sort((x, y) => x.position - y.position).map((x) => ({ ...x, target_days: x.target_days ?? null })));
-    case "list_assignees": return ok([{ id: COUNSELLOR, name: "Ravi Counsellor", team_id: TEAM, team_name: "Counselling A" }, { id: COUNSELLOR2, name: "Meera Counsellor", team_id: TEAM, team_name: "Counselling A" }]);
+    case "list_assignees": return ok(marketing(who) ? [] : [{ id: COUNSELLOR, name: "Ravi Counsellor", team_id: TEAM, team_name: "Counselling A" }, { id: COUNSELLOR2, name: "Meera Counsellor", team_id: TEAM, team_name: "Counselling A" }]);
     case "list_teams": return ok([{ id: TEAM, name: "Counselling A" }]);
     case "list_saved_views": return ok(st.views.map((v) => ({ ...v, mine: v.owner_id === who.id })));
     case "list_duplicate_pairs": {
@@ -233,7 +236,7 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
     }
 
     case "create_lead": {
-      if (!has(who, "DIR", "ADM", "TL", "CNS", "TC")) return refuse("permission denied");
+      if (!has(who, "DIR", "ADM", "TL", "CNS", "TC") && !marketing(who)) return refuse("permission denied");
       const m = second();
       if (m) return m;
       const dob = String(a.p_dob ?? "");
@@ -489,7 +492,7 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       return ok([{ granted: true, code: "ok", ciphertext: l.phone_enc }]);
     }
     case "export_leads_masked": {
-      if (!has(who, "DIR", "ADM", "DPO", "TL")) return ok({ granted: false, code: "not_permitted" });
+      if (!has(who, "DIR", "ADM", "DPO", "TL") && !marketing(who)) return ok({ granted: false, code: "not_permitted" });
       const m = second();
       if (m) return m;
       const view = visible(st, who).filter((l) => matches(st, who, l, f));

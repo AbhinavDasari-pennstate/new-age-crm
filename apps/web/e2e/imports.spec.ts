@@ -157,3 +157,38 @@ test("in English the consent choices are short and the file control is boxed lik
   const file = await page.getByLabel("Spreadsheet (CSV or Excel)").boundingBox();
   expect(file?.height ?? 0).toBeGreaterThanOrEqual(44);
 });
+
+// R3-M3: the marketing executive imports a sheet and sees the leads with contact masked and nothing else about the person.
+test("a marketing executive imports a sheet and sees the leads masked, with no way to the contact", async ({ page }) => {
+  await signInAndEnrol(page, "executive@college.test");
+  await page.goto("/staff/imports");
+  await page.getByLabel("Spreadsheet (CSV or Excel)").setInputFiles({ name: "fair.csv", mimeType: "text/csv", buffer: Buffer.from(fairSheet()) });
+  await page.getByLabel("Where these leads came from").fill("Kochi education fair");
+  await page.getByRole("button", { name: "Upload and read the sheet" }).click();
+  await page.getByRole("button", { name: "Check the sheet" }).click();
+  await page.getByRole("button", { name: "Import 10 leads" }).click();
+  await expect(page.getByText("The import is finished and the file is deleted.")).toBeVisible();
+  expect(await leadsNamed("Adult")).toHaveLength(10);
+
+  await page.goto("/staff/leads");
+  await expect(page.getByText("Person1", { exact: false }).first()).toBeVisible();
+  const list = await page.locator("main").innerText();
+  expect(list).toMatch(/x{4,}/);
+  expect(list).not.toMatch(/9\d{9}|@mail\.test/);
+  expect(list).not.toContain("Overdue");
+  await expect(page.getByRole("button", { name: /Export/ })).toBeVisible();
+  await expectAccessible(page);
+
+  const lead = (await leadsNamed("Adult"))[0]!;
+  await page.goto(`/staff/leads/${String(lead.id)}`);
+  await expect(page.getByText("The history of a lead is not shown to your role.")).toBeVisible();
+  await expect(page.getByText("Follow-up", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Call|Reveal|Show|Send|Add to register/ })).toHaveCount(0);
+  await expect(page.getByText("Edit", { exact: true })).toHaveCount(0);
+  const record = await page.locator("main").innerText();
+  expect(record).not.toMatch(/9\d{9}|@mail\.test|Date of birth/);
+  await expectAccessible(page);
+
+  await page.goto(`/staff/leads/${String(lead.id)}?lang=hi`);
+  await expect(page.getByText("लीड का इतिहास आपकी भूमिका को नहीं दिखाया जाता।")).toBeVisible();
+});
