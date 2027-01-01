@@ -28,7 +28,7 @@ type Prog = {
 type Intake = { id: string; academic_year: string; opens_on: string | null; closes_on: string | null };
 
 type Copy = {
-  title: string; sub: string; parentLink: string; documentsLink: string; unfinished: string; notYours: string; programmes: string; intakes: string; add: string; addIntake: string; newProgramme: string; newIntake: string; rangeTo: (from: string, to: string) => string; edit: string; listed: string; hidden: string; none: string;
+  title: string; sub: string; parentLink: string; documentsLink: string; feesLink: string; unfinished: string; notYours: string; programmes: string; intakes: string; add: string; addIntake: string; newProgramme: string; newIntake: string; rangeTo: (from: string, to: string) => string; edit: string; listed: string; hidden: string; none: string;
   done: Record<string, string>; errors: Record<string, string>; line: (n: number) => string;
   f: Record<"name" | "name_hi" | "slug" | "slugHint" | "level" | "months" | "summary_en" | "summary_hi" | "entrance" | "entrance_hi" | "prospectus" | "prospectusHint" | "listed" | "listedHint" | "fees" | "feesHint" | "scholarships" | "scholarshipsHint" | "requirements" | "requirementsLink" | "qualification_en" | "qualification_hi" | "min_percent" | "subjects" | "subjectsHint" | "ruleTitle" | "year" | "opens" | "closes" | "save" | "cancel", string>;
 };
@@ -38,6 +38,7 @@ const COPY: Record<Lang, Copy> = {
     sub: "What the public pages show. A programme is shown only when it is ticked as listed.",
     parentLink: "Parent-led enquiries",
     documentsLink: "Documents",
+    feesLink: "Fees",
     unfinished: "Your authenticator step is not finished. Changes are off until it is.",
     notYours: "Your roles do not include this page.",
     programmes: "Programmes",
@@ -80,6 +81,7 @@ const COPY: Record<Lang, Copy> = {
     sub: "सार्वजनिक पेजों पर जो दिखता है। कार्यक्रम तभी दिखता है जब उसे सूचीबद्ध पर टिक किया जाए।",
     parentLink: "अभिभावक की ओर से पूछताछ",
     documentsLink: "दस्तावेज़",
+    feesLink: "फ़ीस",
     unfinished: "आपका ऑथेंटिकेटर सेट नहीं हुआ है। जब तक नहीं होता, बदलाव बंद हैं।",
     notYours: "आपकी भूमिकाओं में यह पेज शामिल नहीं है।",
     programmes: "कार्यक्रम",
@@ -260,6 +262,7 @@ export default async function Setup({ searchParams }: { searchParams: Search }) 
           ) : null}
           <a href="/staff/setup/parent-path" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{c.parentLink}</a>
           <a href="/staff/setup/documents" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{c.documentsLink}</a>
+          <a href="/staff/setup/fees" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{c.feesLink}</a>
           <a href="/staff/setup/onboarding" className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4">{ctext(lang, "navOnboarding")}</a>
         </nav>
       </MarginRow>

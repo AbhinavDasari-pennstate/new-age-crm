@@ -994,6 +994,9 @@ nav_items:
   - id: document_scrutiny
     label: Document Scrutiny
     permission: documents.verify
+  - id: payments
+    label: Payments
+    permission: payment.view
   - id: duplicates
     label: Duplicates
     permission: lead.merge
@@ -1057,7 +1060,7 @@ nav_items:
 nav:
   DIR:
     home: overview
-    items: [my_day, overview, leads, follow_ups, applications, merit_lists, seat_matrix, imports, inbox, identity_checks, erasure_approvals, audit_log]
+    items: [my_day, overview, leads, follow_ups, applications, merit_lists, seat_matrix, payments, imports, inbox, identity_checks, erasure_approvals, audit_log]
     mobile: [overview, leads, seat_matrix]
   LDR:
     home: overview
@@ -1085,12 +1088,16 @@ nav:
     mobile: [document_scrutiny, applications]
   MOF:
     home: merit_lists
-    items: [merit_lists, applications, seat_matrix, document_scrutiny]
+    items: [merit_lists, applications, seat_matrix, payments, document_scrutiny]
     mobile: [merit_lists, applications, seat_matrix]
   TC:
     home: my_day
     items: [my_day, leads, inbox]
     mobile: [my_day, inbox]
+  ACC:
+    home: payments
+    items: [payments]
+    mobile: [payments]
   APL:
     home: my_application
     items: [my_application, messages, privacy_consent, help]
