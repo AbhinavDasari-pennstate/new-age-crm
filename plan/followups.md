@@ -299,7 +299,7 @@ No way past the database rules or sign-in was found. Three findings. The review 
 8. **A gap reaches no staff member by push or email:** the count in the menu, the page and the alarm in the log only.
 9. **GST and the switch are set in the database by hand** (`fee_gst_percent`, `fee_gstin`, `payments_ready_ref`).
 10. **One payment in the gateway's list that cannot be read fails that whole night on purpose,** and the third failure opens a gap.
-11. **The fee reminder has no template until the college writes one** (use "Unpaid fee reminder", per channel and language, with `{{resume}}`); when messaging goes live it needs the provider's approval like the other messages. Without it the counsellor still gets the task.
+11. **The fee reminder has no template until the college writes one** (use "Unpaid fee reminder", per channel and language, with `{{resume}}`). Its approval is recorded under Templates, an SMS with its DLT id. While there is no approved text the counsellor gets the task and no message goes, and a fee already taken up then is not reminded later. Putting the text back to draft stops a reminder that waits.
 12. **A stopped fee reminder says only "could not be sent".** The lead's page has no words for `fee_not_due`; add them with `draft_moved` (R2-M5 item 4).
 13. **Before any screen records a verified date of birth,** settle what happens to a fee paid that month and to a refund still queued, since that path deletes the profile after 15 days.
 14. **A refund that failed for good and was returned another way** keeps the payment reading "being returned" until R2-M7 gives staff a way to say so.

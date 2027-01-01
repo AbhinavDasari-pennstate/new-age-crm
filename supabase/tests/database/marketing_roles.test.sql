@@ -3,7 +3,7 @@
 -- person: no contact, no category, no date of birth, no note, no follow-up, no application, no document, no message.
 -- Every question below is asked twice, as the manager and as the executive, at aal2, about a lead that has all of it.
 begin;
-select plan(98);
+select plan(100);
 
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text
 language plpgsql as $fn$
@@ -151,6 +151,12 @@ select is(pg_temp.both($$select (api.merit_home() ->> 'code')$$), 'no_access / n
 select is(pg_temp.both($$select (api.merit_list('33333333-3333-4333-8333-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000001', 'x') ->> 'code')$$), 'no_access / no_access', 'nor a merit list');
 select is(pg_temp.both($$select (api.publish_merit_list('33333333-3333-4333-8333-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000001', 'x', gen_random_uuid()) ->> 'status')$$), 'no_access / no_access', 'and none is published');
 select is(pg_temp.both($$select api.merit_waiting()::text$$), '0 / 0', 'and none waits for them');
+
+-- Payments (R2-M6)
+select is(pg_temp.both($$select concat_ws(',', api.list_payments() ->> 'code', api.get_payment(gen_random_uuid()) ->> 'code', coalesce(api.payment_summary(current_date, current_date)::text, 'nothing'), api.export_payments(current_date, current_date) ->> 'code',
+  api.payment_checks() ->> 'code', api.find_payer('NA-A27-000001') ->> 'code', api.fee_settings() ->> 'code', api.payment_attention()::text)$$), 'no_access,no_access,nothing,no_access,no_access,no_access,no_access,0 / no_access,no_access,nothing,no_access,no_access,no_access,no_access,0', 'no payment, figure, file, check, payer or fee setting is theirs');
+select is(pg_temp.both($$select concat_ws(',', api.record_office_payment(gen_random_uuid(), 'application_fee', 'dd', 'DD1', 'Bank', current_date) ->> 'status', api.check_office_payment(gen_random_uuid(), true) ->> 'status',
+  api.save_intake_fees('eeeeeeee-eeee-4eee-8eee-000000000001', 100, 100) ->> 'status', api.close_payment_gap(gen_random_uuid(), 'x') ->> 'status')$$), 'no_access,no_access,no_access,no_access / no_access,no_access,no_access,no_access', 'and none is recorded, checked, set or closed by them');
 -- Setup
 select is(pg_temp.both($$select (api.save_stage(null, 'x', 'X', 'X', 99, 'open', '[]'::jsonb, true) ->> 'code')$$), 'not_permitted / not_permitted', 'stages are not changed');
 select is(pg_temp.both($$select (api.save_assignment_rule(null, 'x', '22222222-2222-4222-8222-000000000001', '{}', 5, true) ->> 'code')$$), 'not_permitted / not_permitted', 'or assignment rules');

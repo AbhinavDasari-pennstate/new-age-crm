@@ -8,7 +8,7 @@
 --   E. a sent application, an unowned lead, the template rules, the limits of the service role
 --   F. R2-M6: a sent application whose fee is unpaid
 begin;
-select plan(111);
+select plan(116);
 
 create function pg_temp.val(p_stmt text, p_role text default 'service_role', p_sub uuid default null) returns text
 language plpgsql as $fn$
@@ -409,6 +409,18 @@ select pg_temp.sent(94, '2027-05-25 06:00+00', null);
 select pg_temp.run('2027-05-26 06:00+00');
 update app.leads set owner_id = '44444444-4444-4444-8444-000000000002' where id = pg_temp.lead(94);
 select is((select assignee_id from app.tasks where id = (pg_temp.fee(94)).task_id), '44444444-4444-4444-8444-000000000002'::uuid, 'the first owner gets the fee task');
+
+-- Only an approved text leaves (R3-M3). Put back to draft after the reminder was queued, it stops it; a later fee gets the task and no message.
+select pg_temp.sent(95, '2027-05-27 06:00+00');
+select is(pg_temp.run('2027-05-28 06:00+00') ->> 'reminders', '1', 'queued with an approved text');
+select is(pg_temp.val(format($$ select api.move_template(%L, 'reopen', %L, '{}') ->> 'moved' $$, pg_temp.tpl(9), (select updated_at from app.templates where id = pg_temp.tpl(9))), 'authenticated', '44444444-4444-4444-8444-000000000009'), 'true', 'the text goes back to draft');
+select is(pg_temp.val('select api.svc_claim_sends(20, ''2027-05-28 06:00+00'')::text')::jsonb::text || ' ' || pg_temp.fee_state(95), '[] open|cancelled:template_unavailable',
+  'the waiting reminder is stopped as it would leave, and the task stays');
+select pg_temp.sent(96, '2027-05-28 06:00+00');
+select is(pg_temp.run('2027-05-29 06:00+00') ->> 'reminders' || ' ' || (pg_temp.fee(96)).skip_code || ' ' || pg_temp.fees(96), '0 no_template 1|0', 'a draft text is no text: the task, and no message');
+update app.templates set wa_approval_status = 'submitted', active = true where id = pg_temp.tpl(9);
+select pg_temp.sent(97, '2027-05-29 06:00+00');
+select is(pg_temp.run('2027-05-30 06:00+00') ->> 'reminders' || ' ' || (pg_temp.fee(97)).skip_code || ' ' || pg_temp.fees(97), '0 template_unregistered 1|0', 'nor does one that waits for its approval go');
 
 -- The Overview counts drafts only.
 select is(pg_temp.val($$ select app.draft_recovery('2027-05-01', '2027-05-31') ->> 'abandoned' $$, 'postgres', '44444444-4444-4444-8444-000000000001'), '1',
