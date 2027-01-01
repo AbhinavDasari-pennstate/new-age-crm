@@ -21,6 +21,8 @@ import { mydayRpc, seedMyDay, seedMyDayDrafts } from "./fake-myday";
 import { emptyOverview, overviewRpc, seedOverview } from "./fake-overview";
 import { meritRpc, meritService, meritState, resetMerit, seedMerit, type MeritSeed } from "./fake-merit";
 import { digilockerGateway, documentSettingsRpc, documentsRpc, documentsService, documentsState, resetDocuments, seedDocuments, type DocumentSeed } from "./fake-documents";
+import { freshPayments, paymentsRpc, paymentsService, type PaymentRow, type PaymentsEnv, type PaymentsState } from "./fake-payments";
+import type { Gap, Night } from "../../lib/payments";
 import { decideBehindTheirBack, resetScrutiny, scrutinyRpc, scrutinyState, seedScrutiny, type ScrutinySeed } from "./fake-scrutiny";
 
 type Account = { id: string; email: string; staff: boolean; roles: string[] };
@@ -42,6 +44,8 @@ const ACCOUNTS: Record<string, Account> = {
   merit: { id: "00000000-0000-4000-8000-0000000000ab", email: "merit@college.test", staff: true, roles: ["MOF"] },
   // R2-M8: the leadership viewer, who reads totals and nothing else.
   viewer: { id: "00000000-0000-4000-8000-0000000000ac", email: "viewer@college.test", staff: true, roles: ["LDR"] },
+  // R2-M6: the accounts officer, whose only page is Payments.
+  accounts: { id: "00000000-0000-4000-8000-0000000000af", email: "accounts@college.test", staff: true, roles: ["ACC"] },
   // R3-M3: marketing. They read leads with contact masked, add, import and export them, and nothing else about a person.
   marketing: { id: "00000000-0000-4000-8000-0000000000ad", email: "marketing@college.test", staff: true, roles: ["MKM"] },
   executive: { id: "00000000-0000-4000-8000-0000000000ae", email: "executive@college.test", staff: true, roles: ["MKE"] },
@@ -158,12 +162,13 @@ export type State = {
   compliance: ComplianceState;
   forms: FormsState;
   apply: ApplyState;
+  pay: PaymentsState;
   // Communications with no message in it, for the spec that reads the empty page.
   noMessages?: boolean;
 };
 // A spec moves the sign-in gate's clock forward instead of waiting out the resend cooldown.
 let skewMs = 0;
-const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], analytics: [], glitchtip: [], logouts: [], invites: [], added: [], leads: freshLeads(), privacy: freshPrivacy(), compliance: freshCompliance(), forms: {}, apply: freshApply() });
+const fresh = (): State => ({ ...seedCatalogue(), enquiries: [], consents: [], enquiryCalls: [], saves: [], gate: ((skewMs = 0), new InMemoryOtpGate(() => Date.now() + skewMs)), codes: new Map(), authCodes: new Map(), refresh: new Map(), factors: [], outbox: [], sms: [], analytics: [], glitchtip: [], logouts: [], invites: [], added: [], leads: freshLeads(), privacy: freshPrivacy(), compliance: freshCompliance(), forms: {}, apply: freshApply(), pay: freshPayments() });
 let st = fresh();
 
 function tokens(user: { id: string; email: string }, aal: "aal1" | "aal2", provider: string, refreshToken?: string) {
@@ -201,6 +206,19 @@ async function sendHook(phone: string, code: string): Promise<boolean> {
 
 const complianceEnv = () => ({ c: st.compliance, leads: st.leads, people: PEOPLE.map((p) => ({ id: p.id, name: p.name, status: p.status })), enquiries: st.enquiries });
 const privacyEnv = () => ({ p: st.privacy, leads: st.leads, enquiries: st.enquiries, consents: st.consents, notices: st.notices });
+
+// Who may pay for a profile, as app.may_pay says it: its owner, or the parent an adult still lets pay (the fake's former parent).
+const paymentsEnv = (sub: string | undefined, staff: PaymentsEnv["staff"] = null): PaymentsEnv => ({
+  staff, intakes: st.intakes, staffName: (id) => Object.values(ACCOUNTS).find((a) => a.id === id)?.email.split("@")[0] ?? "",
+  p: st.pay, apps: st.apply.apps, linked: st.apply.linked,
+  mayPay: (leadId) => (ownedProfiles(st, sub).includes(leadId) ? "applicant" : parentState().children.some((c) => c.leadId === leadId && c.formerParent === sub) ? "guardian" : null),
+  consented: (leadId) => st.consents.filter((c) => c.leadId === leadId && c.purpose === "application_processing").at(-1)?.kind === "given",
+  name: (leadId) => {
+    if (st.pay.names[leadId]) return st.pay.names[leadId]!;
+    const own = st.enquiries.find((e) => e.leadId === leadId) ?? parentState().children.find((c) => c.leadId === leadId);
+    return own ? `${own.firstName} ${own.lastName ?? ""}`.trim() : "";
+  },
+});
 
 // The college's templates, set aside by a spec that shows the empty Templates page and then puts them back (same ids, so sends still point at them).
 let stashed: Tpl[] | null = null;
@@ -252,6 +270,8 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
     if (merit) return json(res, merit.status, merit.body);
     const docs = documentsService(name, args);
     if (docs) return json(res, docs.status, docs.body);
+    const pays = paymentsService(paymentsEnv(undefined), name, args);
+    if (pays !== undefined) return json(res, 200, pays);
     const svc = privacyService(privacyEnv(), name, args, Object.values(ACCOUNTS).filter((a) => a.roles.includes("DPO")).map((a) => a.id));
     if (svc) return json(res, svc.status, svc.data);
   }
@@ -264,6 +284,8 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   if (scrutiny) return json(res, scrutiny.status, scrutiny.body);
   const docs = documentsRpc(name, args, c.sub ?? "") ?? documentSettingsRpc(name, args, holder, st.programmes);
   if (docs) return json(res, docs.status, docs.body);
+  const pays = paymentsRpc(paymentsEnv(c.sub, holder.isStaff ? { id: c.sub!, roles: holder.roles, aal: holder.aal ?? "aal1" } : null), name, args);
+  if (pays !== undefined) return json(res, 200, pays);
   const mine = accountParentRpc(st, name, args, holder);
   if (mine) return json(res, mine.status, mine.body);
   if (name === "my_enquiry") return json(res, 200, handedOverEnquiry(st, c.sub) ?? myEnquiry(c.sub));
@@ -382,6 +404,40 @@ const server = createServer(async (req, res) => {
     }
     // Every application moved to a later status, as the officer and the later milestones move it.
     if (path === "/__test/apply-status") { for (const a of st.apply.apps) Object.assign(a, { status: url.searchParams.get("s"), number: a.number ?? "NA-A27-000001", submittedAt: a.submittedAt ?? new Date().toISOString() }); return json(res, 200, { ok: true }); }
+    // Payments: switch online payment on or off, add an offer's fee, an office entry or a sent application, or mark a try as refused.
+    if (path === "/__test/payments") {
+      const s = JSON.parse((await body(req)) || "{}") as { on?: boolean; offer?: { index?: number; amount: number; status: "issued" | "accepted"; expiresAt: string }; office?: { index?: number; method: string }; refused?: string; application?: { leadId: string; by: string };
+        applicants?: { number: string; name: string }[]; taken?: { number: string; method: string; amount?: number; returning?: number }; nights?: Night[]; gaps?: Gap[]; closed?: string[] };
+      if (s.on !== undefined) st.pay.on = s.on;
+      if (s.application) {
+        st.apply.apps.push({ id: randomUUID(), leadId: s.application.leadId, intakeId: st.intakes[0]!.id, programmeIds: [st.programmes[0]!.id], status: "submitted", feeCharged: true, number: "NA-A27-000007", submittedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), answers: {}, resumeKey: null });
+        st.consents.push({ leadId: s.application.leadId, purpose: "application_processing", kind: "given", noticeId: st.notices[0]!.id, channel: s.application.by });
+      }
+      // For the staff's pages: sent applications that owe the application fee, an online payment taken for one, and what the nightly check found.
+      for (const who of s.applicants ?? []) {
+        const leadId = randomUUID();
+        st.pay.names[leadId] = who.name;
+        st.apply.apps.push({ id: randomUUID(), leadId, intakeId: st.intakes[0]!.id, programmeIds: [st.programmes[0]!.id], status: "submitted", feeCharged: true, number: who.number, submittedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), answers: {}, resumeKey: null });
+      }
+      if (s.taken) {
+        const a = st.apply.apps.find((x) => x.number === s.taken!.number)!;
+        const now = new Date().toISOString();
+        st.pay.rows.push({ id: randomUUID(), appId: a.id, payer: "applicant", purpose: "application_fee", amount: s.taken.amount ?? 100_000, channel: "online", method: s.taken.method, status: "captured", orderId: "order_T1", ref: "pay_T1", receipt: `NA-R27-${String(++st.pay.receipts).padStart(6, "0")}`, capturedAt: now, updatedAt: now });
+        a.status = "fee_paid";
+        if (s.taken.returning) st.pay.rows.push({ id: randomUUID(), appId: a.id, payer: "applicant", purpose: "application_fee", amount: s.taken.returning, channel: "online", method: s.taken.method, status: "duplicate", orderId: "order_T2", ref: "pay_T2", receipt: null, capturedAt: now, updatedAt: now });
+      }
+      // The person's record is restricted, frozen or removed from here on.
+      for (const n of s.closed ?? []) st.apply.apps.find((x) => x.number === n)!.closed = true;
+      if (s.nights) st.pay.nights.push(...s.nights);
+      if (s.gaps) st.pay.gaps.push(...s.gaps);
+      if (s.offer) st.pay.offers[st.apply.apps[s.offer.index ?? 0]!.id] = s.offer;
+      if (s.office) {
+        const row: PaymentRow = { id: randomUUID(), appId: st.apply.apps[s.office.index ?? 0]!.id, payer: "applicant", purpose: "application_fee", amount: 100_000, channel: "office", method: s.office.method, status: "created", orderId: null, ref: null, receipt: null, capturedAt: null, updatedAt: new Date().toISOString() };
+        st.pay.rows.push(row);
+      }
+      if (s.refused) for (const r of st.pay.rows) if (r.id === s.refused) r.status = "failed";
+      return json(res, 200, { ok: true, rows: st.pay.rows });
+    }
     if (path === "/__test/apply-close") { for (const i of st.intakes) i.closes_on = "2020-01-01"; return json(res, 200, { ok: true }); }
     if (path === "/__test/turn-18") return json(res, 200, { ok: turnEighteen(url.searchParams.get("lead") ?? "") });
     if (path === "/__test/new-notice") {

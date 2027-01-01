@@ -55,8 +55,9 @@ const WORDS = {
   sysOtp: ["Sign-in code when SMS fails", "SMS न पहुँचे तो साइन-इन कोड"],
   sysBreach: ["Breach notice", "प्रभावितों को उल्लंघन की सूचना"],
   sysDraft: ["Application reminder", "अधूरे आवेदन की याद दिलाना"],
+  sysFee: ["Unpaid fee reminder", "बकाया आवेदन फ़ीस की याद दिलाना"],
   sysDocuments: ["Asking for documents", "दस्तावेज़ माँगना"],
-  resumeHint: ["The text must carry {{resume}}: it becomes the link back to the person's unfinished application.", "पाठ में {{resume}} होना चाहिए: वह व्यक्ति के अधूरे आवेदन पर लौटने का लिंक बन जाता है।"],
+  resumeHint: ["The text must carry {{resume}}: it becomes the link back to the person's unfinished application, or to their account for an unpaid fee.", "पाठ में {{resume}} होना चाहिए: वह व्यक्ति के अधूरे आवेदन पर, या बकाया फ़ीस के लिए उनके खाते पर, लौटने का लिंक बन जाता है।"],
   documentsHint: ["A service text with no values. Name no document in it: say to sign in, and paste this address:", "बिना मान वाला सेवा पाठ। इसमें किसी दस्तावेज़ का नाम न लिखें: साइन इन करने को कहें, और यह पता चिपकाएँ:"],
   saveDraft: ["Save draft", "मसौदा सहेजें"],
 
@@ -142,8 +143,8 @@ const WORDS = {
   tpl_dlt_class: ["DLT class: a promotional SMS must be marketing, and a marketing SMS must be promotional.", "DLT श्रेणी: प्रमोशनल SMS मार्केटिंग ही हो सकता है, और मार्केटिंग SMS प्रमोशनल ही।"],
   tpl_system: ["The system use does not fit this text. The reply to an unknown number has no values and is a service SMS or WhatsApp text. The sign-in code is a WhatsApp sign-in code text with one value. The notice of a breach is a utility SMS or email text with five values. The reminder for an unfinished application is a utility text with no values. The message about documents is a service text with no values.", "सिस्टम का उपयोग इस पाठ से मेल नहीं खाता। अनजान नंबर का जवाब बिना मान का सेवा SMS या WhatsApp पाठ होता है। साइन-इन कोड एक मान वाला WhatsApp साइन-इन कोड पाठ होता है। उल्लंघन की सूचना पाँच मानों वाला उपयोगिता SMS या ईमेल पाठ है। अधूरे आवेदन की याद बिना मान वाला उपयोगिता पाठ है। दस्तावेज़ माँगने का संदेश बिना मान वाला सेवा पाठ है।"],
   tpl_duplicate: ["A template with this code and language already exists, or another one in use already has this system job. Change the code.", "इसी कोड और भाषा का टेम्पलेट पहले से है, या कोई और उपयोग में टेम्पलेट यही सिस्टम का काम करता है। कोड बदलें।"],
-  tpl_needs_resume: ["The reminder for an unfinished application needs {{resume}} in its text, where the link back goes.", "अधूरे आवेदन की याद के पाठ में {{resume}} चाहिए, जहाँ लौटने का लिंक आता है।"],
-  tpl_resume_only: ["Only the reminder for an unfinished application may carry {{resume}}. Take it out of this text, or choose that use.", "{{resume}} केवल अधूरे आवेदन की याद के पाठ में आ सकता है। इसे इस पाठ से हटाएँ, या वही उपयोग चुनें।"],
+  tpl_needs_resume: ["The reminder for an unfinished application needs {{resume}} in its text, where the link back goes. So does the one for an unpaid fee.", "अधूरे आवेदन की याद के पाठ में {{resume}} चाहिए, जहाँ लौटने का लिंक आता है। बकाया फ़ीस की याद में भी।"],
+  tpl_resume_only: ["Only the reminder for an unfinished application may carry {{resume}}, and the one for an unpaid fee. Take it out of this text, or choose that use.", "{{resume}} केवल अधूरे आवेदन या बकाया फ़ीस की याद के पाठ में आ सकता है। इसे इस पाठ से हटाएँ, या वही उपयोग चुनें।"],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type TplKey = keyof typeof WORDS;

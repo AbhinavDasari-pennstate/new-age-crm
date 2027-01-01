@@ -29,6 +29,8 @@
     "./messaging": "./src/messaging/index.ts",
     "./messaging-client": "./src/messaging/client.ts",
     "./messaging-test-support": "./src/messaging/test-support.ts",
+    "./payments": "./src/payments/index.ts",
+    "./payments-test-support": "./src/payments/test-support.ts",
     "./enquiry-client": "./src/enquiry/client.ts",
     "./enquiry-fakes": "./src/enquiry/fakes.ts",
     "./parent": "./src/parent/index.ts",

@@ -69,7 +69,7 @@ export default async function FollowUps({ searchParams }: { searchParams: Promis
             <div className="min-w-0">
               <a href={`/staff/leads/${f.lead_id}`} className="inline-flex min-h-11 items-center font-serif text-name font-semibold hover:text-pri hover:underline">{f.lead_name}</a>
               <span className="ml-2 text-note text-mut">{f.phone_masked ?? ""}</span>
-              {f.kind === "application_draft" ? <p className="text-mut">{c("tlDraftTask")}</p> : null}
+              {f.kind === "application_draft" || f.kind === "application_fee" ? <p className="text-mut">{c(f.kind === "application_fee" ? "tlFeeTask" : "tlDraftTask")}</p> : null}
               {note ? <p className="text-mut">{note}</p> : null}
             </div>
             <div className="flex flex-wrap gap-2">

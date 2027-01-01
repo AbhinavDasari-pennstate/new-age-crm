@@ -7,6 +7,8 @@ import type { Admissions } from "../../lib/config";
 import { fmtLong } from "../../lib/dates";
 import { withQuery } from "../../lib/http";
 import type { Lang } from "../../lib/messages";
+import { feeState, type MyPayments, type Purpose } from "../../lib/payments";
+import { pay, type PayKey } from "../../lib/payments-copy";
 import { AdmissionsLinks } from "../../lib/page-bits";
 import { pt, type PortalKey } from "../../lib/portal-copy";
 import { DayNote } from "../portal/day-note";
@@ -33,7 +35,10 @@ export function needsAgreement(a: MyApplication, options: OptionsAnswer | null):
   return !!applicationSteps(a)?.some((s) => s.state === "current" && ["fee_paid", "documents", "review"].includes(s.key));
 }
 
-function Next({ a, lang, step, options, admissions, documents, asked }: { a: MyApplication; lang: Lang; step: Step; options: OptionsAnswer | null; admissions: Admissions | null; documents: string | null; asked: number }) {
+/** What the database says of the fees (api.my_payments), whether online payment may be offered, and where "Pay the fee" leads. */
+export type Fees = { view: MyPayments | null; online: boolean; href: string };
+
+function Next({ a, lang, step, options, admissions, documents, asked, fees }: { a: MyApplication; lang: Lang; step: Step; options: OptionsAnswer | null; admissions: Admissions | null; documents: string | null; asked: number; fees: Fees | undefined }) {
   const view = withQuery(`/account/application/${a.id}`, { lang });
   const say = (text: string) => <p className="mt-1 text-lead">{text}</p>;
   const ask = <AdmissionsLinks contact={admissions} />;
@@ -85,9 +90,28 @@ function Next({ a, lang, step, options, admissions, documents, asked }: { a: MyA
       </>
     );
   }
+  // The fee step. It never calls due, and never offers to pay, money the college has or is waiting for.
+  const feeStep = (purpose: Purpose) => {
+    const state = feeState(fees?.view ?? null, a, purpose, !!fees?.online);
+    if (state === "ask") return sent(say(pt(lang, purpose === "application_fee" ? "nextFee" : "nextAdmissionFee")), true);
+    if (state === "pay") {
+      return sent(
+        <>
+          {say(pay(lang, `stepPay_${purpose}`))}
+          <p className="mt-2">
+            <Button variant="primary" asChild wrap>
+              <a href={fees!.href}>{pay(lang, "stepPayLink")}</a>
+            </Button>
+          </p>
+        </>,
+      );
+    }
+    const words: Record<typeof state, PayKey> = { confirming: "stepConfirming", expired: "expired", paid: "stepPaid", none: "stepNext", unknown: "stepNext" };
+    return sent(say(pay(lang, words[state])), state !== "confirming" && state !== "paid");
+  };
   switch (step.key) {
     case "fee_paid":
-      return sent(say(pt(lang, "nextFee")), true);
+      return feeStep("application_fee");
     case "documents":
       return sent(
         <>
@@ -111,7 +135,7 @@ function Next({ a, lang, step, options, admissions, documents, asked }: { a: MyA
         true,
       );
     case "fee_received":
-      return sent(say(pt(lang, "nextAdmissionFee")), true);
+      return feeStep("admission_fee");
     case "checks":
       return sent(say(pt(lang, "nextChecks")));
     default:
@@ -121,7 +145,7 @@ function Next({ a, lang, step, options, admissions, documents, asked }: { a: MyA
 
 /** One application's steps. `documents` is the page the documents step leads to, when this list carries that link for the page;
  *  `asked` is how many documents the college asks for. */
-export function ApplicationSteps({ a, lang, options, admissions, documents = null, asked = 0 }: { a: MyApplication; lang: Lang; options: OptionsAnswer | null; admissions: Admissions | null; documents?: string | null; asked?: number }) {
+export function ApplicationSteps({ a, lang, options, admissions, documents = null, asked = 0, fees }: { a: MyApplication; lang: Lang; options: OptionsAnswer | null; admissions: Admissions | null; documents?: string | null; asked?: number; fees?: Fees | undefined }) {
   const steps = applicationSteps(a);
   if (!steps) {
     return (
@@ -143,7 +167,7 @@ export function ApplicationSteps({ a, lang, options, admissions, documents = nul
               {now ? (
                 <div className="py-2">
                   <p className="font-serif text-section font-semibold">{pt(lang, nowName(a, step.key))}</p>
-                  <Next a={a} lang={lang} step={step} options={options} admissions={admissions} documents={documents} asked={asked} />
+                  <Next a={a} lang={lang} step={step} options={options} admissions={admissions} documents={documents} asked={asked} fees={fees} />
                 </div>
               ) : (
                 <div className="py-1.5">

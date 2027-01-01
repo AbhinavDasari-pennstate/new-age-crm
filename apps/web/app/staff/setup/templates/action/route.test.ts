@@ -35,6 +35,16 @@ describe("POST /staff/setup/templates/action, a draft", () => {
     });
   });
 
+  it("takes the unpaid fee reminder as the draft one: it needs the link slot and the application consent (R2-M6)", async () => {
+    const f = fakeFetch({ save_template: saved });
+    vi.stubGlobal("fetch", f.fetch);
+    const wa = { ...sms, channel: "whatsapp", category: "utility", body: "Your fee is waiting. Ref {{ref}}", system_use: "fee_reminder" };
+    expect(location(await POST(post(wa)))).toBe(`${NEW}?error=tpl_needs_resume`);
+    expect(f.calls).toEqual([]);
+    expect(location(await POST(post({ ...wa, body: "Your fee is waiting: {{resume}}" })))).toBe(`${PAGE}/${ID}?done=saved`);
+    expect(sent(f.calls).p_fields).toMatchObject({ system_use: "fee_reminder", consent_purpose: "application_processing", approval_status: "draft" });
+  });
+
   it("keeps each channel's own fields only, and stores the text with plain line breaks", async () => {
     const f = fakeFetch({ save_template: saved });
     vi.stubGlobal("fetch", f.fetch);

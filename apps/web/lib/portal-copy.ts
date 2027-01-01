@@ -7,6 +7,7 @@ type Pair = readonly [string, string];
 
 const T = {
   linkApplication: ["My application", "मेरा आवेदन"],
+  linkPayments: ["Payments", "भुगतान"],
   linkMessages: ["Messages", "संदेश"],
   linkPrivacy: ["Privacy", "गोपनीयता"],
   linksLabel: ["Your pages", "आपके पेज"],

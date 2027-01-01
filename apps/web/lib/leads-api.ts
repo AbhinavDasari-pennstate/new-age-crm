@@ -30,7 +30,7 @@ export type TimelineLine = {
 export type FollowUpRow = {
   id: string; subject_id: string; lead_id: string; lead_name: string; enquiry_ref: string; stage: string; phone_masked: string | null; due_at: string;
   status: string; assignee_id: string | null; assignee_name: string | null; note_enc: string | null; completed_at: string | null;
-  // application_draft: the task the reminder job made for an unfinished application (R2-M3).
+  // application_draft and application_fee: the tasks the reminder job made for an unfinished application (R2-M3) and an unpaid fee (R2-M6).
   kind: string;
 };
 export type LeadFollowUp = Omit<FollowUpRow, "lead_id" | "lead_name" | "enquiry_ref" | "stage" | "phone_masked" | "kind">;

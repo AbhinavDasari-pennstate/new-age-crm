@@ -11,6 +11,7 @@ import { readMine, readOptions } from "../../lib/apply-page";
 import { parseMyEnquiry } from "../../lib/my-enquiry";
 import { parseMyProfiles } from "../../lib/my-profiles";
 import { admissionsContact, baseConfig } from "../../lib/config";
+import type { MyPayments } from "../../lib/payments";
 import { AdmissionsLinks, Say } from "../../lib/page-bits";
 import { loadNotice } from "../../lib/public-data";
 import { DocumentsLink, documentsAsked } from "./documents/link";
@@ -110,7 +111,12 @@ export default async function Account({ searchParams }: { searchParams: Search }
   // Which kind of account this is: a parent (each child they own), a student claiming a profile, or a person with one enquiry of their own.
   const me = await api(session, "my_profiles").then(parseMyProfiles, () => null);
   // The applications of one profile; null when they cannot be read, and the block then says so.
-  const applications = (leadId: string) => Promise.all([readMine(session), readOptions(session, leadId)]).then(([mine, options]) => ({ mine, options }), () => null);
+  // The fees are read only while one of them waits on a fee: nothing then says due of money already paid or waited for.
+  const applications = (leadId: string) =>
+    Promise.all([readMine(session), readOptions(session, leadId)]).then(async ([mine, options]) => {
+      const waits = mine.some((a) => a.lead_id === leadId && (a.status === "submitted" || a.status === "accepted"));
+      return { mine, options, fees: waits ? await api<MyPayments>(session, "my_payments", { p_lead_id: leadId }).catch(() => null) : null };
+    }, () => null);
   if (me?.kind === "parent") {
     const owned = me.profiles.filter((p) => p.role === "owner");
     const shown = owned.find((p) => p.leadId === q.child) ?? owned.find((p) => p.leadId === q.added) ?? owned[0];

@@ -52,6 +52,12 @@ describe("the audit alert watcher", () => {
     expect(s.lines.map((l) => l.fields.alertKind)).toEqual(["reveal_limit", "access_denied_flood", "other"]);
   });
 
+  it("keeps the payment gap of R2-M6 under its own name, so the payments alarm is told apart from the rest", async () => {
+    const s = setup([[row(7, "payment_gap")]]);
+    await s.watch();
+    expect(s.lines).toEqual([{ level: "error", event: "audit.alert", fields: { alertKind: "payment_gap" } }]);
+  });
+
   it("turns a kind it does not know into other: the line takes a closed list, never a value", async () => {
     const s = setup([[row(1, "Asha 9876543210")]]);
     await s.watch();

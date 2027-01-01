@@ -9,7 +9,7 @@
 -- The restriction here is set by a bare update, with the contact index and owner left in place, so the test proves the policies and
 -- helpers do the hiding, not the clearing of columns that the approval also does.
 begin;
-select plan(99);
+select plan(113);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -54,7 +54,7 @@ $fn$;
 insert into auth.users (id, email) values
   ('44444444-4444-4444-8444-000000000001', 'dir@rs.invalid'), ('44444444-4444-4444-8444-000000000003', 'dpo@rs.invalid'),
   ('44444444-4444-4444-8444-000000000004', 'tl@rs.invalid'), ('44444444-4444-4444-8444-000000000005', 'cns@rs.invalid'),
-  ('44444444-4444-4444-8444-000000000007', 'tc@rs.invalid'), ('55555555-5555-4555-8555-000000000001', 'apl@rs.invalid');
+  ('44444444-4444-4444-8444-000000000007', 'tc@rs.invalid'), ('44444444-4444-4444-8444-000000000009', 'acc@rs.invalid'), ('55555555-5555-4555-8555-000000000001', 'apl@rs.invalid');
 insert into app.tenants (id, name) values ('11111111-1111-4111-8111-000000000001', 'College One');
 insert into app.settings (singleton, tenant_id) values (true, '11111111-1111-4111-8111-000000000001');
 insert into app.programmes (id, tenant_id, name, level) values ('33333333-3333-4333-8333-000000000001', '11111111-1111-4111-8111-000000000001', 'BSc Computing', 'UG');
@@ -64,7 +64,8 @@ insert into app.staff_users (id, tenant_id, name) values
   ('44444444-4444-4444-8444-000000000003', '11111111-1111-4111-8111-000000000001', 'Dpo'),
   ('44444444-4444-4444-8444-000000000004', '11111111-1111-4111-8111-000000000001', 'Tl A'),
   ('44444444-4444-4444-8444-000000000005', '11111111-1111-4111-8111-000000000001', 'Cns One'),
-  ('44444444-4444-4444-8444-000000000007', '11111111-1111-4111-8111-000000000001', 'Tc');
+  ('44444444-4444-4444-8444-000000000007', '11111111-1111-4111-8111-000000000001', 'Tc'),
+  ('44444444-4444-4444-8444-000000000009', '11111111-1111-4111-8111-000000000001', 'Acc');
 insert into app.memberships (tenant_id, staff_user_id, role_id, team_id, programme_ids, queue_stages)
 select '11111111-1111-4111-8111-000000000001', v.sid::uuid, (select id from app.roles where code = v.role), v.team::uuid, v.progs, v.stages
 from (values
@@ -72,7 +73,8 @@ from (values
   ('44444444-4444-4444-8444-000000000003', 'DPO', null, '{}', '{}'),
   ('44444444-4444-4444-8444-000000000004', 'TL', '22222222-2222-4222-8222-000000000001', '{}', '{}'),
   ('44444444-4444-4444-8444-000000000005', 'CNS', '22222222-2222-4222-8222-000000000001', '{}', '{}'),
-  ('44444444-4444-4444-8444-000000000007', 'TC', '22222222-2222-4222-8222-000000000001', array['33333333-3333-4333-8333-000000000001']::uuid[], array['new'])
+  ('44444444-4444-4444-8444-000000000007', 'TC', '22222222-2222-4222-8222-000000000001', array['33333333-3333-4333-8333-000000000001']::uuid[], array['new']),
+  ('44444444-4444-4444-8444-000000000009', 'ACC', null, '{}', '{}')
 ) as v(sid, role, team, progs, stages);
 insert into app.account_holders (id, tenant_id, kind) values ('55555555-5555-4555-8555-000000000001', '11111111-1111-4111-8111-000000000001', 'self');
 insert into app.stages (tenant_id, code, name_en, name_hi, position, kind, sub_reasons) values
@@ -105,6 +107,7 @@ insert into app.application_forms (tenant_id, programme_id, version, status, def
    '{"sections":[{"id":"s","title":{"en":"S","hi":"x"},"fields":[{"key":"legal_name","required":true,"label":{"en":"N","hi":"x"}},{"key":"nationality","required":false,"label":{"en":"C","hi":"x"}}]}]}', now());
 insert into app.applications (id, tenant_id, lead_id, intake_id, programme_ids) values
   ('abababab-abab-4bab-8bab-000000000001', '11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000001', array['33333333-3333-4333-8333-000000000001']::uuid[]);
+update app.applications set application_number = 'NA-A27-900001' where id = 'abababab-abab-4bab-8bab-000000000001';
 -- One overdue follow-up on each, so the counts have something to count.
 insert into app.tasks (id, tenant_id, lead_id, due_at, assignee_id) values
   ('99999999-9999-4999-8999-000000000001', '11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', now() - interval '1 day', '44444444-4444-4444-8444-000000000005'),
@@ -118,6 +121,22 @@ insert into app.consents (tenant_id, lead_id, purpose, given_at, notice_id, chan
   ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'counselling_contact', now() - interval '3 days', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'web_enquiry'),
   ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'marketing_whatsapp', now() - interval '3 days', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'web_enquiry'),
   ('11111111-1111-4111-8111-000000000001', '77777777-7777-4777-8777-000000000001', 'application_processing', now() - interval '3 days', 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', 'portal');
+
+-- R2-M6: a payment of L1 that has been started, and online payment on, so that starting one answers about the fee.
+update app.settings set payments_ready_ref = 'OWNER-1';
+insert into app.payments (id, tenant_id, application_id, payer, purpose, amount_paise) values
+  ('d0d0d0d0-0000-4000-8000-000000000001', '11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000001', 'applicant', 'application_fee', 50000);
+-- And one taken at the office, waiting for its check.
+insert into app.payments (id, tenant_id, application_id, payer, purpose, channel, method, amount_paise, reference, bank, received_on, recorded_by, recorded_at) values
+  ('d0d0d0d0-0000-4000-8000-000000000002', '11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000001', 'applicant', 'application_fee', 'office', 'dd', 50000, upper('dd ' || 'one'), 'SBI', current_date, '44444444-4444-4444-8444-000000000009', now());
+
+-- A paid one with its receipt, and one more waiting for a check, so the menu number has something to lose.
+insert into app.payments (id, tenant_id, application_id, payer, purpose, status, method, amount_paise, receipt_number, captured_at) values
+  ('d0d0d0d0-0000-4000-8000-000000000003', '11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000001', 'applicant', 'application_fee', 'captured', 'upi', 50000, 'NA-R27-900001', now());
+insert into app.payments (id, tenant_id, application_id, payer, purpose, channel, method, amount_paise, reference, received_on, recorded_by, recorded_at) values
+  ('d0d0d0d0-0000-4000-8000-000000000004', '11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000001', 'applicant', 'admission_fee', 'office', 'bank_transfer', 50000, upper('bt' || 'one1'), current_date, '44444444-4444-4444-8444-000000000001', now());
+
+insert into app.payment_gaps (tenant_id, kind, gateway_payment_id, payment_id) values ('11111111-1111-4111-8111-000000000001', 'settlement_late', 'pay_l1', 'd0d0d0d0-0000-4000-8000-000000000003');
 
 -- ---- B. reads: before ---------------------------------------------------------------------------------------------------------
 -- Each probe counts what a caller gets back about L1 (by its id or its reference); the same probe runs again after the restriction.
@@ -165,7 +184,23 @@ insert into probes (label, sub, aal, stmt) values
   ('my_messages', '55555555-5555-4555-8555-000000000001', 'aal1', $$select coalesce(r ->> 'code', 'ok') from (select api.my_messages('77777777-7777-4777-8777-000000000001') as r) x$$),
   ('remove_parent_link', '55555555-5555-4555-8555-000000000001', 'aal1', $$select r ->> 'code' from (select api.remove_parent_link('77777777-7777-4777-8777-000000000001') as r) x$$),
   -- Nobody may read it here (the owner is not a linked parent); adult_linked_parent.test.sql shows the one who may, and each state that hides the profile.
-  ('linked_profile', '55555555-5555-4555-8555-000000000001', 'aal1', $$select api.linked_profile('77777777-7777-4777-8777-000000000001') ->> 'code'$$);
+  ('linked_profile', '55555555-5555-4555-8555-000000000001', 'aal1', $$select api.linked_profile('77777777-7777-4777-8777-000000000001') ->> 'code'$$),
+  -- R2-M6: the owner's fees and payments, starting one, and the checkout page of one already started.
+  ('my_payments', '55555555-5555-4555-8555-000000000001', 'aal1', $$select api.my_payments('77777777-7777-4777-8777-000000000001') ->> 'code'$$),
+  ('start_payment', '55555555-5555-4555-8555-000000000001', 'aal1', $$select api.start_payment('abababab-abab-4bab-8bab-000000000001', 'application_fee') ->> 'status'$$),
+  ('my_checkout', '55555555-5555-4555-8555-000000000001', 'aal1', $$select api.my_checkout('d0d0d0d0-0000-4000-8000-000000000001') ->> 'code'$$),
+  -- R2-M6: the office. Finding the payer, recording and checking.
+  ('find_payer', '44444444-4444-4444-8444-000000000009', 'aal2', $$select api.find_payer('NA-A27-900001') ->> 'code'$$),
+  ('record_office_payment', '44444444-4444-4444-8444-000000000009', 'aal2', $$select api.record_office_payment('abababab-abab-4bab-8bab-000000000001', 'application_fee', 'dd', 'DD 654321', 'SBI', current_date) ->> 'status'$$),
+  ('check_office_payment', '44444444-4444-4444-8444-000000000001', 'aal2', $$select api.check_office_payment('d0d0d0d0-0000-4000-8000-000000000002', false, 'No such transfer') ->> 'status'$$),
+  -- R2-M6: what staff read. Nothing of L1 once restricted.
+  ('list_payments', '44444444-4444-4444-8444-000000000001', 'aal2', $$select count(*)::text from jsonb_array_elements(api.list_payments() -> 'rows') r where r ->> 'application_id' = 'abababab-abab-4bab-8bab-000000000001'$$),
+  ('get_payment', '44444444-4444-4444-8444-000000000001', 'aal2', $$select api.get_payment('d0d0d0d0-0000-4000-8000-000000000001') ->> 'code'$$),
+  ('payment_receipt', '55555555-5555-4555-8555-000000000001', 'aal1', $$select api.payment_receipt('d0d0d0d0-0000-4000-8000-000000000003') ->> 'code'$$),
+  ('payment_summary', '44444444-4444-4444-8444-000000000001', 'aal2', $$select api.payment_summary(current_date - 30, current_date + 1) ->> 'collected_paise'$$),
+  ('export_payments', '44444444-4444-4444-8444-000000000001', 'aal2', $$select count(*) || ' rows, ' || count(x ->> 'application_number') || ' named' from jsonb_array_elements(api.export_payments(current_date - 30, current_date + 1) -> 'rows') x$$),
+  ('payment_attention', '44444444-4444-4444-8444-000000000009', 'aal2', $$select api.payment_attention()::text$$),
+  ('payment_checks', '44444444-4444-4444-8444-000000000001', 'aal2', $$select count(*)::text from jsonb_array_elements(api.payment_checks() -> 'open') g where g ->> 'application_number' = 'NA-A27-900001'$$);
 
 -- The same call on a profile of the same shape that is never restricted, so a probe that answers "nothing" because it is built wrong
 -- cannot pass: the control L2 must show up in the probes that name a profile. (Probes that count what the caller may see in all are
@@ -221,6 +256,21 @@ $do$;
 select is((select before_seen || ',' || after_seen from probes where label = 'my_messages'), 'ok,no_access', 'my_messages: the person''s own messages, and not once restricted');
 select is((select before_seen || ',' || after_seen from probes where label = 'remove_parent_link'), 'none,no_access', 'remove_parent_link: nothing to remove, and not once restricted');
 select is((select before_seen || ',' || after_seen from probes where label = 'linked_profile'), 'no_access,no_access', 'linked_profile: not for the owner, before or after');
+select is((select before_seen || ',' || after_seen from probes where label = 'my_payments'), 'ok,no_access', 'my_payments: the owner''s own, and not once restricted');
+select is((select before_seen || ',' || after_seen from probes where label = 'start_payment'), 'not_due,no_access', 'start_payment: nothing starts once restricted');
+select is((select before_seen || ',' || after_seen from probes where label = 'my_checkout'), 'ok,no_access', 'my_checkout: nor does the page of one already started');
+select is((select before_seen || ',' || after_seen from probes where label = 'find_payer'), 'ok,not_found', 'find_payer: a restricted profile is no such number');
+select is((select before_seen || ',' || after_seen from probes where label = 'record_office_payment'), 'not_due,no_access', 'record_office_payment: nothing is recorded once restricted');
+select is((select before_seen || ',' || after_seen from probes where label = 'check_office_payment'), 'refused,no_access', 'check_office_payment: the one refused before is settled, and is not decided again once restricted');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000009', 'aal2', $$select api.check_office_payment('d0d0d0d0-0000-4000-8000-000000000004', false, 'No such transfer') ->> 'status'$$), 'refused',
+  'check_office_payment: one still waiting is decided, for the money is already with the college');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'list_payments'), '3 then 0', 'list_payments: L1''s payments are in no list');
+select is((select before_seen || ',' || after_seen from probes where label = 'get_payment'), 'ok,no_access', 'get_payment: nor opened');
+select is((select before_seen || ',' || after_seen from probes where label = 'payment_receipt'), 'ok,no_access', 'payment_receipt: nor its receipt for its own payer');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'payment_summary'), '50000 then 50000', 'payment_summary: the money stays in the sums, which name nobody');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'export_payments'), '3 rows, 3 named then 3 rows, 0 named', 'export_payments: the file keeps the money, without the numbers that lead to the person');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'payment_attention'), '2 then 2', 'payment_attention: the money waiting for its check stays, as the open gap (money) does');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'payment_checks'), '1 then 0', 'payment_checks: a gap of L1 no longer says whose it is');
 select is((select after_seen from probes where label = 'list_leads'), '0', 'after: L1 is not in the list');
 select is((select after_seen from probes where label = 'search_leads'), '0', 'after: nor in the search');
 select is((select after_seen from probes where label = 'search_leads by name'), '0', 'after: nor found by name');
@@ -410,6 +460,15 @@ insert into classified (fn, how) values
   ('save_application_fields', 'exercised'), ('submit_application', 'exercised'), ('my_applications', 'exercised'),
   ('list_applications', 'exercised'), ('application_counts', 'exercised'), ('accessibility_support', 'exercised'),
   ('my_messages', 'exercised'), ('remove_parent_link', 'exercised'), ('linked_profile', 'exercised'),
+  -- R2-M6: collecting. News of a payment is applied whatever has happened to the profile since (the money is real), which
+  -- payments_collect.test.sql shows on a restricted profile; the rest of the server's functions take a payment, a refund or an event.
+  ('my_payments', 'exercised'), ('start_payment', 'exercised'), ('my_checkout', 'exercised'), ('svc_apply_payment', 'elsewhere'),
+  ('svc_attach_order', 'no profile'), ('svc_store_payment_event', 'no profile'), ('svc_claim_payment_events', 'no profile'), ('svc_finish_payment_event', 'no profile'),
+  ('svc_retry_payment_event', 'no profile'), ('svc_claim_refunds', 'no profile'), ('svc_refund_result', 'no profile'),
+  ('find_payer', 'exercised'), ('list_payments', 'exercised'), ('get_payment', 'exercised'), ('payment_receipt', 'exercised'), ('payment_summary', 'exercised'),
+  ('export_payments', 'exercised'), ('payment_attention', 'exercised'), ('payment_checks', 'exercised'), ('close_payment_gap', 'no profile'),
+  -- The nightly check compares money with the gateway whatever has happened to the profile since, as svc_apply_payment does.
+  ('svc_reconcile', 'elsewhere'), ('svc_reconcile_due', 'no profile'), ('svc_reconcile_missing', 'no profile'), ('svc_reconcile_failed', 'no profile'), ('record_office_payment', 'exercised'), ('check_office_payment', 'exercised'), ('fee_settings', 'no profile'), ('save_intake_fees', 'no profile'),
   -- R2-M3: the abandonment job takes live profiles only; abandonment.test.sql runs it beside a restricted and a frozen profile, and shows
   -- neither gets a row, a task or a message and that a queued reminder is cancelled when the profile is restricted afterwards.
   ('svc_abandonment_run', 'elsewhere'),

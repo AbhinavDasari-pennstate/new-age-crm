@@ -10,8 +10,9 @@ import { apps } from "../../lib/applications-copy";
 import { st } from "../../lib/scrutiny-copy";
 import { merit, mfill } from "../../lib/merit-copy";
 import { fmtCount } from "../../lib/count";
+import { pay } from "../../lib/payments-copy";
 import { importsOn } from "../../lib/import-store";
-import { canCheckIdentity, canImport, canManageUsers, canOpenApplications, canOpenMyDay, canOpenOverview, canScrutinise, canSetup, homeFor, notOnPhone, overviewIsHome, frameText, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
+import { canCheckIdentity, canImport, canManageUsers, canOpenApplications, canOpenMyDay, canOpenOverview, canScrutinise, canSetup, countsPayments, homeFor, notOnPhone, overviewIsHome, frameText, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,9 @@ export default async function StaffHome() {
   // The director's phone bar is full: Merit Lists is reached from here, with the drafts that wait.
   const showMerit = notOnPhone(roles, "merit_lists");
   const waiting = showMerit ? await api<number>(session, "merit_waiting").catch(() => 0) : 0;
+  // Payments is not on a director's phone either: it is reached from here, with what waits for them.
+  const showPayments = notOnPhone(roles, "payments");
+  const needsYou = showPayments && countsPayments(roles) ? await api<number>(session, "payment_attention").catch(() => 0) : 0;
   // For the roles whose home is the Overview it is the first button; for an administrator or team lead it is one more, after the page they work from.
   const overviewButton = (
     <p className="mt-3">
@@ -137,6 +141,13 @@ export default async function StaffHome() {
           <p className="mt-3">
             <Button variant="secondary" asChild>
               <a href="/staff/merit">{waiting ? mfill(merit(lang)("meritWaiting"), { n: fmtCount(waiting) }) : merit(lang)("meritTitle")}</a>
+            </Button>
+          </p>
+        ) : null}
+        {showPayments ? (
+          <p className="mt-3">
+            <Button variant="secondary" wrap asChild>
+              <a href="/staff/payments">{needsYou ? pay(lang, "s_home", { n: fmtCount(needsYou) }) : pay(lang, "title")}</a>
             </Button>
           </p>
         ) : null}

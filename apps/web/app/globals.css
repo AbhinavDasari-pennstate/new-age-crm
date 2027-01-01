@@ -276,3 +276,28 @@
 form:not(:has(option[value="SCR"]:checked, option[value="MOF"]:checked)) .role-programmes {
   display: none;
 }
+
+/* A receipt on paper: nothing but the receipt, black on white, whatever the screen's theme. */
+@media print {
+  html:has([data-receipt]),
+  body:has([data-receipt]) {
+    background: #fff !important;
+  }
+  body:has([data-receipt]) :not(:has([data-receipt]), [data-receipt], [data-receipt] *) {
+    display: none !important;
+  }
+  body:has([data-receipt]) :has([data-receipt]) {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    border: 0 !important;
+    background: none !important;
+  }
+  [data-receipt],
+  [data-receipt] * {
+    color: #000 !important;
+    background: none !important;
+  }
+}

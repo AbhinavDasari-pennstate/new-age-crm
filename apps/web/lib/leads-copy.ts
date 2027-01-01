@@ -213,6 +213,7 @@ const C = {
   tlCreated: ["Lead added", "लीड जोड़ी गई"],
   tlFollowScheduled: ["Follow-up scheduled", "फ़ॉलो-अप तय हुआ"],
   tlDraftTask: ["Application draft left unfinished", "आवेदन का मसौदा अधूरा छोड़ा गया"],
+  tlFeeTask: ["Application fee not paid", "आवेदन फ़ीस नहीं भरी गई"],
   tlFollowDone: ["Follow-up done", "फ़ॉलो-अप पूरा हुआ"],
   tlFollowMoved: ["Follow-up rescheduled", "फ़ॉलो-अप की तारीख़ बदली"],
   tlBy: ["by", "द्वारा"],

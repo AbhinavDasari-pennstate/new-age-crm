@@ -281,6 +281,29 @@ No way past the database rules or sign-in was found. Three findings. The review 
 2. **`score-import.int.test.ts` has not run on a developer machine.** It needs the local stack, so it runs in CI only (`postgrest-flows`). Its first run there stopped in its own setup, before any score file: it listed a programme without a Hindi name, and it published a notice that the other files of the load job could then not use. A test that publishes a notice belongs in the flows job.
 3. **`lead_actions.test.sql` fails by chance, about once in 100 fresh databases, on any branch.** It looks for `c0ffee` in whole audit rows, and the random hash of one of the 2,600 rows the migrations write can hold those six characters (seen on 1 January 2027; the note was not in the log). Look in the row without `hash` and `prev_hash`.
 
+## From R2-M6 build
+
+1. **To switch online payment on, in order.**
+   1. The merchant account is opened and the gateway's regulatory check is done (the sub-processor entry for Razorpay is still unverified, R1-M4).
+   2. The three settings `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` and `PAYMENT_GATEWAY=razorpay` are given to both the web server and the worker. The stack gives `PAYMENT_GATEWAY=none` and no keys today, so `infra` must be changed (and `infra/test/settings-drift.test.ts` with it). `razorpay` is accepted only where `APP_ENV` is staging or production.
+   3. In the gateway, add the webhook `/api/v1/hooks/payments` with `payment.authorized`, `payment.captured` and `payment.failed`, and its secret.
+   4. Turn automatic capture on in the account (an authorised payment not captured within 3 days is refunded by the gateway).
+   5. Test in the gateway's own test mode: a success, a failure, a cancel, a refund of a duplicate, the webhook, one night's check.
+   6. Only then set `payments_ready_ref` in `app.settings` by hand.
+2. **Built from the gateway's public documents and never run against it:** the order, fetch, list, refund and settlement calls, the hosted checkout form, the two signatures and the webhook. The answer after a failed payment is not documented.
+3. **The gateway switches a webhook off after 24 hours of failures.** While no gateway is configured the route answers 503; turn the webhook on only after the settings are in.
+4. **`payments-replay.int.test.ts` and `reconcile.int.test.ts` run in CI only.** They need the local stack in Docker.
+5. **Seams.** R2-M7 owns refunds by policy (a refund with status `requested` is theirs; the worker never touches it). R2-M9 fills `app.payment_captured` for the admission fee, adds the hold check to `app.fee_due` and seat checks to the nightly run. R2-M12 takes figures per officer and the finance reports from the payment rows.
+6. **Somebody who comes back from the payment page in another browser** signs in and lands on the account page, not on the payment, because sign-in keeps no `next` address.
+7. **Receipts are printed from the page.** No PDF is made.
+8. **A gap reaches no staff member by push or email:** the count in the menu, the page and the alarm in the log only.
+9. **GST and the switch are set in the database by hand** (`fee_gst_percent`, `fee_gstin`, `payments_ready_ref`).
+10. **One payment in the gateway's list that cannot be read fails that whole night on purpose,** and the third failure opens a gap.
+11. **The fee reminder has no template until the college writes one** (use "Unpaid fee reminder", per channel and language, with `{{resume}}`). Its approval is recorded under Templates, an SMS with its DLT id. While there is no approved text the counsellor gets the task and no message goes, and a fee already taken up then is not reminded later. Putting the text back to draft stops a reminder that waits.
+12. **A stopped fee reminder says only "could not be sent".** The lead's page has no words for `fee_not_due`; add them with `draft_moved` (R2-M5 item 4).
+13. **Before any screen records a verified date of birth,** settle what happens to a fee paid that month and to a refund still queued, since that path deletes the profile after 15 days.
+14. **A refund that failed for good and was returned another way** keeps the payment reading "being returned" until R2-M7 gives staff a way to say so.
+
 ## From R3-M3 build
 
 1. **The seeded Hindi breach SMS hides the English one.** `app.seed_breach_templates` leaves the SMS texts switched on without a DLT id. The notice looks for an active text in the reader's language first, so a Hindi reader gets no SMS even after the English text is registered (email and the banner still reach them). As on main before this branch. Fix: pick among registered texts, or seed them switched off.

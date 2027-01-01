@@ -1,6 +1,7 @@
 import { rpc } from "@newage/core/auth";
 
-// Abandonment recovery (blueprint 7.34, R2-M3): a draft left alone for 48 hours gets one counsellor task and one reminder. The
+// Abandonment recovery (blueprint 7.34, R2-M3 and R2-M6): a draft left alone for 48 hours, or a sent application whose fee is unpaid for
+// 24 hours, gets one counsellor task and one reminder (the counts hold both). The
 // database decides which and writes both (api.svc_abandonment_run, service key only); the messaging loop sends the reminder. This job
 // only calls it, batch by batch, and nothing personal passes through: the answer is three counts.
 

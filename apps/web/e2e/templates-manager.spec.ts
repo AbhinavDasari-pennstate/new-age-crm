@@ -164,10 +164,11 @@ test("the sign-in code and breach notice texts are only read by anybody but the 
   await setTemplates("system");
   await as(page, "marketing");
   await page.goto(`${LIST}/new`);
-  await expect(page.getByLabel("The system uses it for").locator("option")).toHaveCount(4);
+  await expect(page.getByLabel("The system uses it for").locator("option")).toHaveCount(5);
+  await expect(page.getByLabel("The system uses it for").locator("option", { hasText: "Unpaid fee reminder" })).toHaveCount(1);
   await as(page, "admin");
   await page.goto(`${LIST}/new`);
-  await expect(page.getByLabel("The system uses it for").locator("option")).toHaveCount(6);
+  await expect(page.getByLabel("The system uses it for").locator("option")).toHaveCount(7);
 });
 
 test("an empty list says so", async ({ page }, info) => {

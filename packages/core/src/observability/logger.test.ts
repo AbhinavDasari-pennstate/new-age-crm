@@ -147,8 +147,10 @@ describe("logger: the kind of an audit alert (R1-M13)", () => {
     const { log, records } = capture();
     log.error("audit.alert", { alertKind: "breach_opened" });
     log.error("audit.alert", { alertKind: "Priya Sharma 9876543210" });
+    log.error("audit.alert", { alertKind: "payment_gap" });
     expect(records()[0]).toMatchObject({ event: "audit.alert", level: "error", alertKind: "breach_opened" });
     expect(records()[1]).not.toHaveProperty("alertKind");
+    expect(records()[2]).toMatchObject({ alertKind: "payment_gap" });
     expect(JSON.stringify(records()[1])).not.toContain("Priya");
   });
 });

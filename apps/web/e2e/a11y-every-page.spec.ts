@@ -5,10 +5,11 @@ import { openApplications } from "./support/apply";
 import { openBreach } from "./support/breach";
 import { confirmWithCode, passAgeGate, sendDetails } from "./support/enquiry";
 import { seed } from "./support/documents";
-import { APP, SESSION_SECRET } from "./support/env";
+import { APP, FAKE, SESSION_SECRET } from "./support/env";
 import { backendState, expectAccessible, openParentPath, resetBackend, seedApplications, seedMyDay, seedOverview, signInAndEnrol, signInAsStaff, turnEighteen } from "./support/helpers";
 import { PARENT_CONV, seedParentWithTwoChildren } from "./support/inbox";
 import { picture, seedCases, signInOfficer } from "./support/scrutiny";
+import { seedPayments, signInAccounts } from "./support/payments-staff";
 import { COLLEGE, PHYSICS, seedMeritSeats, signInMerit } from "./support/merit";
 import { askForCode, childDetails, consent, declareAdult, enterCode, LINK } from "./support/parent";
 
@@ -59,6 +60,13 @@ async function visit(page: Page, path: string) {
       return page.getByRole("button", { name: "Start" }).click();
     case "/account/application/[id]/check":
       return page.getByRole("button", { name: "Check and send" }).click();
+    // Without a payment of their own these two say that nothing was found; payments.spec.ts reads them with one.
+    case "/account/payments/checkout":
+      path = "/account/payments/checkout?payment=00000000-0000-4000-8000-000000000999";
+      break;
+    case "/account/payments/[id]":
+      path = "/account/payments/00000000-0000-4000-8000-000000000999";
+      break;
     case "/privacy/withdraw": {
       const enquiryRef = (await backendState()).enquiries[0]!.ref;
       await page.context().clearCookies();
@@ -108,6 +116,12 @@ async function visit(page: Page, path: string) {
     case "/programmes/[slug]":
       path = "/programmes/bsc-physics";
       break;
+    case "/staff/payments/[id]": {
+      await seedPayments({ taken: { number: "NA-A27-000011", method: "card" } });
+      const { rows } = (await (await fetch(`${FAKE}/__test/payments`, { method: "POST", body: "{}" })).json()) as { rows: { id: string }[] };
+      path = `/staff/payments/${rows[0]!.id}`;
+      break;
+    }
     case "/staff/scrutiny/[id]":
       return page.getByRole("link", { name: "Start with the oldest" }).click();
     case "/staff/setup/templates/[id]":
@@ -146,6 +160,10 @@ for (const colorScheme of ["light", "dark"] as const) {
       if (group === "director" || group === "merit") await seedMeritSeats(COLLEGE);
       // The merit officer's home is the merit lists, not Staff home.
       if (group === "merit") await signInMerit(page);
+      if (group === "accounts") {
+        await seedPayments({ on: true, applicants: [{ number: "NA-A27-000011", name: "Asha Rao" }] });
+        await signInAccounts(page);
+      }
       if (group === "dpo") await makePrivacyRequest(page);
       if (group === "officer") {
         await seedCases([{ name: "Asha Verma", number: "NA-27-000102", hoursAgo: 30, documents: [{ type: "class_10", bytes: await picture(page, ["Marks"]) }] }]);

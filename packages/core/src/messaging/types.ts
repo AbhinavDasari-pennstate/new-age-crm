@@ -32,7 +32,7 @@ export type ClaimedSend = {
   subject_id: string;
   /** The profile's enquiry reference, for the {{ref}} slot of the text; null for a send that has no profile. */
   enquiry_ref: string | null;
-  /** The unfinished application this reminder is for, for the {{resume}} slot; null or absent for every other send. */
+  /** The application this reminder is for (left unfinished, or its fee unpaid), for the {{resume}} slot; null or absent for every other send. */
   resume_application_id?: string | null;
   dest_enc: string;
   vars_enc: string | null;

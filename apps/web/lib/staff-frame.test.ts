@@ -35,7 +35,7 @@ describe("the phone bar", () => {
 
   it("gives scrutiny and merit officers their own work, the home one first, and no Staff home", async () => {
     expect(await phoneBar(["SCR"])).toEqual(["Scrutiny", "Applications"]);
-    expect(await phoneBar(["MOF"])).toEqual(["Merit", "Applications", "Seats", "Scrutiny"]);
+    expect(await phoneBar(["MOF"])).toEqual(["Merit", "Applications", "Seats", "Scrutiny", "Payments"]);
   });
 
   it("shows the count of the queue beside scrutiny, and nothing when the figures are refused", async () => {
@@ -106,6 +106,47 @@ describe("the phone bar", () => {
     expect(notOnPhone(["MOF"], "merit_lists")).toBe(false);
     expect(notOnPhone(["ADM"], "seat_matrix")).toBe(true);
     expect(notOnPhone(["ADM"], "merit_lists")).toBe(false);
+  });
+});
+
+// R2-M6: Payments in the menu of the accounts officer, the director and the merit officer.
+describe("payments in the frame", () => {
+  const session = { kind: "staff" as const, sub: "u1", accessToken: jwt({ sub: "u1", email: "a@college.test" }), refreshToken: "RT", accessExp: 9999999999, issuedAt: 0, lastActive: 0 };
+  const draw = async (roles: string[], attention = 0) => {
+    const net = fakeFetch({ overdue_follow_ups: { json: 0 }, inbox_unread_count: { json: 0 }, scrutiny_summary: { json: { granted: false } }, merit_waiting: { json: 0 }, payment_attention: { json: attention } });
+    vi.stubGlobal("fetch", net.fetch);
+    const html = renderToStaticMarkup((await StaffFrame({ session, roles, current: "/staff", title: "x", children: null })) as ReactElement);
+    return { html, links: [...(html.match(/<nav aria-label="Main".*?<\/nav>/s)?.[0] ?? "").matchAll(/href="([^"]+)"/g)].map((m) => m[1]), asked: net.calls.map((c) => c.url) };
+  };
+
+  it("makes Payments the home and the only place of an accounts officer, with the count beside it", async () => {
+    expect(homeFor(["ACC"])).toBe("/staff/payments");
+    expect(homeFor(["MOF", "ACC"])).toBe("/staff/merit");
+    expect(await phoneBar(["ACC"])).toEqual(["Payments"]);
+    const { html, links } = await draw(["ACC"], 3);
+    expect(links).toEqual(["/staff/payments"]);
+    expect(html).toMatch(/Payments<span[^>]*>3<\/span>/);
+    // The top search and the phone's search button look for a payment, not for a lead they cannot open.
+    expect(html).toContain('action="/staff/payments/action"');
+    expect(html).not.toContain("/staff/leads");
+    expect(html).toContain("Accounts Officer");
+  });
+
+  it("puts Payments after Applications, Merit Lists and the Seat Matrix for the director and the merit officer, and on the phone of whoever has no Staff home to reach it from", async () => {
+    for (const role of ["DIR", "MOF"]) {
+      const { links } = await draw([role]);
+      const at = (href: string) => links.indexOf(href);
+      expect(at("/staff/payments"), role).toBe(Math.max(at("/staff/applications"), at("/staff/merit"), at("/staff/seat-matrix")) + 1);
+    }
+    expect(notOnPhone(["DIR"], "payments")).toBe(true);
+    expect(notOnPhone(["MOF"], "payments")).toBe(false);
+    expect(notOnPhone(["ACC"], "payments")).toBe(false);
+  });
+
+  it("asks for the count for the director and the accounts officer only, and shows none for nobody else", async () => {
+    expect((await draw(["DIR"], 2)).html).toMatch(/Payments<span[^>]*>2<\/span>/);
+    expect((await draw(["MOF"], 2)).asked.join()).not.toContain("payment_attention");
+    for (const role of ["CNS", "TL", "ADM", "SCR"]) expect((await draw([role])).links, role).not.toContain("/staff/payments");
   });
 });
 

@@ -3,11 +3,13 @@ import { documentsRuntime, runDocumentScan } from "@newage/core/documents";
 import { ABANDONMENT_EVERY_MS, runAbandonment } from "./abandonment";
 import { messagingRuntime } from "@newage/core/messaging";
 import { initServerObservability } from "@newage/core/observability-node";
+import { paymentsRuntime } from "@newage/core/payments";
 import { createAlertWatcher } from "./audit-alerts";
 import { auditShipper, startAuditShipper } from "./audit-ship";
 import { runJob } from "./jobs";
 import { startMessagingLoop } from "./messaging-loop";
 import { OVERVIEW_REFRESH_EVERY_MS, overviewTick, runOverviewRefresh } from "./overview-refresh";
+import { startPaymentJobs } from "./payments";
 import { runPrivacyPurge } from "./privacy-purge";
 
 // Logs, traces and error tracking start here (blueprint 1.1); every line goes through the logger: counts only, never a name or a contact.
@@ -51,6 +53,20 @@ if (name) {
     }
   } catch (err) {
     obs.log.error("messaging.config_invalid", { err });
+    await obs.flush();
+    process.exit(1);
+  }
+  // Online payment (R2-M6): off until a gateway is configured (PAYMENT_GATEWAY). A wrong setting stops the worker, like the messaging one.
+  try {
+    const payments = paymentsRuntime(process.env);
+    if (payments) {
+      startPaymentJobs({ runtime: payments, log: obs.log });
+      jobs += 3;
+    } else {
+      obs.log.info("payments.off");
+    }
+  } catch (err) {
+    obs.log.error("payments.config_invalid", { err });
     await obs.flush();
     process.exit(1);
   }

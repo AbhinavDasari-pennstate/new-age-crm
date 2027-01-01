@@ -437,6 +437,14 @@ permissions:
     grants:
       ADM: Y
       DPO: Y
+  # R2-M6: money taken at the office. One accounts officer records it, another one or the director checks it. Setting fees is setup.manage.
+  - code: payment.record
+    grants:
+      ACC: Y
+  - code: payment.check
+    grants:
+      DIR: Y
+      ACC: Y
 
 # What each table lets a caller do, in rule terms. The generator builds the expected result of
 # every (principal, table, operation) from this and the permissions above; the RLS policies in
@@ -983,6 +991,19 @@ tables:
     insert: perm_wide:setup.manage + mfa
     update: perm_wide:setup.manage + mfa
     delete: none
+  # R2-M6: the nightly check of the gateway's record against ours, and what does not agree. Written by functions only.
+  payment_checks:
+    class: P2
+    select: perm_wide:payment.view + mfa
+    insert: none
+    update: none
+    delete: none
+  payment_gaps:
+    class: P2
+    select: perm_wide:payment.view + mfa
+    insert: none
+    update: none
+    delete: none
 
 # Nav items. `permission` is the permission a role must hold to see the item; the generator
 # fails when a role lists an item whose permission it does not hold. R2 and later pages join with
@@ -1012,6 +1033,9 @@ nav_items:
   - id: document_scrutiny
     label: Document Scrutiny
     permission: documents.verify
+  - id: payments
+    label: Payments
+    permission: payment.view
   - id: duplicates
     label: Duplicates
     permission: lead.merge
@@ -1078,7 +1102,7 @@ nav_items:
 nav:
   DIR:
     home: overview
-    items: [my_day, overview, leads, follow_ups, applications, merit_lists, seat_matrix, imports, inbox, communications, identity_checks, erasure_approvals, audit_log]
+    items: [my_day, overview, leads, follow_ups, applications, merit_lists, seat_matrix, payments, imports, inbox, communications, identity_checks, erasure_approvals, audit_log]
     mobile: [overview, leads, seat_matrix]
   LDR:
     home: overview
@@ -1114,12 +1138,16 @@ nav:
     mobile: [document_scrutiny, applications]
   MOF:
     home: merit_lists
-    items: [merit_lists, applications, seat_matrix, document_scrutiny]
+    items: [merit_lists, applications, seat_matrix, payments, document_scrutiny]
     mobile: [merit_lists, applications, seat_matrix]
   TC:
     home: my_day
     items: [my_day, leads, inbox]
     mobile: [my_day, inbox]
+  ACC:
+    home: payments
+    items: [payments]
+    mobile: [payments]
   APL:
     home: my_application
     items: [my_application, messages, privacy_consent, help]

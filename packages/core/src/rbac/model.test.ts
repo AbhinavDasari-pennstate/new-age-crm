@@ -63,8 +63,8 @@ const mutate = (from: string, to: string) => {
 describe("loadModel on rbac.yaml", () => {
   it("has the R1, R2 and R3 roles and every permission of blueprint 4.3", () => {
     expect(model.roles.map((r) => r.code)).toEqual(["DIR", "LDR", "ADM", "DPO", "MKM", "MKE", "TL", "CNS", "TC", "SCR", "MOF", "ACC", "APL", "GRD"]);
-    // The 56 of blueprint 4.3, the two of the identity check at turning 18 (R1-M7): record it, approve it, and template.publish (R3-M3).
-    expect(model.permissions).toHaveLength(59);
+    // The 56 of blueprint 4.3, the two of the identity check at turning 18 (R1-M7): record it, approve it, template.publish (R3-M3) and the two of office payments (R2-M6).
+    expect(model.permissions).toHaveLength(61);
   });
 
   it("marks the director as the one role whose grant needs a second approver", () => {
@@ -143,8 +143,8 @@ describe("loadModel on rbac.yaml", () => {
         }
       }
     }
-    // The 28 tables of the base, plus the parent starts and the three tables of the turning-18 handover (R1-M7), the four of My Day, imports and push (R1-M9), the four of messaging (R1-M10) and the three of privacy (R1-M12). R2-M1 adds nineteen, R2-M3 the abandoned drafts, R2-M4 the files to delete R2-M5 what the applicant is asked for and R2-M8 the merit rules, score imports and entrance scores.
-    expect(model.tables).toHaveLength(73);
+    // The 28 tables of the base, plus the parent starts and the three tables of the turning-18 handover (R1-M7), the four of My Day, imports and push (R1-M9), the four of messaging (R1-M10) and the three of privacy (R1-M12). R2-M1 adds nineteen, R2-M3 the abandoned drafts, R2-M4 the files to delete, R2-M5 what the applicant is asked for and R2-M8 the merit rules, score imports and entrance scores. R2-M6 adds the payment checks and gaps.
+    expect(model.tables).toHaveLength(75);
   });
 
   it("lists only nav items whose permission the role holds", () => {

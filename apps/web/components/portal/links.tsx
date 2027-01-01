@@ -7,6 +7,7 @@ import { MarginRow } from "../ui/margin";
 // on a page under one of them none is marked, so that every link still looks like a way back.
 const PAGES = [
   ["/account", "linkApplication"],
+  ["/account/payments", "linkPayments"],
   ["/account/messages", "linkMessages"],
   ["/account/privacy", "linkPrivacy"],
 ] as const satisfies readonly (readonly [string, PortalKey])[];

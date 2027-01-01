@@ -133,7 +133,7 @@ type Intake = { id: string; academic_year: string; opens_on: string | null; clos
 type Consent = { leadId: string; purpose: string; kind: string; noticeId: string; channel: string; retiredAt?: string; at?: string };
 // Every status a row may hold. A spec moves a sent application on, as the college would (`/__test/application-set`).
 type Status = MyApplication["status"] | "shortlisted" | "waitlisted" | "rejected";
-type AppRow = { feeCharged?: boolean; dates?: Partial<MyApplication["dates"]>; id: string; leadId: string; intakeId: string; programmeIds: string[]; status: Status; number: string | null; submittedAt: string | null; updatedAt: string; answers: Record<string, unknown>; resumeKey: string | null; quota?: string; minor?: boolean };
+type AppRow = { feeCharged?: boolean; dates?: Partial<MyApplication["dates"]>; id: string; leadId: string; intakeId: string; programmeIds: string[]; status: Status; number: string | null; submittedAt: string | null; updatedAt: string; answers: Record<string, unknown>; resumeKey: string | null; quota?: string; minor?: boolean; closed?: boolean };
 /** A fixed field is the profile's and is shared by its applications; a college's own question is one application's answer. */
 export type FakeMessage = { id: string; leadId: string; direction: "inbound" | "outbound"; kind: "whatsapp" | "sms" | "email"; body_enc: string | null; subject_id: string; delivery_status: string | null; occurred_at: string };
 /** What a parent linked by an adult may see besides the name and the reference (api.linked_profile), by lead. */

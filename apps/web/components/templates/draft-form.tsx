@@ -89,7 +89,7 @@ export function DraftForm({ lang, admin, documentsAddress, values: v, error, id,
       ) : null}
       <TextareaField label={t("body")} hint={t("bodyHint")} name="body" defaultValue={v.body} required maxLength={1600} rows={5} lang={language || lang} error={said(...BODY_CODES)} />
       {/* Said only when that use is chosen; CSS alone, the form needs no script. */}
-      <p className={decided ? (decided.system === "draft_reminder" ? "text-note text-mut" : "hidden") : "hidden text-note text-mut [form:has(option[value$=reminder]:checked)_&]:block"}>{t("resumeHint")}</p>
+      <p className={decided ? (decided.system === "draft_reminder" || decided.system === "fee_reminder" ? "text-note text-mut" : "hidden") : "hidden text-note text-mut [form:has(option[value$=reminder]:checked)_&]:block"}>{t("resumeHint")}</p>
       {decided ? null : (
         <SelectField label={t("system")} name="system_use" defaultValue={v.system_use} error={said("tpl_system")}>
           <option value="">{t("sysNone")}</option>
