@@ -149,7 +149,9 @@ test("the gateway cannot be reached, the person goes back, a payment fails, and 
 
   await toGateway(page);
   await page.getByRole("button", { name: "Fail" }).click();
-  await expect(page).toHaveURL(`${APP}/account/payments`);
+  await expect(page).toHaveURL(`${APP}/account/payments?error=not_done`);
+  await expect(page.getByRole("alert").filter({ hasText: "The payment was not completed. If money left your account, wait a few minutes" })).toBeVisible();
+  await lookWhenShooting(page, info, "pay-not-done");
   await expect(payButton(page)).toBeVisible();
 
   const id = (await pay()).at(-1)!.id;

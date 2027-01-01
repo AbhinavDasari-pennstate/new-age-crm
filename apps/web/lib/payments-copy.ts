@@ -42,6 +42,7 @@ const T = {
   err_consent_needed: ["To pay, we need your agreement first. Open the application, read and agree.", "भरने से पहले हमें आपकी सहमति चाहिए। आवेदन खोलें, पढ़ें और सहमति दें।"],
   err_no_access: ["You cannot pay this fee.", "आप यह फ़ीस नहीं भर सकते।"],
   err_gateway: ["The payment page could not be reached. Nothing was taken. Try again in a few minutes.", "भुगतान पेज तक नहीं पहुँचा जा सका। कोई पैसा नहीं कटा। कुछ मिनट बाद दोबारा कोशिश करें।"],
+  err_not_done: ["The payment was not completed. If money left your account, wait a few minutes and look here again before you pay.", "भुगतान पूरा नहीं हुआ। अगर आपके खाते से पैसा कटा है, तो दोबारा भरने से पहले कुछ मिनट रुकें और यहाँ फिर देखें।"],
   err_failed: ["That did not work. Try again in a few minutes.", "यह नहीं हो सका। कुछ मिनट बाद दोबारा कोशिश करें।"],
 
   checkoutTitle: ["Pay the fee", "फ़ीस भरें"],

@@ -143,7 +143,7 @@ describe("POST /api/v1/payments/return", () => {
     const w = paidWorld();
     const good = w.gateway.returnFields(w.payment.id);
     for (const body of [{ ...good, razorpay_signature: "0".repeat(64) }, { ...good, razorpay_payment_id: "pay_other" }, { "error[code]": "BAD_REQUEST_ERROR", "error[description]": "PRIVATE-error" }, {} as Record<string, string>]) {
-      expect(location(await returnPost(post(body)))).toBe("https://app.test/account/payments");
+      expect(location(await returnPost(post(body)))).toBe("https://app.test/account/payments?error=not_done");
     }
     expect(w.gateway.calls).toEqual([]);
     expect(w.db.calls).toEqual([]);
