@@ -70,6 +70,8 @@ alter table app.merit_list_entries
   add constraint merit_list_entries_ranked_or_left_out check (
     (left_out is null and rank_overall is not null and rank_category is not null and score is not null)
     or (left_out is not null and rank_overall is null and rank_category is null and score is null and seat_matrix_id is null));
+-- The seats taken of a cell are counted from here.
+create index merit_list_entries_seat_idx on app.merit_list_entries (seat_matrix_id) where seat_matrix_id is not null;
 
 alter table app.waitlist_entries
   add column quota text not null default 'general' check (quota in ('general', 'management', 'nri', 'foreign', 'supernumerary')),

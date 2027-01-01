@@ -146,7 +146,7 @@ insert into app.merit_list_entries (tenant_id, merit_list_id, application_id, ra
 select is(app.privacy_export_rows(pg_temp.uid(101)) -> 'merit_places', '[]'::jsonb, 'a draft is never in it');
 update app.merit_lists set published_at = now() where id = pg_temp.uid(71);
 select is((app.privacy_export_rows(pg_temp.uid(101)) -> 'merit_places' -> 0) - 'published_at',
-  '{"programme":"BA Alpha","academic_year":"2027-28","quota":"general","category":"obc_ncl","rank_overall":3,"rank_category":1,"score":88.5,"left_out":null}'::jsonb, 'their place once published');
+  '{"programme":"BA Alpha","academic_year":"2027-28","rank_overall":3,"score":88.5,"left_out":null}'::jsonb, 'their place once published, and no category or quota: the file never opens those');
 update app.applications set created_at = now() - interval '900 days', updated_at = now() - interval '900 days' where id = pg_temp.uid(202);
 update app.entrance_scores set created_at = now() - interval '1 day', updated_at = now() - interval '1 day' where application_id = pg_temp.uid(202);
 select ok(app.application_last_processing(pg_temp.uid(102)) > now() - interval '2 days', 'an entrance score counts for the retention clock');

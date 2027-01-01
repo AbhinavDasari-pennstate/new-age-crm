@@ -26,7 +26,7 @@ describe("openExport", () => {
       document_requests: [{ type: "category_certificate", reason_code: "unclear", note: "Stamp.", asked_at: "2027-06-01T00:00:00Z", closed_at: null }],
       documents: [{ type: "photo", source: "upload", uploaded_at: "2027-05-30T00:00:00Z", verification_status: "rejected", rejection_code: "wrong_person", rejection_reason: "Someone else.", decided_at: "2027-06-04T00:00:00Z" }],
       entrance_scores: [{ programme: "BA", score: 612.5, label: "CUET UG 2027", at: "2027-06-05T00:00:00Z" }],
-      merit_places: [{ programme: "BA", academic_year: "2027-28", quota: "general", category: "gen", rank_overall: 3, rank_category: 3, score: 88.5, left_out: null, published_at: "2027-06-20T00:00:00Z" }],
+      merit_places: [{ programme: "BA", academic_year: "2027-28", rank_overall: 3, score: 88.5, left_out: null, published_at: "2027-06-20T00:00:00Z" }],
     };
     const out = await openExport(env, raw, new Date("2027-03-01T00:00:00Z"));
     expect(out).toMatchObject({

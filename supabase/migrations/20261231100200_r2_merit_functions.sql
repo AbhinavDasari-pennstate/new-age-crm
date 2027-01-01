@@ -750,7 +750,8 @@ as $$
       from app.documents d join app.applications a on a.id = d.application_id
       where a.lead_id in (select id from fam) and d.tenant_id = app.tenant_id() and d.deleted_at is null
     ), '[]'::jsonb),
-    -- R2-M8: their entrance scores, and their place on a merit list once it is published. A draft is never here.
+    -- R2-M8: their entrance scores, and their place on a merit list once it is published. A draft is never here, and neither is
+    -- the category or the quota of the list, which are named below like every P3 field.
     'entrance_scores', coalesce((
       select jsonb_agg(jsonb_build_object('programme', (select p.name from app.programmes p where p.id = s.programme_id), 'score', s.score,
         'label', (select i.label from app.score_imports i where i.id = s.import_id), 'at', s.updated_at) order by s.updated_at, s.id)
@@ -759,8 +760,8 @@ as $$
     ), '[]'::jsonb),
     'merit_places', coalesce((
       select jsonb_agg(jsonb_build_object('programme', (select p.name from app.programmes p where p.id = l.programme_id),
-        'academic_year', (select i.academic_year from app.intakes i where i.id = l.intake_id), 'quota', l.quota, 'category', l.category,
-        'rank_overall', e.rank_overall, 'rank_category', e.rank_category, 'score', e.score, 'left_out', e.left_out, 'published_at', l.published_at)
+        'academic_year', (select i.academic_year from app.intakes i where i.id = l.intake_id),
+        'rank_overall', e.rank_overall, 'score', e.score, 'left_out', e.left_out, 'published_at', l.published_at)
         order by l.published_at, e.id)
       from app.merit_list_entries e join app.merit_lists l on l.id = e.merit_list_id join app.applications a on a.id = e.application_id
       where a.lead_id in (select id from fam) and e.tenant_id = app.tenant_id() and l.published_at is not null and l.deleted_at is null
