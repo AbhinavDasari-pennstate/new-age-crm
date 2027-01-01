@@ -1,5 +1,5 @@
 import type { CampaignState, Count } from "./campaigns-api";
-import { cmfill, cmtext, type CampaignKey } from "./campaigns-copy";
+import { cmfill, cmtext } from "./campaigns-copy";
 import { fmtCount } from "./count";
 import { fmtDate, fmtDM, fmtTime } from "./dates";
 import { text, type CopyKey } from "./leads-copy";
@@ -12,7 +12,7 @@ export const ACTION = `${CAMPAIGNS}/action`;
 
 type Channel = "sms" | "whatsapp" | "email";
 const CHANNEL_NAME: Record<Channel, string> = { sms: "SMS", whatsapp: "WhatsApp", email: "email" };
-const LEFT: Record<string, CampaignKey | CopyKey | [string, string]> = {
+const LEFT: Record<string, [string, string]> = {
   minor_marketing: ["Under 18, or no date of birth", "18 से कम, या जन्मतिथि नहीं"],
   no_opt_in: ["No consent for {channel} marketing", "{channel} मार्केटिंग की सहमति नहीं"],
   no_opt_in_for_number: ["No consent for this number or address", "इस नंबर या पते की सहमति नहीं"],
@@ -26,7 +26,7 @@ const LEFT: Record<string, CampaignKey | CopyKey | [string, string]> = {
 
 /** The words for a code the audience leaves out with, or null for one it has no words for. */
 export function leftOutWords(lang: Lang, code: string, channel: Channel): string | null {
-  const pair = Object.hasOwn(LEFT, code) ? (LEFT[code] as [string, string]) : null;
+  const pair = Object.hasOwn(LEFT, code) ? LEFT[code]! : null;
   return pair ? cmfill(pair[lang === "hi" ? 1 : 0], { channel: CHANNEL_NAME[channel] }) : null;
 }
 
@@ -52,9 +52,6 @@ export function audienceTable(lang: Lang, inView: number, leftOut: Count[], chan
   return lines;
 }
 
-/** "5 July, 10:30": an India date and time. */
-const when = (iso: string, lang: Lang): string => `${new Intl.DateTimeFormat(lang === "hi" ? "hi-IN" : "en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long" }).format(new Date(iso))}, ${new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }).format(new Date(iso))}`;
-
 // The database stamps "Send now" with its own clock, which may be a little ahead of this server's: a start within a minute is now.
 export const startsLater = (iso: string | null, now: Date): boolean => iso !== null && new Date(iso).getTime() - now.getTime() > 60_000;
 
@@ -62,12 +59,12 @@ export function stateLine(lang: Lang, c: { state: CampaignState; waiting: number
   if (c.state === "draft") return cmtext(lang, "stDraft");
   if (c.state === "stopped") return cmtext(lang, "stStopped");
   if (!c.waiting) return cmtext(lang, "stSent");
-  if (startsLater(c.scheduled_at, now)) return cmfill(cmtext(lang, "stScheduled"), { when: when(c.scheduled_at!, lang) });
+  if (startsLater(c.scheduled_at, now)) return cmfill(cmtext(lang, "stScheduled"), { when: dateTime(c.scheduled_at!, lang) });
   return cmfill(cmtext(lang, "stLeaving"), { n: fmtCount(c.waiting) });
 }
 
-/** 18 Dec, 10:40 am */
-export const dateTime = (iso: string, lang: Lang): string => `${fmtDM(iso, lang)}, ${fmtTime(iso, lang)}`;
+/** 18 Dec, 10:40 am, with a no-break space so am or pm stays with its number. */
+export const dateTime = (iso: string, lang: Lang): string => `${fmtDM(iso, lang)}, ${fmtTime(iso, lang).replace(/\s(?=[ap]\.?m)/i, "\u00a0")}`;
 
 export type FilterNames = {
   stage: (code: string) => string;

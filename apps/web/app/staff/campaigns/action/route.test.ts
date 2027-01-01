@@ -39,8 +39,8 @@ describe("POST /staff/campaigns/action", () => {
 
   it("sends the start time typed in India time as an instant, and none as null, with p_seen unchanged", async () => {
     const f = stub({ send_campaign: { json: { sent: true, id: ID, audience: 3 } } });
-    expect(location(await POST(post({ intent: "send", id: ID, seen: SEEN, confirm: "1", at: "2027-07-05T10:30" })))).toBe(`${LIST}/${ID}?done=sent`);
-    await POST(post({ intent: "send", id: ID, seen: SEEN, confirm: "1", at: "" }));
+    expect(location(await POST(post({ intent: "send", id: ID, seen: SEEN, confirm: "1", at: "2027-07-05T10:30" })))).toBe(`${LIST}/${ID}?done=scheduled`);
+    expect(location(await POST(post({ intent: "send", id: ID, seen: SEEN, confirm: "1", at: "" })))).toBe(`${LIST}/${ID}?done=sent`);
     expect(sent(f.calls)).toEqual({ p_id: ID, p_seen: SEEN, p_at: "2027-07-05T05:00:00.000Z" });
     expect(sent(f.calls, 1)).toEqual({ p_id: ID, p_seen: SEEN, p_at: null });
   });

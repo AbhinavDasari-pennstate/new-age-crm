@@ -60,7 +60,7 @@ export default async function Campaigns({ searchParams }: { searchParams: Promis
     <ul>
       {data.campaigns.map((c) => (
         <li key={c.id}>
-          <MarginRow margin={<MarginNote strong={fmtDM(c.sent_at ?? c.created_at, lang)}>{c.created_by_name}</MarginNote>} marginClassName="pt-3" columnClassName="border-t border-line">
+          <MarginRow margin={<MarginNote strong={fmtDM(c.sent_at ?? c.created_at, lang)}>{c.sent_at ? c.sent_by_name : c.created_by_name}</MarginNote>} marginClassName="pt-3" columnClassName="border-t border-line">
             <a href={`${CAMPAIGNS}/${c.id}`} className="block min-h-11 py-2.5 text-body text-ink hover:underline">
               <span className="block text-name font-semibold [overflow-wrap:anywhere]">{c.name}</span>
               <span className="block">

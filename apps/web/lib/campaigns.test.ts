@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { audienceTable, filterLines, leftOutWords, stateLine, type FilterNames } from "./campaigns";
+import { audienceTable, dateTime, filterLines, leftOutWords, stateLine, type FilterNames } from "./campaigns";
 
 describe("the falling table", () => {
   const left = [{ code: "minor_marketing", n: 210 }, { code: "no_opt_in", n: 400 }, { code: "withdrawn", n: 135 }, { code: "same_contact", n: 0 }];
@@ -37,18 +37,23 @@ describe("the state in words", () => {
 
   it("says draft, scheduled with the India date and time, leaving, sent and stopped", () => {
     expect(stateLine("en", row("draft", null, null), now)).toBe("Draft");
-    expect(stateLine("en", row("sent", 120, at), now)).toBe("Scheduled for 5 July, 10:30");
-    expect(stateLine("en", row("sent", 120, at), new Date("2027-07-05T06:00:00Z"))).toBe("Leaving now, 120 waiting");
+    expect(stateLine("en", row("sent", 120, at), now)).toBe("Scheduled for 5 Jul, 10:30\u00a0am");
+    expect(stateLine("en", row("sent", 120, at), new Date("2027-07-05T06:00:00Z"))).toBe("120 waiting to leave");
     expect(stateLine("en", row("sent", 0, at), new Date("2027-07-05T06:00:00Z"))).toBe("Sent");
     // Nothing waits any more, so nothing is scheduled, whatever its time says.
     expect(stateLine("en", row("sent", 0, at), now)).toBe("Sent");
     expect(stateLine("en", row("stopped", 0, at), now)).toBe("Stopped");
   });
 
-  it("says leaving now for a start a few seconds ahead: the database clock stamps Send now, and may run ahead of this one", () => {
+  it("writes a time one way, with am and pm kept on the line of their number", () => {
+    expect(dateTime(at, "en")).toBe("5 Jul, 10:30\u00a0am");
+    expect(dateTime(at, "hi")).not.toMatch(/ [ap]m/i);
+  });
+
+  it("says waiting to leave for a start a few seconds ahead: the database clock stamps Send now, and may run ahead of this one", () => {
     const start = new Date(at).getTime();
-    expect(stateLine("en", row("sent", 4, at), new Date(start - 45_000))).toBe("Leaving now, 4 waiting");
-    expect(stateLine("en", row("sent", 4, at), new Date(start - 120_000))).toBe("Scheduled for 5 July, 10:30");
+    expect(stateLine("en", row("sent", 4, at), new Date(start - 45_000))).toBe("4 waiting to leave");
+    expect(stateLine("en", row("sent", 4, at), new Date(start - 120_000))).toBe("Scheduled for 5 Jul, 10:30\u00a0am");
   });
 });
 

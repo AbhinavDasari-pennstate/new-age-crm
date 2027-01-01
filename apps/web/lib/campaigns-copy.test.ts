@@ -36,7 +36,7 @@ describe("the words of the Campaigns pages", () => {
   });
 
   it("says what was done after each post, and nothing for a code it does not know", () => {
-    for (const code of ["saved", "test_queued", "sent", "stopped"]) for (const lang of ["en", "hi"] as const) expect(campaignDone(code, lang), code).toBeTruthy();
+    for (const code of ["saved", "test_queued", "sent", "scheduled", "stopped"]) for (const lang of ["en", "hi"] as const) expect(campaignDone(code, lang), code).toBeTruthy();
     expect(campaignDone("bogus", "en")).toBeNull();
     expect(campaignDone("toString", "en")).toBeNull();
   });

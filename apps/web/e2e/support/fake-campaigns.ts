@@ -67,7 +67,7 @@ const fields = (st: LeadsState, c: FakeCampaign) => {
   const t = templateOf(st, c.template_id);
   return {
     id: c.id, name: c.name, state: c.state, view_name: c.view_name, channel: t?.channel, language: t?.language, template_name: t?.name ?? null,
-    created_by_name: nameOf(c.created_by), created_at: c.created_at, updated_at: c.updated_at, scheduled_at: c.scheduled_at, sent_at: c.sent_at, stopped_at: c.stopped_at, audience: c.audience,
+    created_by_name: nameOf(c.created_by), sent_by_name: nameOf(c.sent_by), created_at: c.created_at, updated_at: c.updated_at, scheduled_at: c.scheduled_at, sent_at: c.sent_at, stopped_at: c.stopped_at, audience: c.audience,
   };
 };
 const seenOf = (st: LeadsState, c: FakeCampaign): string => {
@@ -90,7 +90,7 @@ export function campaignRpc(st: LeadsState, name: string, a: Record<string, unkn
   const c = campaigns.find((x) => x.id === id);
 
   if (name === "list_campaigns") {
-    const rows = [...campaigns].sort((x, y) => y.created_at.localeCompare(x.created_at)).map((x) => ({
+    const rows = [...campaigns].sort((x, y) => (y.sent_at ?? y.created_at).localeCompare(x.sent_at ?? x.created_at) || x.id.localeCompare(y.id)).map((x) => ({
       ...fields(st, x),
       waiting: x.state === "draft" ? null : x.counts.waiting, sent: x.state === "draft" ? null : x.counts.sent, delivered: x.state === "draft" ? null : x.counts.delivered,
     }));
@@ -105,7 +105,7 @@ export function campaignRpc(st: LeadsState, name: string, a: Record<string, unkn
     const tests = c.tests.reduce((s, x) => ({ waiting: s.waiting + x.waiting, sent: s.sent + x.sent, not_sent: [...s.not_sent, ...x.not_sent] }), { waiting: 0, sent: 0, not_sent: [] as Count[] });
     return ok({
       granted: true, may_send: has(who, "MKM"), seen: seenOf(st, c),
-      campaign: { ...fields(st, c), filters: c.filters, subject: c.state === "draft" ? (t?.subject ?? null) : c.subject, text: c.state === "draft" ? (t?.body ?? "") : c.text, sent_by_name: nameOf(c.sent_by), stopped_by_name: nameOf(c.stopped_by) },
+      campaign: { ...fields(st, c), filters: c.filters, subject: c.state === "draft" ? (t?.subject ?? null) : c.subject, text: c.state === "draft" ? (t?.body ?? "") : c.text, stopped_by_name: nameOf(c.stopped_by) },
       template: { id: c.template_id, usable: c.state === "draft" ? tcode === null : null, code: tcode },
       draft: d,
       figures: c.state === "draft" ? null : {
@@ -232,4 +232,6 @@ export function seedCampaigns(st: LeadsState, what: string, now: number): void {
   add("Nobody to send to", 6 * H, { fixed: { in_view: 12, left_out: [{ code: "no_opt_in", n: 12 }], audience: 0 } });
   add("The whole college", 7 * H, { fixed: { in_view: 48_000, left_out: [{ code: "no_opt_in", n: 2000 }], audience: null } });
   add("Last year offer", 8 * H, {}, old);
+  // Pressed five hours ago for a start two hours later, which has passed.
+  add("Early reminder", 9 * H, sentAt(5, now - 3 * H, { counts: { ...noCounts(), sent: 495, delivered: 480 } }));
 }

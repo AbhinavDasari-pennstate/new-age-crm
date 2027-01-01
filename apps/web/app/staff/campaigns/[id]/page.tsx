@@ -39,7 +39,7 @@ function Message({ lang, campaign }: { lang: Lang; campaign: CampaignData["campa
   return (
     <>
       <MarginHeading>{cmtext(lang, "messageHeading")}</MarginHeading>
-      <MarginRow>
+      <MarginRow columnClassName="pb-3">
         <div lang={said} className="max-w-2xl [overflow-wrap:anywhere]">
           {campaign.subject ? <p className="text-lead font-semibold">{campaign.subject}</p> : null}
           <p className="whitespace-pre-wrap text-lead">{previewBody({ channel: campaign.channel, body: campaign.text }, said === "hi" ? "[संदर्भ]" : "[reference]")}</p>
@@ -49,15 +49,15 @@ function Message({ lang, campaign }: { lang: Lang; campaign: CampaignData["campa
   );
 }
 
-// Why some did not go, in words, the lines adding up to the counts.
-function Why({ lang, heading, counts }: { lang: Lang; heading: string; counts: Count[] }) {
+// Why some did not go, or failed, in words, the lines of each list adding up to its own figure.
+function Why({ lang, heading, counts, which }: { lang: Lang; heading: string; counts: Count[]; which: "not_sent" | "failed" }) {
   const total = counts.reduce((sum, c) => sum + c.n, 0);
   if (total === 0) return null;
   return (
     <>
       <MarginHeading>{heading}</MarginHeading>
-      <MarginRow>
-        <ul data-why>
+      <MarginRow columnClassName="pb-3">
+        <ul data-why={which}>
           {failureLines(lang, counts, total).map((f) => (
             <li key={f.words}>{kfill(ktext(lang, "whyLine"), { words: f.words, n: fmtCount(f.n) })}</li>
           ))}
@@ -113,6 +113,11 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   if (c.state !== "draft" && figures) {
     const replied = figures.replied;
     const notMeasured = <span className="text-note text-mut">{t("notMeasured")}</span>;
+    // One width for every value, so the labels beside them line up.
+    const value = (v: number | ReactNode) => <span className="block min-w-28">{typeof v === "number" ? fmtCount(v) : v}</span>;
+    // It was pressed for later: a start later than the press. "Send now" stamps both the same.
+    const wasScheduled = c.sent_at !== null && startsLater(c.scheduled_at, new Date(c.sent_at));
+    const leaving = c.state === "sent" && !startsLater(c.scheduled_at, now) && figures.waiting > 0;
     const share = percent(figures.delivered, figures.sent);
     const leftOut = figures.left_out.reduce((sum, x) => sum + x.n, 0);
     return frame(
@@ -120,8 +125,14 @@ export default async function CampaignPage({ params, searchParams }: { params: P
       <>
         <MarginRow columnClassName="pt-1">
           {head}
-          {c.sent_at ? <p className="text-body">{cmfill(t("sentBy"), { name: c.sent_by_name ?? "", when: dateTime(c.sent_at, lang) })}</p> : null}
-          {c.state === "sent" && startsLater(c.scheduled_at, now) ? <p className="text-body">{cmfill(t("startsAt"), { when: dateTime(c.scheduled_at!, lang) })}</p> : null}
+          {leaving ? <p className="text-note text-mut">{t("window")}</p> : null}
+          {c.sent_at ? (
+            <p className="text-body">
+              {wasScheduled
+                ? cmfill(t("scheduledBy"), { name: c.sent_by_name ?? "", when: dateTime(c.sent_at, lang), start: dateTime(c.scheduled_at!, lang) })
+                : cmfill(t("sentBy"), { name: c.sent_by_name ?? "", when: dateTime(c.sent_at, lang) })}
+            </p>
+          ) : null}
           {c.state === "stopped" && c.stopped_at ? <p className="text-body">{cmfill(t("stoppedBy"), { name: c.stopped_by_name ?? "", when: dateTime(c.stopped_at, lang), n: fmtCount(figures.sent) })}</p> : null}
         </MarginRow>
         <MarginHeading>{t("figuresHeading")}</MarginHeading>
@@ -129,22 +140,23 @@ export default async function CampaignPage({ params, searchParams }: { params: P
           <div className="max-w-md">
             <Figures
               items={[
-                { label: t("audience"), value: figures.audience },
-                { label: t("waiting"), value: figures.waiting },
-                { label: t("sent"), value: figures.sent },
-                { label: t("delivered"), value: figures.delivered, compare: share === null ? t("nothingSent") : cmfill(t("ofSent"), { p: share }) },
-                { label: t("failed"), value: figures.failed },
-                { label: t("replied"), value: replied === null ? notMeasured : replied },
-                { label: t("leadsCreated"), value: notMeasured },
-                { label: t("applications"), value: notMeasured },
+                { label: t("audience"), value: value(figures.audience) },
+                { label: t("waiting"), value: value(figures.waiting) },
+                { label: t("sent"), value: value(figures.sent) },
+                { label: t("delivered"), value: value(figures.delivered), compare: share === null ? t("nothingSent") : cmfill(t("ofSent"), { p: share }) },
+                { label: t("failed"), value: value(figures.failed) },
+                { label: t("replied"), value: value(replied === null ? notMeasured : replied) },
+                { label: t("leadsCreated"), value: value(notMeasured) },
+                { label: t("applications"), value: value(notMeasured) },
               ]}
             />
           </div>
           <p className="max-w-2xl text-note text-mut">{t("notRecorded")}</p>
         </MarginRow>
-        <Why lang={lang} heading={t("whyHeading")} counts={[...figures.not_sent, ...figures.failed_codes]} />
+        <Why lang={lang} which="not_sent" heading={t("whyHeading")} counts={figures.not_sent} />
+        <Why lang={lang} which="failed" heading={ktext(lang, "whyFailed")} counts={figures.failed_codes} />
         <MarginHeading>{t("leftHeading")}</MarginHeading>
-        <MarginRow>
+        <MarginRow columnClassName="pb-3">
           <FallingTable lang={lang} lines={audienceTable(lang, figures.audience + leftOut, figures.left_out, c.channel)} />
         </MarginRow>
         <Message lang={lang} campaign={c} />
@@ -211,7 +223,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
             ) : (
               <FallingTable lang={lang} lines={audienceTable(lang, draft.in_view, draft.left_out, c.channel)} />
             )}
-            {audience !== null && c.channel === "sms" ? <p className="mt-2 max-w-2xl text-note text-mut">{t("smsDnd")}</p> : null}
+            {audience !== null && audience > 0 && c.channel === "sms" ? <p className="mt-2 max-w-2xl text-note text-mut">{t("smsDnd")}</p> : null}
           </MarginRow>
         </>
       ) : null}
@@ -219,12 +231,12 @@ export default async function CampaignPage({ params, searchParams }: { params: P
       {draft && may_send ? (
         <>
           <MarginHeading>{t("testHeading")}</MarginHeading>
-          <MarginRow>
+          <MarginRow columnClassName="pb-3">
             <form method="post" action={ACTION} className="grid max-w-sm grid-cols-1 gap-3">
               <input type="hidden" name="intent" value="test" />
               <input type="hidden" name="id" value={c.id} />
               <input type="hidden" name="seen" value={seen} />
-              <Input label={t("ref")} name="ref" required autoComplete="off" defaultValue={typed?.intent === "test" ? typed.ref : ""} error={said("test", TEST_CODES)} />
+              <Input label={t("ref")} name="ref" required autoComplete="off" defaultValue={typed?.intent === "test" ? typed.ref : ""} hint={said("test", TEST_CODES) ? undefined : t("refHint")} error={said("test", TEST_CODES)} />
               <div>
                 <Button type="submit">{t("sendTest")}</Button>
               </div>
@@ -241,7 +253,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
           {audience === null ? null : (
             <>
               <MarginHeading>{t("sendHeading")}</MarginHeading>
-              <MarginRow>
+              <MarginRow columnClassName="pb-3">
                 {audience === 0 ? (
                   <p className="text-lead">{t("nobody")}</p>
                 ) : (

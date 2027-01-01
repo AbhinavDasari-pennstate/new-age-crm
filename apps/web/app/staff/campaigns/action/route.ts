@@ -54,7 +54,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     try {
       const r = await run(c, intent, id);
       if (r.code) return refused(r.code);
-      return c.go(`${CAMPAIGNS}/${r.ok}`, { done: DONE[intent] });
+      // A send with a start time typed was scheduled; one without is waiting to leave.
+      return c.go(`${CAMPAIGNS}/${r.ok}`, { done: intent === "send" && c.get("at") ? "scheduled" : DONE[intent] });
     } catch (e) {
       if (e instanceof ApiError) return refused(raisedCode(e));
       throw e;

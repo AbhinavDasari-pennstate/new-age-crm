@@ -13,7 +13,7 @@ const C = {
 
   stDraft: ["Draft", "ड्राफ़्ट"],
   stScheduled: ["Scheduled for {when}", "{when} के लिए तय"],
-  stLeaving: ["Leaving now, {n} waiting", "अभी जा रहा है, {n} बाकी"],
+  stLeaving: ["{n} waiting to leave", "{n} संदेश जाने बाकी"],
   stSent: ["Sent", "भेजा गया"],
   stStopped: ["Stopped", "रोका गया"],
   english: ["English", "अंग्रेज़ी"],
@@ -37,7 +37,7 @@ const C = {
   message: ["Message", "संदेश"],
   chooseView: ["Choose a saved view", "सहेजा हुआ व्यू चुनें"],
   chooseMessage: ["Choose a message", "संदेश चुनें"],
-  keepView: ["{view} (kept copy)", "{view} (रखी प्रति)"],
+  keepView: ["{view} (in this draft)", "{view} (इस ड्राफ़्ट में)"],
   viewTeam: ["{view} (team)", "{view} (टीम)"],
   saveDraft: ["Save draft", "ड्राफ़्ट सहेजें"],
   saveChanges: ["Save changes", "बदलाव सहेजें"],
@@ -62,6 +62,7 @@ const C = {
   tooMany: ["This view holds too many people to count. Choose a narrower view.", "इस व्यू में गिनने के लिए बहुत ज़्यादा लोग हैं। छोटा व्यू चुनें।"],
   smsDnd: ["Numbers on the do-not-disturb register are checked as each message leaves, so fewer may go.", "हर संदेश जाते समय डू-नॉट-डिस्टर्ब रजिस्टर से नंबर जाँचे जाते हैं, इसलिए कम संदेश जा सकते हैं।"],
   ref: ["Enquiry reference", "पूछताछ संदर्भ"],
+  refHint: ["The test goes to the person of this enquiry.", "जाँच संदेश इसी पूछताछ वाले व्यक्ति को जाएगा।"],
   sendTest: ["Send a test", "जाँच भेजें"],
   testCounts: ["Tests: {w} waiting, {s} sent", "जाँच: {w} बाकी, {s} भेजी गई"],
   startAt: ["Start time (optional, India time)", "शुरू होने का समय (वैकल्पिक, भारतीय समय)"],
@@ -69,17 +70,17 @@ const C = {
   read: ["I have read the message and the audience", "मैंने संदेश और पाने वाले पढ़ लिए हैं"],
   sendOne: ["Send to 1 person", "1 व्यक्ति को भेजें"],
   sendMany: ["Send to {n} people", "{n} लोगों को भेजें"],
-  window: ["Messages leave between 9:00 and 21:00 India time, after all other messages.", "संदेश भारतीय समय के सुबह 9 से रात 9 बजे के बीच, बाकी सभी संदेशों के बाद जाते हैं।"],
+  window: ["Messages leave between 9 am and 9 pm India time, after all other messages.", "संदेश भारतीय समय के सुबह 9 से रात 9 बजे के बीच, बाकी सभी संदेशों के बाद जाते हैं।"],
   nobody: ["Nobody in this view can be sent this message.", "इस व्यू में किसी को यह संदेश नहीं भेजा जा सकता।"],
   managerSends: ["A marketing manager sends it.", "इसे मार्केटिंग प्रबंधक भेजते हैं।"],
 
   sentBy: ["Sent by {name} on {when}.", "{name} ने {when} को भेजा।"],
-  startsAt: ["It starts on {when}.", "यह {when} को शुरू होगा।"],
+  scheduledBy: ["Scheduled by {name} on {when}, to start on {start}.", "{name} ने {when} को तय किया, शुरू: {start}।"],
   stoppedBy: ["Stopped by {name} on {when}. {n} had left.", "{name} ने {when} को रोका। {n} जा चुके थे।"],
   figuresHeading: ["Figures", "आँकड़े"],
   whyHeading: ["Why some did not go", "कुछ क्यों नहीं गए"],
-  leftHeading: ["Left out when it was sent", "भेजते समय बाहर रखे गए"],
-  stopLine: ["Messages that have not left will not be sent. What has gone cannot be called back.", "जो संदेश अभी नहीं गए, वे नहीं भेजे जाएँगे। जो जा चुके हैं, वे वापस नहीं आ सकते।"],
+  leftHeading: ["Left out of the audience", "पाने वालों से बाहर रखे गए"],
+  stopLine: ["Messages that have not left will not be sent. What has gone cannot be called back. A stopped campaign cannot be started again.", "जो संदेश अभी नहीं गए, वे नहीं भेजे जाएँगे। जो जा चुके हैं, वे वापस नहीं आ सकते। रोका गया अभियान दोबारा शुरू नहीं हो सकता।"],
   stop: ["Stop this campaign", "यह अभियान रोकें"],
 
   // what a saved view filters on, where the Leads page has no word of its own
@@ -117,7 +118,8 @@ const C = {
 
   doneSaved: ["Draft saved.", "ड्राफ़्ट सहेज लिया गया।"],
   doneTest: ["The test is waiting to leave.", "जाँच संदेश जाने के लिए कतार में है।"],
-  doneSent: ["The campaign is on its way.", "अभियान भेज दिया गया है।"],
+  doneSent: ["The campaign is waiting to leave.", "अभियान जाने के लिए कतार में है।"],
+  doneScheduled: ["The campaign is scheduled.", "अभियान का समय तय हो गया है।"],
   doneStopped: ["The campaign is stopped.", "अभियान रोक दिया गया है।"],
 } as const;
 
@@ -139,5 +141,5 @@ export function campaignError(code: string | undefined, lang: Lang): string | nu
   return why === "whyOther" ? cmtext(lang, "errFailed") : cmfill(cmtext(lang, "errTest"), { why: text(lang, why) });
 }
 
-const DONE: Record<string, CampaignKey> = { saved: "doneSaved", test_queued: "doneTest", sent: "doneSent", stopped: "doneStopped" };
+const DONE: Record<string, CampaignKey> = { saved: "doneSaved", test_queued: "doneTest", sent: "doneSent", scheduled: "doneScheduled", stopped: "doneStopped" };
 export const campaignDone = (code: string | undefined, lang: Lang): string | null => (code && Object.hasOwn(DONE, code) ? cmtext(lang, DONE[code]!) : null);

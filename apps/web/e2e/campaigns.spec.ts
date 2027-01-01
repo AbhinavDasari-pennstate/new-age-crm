@@ -52,6 +52,8 @@ async function expectChoicesFit(page: Page): Promise<void> {
   expect(cut, "choices cut off").toEqual([]);
 }
 
+const dayMonth = (at: Date): string => new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" }).format(at);
+
 // Nothing of a person is anywhere on the page: no name, number or enquiry reference of the fake leads.
 async function holdsNobody(page: Page, where: string): Promise<void> {
   const { leads } = await backendState();
@@ -133,13 +135,14 @@ test("the manager tests, schedules, stops, and sends now", async ({ page }, info
   await as(page, "marketing");
   const id = await draft(page, "Open day for Kerala");
   await expect(page.getByRole("button", { name: "Send to 4 people" })).toBeVisible();
-  await expect(page.getByText("Messages leave between 9:00 and 21:00 India time, after all other messages.")).toBeVisible();
+  await expect(page.getByText("Messages leave between 9 am and 9 pm India time, after all other messages.")).toBeVisible();
   await expect(page.getByText("A marketing manager sends it.")).toHaveCount(0);
   await expectFits(page);
   await lookWhenShooting(page, info, "campaigns-draft-manager");
 
   const ref = page.getByLabel("Enquiry reference");
   const sendTest = page.getByRole("button", { name: "Send a test" });
+  await expect(ref).toHaveAccessibleDescription("The test goes to the person of this enquiry.");
   await ref.fill("NA-26-999999");
   await sendTest.click();
   await expect(page.getByRole("status")).toHaveText("No enquiry has that reference.");
@@ -170,6 +173,7 @@ test("the manager tests, schedules, stops, and sends now", async ({ page }, info
   await expect(page.getByRole("status")).toHaveText("Pick a start time between now and 90 days from now.");
   await expect(page.getByLabel("Start time (optional, India time)")).toHaveAttribute("aria-invalid", "true");
   await expect(page.getByLabel("Start time (optional, India time)")).toHaveValue(`${istDay(now, -2)}T10:30`);
+  await lookWhenShooting(page, info, "campaigns-bad-time");
   // The box is not ticked for the person.
   await expect(page.getByLabel("I have read the message and the audience")).not.toBeChecked();
   await send.click();
@@ -179,11 +183,16 @@ test("the manager tests, schedules, stops, and sends now", async ({ page }, info
   await page.getByLabel("Start time (optional, India time)").fill(`${day}T10:30`);
   await page.getByLabel("I have read the message and the audience").check();
   await send.click();
-  await expect(page.getByRole("status")).toHaveText("The campaign is on its way.");
-  const shownDay = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "long" }).format(new Date(`${day}T10:30:00+05:30`));
-  await expect(page.locator("[data-state]")).toHaveText(`Scheduled for ${shownDay}, 10:30`);
+  await expect(page.getByRole("status")).toHaveText("The campaign is scheduled.");
+  const shownDay = dayMonth(new Date(`${day}T10:30:00+05:30`));
+  await expect(page.locator("[data-state]")).toHaveText(`Scheduled for ${shownDay}, 10:30 am`);
   expect((await campaignsState())[0]).toMatchObject({ state: "sent", scheduled_at: new Date(`${day}T10:30:00+05:30`).toISOString() });
-  await expect(page.getByText(/^Sent by Mira Marketing on /)).toBeVisible();
+  const scheduledBy = page.getByText(new RegExp(`^Scheduled by Mira Marketing on .+, to start on ${shownDay}, 10:30\\sam\\.$`));
+  await expect(scheduledBy).toBeVisible();
+  await expect(page.getByText(/^Sent by /)).toHaveCount(0);
+  // It has not started, so nothing says when messages leave.
+  await expect(page.getByText(/^Messages leave between/)).toHaveCount(0);
+  await expect(page.getByText("Messages that have not left will not be sent. What has gone cannot be called back. A stopped campaign cannot be started again.")).toBeVisible();
   await expect(page.getByText("Not measured yet")).toHaveCount(2);
   await expect(page.getByText("The enquiry form does not record the campaign a person came from, and clicks are not measured.")).toBeVisible();
   await expectFits(page);
@@ -194,7 +203,9 @@ test("the manager tests, schedules, stops, and sends now", async ({ page }, info
   await expect(page.getByRole("status")).toHaveText("The campaign is stopped.");
   await expect(page.locator("[data-state]")).toHaveText("Stopped");
   await expect(page.getByText(/^Stopped by Mira Marketing on .*\. 0 had left\.$/)).toBeVisible();
-  await expect(page.locator("[data-why] li")).toHaveText(["The campaign was stopped: 4"]);
+  await expect(scheduledBy).toBeVisible();
+  await expect(page.locator('[data-why="not_sent"] li')).toHaveText(["The campaign was stopped: 4"]);
+  await expect(page.locator('[data-why="failed"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Stop this campaign" })).toHaveCount(0);
   // Stopping it again is refused with a sentence.
   const again = await page.request.post(`${LIST}/action`, { form: { intent: "stop", id }, headers: { origin: APP }, maxRedirects: 0 });
@@ -203,9 +214,13 @@ test("the manager tests, schedules, stops, and sends now", async ({ page }, info
   await draft(page, "Open day again");
   await page.getByLabel("I have read the message and the audience").check();
   await page.getByRole("button", { name: "Send to 4 people" }).click();
-  await expect(page.locator("[data-state]")).toHaveText("Leaving now, 4 waiting");
+  await expect(page.getByRole("status")).toHaveText("The campaign is waiting to leave.");
+  await expect(page.locator("[data-state]")).toHaveText("4 waiting to leave");
+  await expect(page.getByText("Messages leave between 9 am and 9 pm India time, after all other messages.")).toBeVisible();
+  await expect(page.getByText(/^Sent by Mira Marketing on /)).toBeVisible();
+  await expect(page.getByText(/^Scheduled by /)).toHaveCount(0);
   await page.goto(LIST);
-  await expect(page.locator("main li").first()).toContainText("Leaving now, 4 waiting");
+  await expect(page.locator("main li").first()).toContainText("4 waiting to leave");
   await expect(page.locator("main li").first()).toContainText("Audience 4");
   await expect(page.locator("main li").nth(1)).toContainText("Stopped");
   await expectFits(page);
@@ -217,11 +232,15 @@ test("every state is shown, and no campaign page holds a person's name, number o
   await as(page, "marketing");
   await page.goto(LIST);
   const rows = page.locator("main li");
-  await expect(rows).toHaveCount(8);
-  for (const [name, state] of [["Open day for Kerala", "Draft"], ["Scholarship news", "Sent"], ["Counselling week", "Leaving now, 120 waiting"], ["Hostel visit day", "Scheduled for "], ["Fee waiver", "Stopped"]]) {
+  await expect(rows).toHaveCount(9);
+  for (const [name, state] of [["Open day for Kerala", "Draft"], ["Scholarship news", "Sent"], ["Counselling week", "120 waiting to leave"], ["Hostel visit day", "Scheduled for "], ["Fee waiver", "Stopped"]]) {
     await expect(rows.filter({ hasText: name! })).toContainText(state!);
   }
   await expect(rows.filter({ hasText: "Scholarship news" })).toContainText("Delivered 460");
+  // A sent one shows the day it was sent and who sent it; a draft, the day it was drafted and who drafted it.
+  const hoursAgo = (h: number) => dayMonth(new Date(now.getTime() - h * 3600_000));
+  await expect(rows.filter({ hasText: "Scholarship news" })).toContainText(`${hoursAgo(50)}Mira Marketing`);
+  await expect(rows.filter({ hasText: "Open day for Kerala" })).toContainText(`${hoursAgo(1)}Esha Executive`);
   await expectFits(page);
   await holdsNobody(page, "list");
   await lookWhenShooting(page, info, "campaigns-list");
@@ -230,11 +249,13 @@ test("every state is shown, and no campaign page holds a person's name, number o
   expect((await table(page)).at(-1)).toEqual(["Audience", "", "495"]);
   expect((await table(page))[1]).toEqual(["Under 18, or no date of birth", "210", "1,030"]);
   await expect(page.getByRole("button", { name: "Send to 495 people" })).toBeVisible();
+  await expect(page.getByText(/do-not-disturb/)).toBeVisible();
   await holdsNobody(page, "big draft");
   await lookWhenShooting(page, info, "campaigns-draft-counts");
 
   await open(page, "Nobody to send to");
   await expect(page.getByText("Nobody in this view can be sent this message.")).toBeVisible();
+  await expect(page.getByText(/do-not-disturb/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Send to/ })).toHaveCount(0);
   await expectFits(page);
   await holdsNobody(page, "nobody");
@@ -246,6 +267,7 @@ test("every state is shown, and no campaign page holds a person's name, number o
   await expect(page.getByRole("button", { name: /^Send to/ })).toHaveCount(0);
   await expectFits(page);
   await holdsNobody(page, "too many");
+  await lookWhenShooting(page, info, "campaigns-draft-toomany");
 
   await open(page, "Last year offer");
   await expect(page.getByRole("status")).toHaveText("The message is switched off or gone. Choose another.");
@@ -260,10 +282,18 @@ test("every state is shown, and no campaign page holds a person's name, number o
   await expect(page.locator("[data-state]")).toHaveText("Sent");
   const main = page.locator("main");
   await expect(main).toContainText("96% of sent");
-  await expect(page.locator("[data-why] li").first()).toHaveText("The number is on the do-not-disturb register: 9");
-  await expect(main).toContainText("The operator refused the text: 8");
-  await expect(main).toContainText("It was not confirmed as sent: 4");
-  await expect(heading(page, "Left out when it was sent")).toBeVisible();
+  // Two lists, each adding up to its own figure: the 15 of the 495 that did not go, and the 12 that failed.
+  await expect(page.locator('[data-why="not_sent"] li')).toHaveText(["The number is on the do-not-disturb register: 9", "No consent on record: 6"]);
+  await expect(page.locator('[data-why="failed"] li')).toHaveText(["The operator refused the text: 8", "It was not confirmed as sent: 4"]);
+  await expect(heading(page, "Why messages failed")).toBeVisible();
+  const total = async (which: string) => (await page.locator(`[data-why="${which}"] li`).allTextContents()).reduce((sum, line) => sum + Number(line.split(": ").pop()), 0);
+  expect(await total("not_sent")).toBe(495 - 480);
+  expect(await total("failed")).toBe(12);
+  // The labels of the figures line up.
+  expect(new Set(await page.locator("main dl dt").evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().x))))).toHaveProperty("size", 1);
+  await expect(page.getByText(/^Sent by Mira Marketing on /)).toBeVisible();
+  await expect(page.getByText(/^Messages leave between/)).toHaveCount(0);
+  await expect(heading(page, "Left out of the audience")).toBeVisible();
   expect((await table(page))[0]).toEqual(["In the saved view", "", "1,240"]);
   await expect(page.getByRole("button", { name: "Stop this campaign" })).toHaveCount(0);
   await expect(main).not.toContainText(/dlt_rejected|lease_expired|no_opt_in/);
@@ -278,6 +308,13 @@ test("every state is shown, and no campaign page holds a person's name, number o
     await lookWhenShooting(page, info, shot);
   }
   await expect(page.getByText(/\. 200 had left\.$/)).toBeVisible();
+  // Pressed for later: one line says so, before the start and after it.
+  for (const name of ["Hostel visit day", "Early reminder"]) {
+    await open(page, name);
+    await expect(page.getByText(/^Scheduled by Mira Marketing on .+, to start on .+\.$/), name).toBeVisible();
+    await expect(page.getByText(/^Sent by /), name).toHaveCount(0);
+  }
+  await expect(page.locator("[data-state]")).toHaveText("Sent");
 
   // The executive sees the same figures and no way to stop.
   await as(page, "executive");

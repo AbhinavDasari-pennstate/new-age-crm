@@ -7,7 +7,7 @@ export type CampaignState = "draft" | "sent" | "stopped";
 export type Count = { code: string; n: number };
 export type CampaignFields = {
   id: string; name: string; state: CampaignState; view_name: string; channel: "sms" | "whatsapp" | "email"; language: "en" | "hi"; template_name: string | null;
-  created_by_name: string | null; created_at: string; updated_at: string; scheduled_at: string | null; sent_at: string | null; stopped_at: string | null; audience: number | null;
+  created_by_name: string | null; sent_by_name: string | null; created_at: string; updated_at: string; scheduled_at: string | null; sent_at: string | null; stopped_at: string | null; audience: number | null;
 };
 export type CampaignRow = CampaignFields & { waiting: number | null; sent: number | null; delivered: number | null };
 export type Figures = {
@@ -20,7 +20,7 @@ export type CampaignData = {
   may_send: boolean;
   // Sent back exactly as it came with save, test and send: a campaign or text changed since is not acted on.
   seen: string;
-  campaign: CampaignFields & { filters: Record<string, string>; subject: string | null; text: string; sent_by_name: string | null; stopped_by_name: string | null };
+  campaign: CampaignFields & { filters: Record<string, string>; subject: string | null; text: string; stopped_by_name: string | null };
   template: { id: string; usable: boolean | null; code: string | null };
   // Null when the text can no longer be used. audience null: too many people to count.
   draft: { in_view: number; audience: number | null; left_out: Count[] } | null;
