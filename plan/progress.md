@@ -323,3 +323,36 @@ Readings taken (the safer one where the blueprint is silent):
 The next milestones inherit:
 - R2-M9 makes its holds from `merit_list_entries.seat_matrix_id` and the waitlists, and the count of seats left moves to `seat_allocations`;
 - R2-M10 checks at the offer that the application is still `docs_verified`, because a published list is not redone when a document is reopened; the page is renamed Merit and Offers then.
+
+## R3-M3 Marketing roles, Templates and DLT manager, Communications (branch `r3-m3`)
+
+Built: the roles MKM and MKE with the grants of blueprint 4.3; the approval of templates in the database and its pages, with a page per text and both languages side by side; the Communications page; imports and Add lead for both roles. How it works is in the README section of the same name.
+
+Acceptance, each with its check: every role on every table, contact masked for both (`rls_matrix_r3.test.sql`, generated, replaces `rls_matrix_r2`; `marketing_roles.test.sql`, which also asks for the merit and seat functions of R2-M8); the executive cannot publish, by any call (`template_approval.test.sql`, `templates-manager.spec.ts`); an SMS text without a DLT id cannot be approved, queued or sent (`template_approval.test.sql`). Demo: the executive drafts the Hindi version of a text, the manager submits and approves it (`templates-manager.spec.ts`).
+
+Found on the way: `api.create_lead` wrote the lead's first timeline line under the caller's own rights, which ask for lead.edit, so every lead marketing added or imported would have been refused. That one line is now written by a helper; marketing did not get lead.edit.
+
+Not built, and why:
+- campaigns (R3-M4), automations (R3-M5), Marketing and Sources, spend and lead forms (R3-M6);
+- "This intake" as a period on Communications: the Overview has none either;
+- email opens and answers by email: nothing measures them;
+- working hours in the answer time: the product has none;
+- a file of templates in or out, and any call to the DLT portal or Meta.
+
+Readings taken (the safer one where the blueprint is silent):
+- a new right, `template.publish`, held by the administrator and the marketing manager, who hold `automation.publish` too; the blueprint's table has no row for it;
+- the manager may approve a text they wrote: no second person is asked;
+- the sign-in code and breach notice texts stay with the administrator; marketing sees them;
+- marketing lands on Communications until Marketing and Sources is built (R3-M6);
+- the administrator has Communications in the menu: 7.5 names them, 6.2 does not;
+- `report.aggregate` opens, by address and without a menu item, the Overview to the executive, Communications to the leadership viewer, the data protection officer and the accounts officer, and the seats of each programme (total, taken, left, no category) to marketing;
+- marketing can find a lead by typing its whole phone number, as the administrator can; the number comes back masked;
+- "Sent" and "Failed" count what a provider was given, not what our own checks stopped;
+- STOP within 72 hours counts as a reply and as an opt-out;
+- a message from a number without a profile counts;
+- Imports stands on marketing's phone bar, which the blueprint's list does not name: a phone had no other way there. The bar says "Messages" for Communications, because the long word was cut off;
+- import runs are the college's: marketing, the director and the administrator see and can cancel each other's. They hold counts and row numbers, no contact.
+
+The next milestones inherit:
+- R3-M4 builds its audience behind `comm.bulk` and `campaign.manage`, already granted, and asks `app.send_block_reason` for each person like every other path; a template a campaign uses can be put back to draft while it runs, and its waiting messages are then cancelled;
+- R3-M6 moves the home of both marketing roles to Marketing and Sources (`rbac.yaml`, `nav`).

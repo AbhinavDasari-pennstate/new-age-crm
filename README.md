@@ -426,7 +426,7 @@ POST documents/open    -->   the row rule and an audit row, then a 60 s link
 - It is checked again as it leaves: a draft touched, sent or removed since then, an intake or a lead closed since then, a withdrawal, a handover, or three days past its time, and it is cancelled.
 - The link is `/account/resume/<application id>`: no name, no number, no answer. Signed out, it goes through sign-in and then to the section and field the draft was left at.
 
-**Before a reminder can go out.** The administrator enters the college's own registered text in Setup, Templates, with the use "Unfinished application reminder", once per channel and language. None is seeded. Without one the counsellor still gets the task.
+**Before a reminder can go out.** The administrator or the marketing manager adds the college's own registered text under Templates, with the use "Unfinished application reminder", and records its approval (see Marketing roles, Templates and Communications), once per channel and language. None is seeded. Without one the counsellor still gets the task.
 
 **The recovered drafts figure** is the drafts that were left and later sent, over the drafts that were left, for those left inside the chosen dates and inside the caller's own scope.
 
@@ -454,7 +454,7 @@ Everything a service writes about itself carries ids, never personal data, and s
 
 **Who.** Users and Roles gives the Scrutiny Officer and the Merit and Offers Officer, with their programmes; the database sets the statuses they work (`fee_paid`, `under_scrutiny`). A finished application (`docs_verified`) leaves the officer's sight; only the merit and offers officer can reopen a document on it.
 
-**The message.** Asking sends the college's own template, once for everything asked. The college writes and registers it in Setup, Templates with the use "Asking for documents": a service text with no values, for application processing, that names no document and says to sign in at the Documents page. None is seeded. With no usable template, or without the applicant's consent, the task still stands on their page and the officer's screen says why nothing went.
+**The message.** Asking sends the college's own template, once for everything asked. The college writes and registers it under Templates with the use "Asking for documents": a service text with no values, for application processing, that names no document and says to sign in at the Documents page. None is seeded. With no usable template, or without the applicant's consent, the task still stands on their page and the officer's screen says why nothing went.
 
 At most one such message waits for an application: asking again while it waits sends nothing more. A request whose message failed, was cancelled or never went is offered again, and asking sends one for everything open that has none. It is checked again as it leaves, including one that failed and came back to be retried, and cancelled when nothing is asked any more (the file came, the college dropped the request, or the application left scrutiny), when the profile is restricted or frozen, or when consent was withdrawn. The lead's page says why.
 
@@ -513,3 +513,34 @@ The second factor is always needed. Publishing tells no applicant and changes no
 | Pages | `apps/web/app/staff/seat-matrix`, `apps/web/app/staff/merit` |
 
 **Tests.** pgTAP: the merit, seat and score files in `supabase/tests/database`. Vitest: the engine, the score file and the two pages' handlers. Playwright: `seat-matrix.spec.ts`, `merit-list.spec.ts` on the fake backend (`apps/web/e2e/support/fake-merit.ts`). Integration: `apps/worker/test/score-import.int.test.ts`.
+
+## Marketing roles, Templates and Communications (R3-M3)
+
+**Roles.** The marketing manager (MKM) and the marketing executive (MKE) hold the grants of blueprint 4.3: they read every lead with the contact masked, add, import and export them (masked), write templates and read the college's totals. They read no full contact, category, disability, date of birth, note, follow-up, document, application or payment, and send nothing to a person. `marketing_roles.test.sql` asks for each of these as both roles.
+
+**Templates.** One page per text under Templates, one line per language. A text moves like this:
+
+| State | What it means | Who moves it on |
+|---|---|---|
+| Draft | being written, off | the executive, the manager and the administrator write it |
+| Submitted | handed in on the DLT portal or to Meta, words fixed | the manager or the administrator |
+| Approved | can be chosen when sending | the manager or the administrator; an SMS needs its DLT template id, header and class, a WhatsApp text its name in Meta |
+| Refused | with the reason, back to whoever corrects it | the manager or the administrator |
+| Paused | Meta paused a WhatsApp text | the manager or the administrator |
+
+- An email text has no portal: it goes from draft to approved.
+- New Age sends nothing to a portal. The page records what a person did there, and a DLT id is checked for its shape only.
+- The words of a submitted or approved text never change in place. Put it back to draft, which switches it off and clears its DLT id, or write a new one.
+- Only an approved text leaves. Every path that sends asks `app.template_registered`, when a message is queued and again as it goes. Consent, STOP, age, restriction and freeze are asked as before.
+- The sign-in code and the breach notice texts are changed by the administrator only.
+
+**Asking for documents (R2-M5) needs a text.** None is seeded. Under Templates choose New template, Service, and the use "Asking for documents"; write a text without values that says to sign in at the address the form shows; submit it on the portal; then record the approval. The unfinished application reminder is added the same way.
+
+**Communications** (`/staff/communications`), the first page of both marketing roles. Per channel for a period and the one before it: sent, delivered, no delivery report yet, read, people who replied within 72 hours, failed with the three most common reasons, stopped marketing messages, and SMS refused for the template; and the median time to the first answer on WhatsApp.
+
+- `api.communications` returns counts only. Profiles that are deleted, restricted or frozen are left out, as on the Overview.
+- Sent and Failed count messages a provider was given. One that our own checks stopped (no consent, do-not-disturb, an unregistered text) is in neither, and the page says so. The codes of those checks are listed by name in the function: a new one in `packages/core/src/messaging/send.ts` or `render.ts` goes on that list too.
+- Not measured, and said so instead of showing 0: email opens, replies by email, SMS reads.
+- The answer time counts round the clock, because the product has no working hours.
+
+**Code.** `20270101200000` to `20270101220000`; `apps/web/app/staff/setup/templates`, `apps/web/app/staff/communications`. **Tests.** pgTAP: `rls_matrix_r3`, `marketing_roles`, `template_approval`, `communications`. Playwright: `templates-manager.spec.ts`, `messaging.spec.ts`, `communications.spec.ts`, `imports.spec.ts` on the fake backend.
