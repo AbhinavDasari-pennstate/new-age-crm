@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canCheckIdentity, homeFor, notOnPhone, StaffFrame } from "./staff-frame";
+import { canAddLead, canCheckIdentity, canImport, canPublishTemplates, homeFor, notOnPhone, roleName, StaffFrame } from "./staff-frame";
 import { ENV, fakeFetch, jwt } from "./test-support";
 
 // The words on the phone bar of a person with these roles, read from the frame the staff pages are drawn in.
@@ -106,5 +106,54 @@ describe("the phone bar", () => {
     expect(notOnPhone(["MOF"], "merit_lists")).toBe(false);
     expect(notOnPhone(["ADM"], "seat_matrix")).toBe(true);
     expect(notOnPhone(["ADM"], "merit_lists")).toBe(false);
+  });
+});
+
+describe("the marketing roles", () => {
+  it("reach Communications (as Messages), Leads, Templates and Imports from the phone bar, with no Staff home", async () => {
+    expect(await phoneBar(["MKM"])).toEqual(["Messages", "Leads", "Templates", "Imports"]);
+    expect(await phoneBar(["MKE"])).toEqual(["Messages", "Leads", "Templates", "Imports"]);
+    // A person who also holds another kind of role keeps that role's bar.
+    expect(await phoneBar(["CNS", "MKE"])).toEqual(["Staff home", "My Day", "Leads", "Inbox", "Follow-ups"]);
+    // The manager's Overview is not on the bar: Communications links to it there.
+    expect(notOnPhone(["MKM"], "overview")).toBe(true);
+  });
+
+  it("find Communications first under Messages, the director and the administrator in the lead group", async () => {
+    vi.stubGlobal("fetch", fakeFetch({ overdue_follow_ups: { json: 0 }, inbox_unread_count: { json: 0 }, merit_waiting: { json: 0 } }).fetch);
+    const session = { kind: "staff" as const, sub: "u1", accessToken: jwt({ sub: "u1", email: "a@college.test" }), refreshToken: "RT", accessExp: 9999999999, issuedAt: 0, lastActive: 0 };
+    const group = async (role: string, label: string) => {
+      const html = renderToStaticMarkup((await StaffFrame({ session, roles: [role], current: "/staff", title: "t", children: null })) as ReactElement);
+      return [...(html.match(new RegExp(`<ul aria-label="${label}".*?</ul>`, "s"))?.[0] ?? "").matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    };
+    for (const role of ["MKM", "MKE"]) expect(await group(role, "Messages"), role).toEqual(["/staff/communications", "/staff/setup/templates"]);
+    const director = await group("DIR", "Leads");
+    expect(director.indexOf("/staff/communications")).toBe(director.indexOf("/staff/inbox") + 1);
+    expect(await group("ADM", "Leads")).toContain("/staff/communications");
+    expect(await group("DIR", "Messages")).toEqual([]);
+    expect(await group("CNS", "Leads")).not.toContain("/staff/communications");
+  });
+
+  it("find Templates in a group called Messages, not under Setup, and the manager alone publishes", async () => {
+    vi.stubGlobal("fetch", fakeFetch({}).fetch);
+    const session = { kind: "staff" as const, sub: "u1", accessToken: jwt({ sub: "u1", email: "a@college.test" }), refreshToken: "RT", accessExp: 9999999999, issuedAt: 0, lastActive: 0 };
+    const menu = async (role: string) => renderToStaticMarkup((await StaffFrame({ session, roles: [role], current: "/staff/setup/templates", title: "t", children: null })) as ReactElement);
+    for (const role of ["MKM", "MKE"]) expect(await menu(role), role).toContain('aria-label="Messages"');
+    expect(await menu("ADM")).not.toContain('aria-label="Messages"');
+    expect(canPublishTemplates(["MKM"])).toBe(true);
+    expect(canPublishTemplates(["ADM"])).toBe(true);
+    for (const r of ["MKE", "DIR", "CNS", "TL"]) expect(canPublishTemplates([r]), r).toBe(false);
+  });
+
+  it("may add and import a lead, and have a name in Hindi", () => {
+    for (const r of ["MKM", "MKE"]) {
+      expect(canAddLead([r])).toBe(true);
+      expect(canImport([r])).toBe(true);
+    }
+    expect(roleName("MKM", "hi")).toBe("मार्केटिंग प्रबंधक");
+    expect(roleName("MKE", "hi")).toBe("मार्केटिंग कार्यकारी");
+    expect(homeFor(["MKE"])).toBe("/staff/communications");
+    expect(homeFor(["MKM", "MKE"])).toBe("/staff/communications");
+    expect(homeFor(["MKM", "CNS"])).toBeNull();
   });
 });

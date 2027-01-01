@@ -1,156 +1,107 @@
-import { cookies } from "next/headers";
 import { Notice } from "../../../../components/leads/notice";
-import { Pick, TextArea, TextBox } from "../../../../components/leads/field";
 import { Button } from "../../../../components/ui/button";
-import { Icon } from "../../../../components/ui/icon";
-import { MarginHeading, MarginRow, PageHeader } from "../../../../components/ui/margin";
+import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../../components/ui/margin";
 import { StatusText } from "../../../../components/ui/status-text";
-import { baseConfig } from "../../../../lib/config";
-import { copy, doneNotice, errorNotice, type CopyKey } from "../../../../lib/leads-copy";
+import { fmtDM } from "../../../../lib/dates";
+import { copy } from "../../../../lib/leads-copy";
 import { listTemplates, type Template } from "../../../../lib/messaging-api";
 import { api, requireStaff } from "../../../../lib/session-server";
-import { StaffFrame, staffLang } from "../../../../lib/staff-frame";
-import { keptTemplateForm, TPL_FORM_COOKIE, type TemplateFormValues } from "../../../../lib/template-form";
+import { canOpenTemplates, StaffFrame, staffLang } from "../../../../lib/staff-frame";
+import { CHANNEL_KEY, FILTERS, isAdminText, lastStep, shownState, STATE_KEY, STATE_TONE, TEMPLATES, type Filter } from "../../../../lib/templates";
+import { errorText, fillName, moveDone, tpl, type TplKey } from "../../../../lib/templates-copy";
 
 export const dynamic = "force-dynamic";
 
 type Who = { kind: string; roles?: string[] };
-const CHANNELS: { code: Template["channel"]; label: CopyKey }[] = [{ code: "sms", label: "kSms" }, { code: "whatsapp", label: "kWhatsapp" }, { code: "email", label: "kEmail" }];
-const CATEGORY: Record<Template["category"], CopyKey> = { utility: "catUtility", marketing: "catMarketing", authentication: "catAuthentication" };
-const DLT: Record<NonNullable<Template["dlt_category"]>, CopyKey> = { promotional: "dltPromotional", service_implicit: "dltServiceImplicit", service_explicit: "dltServiceExplicit", transactional: "dltTransactional" };
-const WA: Record<NonNullable<Template["wa_approval_status"]>, CopyKey> = { draft: "waDraft", submitted: "waSubmitted", approved: "waApproved", rejected: "waRejected", paused: "waPaused" };
+const FILTER_KEY: Record<Filter, TplKey> = { draft: "fDraft", submitted: "fSubmitted", approved: "fApproved", rejected: "fRefused" };
+const LINK = "inline-flex min-h-11 min-w-11 items-center justify-center";
 
-// The plain fields of a template, for the administrator (the full Templates and DLT manager is a later milestone). The page does not
-// call any provider: it records what the provider's own portal said.
-export default async function Templates({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
+// The texts the college sends, one group per code with a line per language. The page records what the DLT portal and Meta decided; it
+// sends nothing to either.
+export default async function Templates({ searchParams }: { searchParams: Promise<{ state?: string; done?: string; error?: string }> }) {
   const session = await requireStaff();
   const lang = staffLang(session);
+  const t = tpl(lang);
   const c = copy(lang);
   const q = await searchParams;
   const who = await api<Who>(session, "whoami");
   const roles = who.kind === "staff" ? (who.roles ?? []) : [];
   const templates = await listTemplates(session);
+  const filter = FILTERS.find((f) => f === q.state);
+  const edits = canOpenTemplates(roles);
 
-  // A refused save comes back with what was typed (a short sealed cookie, this page only). The form it was typed in opens, filled; the refusal
-  // is said at the top of the page, where a phone shows it without scrolling, and names the field.
-  const kept = q.error ? keptTemplateForm((await cookies()).get(TPL_FORM_COOKIE)?.value, baseConfig().sessionSecret) : null;
-  const keptFor = (t?: Template): TemplateFormValues | null => (kept && kept.id === (t?.id ?? "") && (!t || templates.some((x) => x.id === t.id)) ? kept : null);
-  const valuesOf = (t?: Template): TemplateFormValues =>
-    keptFor(t) ?? {
-      id: t?.id ?? "", code: t?.code ?? "", name: t?.name ?? "", channel: t?.channel ?? "sms", language: t?.language ?? "en", category: t?.category ?? "utility", subject: t?.subject ?? "", body: t?.body ?? "",
-      dlt_template_id: t?.dlt_template_id ?? "", dlt_header: t?.dlt_header ?? "", dlt_category: t?.dlt_category ?? "", wa_template_name: t?.wa_template_name ?? "",
-      wa_approval_status: t?.wa_approval_status ?? "draft", system_use: t?.system_use ?? "", active: (t?.active ?? true) ? "1" : "",
-    };
-  // What the college pastes into its message about documents.
-  const documentsAddress = `${baseConfig().appUrl.replace(/\/$/, "")}/account/documents`;
-  const refusal = errorNotice(q.error, lang);
-  const formOpen = (t?: Template): boolean => keptFor(t) !== null;
-
-  // An edit shows only its own channel's fields (the others are never saved); a new template shows all, as its channel is chosen in the form.
-  const TemplateForm = ({ t }: { t?: Template }) => {
-    const v = valuesOf(t);
-    const only = t?.channel;
-    return (
-      <form method="post" action="/staff/setup/templates/action" className="grid gap-3 sm:grid-cols-2">
-        {t ? <input type="hidden" name="id" value={t.id} /> : null}
-        <TextBox label={c("tplCode")} hint={t ? c("tplFixed") : undefined} name="code" defaultValue={v.code} required readOnly={Boolean(t)} pattern="[a-z][a-z0-9_]{0,40}" />
-        <TextBox label={c("tplName")} name="name" defaultValue={v.name} required maxLength={80} />
-        <Pick label={c("tplChannel")} name="channel" defaultValue={v.channel}>
-          {CHANNELS.map((x) => (
-            <option key={x.code} value={x.code} disabled={Boolean(t) && t?.channel !== x.code}>{c(x.label)}</option>
-          ))}
-        </Pick>
-        <Pick label={c("tplLanguage")} name="language" defaultValue={v.language}>
-          <option value="en" disabled={Boolean(t) && t?.language !== "en"}>{c("tplEnglish")}</option>
-          <option value="hi" disabled={Boolean(t) && t?.language !== "hi"}>{c("tplHindi")}</option>
-        </Pick>
-        <Pick label={c("tplCategory")} hint={c("tplCategoryHint")} name="category" defaultValue={v.category} className="sm:col-span-2">
-          {(Object.keys(CATEGORY) as Template["category"][]).map((k) => (
-            <option key={k} value={k}>{c(CATEGORY[k])}</option>
-          ))}
-        </Pick>
-        {!only || only === "email" ? <TextBox label={c("tplSubject")} name="subject" defaultValue={v.subject} maxLength={200} className="sm:col-span-2" /> : null}
-        <TextArea label={c("tplBody")} hint={c("tplBodyHint")} name="body" defaultValue={v.body} required maxLength={1600} className="sm:col-span-2" lang={v.language || lang} />
-        {/* Said only when the reminder is the chosen use; CSS alone, the form needs no script. */}
-        <p className="hidden text-note text-mut [form:has(option[value$=reminder]:checked)_&]:block sm:col-span-2">{c("tplResumeHint")}</p>
-        {!only || only === "sms" ? (
-          <>
-            <TextBox label={c("tplDltId")} name="dlt_template_id" defaultValue={v.dlt_template_id} inputMode="numeric" pattern="[0-9]{10,25}" autoComplete="off" />
-            <TextBox label={c("tplDltHeader")} name="dlt_header" defaultValue={v.dlt_header} pattern="[A-Za-z0-9]{3,11}" autoComplete="off" />
-            <Pick label={c("tplDltClass")} name="dlt_category" defaultValue={v.dlt_category}>
-              <option value="">-</option>
-              {(Object.keys(DLT) as NonNullable<Template["dlt_category"]>[]).map((k) => (
-                <option key={k} value={k}>{c(DLT[k])}</option>
-              ))}
-            </Pick>
-          </>
-        ) : null}
-        {!only || only === "whatsapp" ? (
-          <>
-            <TextBox label={c("tplWaName")} name="wa_template_name" defaultValue={v.wa_template_name} pattern="[a-z][a-z0-9_]{0,100}" autoComplete="off" />
-            <Pick label={c("tplWaStatus")} name="wa_approval_status" defaultValue={v.wa_approval_status || "draft"}>
-              {(Object.keys(WA) as NonNullable<Template["wa_approval_status"]>[]).map((k) => (
-                <option key={k} value={k}>{c(WA[k])}</option>
-              ))}
-            </Pick>
-          </>
-        ) : null}
-        <Pick label={c("tplSystem")} name="system_use" defaultValue={v.system_use}>
-          <option value="">{c("sysNone")}</option>
-          <option value="unknown_sender_reply">{c("sysUnknown")}</option>
-          <option value="otp_fallback">{c("sysOtp")}</option>
-          <option value="breach_notice">{c("sysBreach")}</option>
-          <option value="draft_reminder">{c("sysDraft")}</option>
-          <option value="document_deficiency">{c("sysDocuments")}</option>
-        </Pick>
-        <label className="flex min-h-11 items-end gap-2 pb-2 text-body">
-          <input type="checkbox" name="active" value="1" defaultChecked={v.active === "1"} className="size-5" />
-          {c("tplActive")}
-        </label>
-        {/* Said only when that use is chosen; CSS alone, the form needs no script. */}
-        <p className="hidden min-w-0 text-note text-mut [overflow-wrap:anywhere] [form:has(option[value$=deficiency]:checked)_&]:block sm:col-span-2">
-          {c("tplDocumentsHint")} <span className="font-semibold text-ink">{documentsAddress}</span>
-        </p>
-        <div className="sm:col-span-2">
-          <Button type="submit">{t ? c("tplSave") : c("tplAdd")}</Button>
-        </div>
-      </form>
-    );
-  };
+  const codes = new Map<string, Template[]>();
+  for (const x of templates) codes.set(x.code, [...(codes.get(x.code) ?? []), x]);
+  const groups = [...codes.values()]
+    .map((all) => ({ all: [...all].sort((a, b) => a.language.localeCompare(b.language)), shown: all.filter((x) => !filter || x.state === filter).sort((a, b) => a.language.localeCompare(b.language)) }))
+    .filter((g) => g.shown.length > 0)
+    .sort((a, b) => (a.all[0] as Template).name.localeCompare((b.all[0] as Template).name));
+  const count = (f: Filter): number => templates.filter((x) => x.state === f).length;
+  const languageName = (x: Template): string => t(x.language === "hi" ? "hindi" : "english");
+  const tab = (on: boolean) => (on ? `${LINK} font-semibold text-pri underline underline-offset-4` : `${LINK} text-ink hover:underline`);
 
   return (
-    <StaffFrame session={session} roles={roles} current="/staff/setup/templates" title={c("tplTitle")}>
-      <PageHeader title={c("tplTitle")} hideTitleOnPhone />
-      <Notice done={doneNotice(q.done, lang)} error={refusal} />
-      <MarginHeading count={templates.length}>{c("tplAll")}</MarginHeading>
-      <MarginRow columnClassName="pb-3">
-        <p className="text-mut">{c("tplSub")}</p>
-        {templates.length === 0 ? <p className="mt-2 text-lead text-mut">{c("tplNone")}</p> : null}
+    <StaffFrame session={session} roles={roles} current={TEMPLATES} title={t("title")}>
+      <PageHeader
+        title={t("title")}
+        hideTitleOnPhone
+        actions={edits ? <Button variant="primary" asChild><a href={`${TEMPLATES}/new`}>{t("newTemplate")}</a></Button> : undefined}
+      />
+      <Notice done={moveDone(q.done, lang)} error={errorText(q.error, lang)} />
+      <MarginRow columnClassName="pt-2">
+        <p className="text-mut">{t("sub")}</p>
+        <nav aria-label={t("narrow")} className="mt-1 flex flex-wrap gap-x-4 text-body">
+          <a href={TEMPLATES} aria-current={filter ? undefined : "true"} className={tab(!filter)}>{t("fAll")}<span className="ml-1 text-mut">{templates.length}</span></a>
+          {FILTERS.map((f) => (
+            <a key={f} href={`${TEMPLATES}?state=${f}`} aria-current={filter === f ? "true" : undefined} className={tab(filter === f)}>
+              {t(FILTER_KEY[f])}
+              <span className="ml-1 text-mut">{count(f)}</span>
+            </a>
+          ))}
+        </nav>
       </MarginRow>
-      {templates.map((t) => (
-        <MarginRow key={t.id} columnClassName="border-t border-line py-3">
-          <details className="group" open={formOpen(t)}>
-            <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="font-serif text-name font-semibold">{t.name}</span>
-              <span className="text-note text-mut">{c(CHANNELS.find((x) => x.code === t.channel)?.label ?? "kSms")}, {c(t.language === "hi" ? "tplHindi" : "tplEnglish")}, {t.variable_count} {c(t.variable_count === 1 ? "tplValue1" : "tplValues")}</span>
-              {!t.active ? <StatusText tone="muted">{c("tplOff")}</StatusText> : null}
-              <StatusText tone={t.registered ? "ok" : "warn"}>{t.registered ? c("tplReady") : c("tplNotReady")}</StatusText>
-              <Icon name="chevron" className="ml-auto text-mut transition-transform group-open:rotate-90" />
-            </summary>
-            <div className="pt-3">
-              <TemplateForm t={t} />
-            </div>
-          </details>
+      {groups.length === 0 ? (
+        <MarginRow columnClassName="border-t border-line py-4">
+          <p className="text-lead text-mut">{t(templates.length === 0 ? "none" : "noneHere")}</p>
         </MarginRow>
-      ))}
-      <MarginRow columnClassName="border-t border-line py-3">
-        <details open={formOpen()}>
-          <summary className="min-h-11 cursor-pointer py-2 font-semibold text-pri">{c("tplAdd")}</summary>
-          <div className="pt-3">
-            <TemplateForm />
-          </div>
-        </details>
-      </MarginRow>
+      ) : null}
+      {groups.map(({ all, shown }) => {
+        const first = all[0] as Template;
+        const missing = (["hi", "en"] as const).filter((l) => !all.some((x) => x.language === l));
+        const mayTranslate = edits && missing.length === 1 && !filter && (roles.includes("ADM") || !isAdminText(first.system_use));
+        return (
+          <section key={first.code} aria-label={first.name}>
+            <MarginHeading>{first.name}</MarginHeading>
+            {shown.map((x) => {
+              const state = shownState(x);
+              const step = lastStep(x);
+              return (
+                <MarginRow key={x.id} margin={step.at ? <MarginNote strong={fmtDM(step.at, lang)}>{step.by}</MarginNote> : null} marginClassName="pt-2.5" columnClassName="border-t border-line">
+                  <a href={`${TEMPLATES}/${x.id}`} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-body text-ink hover:underline">
+                    <span className="sr-only">{x.name}, </span>
+                    <span>{c(CHANNEL_KEY[x.channel])}, {languageName(x)}</span>
+                    <StatusText tone={STATE_TONE[state]} className="font-semibold">{t(STATE_KEY[state])}</StatusText>
+                    {x.channel === "sms" && x.state === "approved" && x.dlt_template_id ? (
+                      <span className="basis-full text-note text-mut [overflow-wrap:anywhere]">{t("dltId")} {x.dlt_template_id}. {t("dltHeader")} {x.dlt_header}.</span>
+                    ) : null}
+                  </a>
+                </MarginRow>
+              );
+            })}
+            {mayTranslate ? (
+              <MarginRow>
+                <a
+                  href={`${TEMPLATES}/new?from=${first.id}&language=${missing[0]}`}
+                  aria-label={fillName(t(missing[0] === "hi" ? "addHiFor" : "addEnFor"), { name: first.name })}
+                  className={`${LINK} justify-start font-semibold text-pri hover:underline`}
+                >
+                  {t(missing[0] === "hi" ? "addHi" : "addEn")}
+                </a>
+              </MarginRow>
+            ) : null}
+          </section>
+        );
+      })}
     </StaffFrame>
   );
 }

@@ -10,6 +10,8 @@ const D = 86_400_000;
 const REFUSED = (code: string) => ok({ granted: false, code });
 const RESPONSE = new Set(["call", "whatsapp", "sms", "email"]);
 const WIDE = ["DIR", "LDR", "ADM", "DPO"];
+// The marketing roles read the figures of the whole college too (report.aggregate), with no list behind them and no pilot report.
+const FIGURES = [...WIDE, "MKM", "MKE"];
 const KINDS = ["leads", "verified", "contacted", "qualified", "unassigned", "untouched", "waiting", "stuck"];
 
 const istDay = (d: string, plus = 0): number => Date.parse(`${d}T00:00:00+05:30`) + plus * D;
@@ -18,7 +20,7 @@ const today = (now: number): string => new Date(now + 330 * 60_000).toISOString(
 // What the person may count: the college for the wide roles, the team for a team leader, their own leads for a counsellor.
 function scope(st: LeadsState, who: Who): Lead[] {
   const live = st.leads.filter((l) => !l.duplicate_of && !l.restricted);
-  if (has(who, ...WIDE)) return live;
+  if (has(who, ...FIGURES)) return live;
   if (has(who, "TL")) return live.filter((l) => l.team_id === TEAM);
   if (has(who, "CNS")) return live.filter((l) => l.owner_id === who.id);
   return [];
@@ -190,7 +192,7 @@ export function overviewRpc(st: LeadsState, name: string, a: Record<string, unkn
   switch (name) {
     case "overview":
       if (!aal2(who)) return REFUSED("mfa_required");
-      return has(who, ...WIDE, "TL", "CNS") ? overview(st, who, a, now) : REFUSED("not_permitted");
+      return has(who, ...FIGURES, "TL", "CNS") ? overview(st, who, a, now) : REFUSED("not_permitted");
     case "overview_drill":
       if (!aal2(who)) return REFUSED("mfa_required");
       return has(who, ...WIDE, "TL", "CNS") ? drill(st, who, a, now) : REFUSED("not_permitted");

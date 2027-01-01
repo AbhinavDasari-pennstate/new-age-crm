@@ -280,3 +280,11 @@ No way past the database rules or sign-in was found. Three findings. The review 
 1. **The Hindi of the Seat Matrix and Merit Lists pages needs a native reader.**
 2. **`score-import.int.test.ts` has not run on a developer machine.** It needs the local stack, so it runs in CI only (`postgrest-flows`). Its first run there stopped in its own setup, before any score file: it listed a programme without a Hindi name, and it published a notice that the other files of the load job could then not use. A test that publishes a notice belongs in the flows job.
 3. **`lead_actions.test.sql` fails by chance, about once in 100 fresh databases, on any branch.** It looks for `c0ffee` in whole audit rows, and the random hash of one of the 2,600 rows the migrations write can hold those six characters (seen on 1 January 2027; the note was not in the log). Look in the row without `hash` and `prev_hash`.
+
+## From R3-M3 build
+
+1. **The seeded Hindi breach SMS hides the English one.** `app.seed_breach_templates` leaves the SMS texts switched on without a DLT id. The notice looks for an active text in the reader's language first, so a Hindi reader gets no SMS even after the English text is registered (email and the banner still reach them). As on main before this branch. Fix: pick among registered texts, or seed them switched off.
+2. **The one reply to an unknown number checks only the first active text.** An old active text that is not approved stops an approved one in the other language. Same fix as item 1.
+3. **A message that waits while its text is put back to draft, changed and approved again leaves with the new words.** The sender reads the text as it goes. The cancel step normally removes such a message first. R3-M4, whose messages wait longer, should tie a send to the version of the text.
+4. **The Hindi of the Templates and Communications pages needs a native reader.**
+5. **Communications took 1.3 seconds for 30 days and 2.9 seconds for a year on made-up data** (50,000 leads, 200,000 messages sent, 30,000 threads; a developer PC with nothing else running). The reply time is the largest part. Look at it again when a college sends that many.

@@ -11,7 +11,7 @@ import { keptSearch, LEAD_SEARCH_COOKIE } from "../../../lib/lead-search";
 import { fullName, leadCounts, listAssignees, listProgrammes, listSavedViews, listStages, listTeams, overdueFollowUps, searchLeads, type LeadRow } from "../../../lib/leads-api";
 import { copy, doneNotice, errorNotice, fill, reasonName, sourceOptions, stageName } from "../../../lib/leads-copy";
 import { api, requireStaff } from "../../../lib/session-server";
-import { StaffFrame, staffLang } from "../../../lib/staff-frame";
+import { seesLeadHistory, StaffFrame, staffLang } from "../../../lib/staff-frame";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,7 @@ type Who = { kind: string; roles?: string[] };
 type Q = Record<string, string | string[] | undefined>;
 
 const canBulk = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "TL"].includes(r));
-const canExport = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "DPO", "TL"].includes(r));
+const canExport = (roles: string[]): boolean => roles.some((r) => ["DIR", "ADM", "DPO", "TL", "MKM", "MKE"].includes(r));
 
 export default async function Leads({ searchParams }: { searchParams: Promise<Q> }) {
   const session = await requireStaff();
@@ -65,7 +65,8 @@ export default async function Leads({ searchParams }: { searchParams: Promise<Q>
   const quick: { key: (typeof QUICK_FILTERS)[number] | null; label: string; n: number | undefined }[] = [
     { key: null, label: c("quickAll"), n: undefined },
     { key: "untouched", label: c("quickUntouched"), n: counts?.untouched },
-    { key: "overdue", label: c("quickOverdue"), n: counts?.overdue },
+    // For a person who cannot see follow-ups an "Overdue" filter would always say 0.
+    ...(seesLeadHistory(roles) ? [{ key: "overdue" as const, label: c("quickOverdue"), n: counts?.overdue }] : []),
     { key: "unassigned", label: c("quickUnassigned"), n: counts?.unassigned },
     { key: "mine", label: c("quickMine"), n: undefined },
   ];

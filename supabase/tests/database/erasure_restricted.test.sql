@@ -365,6 +365,8 @@ insert into classified (fn, how) values
   -- from app.leads at the moment of the call, so a profile restricted after the last refresh drops out at once. kpi_scope.test.sql restricts, freezes and deletes
   -- profiles after a refresh and checks every figure and list; pilot_metrics.test.sql does the same for the four pilot figures.
   ('overview', 'elsewhere'), ('overview_drill', 'elsewhere'), ('pilot_metrics', 'elsewhere'), ('svc_refresh_overview', 'elsewhere'),
+  -- R3-M3: counts only; communications.test.sql restricts, freezes and deletes profiles and checks every figure.
+  ('communications', 'elsewhere'),
   -- Read leads only through app.leads under its policies (the same base as my_day above), which hide a restricted profile; they return counts or other people's rows.
   ('my_day_summary', 'policy'), ('team_strip', 'policy'), ('nba_dismissal_counts', 'policy'),
   -- The applicant's sensitive record (R2-M1): p3_read_audit.test.sql reads a restricted profile's and is refused.
@@ -426,7 +428,7 @@ insert into classified (fn, how) values
   ('check_push_subscription', 'no profile'), ('delete_push_subscription', 'no profile'), ('get_import', 'no profile'), ('import_begin', 'no profile'), ('import_cancel', 'no profile'), ('import_checked', 'no profile'),
   ('import_fail', 'no profile'), ('import_finish', 'no profile'), ('import_start', 'no profile'), ('list_imports', 'no profile'), ('list_templates', 'no profile'),
   ('nba_rules', 'no profile'), ('parent_path_settings', 'no profile'), ('parent_path_status', 'no profile'), ('parent_start_kpi', 'no profile'), ('public_parent_notice', 'no profile'),
-  ('publish_nba_rules', 'no profile'), ('save_push_subscription', 'no profile'), ('save_template', 'no profile'), ('set_parent_path', 'no profile'),
+  ('publish_nba_rules', 'no profile'), ('save_push_subscription', 'no profile'), ('save_template', 'no profile'), ('move_template', 'no profile'), ('set_parent_path', 'no profile'),
   ('svc_claim_inbound', 'no profile'), ('svc_expire_imports', 'no profile'), ('svc_fail_event', 'no profile'), ('svc_finish_event', 'no profile'), ('svc_mark_failed', 'no profile'),
   ('svc_mark_sent', 'no profile'), ('svc_apply_status', 'no profile'), ('svc_otp_mark_whatsapp', 'no profile'), ('svc_otp_via', 'no profile'), ('svc_purge_unknown_senders', 'no profile'),
   ('svc_push_forget', 'no profile'), ('svc_push_targets', 'no profile'), ('svc_store_inbound_events', 'no profile'), ('svc_system_template', 'no profile'),

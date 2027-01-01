@@ -57,10 +57,10 @@ describe("the oracle reads the blueprint correctly", () => {
 });
 
 describe("grants cannot be given to oneself, and the grant list is for administrators at aal2", () => {
-  // Memberships of tenant one: thirteen with the scrutiny, merit and accounts officers (one more belongs to the other college). Hand counted.
+  // Memberships of tenant one: fifteen with the scrutiny, merit, accounts and marketing officers (one more belongs to the other college). Hand counted.
   it("lets the administrator change every membership except their own", () => {
-    expect(run("ADM aal2", "memberships", "select").split(",")).toHaveLength(13);
-    expect(run("ADM aal2", "memberships", "update")).toBe("rows:12");
+    expect(run("ADM aal2", "memberships", "select").split(",")).toHaveLength(15);
+    expect(run("ADM aal2", "memberships", "update")).toBe("rows:14");
     expect(run("ADM aal1", "memberships", "update")).toBe("rows:0");
     expect(run("DIR aal2", "memberships", "update")).toBe("rows:0");
   });
@@ -250,7 +250,7 @@ describe("the matrix covers the whole model", () => {
     const m = generateMatrix(model);
     expect(m.assertions).toBeGreaterThan(1000);
     expect(m.sql).toContain(`select plan(${m.assertions});`);
-    expect(m.sql).toContain("rls_matrix_r2:");
+    expect(m.sql).toContain("rls_matrix_r3:");
     const asserts = m.sql.split("\n").filter((l) => l.startsWith("select is(pg_temp.matrix_"));
     expect(asserts.length).toBe(m.assertions - 3);
   });

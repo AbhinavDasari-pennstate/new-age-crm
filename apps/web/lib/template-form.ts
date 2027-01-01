@@ -3,7 +3,7 @@ import type { BaseConfig } from "./config";
 import { nowSeconds, setShortCookie } from "./session-server";
 import { openValue, sealValue } from "./signed";
 
-// A refused template save sends the person back to the form. What they typed comes back in this short sealed cookie, for the Templates page
+// A refused template save or move sends the person back to the form. What they typed comes back in this short sealed cookie, for the Templates pages
 // only, so the form is not emptied and the long text is not typed again. A template holds no personal data (the DLT text, the header, the
 // provider's name for it), so nothing of a person is in it. A cookie holds about 4 KB: a text too long for that is not carried back.
 export const TPL_FORM_COOKIE = "na_tplform";
@@ -13,7 +13,7 @@ const MAX_SEALED = 3800;
 const PATH = "/staff/setup/templates";
 
 export const TPL_FORM_FIELDS = [
-  "id", "code", "name", "channel", "language", "category", "subject", "body", "dlt_template_id", "dlt_header", "dlt_category", "wa_template_name", "wa_approval_status", "system_use", "active",
+  "id", "code", "name", "channel", "language", "category", "subject", "body", "dlt_template_id", "dlt_header", "dlt_category", "wa_template_name", "wa_approval_status", "system_use", "active", "note",
 ] as const;
 export type TemplateFormValues = Record<(typeof TPL_FORM_FIELDS)[number], string>;
 
