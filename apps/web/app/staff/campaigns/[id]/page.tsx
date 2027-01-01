@@ -114,8 +114,8 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   if (c.state !== "draft" && figures) {
     const replied = figures.replied;
     const notMeasured = <span className="text-note text-mut">{t("notMeasured")}</span>;
-    // One width for every value, so the labels beside them line up.
-    const value = (v: number | ReactNode) => <span className="block min-w-28">{typeof v === "number" ? fmtCount(v) : v}</span>;
+    // One fixed width for every value, never a least one: each row is its own grid, so a value drawn wider would push its label out of line.
+    const value = (v: number | ReactNode) => <span className="block w-30">{typeof v === "number" ? fmtCount(v) : v}</span>;
     // It was pressed for later: a start later than the press. "Send now" stamps both the same.
     const wasScheduled = c.sent_at !== null && startsLater(c.scheduled_at, new Date(c.sent_at));
     const leaving = c.state === "sent" && !startsLater(c.scheduled_at, now) && figures.waiting > 0;

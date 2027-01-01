@@ -289,8 +289,13 @@ test("every state is shown, and no campaign page holds a person's name, number o
   const total = async (which: string) => (await page.locator(`[data-why="${which}"] li`).allTextContents()).reduce((sum, line) => sum + Number(line.split(": ").pop()), 0);
   expect(await total("not_sent")).toBe(495 - 480);
   expect(await total("failed")).toBe(12);
-  // The labels of the figures line up.
-  expect(new Set(await page.locator("main dl dt").evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().x))))).toHaveProperty("size", 1);
+  // The labels of the figures line up, also where the same font is drawn wider: on Linux "Not measured yet" is 4 px wider than on Windows.
+  const edges = () => page.locator("main dl dt").evaluateAll((all) => [...new Set(all.map((el) => Math.round(el.getBoundingClientRect().x)))]);
+  expect(await edges()).toHaveLength(1);
+  const values = (spacing: string) => page.locator("main dl dd").evaluateAll((all, px) => all.forEach((el) => ((el as HTMLElement).style.letterSpacing = px)), spacing);
+  await values("1px");
+  expect(await edges(), "with wider text").toHaveLength(1);
+  await values("");
   await expect(page.getByText(/^Sent by Mira Marketing on /)).toBeVisible();
   await expect(page.getByText(/^Messages leave between/)).toHaveCount(0);
   await expect(heading(page, "Left out of the audience")).toBeVisible();
