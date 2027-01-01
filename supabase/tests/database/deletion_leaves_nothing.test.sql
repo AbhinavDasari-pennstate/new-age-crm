@@ -9,7 +9,7 @@
 --   G. an approved erasure takes the account a student made for a claim at 18 that was not finished.
 --   E. the application rows of a purged and of a frozen profile go with it, and the log names no person.
 begin;
-select plan(45);
+select plan(46);
 
 create function pg_temp.uid(n integer) returns uuid language sql immutable as $fn$ select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $fn$;
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
@@ -274,6 +274,13 @@ select pg_temp.uid(n + 100), pg_temp.uid(1), pg_temp.uid(n), pg_temp.uid(4), arr
 insert into app.documents (tenant_id, application_id, doc_type, s3_key) select pg_temp.uid(1), pg_temp.uid(n + 100), 'photo', 'key-' || n from unnest(array[701, 702]) n;
 insert into app.deficiencies (tenant_id, application_id, doc_type, reason_code) select pg_temp.uid(1), pg_temp.uid(n + 100), 'class_10', 'missing' from unnest(array[701, 702]) n;
 insert into app.abandoned_drafts (application_id, tenant_id, lead_id, abandoned_at) select pg_temp.uid(n + 100), pg_temp.uid(1), pg_temp.uid(n), now() from unnest(array[701, 702]) n;
+-- R2-M6: their payments, refunds and the gaps about them; a gap that only names a gateway payment holds nothing about a person.
+insert into app.payments (id, tenant_id, application_id, payer, purpose, amount_paise, status)
+select pg_temp.uid(n + 200), pg_temp.uid(1), pg_temp.uid(n + 100), 'applicant', 'application_fee', 100, 'duplicate' from unnest(array[701, 702]) n;
+insert into app.refunds (id, tenant_id, application_id, payment_id, reason, amount_paise)
+select pg_temp.uid(n + 300), pg_temp.uid(1), pg_temp.uid(n + 100), pg_temp.uid(n + 200), 'duplicate_capture', 100 from unnest(array[701, 702]) n;
+insert into app.payment_gaps (tenant_id, kind, payment_id, refund_id) select pg_temp.uid(1), 'refund_failed', pg_temp.uid(n + 200), pg_temp.uid(n + 300) from unnest(array[701, 702]) n;
+insert into app.payment_gaps (tenant_id, kind, gateway_payment_id) values (pg_temp.uid(1), 'unknown_payment', 'pay_nobody');
 select pg_temp.due(array[701]);
 select pg_temp.freeze(702);
 select pg_temp.purge(array[701]);
@@ -281,8 +288,11 @@ select pg_temp.svc($$select api.svc_erase_frozen(current_date + 15)::text$$);
 select is((select (select count(*) from app.applications where lead_id in (pg_temp.uid(701), pg_temp.uid(702)))
                 + (select count(*) from app.documents where application_id in (pg_temp.uid(801), pg_temp.uid(802)))
                 + (select count(*) from app.deficiencies where application_id in (pg_temp.uid(801), pg_temp.uid(802)))
-                + (select count(*) from app.abandoned_drafts where application_id in (pg_temp.uid(801), pg_temp.uid(802)))),
-          0::bigint, 'the application, its file, what was asked for and the draft reminder are gone with the profile, both ways');
+                + (select count(*) from app.abandoned_drafts where application_id in (pg_temp.uid(801), pg_temp.uid(802)))
+                + (select count(*) from app.payments where application_id in (pg_temp.uid(801), pg_temp.uid(802)))
+                + (select count(*) from app.refunds where application_id in (pg_temp.uid(801), pg_temp.uid(802)))),
+          0::bigint, 'the application, its file, what was asked for, the draft reminder and the money rows are gone with the profile, both ways');
+select is((select string_agg(kind, ',') from app.payment_gaps), 'unknown_payment', 'the gaps about their payments went with them; one that only names a gateway payment stays');
 select is((select count(*) from app.audit_log a where a::text ~* '(zzperson|zz-[0-9]|98xxxxxx01)'), 0::bigint, 'and no audit row carries a name or a number');
 select is((select ok from app.verify_audit_chain()), true, 'and the chain still verifies');
 

@@ -363,8 +363,8 @@ select is_empty(
 select is_empty(
   $$ select column_name from information_schema.columns
      where table_schema = 'app' and table_name = 'inbound_events'
-       and column_name not in ('id', 'tenant_id', 'provider', 'event_id', 'kind', 'phone_bidx', 'payload_enc', 'received_at', 'processed_at', 'attempts', 'last_error') $$,
-  'the exempt inbound events table holds the provider, its event id, a blind index, one encrypted payload and its state: no name, number, address or text column'
+       and column_name not in ('id', 'tenant_id', 'provider', 'event_id', 'kind', 'phone_bidx', 'payload_enc', 'received_at', 'processed_at', 'attempts', 'last_error', 'subject_ref', 'next_attempt_at') $$,
+  'the exempt inbound events table holds the provider, its event id, a blind index or the gateway''s payment id, one encrypted payload and its state: no name, number, address or text column'
 );
 select is_empty(
   $$ select t.tgname from pg_trigger t where t.tgrelid = 'app.audit_log'::regclass and not t.tgisinternal and t.tgenabled <> 'A' $$,
@@ -422,7 +422,7 @@ select is((select count(*) from pg_trigger where tgrelid = 'app.audit_log'::regc
 select is(
   (select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'app' and t.tgname in ('audit_write', 'audit_truncate') and not t.tgisinternal and t.tgenabled = 'A'),
-  134::bigint, 'and there is a write and a truncate trigger on all 67 audited tables, each enabled always'
+  138::bigint, 'and there is a write and a truncate trigger on all 69 audited tables, each enabled always'
 );
 
 select * from finish();

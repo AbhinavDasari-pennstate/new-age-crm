@@ -398,6 +398,14 @@ permissions:
     grants:
       ADM: Y
       DPO: Y
+  # R2-M6: money taken at the office. One accounts officer records it, another one or the director checks it. Setting fees is setup.manage.
+  - code: payment.record
+    grants:
+      ACC: Y
+  - code: payment.check
+    grants:
+      DIR: Y
+      ACC: Y
 
 # What each table lets a caller do, in rule terms. The generator builds the expected result of
 # every (principal, table, operation) from this and the permissions above; the RLS policies in
@@ -923,6 +931,19 @@ tables:
     select: any
     insert: perm_wide:setup.manage + mfa
     update: perm_wide:setup.manage + mfa
+    delete: none
+  # R2-M6: the nightly check of the gateway's record against ours, and what does not agree. Written by functions only.
+  payment_checks:
+    class: P2
+    select: perm_wide:payment.view + mfa
+    insert: none
+    update: none
+    delete: none
+  payment_gaps:
+    class: P2
+    select: perm_wide:payment.view + mfa
+    insert: none
+    update: none
     delete: none
 
 # Nav items. `permission` is the permission a role must hold to see the item; the generator

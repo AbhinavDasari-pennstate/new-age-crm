@@ -655,6 +655,18 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.application_forms set updated_at = now()",
     deleteSql: `delete from app.application_forms where id = '${ID.applicationForm.af1}'`, deleteRowId: ID.applicationForm.af1,
   },
+  payment_checks: {
+    selectMode: "ids", selectSql: "select id from app.payment_checks",
+    insertSql: `insert into app.payment_checks (tenant_id, day) values ('${tid("T1")}', '2098-01-01')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.payment_checks set updated_at = now()",
+    deleteSql: `delete from app.payment_checks where id = '${ID.paymentCheck.c1}'`, deleteRowId: ID.paymentCheck.c1,
+  },
+  payment_gaps: {
+    selectMode: "ids", selectSql: "select id from app.payment_gaps",
+    insertSql: `insert into app.payment_gaps (tenant_id, kind) values ('${tid("T1")}', 'check_failed')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.payment_gaps set updated_at = now()",
+    deleteSql: `delete from app.payment_gaps where id = '${ID.paymentGap.g1}'`, deleteRowId: ID.paymentGap.g1,
+  },
 };
 
 // ---- expectations ---------------------------------------------------------------------------

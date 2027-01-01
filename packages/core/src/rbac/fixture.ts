@@ -80,6 +80,8 @@ export const ID = {
   refundPolicy: { rp1: uuid("b", 335), rpX: uuid("b", 336) },
   handoverBatch: { eh1: uuid("b", 341), ehX: uuid("b", 342) },
   applicationForm: { af1: uuid("b", 351), afX: uuid("b", 352) },
+  paymentCheck: { c1: uuid("b", 381), cX: uuid("b", 382) },
+  paymentGap: { g1: uuid("b", 385), gX: uuid("b", 386) },
 };
 
 // A valid Next best action rule set and its settings (the database refuses one without every rule once), as SQL literals.
@@ -534,9 +536,11 @@ function r2Rows(rows: Record<string, Row[]>, t: (k: TenantKey) => string): void 
   rows.file_deletions = [row("FD1", ID.fileDeletion.fd1, "T1", { s3_key: "quarantine/FD1" }), row("FDX", ID.fileDeletion.fdX, "T2", { s3_key: "quarantine/FDX" })];
   const emptyForm = raw(`'{"sections":[]}'::jsonb`);
   rows.application_forms = [row("AF1", ID.applicationForm.af1, "T1", { programme_id: ID.p1, definition: emptyForm }), row("AFX", ID.applicationForm.afX, "T2", { programme_id: ID.pX, definition: emptyForm })];
+  rows.payment_checks = [row("PC1", ID.paymentCheck.c1, "T1", { day: "2027-03-01" }), row("PCX", ID.paymentCheck.cX, "T2", { day: "2027-03-01" })];
+  rows.payment_gaps = [row("PG1", ID.paymentGap.g1, "T1", { kind: "unknown_payment", gateway_payment_id: "pay_fixture_1" }), row("PGX", ID.paymentGap.gX, "T2", { kind: "unknown_payment", gateway_payment_id: "pay_fixture_x" })];
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions", "fee_schedules", "fee_items", "refund_policies", "seat_matrix", "applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "abandoned_drafts", "documents", "deficiencies", "offers", "payments", "refunds", "merit_lists", "merit_list_entries", "waitlist_entries", "seat_allocations", "erp_handovers", "application_forms", "file_deletions"];
+export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions", "fee_schedules", "fee_items", "refund_policies", "seat_matrix", "applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "abandoned_drafts", "documents", "deficiencies", "offers", "payments", "refunds", "merit_lists", "merit_list_entries", "waitlist_entries", "seat_allocations", "erp_handovers", "application_forms", "file_deletions", "payment_checks", "payment_gaps"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";
