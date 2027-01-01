@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auditRows, createEnquiry, DIR, DPO, rpc, staffToken, svc, type Enquiry } from "./privacy-support";
+import { anonKey, apiUrl, auditRows, createEnquiry, DIR, DPO, rpc, serviceKey, staffToken, svc, type Enquiry } from "./privacy-support";
 
 // R1-M12 acceptance: the nightly purge on a fake clock. It waits for the one-year floor, skips a profile under a legal hold, sends the
 // 48 hour notice before it deletes a lead that has aged out, and writes audit rows. The clock is the p_now argument of api.svc_purge_run,
@@ -24,6 +24,8 @@ const requestOf = async (e: Enquiry): Promise<RequestRow> => {
   if (!row) throw new Error("no erasure request for this profile");
   return row;
 };
+// What the sign-in service says of a person's user: 200 while it is there, 404 once it is gone.
+const signIn = async (e: Enquiry): Promise<number> => (await fetch(`${apiUrl}/auth/v1/admin/users/${e.userId}`, { headers: { apikey: anonKey, Authorization: `Bearer ${serviceKey}` } })).status;
 const isThere = async (e: Enquiry): Promise<boolean> => (await rpc(dir, "get_lead", { p_id: e.leadId })).json !== null;
 
 // An erasure the way the product does it: the DPO raises it for an identified person, submits it, the director approves it.
@@ -71,6 +73,7 @@ describe("the nightly purge on a fake clock", () => {
   });
 
   it("deletes the restricted profile at the floor, skips the one under a legal hold, and writes audit rows", async () => {
+    expect(await signIn(ERASED)).toBe(200);
     const night = await purge(366, only);
     expect(night.deleted_by_erasure).toBe(1);
     expect(night.skipped_for_hold).toBe(1);
@@ -78,6 +81,9 @@ describe("the nightly purge on a fake clock", () => {
     expect(erased).toMatchObject({ status: "completed", outcome: "erased", details_enc: null });
     expect(erased.actions_taken).toContain("hard_deleted");
     expect((await requestOf(HELD)).status).toBe("approved");
+    // The sign-in record goes with the erased person, and the held one keeps theirs.
+    expect(await signIn(ERASED)).toBe(404);
+    expect(await signIn(HELD)).toBe(200);
     const deletes = await auditRows("delete");
     const mine = deletes.filter((r) => r.table_name === "leads" && r.row_id === ERASED.leadId);
     expect(mine).toHaveLength(1);
