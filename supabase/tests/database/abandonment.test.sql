@@ -6,8 +6,9 @@
 --   C. who gets neither, who is not counted, which template
 --   D. the send is checked again as it leaves
 --   E. a sent application, an unowned lead, the template rules, the limits of the service role
+--   F. R2-M6: a sent application whose fee is unpaid
 begin;
-select plan(80);
+select plan(111);
 
 create function pg_temp.val(p_stmt text, p_role text default 'service_role', p_sub uuid default null) returns text
 language plpgsql as $fn$
@@ -307,6 +308,112 @@ select is(pg_temp.val('select api.svc_abandonment_run()::text', 'anon'), 'error:
 select is(pg_temp.val('select count(*)::text from app.abandoned_drafts'), 'error:42501', 'and the service role cannot read the table');
 select is((select p.proconfig @> array['lock_timeout=200ms'] from pg_proc p where p.oid = 'api.svc_abandonment_run(timestamptz, integer)'::regprocedure), true, 'a run that would wait gives way, as assignment does');
 select is((select count(*) from app.audit_log where table_name = 'abandoned_drafts' and (coalesce(detail::text, '') || fields::text) ~* 'aa01|NA-27|98xxxxxx'), 0::bigint, 'the audit log holds no contact or reference');
+
+-- ---- F. R2-M6: a sent application whose fee is unpaid (blueprint 7.34) --------------------------------------------------------------
+-- One task and one reminder, ever, and only while it can be paid on: online payment on, the fee due, no payment waiting.
+update app.message_sends set status = 'cancelled', cancel_code = 'test' where status = 'queued';
+select pg_temp.run('2027-05-01 06:00+00');
+insert into app.fee_schedules (id, tenant_id, name) values ('f5f5f5f5-0000-4000-8000-000000000001', '11111111-1111-4111-8111-000000000001', 'Fees');
+insert into app.fee_items (tenant_id, fee_schedule_id, kind, amount_paise) values ('11111111-1111-4111-8111-000000000001', 'f5f5f5f5-0000-4000-8000-000000000001', 'application_fee', 50000);
+insert into app.intakes (id, tenant_id, academic_year, opens_on, closes_on, fee_schedule_id) values
+  ('eeeeeeee-eeee-4eee-8eee-000000000003', '11111111-1111-4111-8111-000000000001', '2028-29', '2027-01-01', '2027-12-31', 'f5f5f5f5-0000-4000-8000-000000000001');
+
+-- A draft sent with a fee to pay. Sent at p_at.
+create function pg_temp.sent(n integer, p_at timestamptz, p_owner uuid default '44444444-4444-4444-8444-000000000002', p_app_consent boolean default true, p_intake integer default 3) returns void language sql as $fn$
+  select pg_temp.draft(n, p_at, 'en', p_owner, p_intake, p_app_consent);
+  update app.applications set status = 'submitted', submitted_at = p_at where id = pg_temp.app(n);
+$fn$;
+create function pg_temp.fee(n integer) returns app.abandoned_drafts language sql as $fn$ select * from app.abandoned_drafts where application_id = pg_temp.app(n) and kind = 'fee' $fn$;
+create function pg_temp.fee_state(n integer) returns text language sql as $fn$
+  select coalesce((select status from app.tasks where id = (pg_temp.fee(n)).task_id), 'no_task') || '|'
+    || coalesce((select status || coalesce(':' || cancel_code, '') from app.message_sends where id = (pg_temp.fee(n)).send_id), 'no_send')
+$fn$;
+create function pg_temp.fees(n integer) returns text language sql as $fn$
+  select (select count(*) from app.tasks where lead_id = pg_temp.lead(n) and kind = 'application_fee') || '|' || (select count(*) from app.message_sends where lead_id = pg_temp.lead(n))
+$fn$;
+create function pg_temp.pay(n integer, p_channel text, p_status text) returns void language sql as $fn$
+  insert into app.payments (tenant_id, application_id, payer, purpose, channel, method, amount_paise, status, reference, recorded_by)
+  values ('11111111-1111-4111-8111-000000000001', pg_temp.app(n), 'applicant', 'application_fee', p_channel, case when p_channel = 'office' then 'bank_transfer' else 'upi' end, 50000, p_status,
+    case when p_channel = 'office' then 'UTR' || n end, case when p_channel = 'office' then '44444444-4444-4444-8444-000000000001'::uuid end)
+$fn$;
+
+select pg_temp.sent(80, '2027-05-02 06:00+00');
+select is(pg_temp.run('2027-05-04 06:00+00') ->> 'abandoned', '0', 'while online payment is off nobody is reminded of a fee: there is nothing to pay on');
+update app.settings set payments_ready_ref = 'OWNER-1';
+select is(pg_temp.run('2027-05-03 05:59+00') ->> 'abandoned', '0', 'nothing before 24 hours unpaid');
+select is(pg_temp.run('2027-05-03 06:00+00'), '{"abandoned": 1, "tasks": 1, "reminders": 0}'::jsonb, 'at 24 hours the unpaid fee gets a task');
+select is((pg_temp.fee(80)).skip_code, 'no_template', 'and no message while there is no fee reminder template');
+
+select throws_ok($$ insert into app.templates (tenant_id, code, name, channel, language, category, body, consent_purpose, wa_template_name, wa_approval_status, system_use)
+  values ('11111111-1111-4111-8111-000000000001', 'fee_x', 'x', 'whatsapp', 'en', 'utility', 'Your fee is waiting', 'application_processing', 'fee_x', 'approved', 'fee_reminder') $$, '23514', null, 'a fee reminder carries the link');
+select throws_ok($$ insert into app.templates (tenant_id, code, name, channel, language, category, body, consent_purpose, wa_template_name, wa_approval_status, system_use)
+  values ('11111111-1111-4111-8111-000000000001', 'fee_y', 'y', 'whatsapp', 'en', 'utility', 'Your fee is waiting: {{resume}}', 'counselling_contact', 'fee_y', 'approved', 'fee_reminder') $$, '23514', null, 'and rests on the application consent');
+insert into app.templates (id, tenant_id, code, name, channel, language, category, body, variable_count, consent_purpose, system_use, wa_template_name, wa_approval_status)
+values (pg_temp.tpl(9), '11111111-1111-4111-8111-000000000001', 'fee_wa', 'Fee', 'whatsapp', 'en', 'utility', 'Your application fee is waiting: {{resume}}', 0, 'application_processing', 'fee_reminder', 'fee_wa', 'approved');
+
+select pg_temp.sent(81, '2027-05-05 06:00+00');
+select is(pg_temp.run('2027-05-06 06:00+00'), '{"abandoned": 1, "tasks": 1, "reminders": 1}'::jsonb, 'with a template the reminder is queued');
+select is((select kind || '|' || status || '|' || assignee_id::text || '|' || (note_enc is null)::text from app.tasks where id = (pg_temp.fee(81)).task_id), 'application_fee|open|44444444-4444-4444-8444-000000000002|true', 'the task is the owner''s, of its own kind');
+select is((select due_at from app.tasks where id = (pg_temp.fee(81)).task_id), pg_temp.at_('2027-05-07 06:00+00'), 'due a day after the reminder');
+select is((select detail ->> 'reason' from app.interactions where lead_id = pg_temp.lead(81) and kind = 'follow_up'), 'fee_unpaid', 'the timeline says why');
+select is((select purpose || '|' || channel || '|' || template_id::text || '|' || var_count from app.message_sends where id = (pg_temp.fee(81)).send_id),
+  'application_processing|whatsapp|' || pg_temp.tpl(9)::text || '|0', 'the fee text, on the application consent, with no value in it: no amount and no reason');
+select is((pg_temp.fee(81)).abandoned_at, pg_temp.at_('2027-05-06 06:00+00'), 'counted as unpaid at 24 hours');
+select is(pg_temp.run('2027-05-09 06:00+00') ->> 'abandoned' || pg_temp.fees(81), '01|1', 'one task and one reminder, ever');
+select is(pg_temp.val('select api.svc_claim_sends(20, ''2027-05-09 06:00+00'')::text')::jsonb -> 0 ->> 'resume_application_id', pg_temp.app(81)::text, 'the claim names the application, for the link to the account');
+
+-- Reminded while it was a draft, then sent and not paid: the fee has its own one reminder.
+select pg_temp.draft(82, '2027-05-09 06:00+00', 'en', '44444444-4444-4444-8444-000000000002', 3);
+select pg_temp.run('2027-05-11 06:00+00');
+update app.applications set status = 'submitted', submitted_at = '2027-05-12 06:00+00' where id = pg_temp.app(82);
+select is(pg_temp.run('2027-05-13 06:00+00') ->> 'reminders', '1', 'a draft once reminded still hears about its unpaid fee');
+select is((select string_agg(kind, ',' order by kind) from app.abandoned_drafts where application_id = pg_temp.app(82)), 'draft,fee', 'one row for each');
+
+-- Not while a payment waits, not when it is paid or free, not without consent or for a profile that is not there.
+select pg_temp.sent(n, '2027-05-14 06:00+00') from generate_series(83, 85) n;
+select pg_temp.sent(86, '2027-05-14 06:00+00', '44444444-4444-4444-8444-000000000002', false);
+select pg_temp.sent(87, '2027-05-14 06:00+00');
+select pg_temp.sent(88, '2027-05-14 06:00+00', '44444444-4444-4444-8444-000000000002', true, 1);
+select pg_temp.pay(83, 'office', 'created');
+select pg_temp.pay(84, 'online', 'authorized');
+select pg_temp.pay(85, 'online', 'captured');
+select set_config('app.erasure', 'on', true);
+update app.leads set erasure_state = 'restricted', restricted_at = now() where id = pg_temp.lead(87);
+select set_config('app.erasure', 'off', true);
+select is(pg_temp.run('2027-05-16 06:00+00'), '{"abandoned": 1, "tasks": 0, "reminders": 0}'::jsonb, 'nothing while a payment waits, once paid, with no fee or for a restricted profile');
+select is((pg_temp.fee(86)).skip_code, 'no_consent', 'and without the application consent it is only counted');
+update app.payments set status = 'failed' where application_id = pg_temp.app(83);
+select is(pg_temp.run('2027-05-16 07:00+00') ->> 'reminders', '1', 'a refused office payment leaves the fee unpaid, and it is reminded');
+
+-- Quiet hours, and what is checked again as it leaves.
+update app.message_sends set status = 'cancelled', cancel_code = 'test' where status = 'queued';
+select pg_temp.sent(n, '2027-05-19 15:30+00') from generate_series(90, 93) n;
+select pg_temp.run('2027-05-20 15:30+00');
+select is((select scheduled_at from app.message_sends where id = (pg_temp.fee(90)).send_id), pg_temp.at_('2027-05-21 03:30+00'), 'a fee reminder at 21:00 IST waits for 09:00');
+select is(jsonb_array_length(pg_temp.val('select api.svc_claim_sends(20, ''2027-05-20 16:00+00'')::text')::jsonb), 0, 'and is not handed out in the night');
+select is(pg_temp.cancel('2027-05-20 16:00+00'), 0, 'nothing is wrong with them');
+select pg_temp.pay(91, 'office', 'created');
+update app.applications set status = 'fee_paid' where id = pg_temp.app(92);
+update app.applications set status = 'withdrawn' where id = pg_temp.app(93);
+select is(pg_temp.fee_state(92), 'cancelled|cancelled:fee_not_due', 'paying the fee closes the task and stops the reminder');
+select is(pg_temp.fee_state(93), 'cancelled|cancelled:fee_not_due', 'and so does withdrawing');
+select is(pg_temp.cancel('2027-05-21 03:30+00'), 1, 'a payment that now waits stops its reminder');
+select is(pg_temp.fee_state(91), 'open|cancelled:fee_not_due', 'the task stays: the fee is not yet taken');
+update app.settings set payments_ready_ref = null;
+select is(pg_temp.cancel('2027-05-21 03:30+00'), 1, 'and with online payment off again nothing is left to pay on');
+select is(pg_temp.fee_state(90), 'open|cancelled:fee_not_due', 'so that reminder is stopped too');
+update app.settings set payments_ready_ref = 'OWNER-1';
+
+-- An unowned lead's fee task goes to its first owner.
+select pg_temp.sent(94, '2027-05-25 06:00+00', null);
+select pg_temp.run('2027-05-26 06:00+00');
+update app.leads set owner_id = '44444444-4444-4444-8444-000000000002' where id = pg_temp.lead(94);
+select is((select assignee_id from app.tasks where id = (pg_temp.fee(94)).task_id), '44444444-4444-4444-8444-000000000002'::uuid, 'the first owner gets the fee task');
+
+-- The Overview counts drafts only.
+select is(pg_temp.val($$ select app.draft_recovery('2027-05-01', '2027-05-31') ->> 'abandoned' $$, 'postgres', '44444444-4444-4444-8444-000000000001'), '1',
+  'recovered drafts are drafts: the fee rows are not counted');
+select is(pg_temp.val($$ select api.save_template(null, '{"code":"fee_hi","name":"Fee","channel":"whatsapp","language":"hi","category":"utility","body":"{{resume}} {{ref}}","system_use":"fee_reminder","consent_purpose":"application_processing","wa_template_name":"fee_hi","wa_approval_status":"approved"}')::jsonb ->> 'saved' $$, 'authenticated', '44444444-4444-4444-8444-000000000009'), 'true', 'an administrator can write the fee reminder');
 
 select * from finish();
 rollback;

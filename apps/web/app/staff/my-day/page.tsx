@@ -191,7 +191,7 @@ export default async function MyDay({ searchParams }: { searchParams: Promise<{ 
                       value={x.row.lead_id}
                       margin={margin(x)}
                       name={fullName(x.row)}
-                      line={[x.row.task_kind === "application_draft" && (x.row.g === 1 || x.row.g === 2) ? c("taskDraft") : null, x.row.contact_withdrawn_at ? c("sugNothing") : sentence(x.s, x.row, lang)].filter(Boolean).join(" ")}
+                      line={[(x.row.g !== 1 && x.row.g !== 2) ? null : x.row.task_kind === "application_draft" ? c("taskDraft") : x.row.task_kind === "application_fee" ? c("taskFee") : null, x.row.contact_withdrawn_at ? c("sugNothing") : sentence(x.s, x.row, lang)].filter(Boolean).join(" ")}
                       context={x.row.programmes ?? undefined}
                       detail={[x.row.phone_masked, x.row.enquiry_ref].filter(Boolean).join(" · ")}
                       actions={actions(x)}

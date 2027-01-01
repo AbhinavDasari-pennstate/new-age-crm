@@ -41,6 +41,7 @@ const C = {
   sugChaseFee: ["Admission fee not paid, due {date}. Call about the payment.", "प्रवेश फ़ीस नहीं भरी गई, {date} तक भरनी है। भुगतान के लिए कॉल करें।"],
   sugRemindDraft: ["Application not finished, not touched for {d} days. Call to help finish it.", "आवेदन अधूरा है, {d} दिनों से कुछ नहीं हुआ। पूरा करने में मदद के लिए कॉल करें।"],
   taskDraft: ["Application draft left unfinished.", "आवेदन का मसौदा अधूरा छोड़ा गया।"],
+  taskFee: ["Application fee not paid.", "आवेदन फ़ीस नहीं भरी गई।"],
   sugNothing: ["Open the lead and decide what is next.", "लीड खोलकर तय करें कि आगे क्या करना है।"],
   marginLastContact: ["last contact", "आख़िरी संपर्क"],
   marginEnquiry: ["enquiry", "पूछताछ"],

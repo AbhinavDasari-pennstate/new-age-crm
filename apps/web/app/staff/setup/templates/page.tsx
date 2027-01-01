@@ -102,6 +102,7 @@ export default async function Templates({ searchParams }: { searchParams: Promis
           <option value="breach_notice">{c("sysBreach")}</option>
           <option value="draft_reminder">{c("sysDraft")}</option>
           <option value="document_deficiency">{c("sysDocuments")}</option>
+          <option value="fee_reminder">{c("sysFee")}</option>
         </Pick>
         <label className="flex min-h-11 items-end gap-2 pb-2 text-body">
           <input type="checkbox" name="active" value="1" defaultChecked={v.active === "1"} className="size-5" />

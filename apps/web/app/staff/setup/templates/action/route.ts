@@ -11,7 +11,7 @@ const CHANNELS = ["sms", "whatsapp", "email"];
 const CATEGORIES = ["utility", "marketing", "authentication"];
 const DLT_CLASSES = ["promotional", "service_implicit", "service_explicit", "transactional"];
 const WA_STATUSES = ["draft", "submitted", "approved", "rejected", "paused"];
-const SYSTEM = ["unknown_sender_reply", "otp_fallback", "breach_notice", "draft_reminder", "document_deficiency"];
+const SYSTEM = ["unknown_sender_reply", "otp_fallback", "breach_notice", "draft_reminder", "document_deficiency", "fee_reminder"];
 // The rule of the table that a refused field broke (the database names the rule, never the value) and the code the page has a sentence for.
 const RULE_CODE: Record<string, string> = {
   templates_dlt_template_id_check: "tpl_dlt_id", templates_dlt_header_check: "tpl_dlt_header", templates_wa_template_name_check: "tpl_wa_name", templates_code_check: "tpl_code",
@@ -34,9 +34,10 @@ async function save(c: StaffPost): Promise<NextResponse> {
   // A refusal goes back to the form with what was typed, so a long text is not typed again.
   const refused = (error: string): NextResponse => keepTemplateForm(c.go(PAGE, { error }), c.cfg, c.get);
   if (bad) return refused("bad_input");
-  // The link slot belongs to the reminder for an unfinished application and to no other text (the database refuses the same).
-  if (system === "draft_reminder" && !body.includes("{{resume}}")) return refused("tpl_needs_resume");
-  if (system !== "draft_reminder" && body.includes("{{resume}}")) return refused("tpl_resume_only");
+  // The link slot belongs to the two application reminders and to no other text (the database refuses the same).
+  const reminder = system === "draft_reminder" || system === "fee_reminder";
+  if (reminder && !body.includes("{{resume}}")) return refused("tpl_needs_resume");
+  if (!reminder && body.includes("{{resume}}")) return refused("tpl_resume_only");
   // Only the fields of the template's own channel are sent: the other channels' fields stay empty, as the table requires.
   const sms = channel === "sms";
   const wa = channel === "whatsapp";
@@ -47,8 +48,8 @@ async function save(c: StaffPost): Promise<NextResponse> {
       subject: channel === "email" ? c.get("subject") : "",
       dlt_template_id: sms ? c.get("dlt_template_id") : "", dlt_header: sms ? c.get("dlt_header") : "", dlt_category: sms ? dltClass : "",
       wa_template_name: wa ? c.get("wa_template_name") : "", wa_approval_status: wa ? waStatus || "draft" : "",
-      // The message about documents is part of the application, not of counselling: the database takes it with this purpose only.
-      ...(system === "document_deficiency" ? { consent_purpose: "application_processing" } : {}),
+      // The messages about documents and about the fee are part of the application, not of counselling: the database takes them with this purpose only.
+      ...(system === "document_deficiency" || system === "fee_reminder" ? { consent_purpose: "application_processing" } : {}),
     },
   });
   if (r.saved) return c.go(PAGE, { done: "saved" });
