@@ -24,7 +24,7 @@ select throws_ok($$insert into app.inbound_events (tenant_id, provider, event_id
   '23514', null, 'a gateway event holds no body');
 select is(
   (select string_agg(a.attname, ',' order by a.attname) from pg_attribute a where a.attrelid = 'app.payments'::regclass and a.attnum > 0 and not a.attisdropped),
-  'amount_paise,application_id,bank,captured_at,channel,check_note,checked_at,checked_by,created_at,created_by,gateway_event_ids,gst_percent,gstin,id,method,note,payer,purpose,razorpay_order_id,razorpay_payment_id,receipt_number,received_on,recorded_at,recorded_by,reference,settled_at,settlement_id,status,tenant_id,updated_at',
+  'amount_paise,application_id,bank,captured_at,channel,check_note,checked_at,checked_by,created_at,created_by,gateway_event_ids,gst_percent,gstin,id,method,note,offer_id,payer,purpose,razorpay_order_id,razorpay_payment_id,receipt_number,received_on,recorded_at,recorded_by,reference,settled_at,settlement_id,status,tenant_id,updated_at,waived_paise',
   'the columns of a payment'
 );
 select is(

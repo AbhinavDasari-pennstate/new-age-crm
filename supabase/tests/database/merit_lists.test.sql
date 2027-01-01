@@ -334,12 +334,12 @@ select is(
    from app.waitlist_entries w join app.applications a on a.id = w.application_id where w.programme_id = pg_temp.uid(32) and w.quota = 'general' and w.round = 1),
   'gen 1 A-13, gen 2 A-14, gen 3 A-15, gen 4 A-16, sc 1 A-14',
   'general: everybody without a seat by overall rank; each reserved category with seats its own: none for ST without seats, none for gen twice');
-select is(pg_temp.matrix(), 'ews 0/2, gen 1/0, sc 1/0, st 0/0', 'the Seat Matrix shows what is left');
+select is(pg_temp.matrix(), 'ews 0/2, gen 0/1, sc 0/1, st 0/0', 'a published list alone takes nothing: a seat is taken when it is held (R2-M9)');
 select is(pg_temp.call(1, 'api.merit_waiting()'), '1'::jsonb, 'one draft is left to publish');
 select is(concat_ws(' ', pg_temp.list(1, 32) ->> 'state', pg_temp.list(1, 32) ->> 'stale', pg_temp.list(1, 32) ->> 'published_by_name'), 'published Staff 1',
   'a published list is never called stale');
 select is(pg_temp.call(1, format('api.save_seats(%L, %L, %L, %L::jsonb)', pg_temp.uid(32), pg_temp.uid(41), 'general', '[{"category":"gen","horizontal":"none","sanctioned":0}]')) ->> 'status',
-  'below_filled', 'seats cannot go below what is given');
+  'below_filled', 'seats cannot go below what is promised');
 
 select * from finish();
 rollback;

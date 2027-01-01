@@ -1,7 +1,7 @@
 -- R2-M8: seats by programme, intake and quota. Who reads what (only the merit officer and the director learn how many of a
 -- category are taken), who saves, and that every refusal leaves a denied row.
 begin;
-select plan(41);
+select plan(47);
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2', p_role text default 'authenticated') returns text
 language plpgsql as $fn$
 declare v text; v_state text;
@@ -91,6 +91,15 @@ select throws_ok($$insert into app.merit_list_entries (tenant_id, merit_list_id,
 select throws_ok($$insert into app.merit_lists (tenant_id, programme_id, intake_id, round, category, rule_version) values
   (pg_temp.uid(900), pg_temp.uid(31), pg_temp.uid(41), 1, 'st', 7)$$, '23503', null, 'a list points at a rule version that exists');
 
+create function pg_temp.seat(p_app int, p_cell int, p_status text) returns void language sql as $$
+  insert into app.seat_allocations (tenant_id, seat_matrix_id, application_id, lead_id, intake_id, status)
+  values (pg_temp.uid(900), pg_temp.uid(p_cell), pg_temp.uid(200 + p_app), pg_temp.uid(100 + p_app), pg_temp.uid(41), p_status) $$;
+select is(pg_temp.prog(pg_temp.matrix(1), 31) ->> 'filled', '0', 'R2-M9: a published list alone takes nothing');
+-- Seats are taken by claims: one admitted in general, one held in SC.
+select pg_temp.seat(1, 61, 'allocated');
+select pg_temp.seat(2, 62, 'held');
+update app.applications set status = 'admission_confirmed' where id = pg_temp.uid(201);
+
 -- ---- who reads what ------------------------------------------------------------------------------------------------------------
 select is(pg_temp.matrix(1) ->> 'intake_id', pg_temp.uid(41)::text, 'no intake given: the one that opened last');
 select is(jsonb_array_length(pg_temp.matrix(1) -> 'programmes'), 2, 'the director sees both live programmes');
@@ -98,6 +107,8 @@ select is(pg_temp.prog(pg_temp.matrix(1), 31) - 'quotas' - 'id',
   '{"name": {"en": "BA Alpha", "hi": "Alpha hi"}, "can_manage": true, "detail": true, "total": 11, "filled": 2, "remaining": 9}'::jsonb, 'director: totals of programme 1');
 select is((select string_agg(c ->> 'category' || '/' || (c ->> 'horizontal') || ' ' || (c ->> 'sanctioned') || ' ' || (c ->> 'filled') || ' ' || (c ->> 'remaining'), ', ' order by c ->> 'category', c ->> 'horizontal')
   from jsonb_array_elements(pg_temp.prog(pg_temp.matrix(1), 31) -> 'quotas' -> 0 -> 'cells') c), 'gen/none 5 1 4, sc/none 2 1 1, sc/women 1 0 1', 'director: cells with filled and remaining');
+select is((select string_agg(c ->> 'category' || ' ' || (c ->> 'held') || ' ' || (c ->> 'confirmed'), ', ' order by c ->> 'category', c ->> 'horizontal')
+  from jsonb_array_elements(pg_temp.prog(pg_temp.matrix(1), 31) -> 'quotas' -> 0 -> 'cells') c), 'gen 0 1, sc 1 0, sc 0 0', 'director: held and confirmed');
 select is((select string_agg((q ->> 'quota') || ':' || (q -> 'published_at' <> 'null'::jsonb)::text, ',' order by q ->> 'quota')
   from jsonb_array_elements(pg_temp.prog(pg_temp.matrix(1), 31) -> 'quotas') q), 'general:true,management:false', 'each quota says when its list was published');
 select is(pg_temp.prog(pg_temp.matrix(1), 32) ->> 'filled', '0', 'a draft list takes no seat');
@@ -140,6 +151,16 @@ select is(pg_temp.save(2, 31, '[{"category":"sc","horizontal":"none","sanctioned
 select is(pg_temp.save(2, 31, '[{"category":"sc","horizontal":"none","sanctioned":10000}]'), 'saved', 'but can add seats');
 select is(pg_temp.save(2, 31, '[{"category":"gen","horizontal":"none","sanctioned":1}]', 'management'), 'saved', 'and change a quota with no published list');
 select is(pg_temp.save(2, 31, '[{"category":"gen","horizontal":"none","sanctioned":0}]', 'management'), 'saved', 'down to none');
-select is(pg_temp.denied('seats'), 18::bigint, 'each refusal left a denied row');
+-- R2-M9: once a seat of a quota was given, somebody who may not read what is taken only adds, even after it is released.
+select pg_temp.save(2, 31, '[{"category":"gen","horizontal":"none","sanctioned":3}]', 'management');
+select pg_temp.seat(3, 64, 'allocated');
+select is(pg_temp.save(2, 31, '[{"category":"gen","horizontal":"none","sanctioned":2}]', 'management'), 'below_filled', 'the administrator only adds once a seat was given');
+update app.seat_allocations set status = 'released', released_reason = 'cancelled' where seat_matrix_id = pg_temp.uid(64);
+select is(pg_temp.save(2, 31, '[{"category":"gen","horizontal":"none","sanctioned":2}]', 'management'), 'below_filled', 'and after it was released');
+select is(pg_temp.save(10, 31, '[{"category":"gen","horizontal":"none","sanctioned":1}]', 'management'), 'saved', 'the merit officer reads what is taken and may lower');
+insert into app.merit_list_entries (tenant_id, merit_list_id, application_id, seat_matrix_id, rank_overall, rank_category, score)
+values (pg_temp.uid(900), pg_temp.uid(72), pg_temp.uid(204), pg_temp.uid(63), 5, 2, 10);
+select is(pg_temp.save(10, 31, '[{"category":"sc","horizontal":"women","sanctioned":0}]'), 'below_filled', 'a published winner with no offer yet is promised a seat');
+select is(pg_temp.denied('seats'), 21::bigint, 'each refusal left a denied row');
 select * from finish();
 rollback;
