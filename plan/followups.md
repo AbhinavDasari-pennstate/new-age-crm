@@ -299,7 +299,15 @@ No way past the database rules or sign-in was found. Three findings. The review 
 8. **A gap reaches no staff member by push or email:** the count in the menu, the page and the alarm in the log only.
 9. **GST and the switch are set in the database by hand** (`fee_gst_percent`, `fee_gstin`, `payments_ready_ref`).
 10. **One payment in the gateway's list that cannot be read fails that whole night on purpose,** and the third failure opens a gap.
-11. **The fee reminder has no template until the college writes one** (use "Unpaid application fee reminder", per channel and language, with `{{resume}}`); when messaging goes live it needs the provider's approval like the other messages. Without it the counsellor still gets the task.
+11. **The fee reminder has no template until the college writes one** (use "Unpaid fee reminder", per channel and language, with `{{resume}}`); when messaging goes live it needs the provider's approval like the other messages. Without it the counsellor still gets the task.
 12. **A stopped fee reminder says only "could not be sent".** The lead's page has no words for `fee_not_due`; add them with `draft_moved` (R2-M5 item 4).
 13. **Before any screen records a verified date of birth,** settle what happens to a fee paid that month and to a refund still queued, since that path deletes the profile after 15 days.
 14. **A refund that failed for good and was returned another way** keeps the payment reading "being returned" until R2-M7 gives staff a way to say so.
+
+## From R3-M3 build
+
+1. **The seeded Hindi breach SMS hides the English one.** `app.seed_breach_templates` leaves the SMS texts switched on without a DLT id. The notice looks for an active text in the reader's language first, so a Hindi reader gets no SMS even after the English text is registered (email and the banner still reach them). As on main before this branch. Fix: pick among registered texts, or seed them switched off.
+2. **The one reply to an unknown number checks only the first active text.** An old active text that is not approved stops an approved one in the other language. Same fix as item 1.
+3. **A message that waits while its text is put back to draft, changed and approved again leaves with the new words.** The sender reads the text as it goes. The cancel step normally removes such a message first. R3-M4, whose messages wait longer, should tie a send to the version of the text.
+4. **The Hindi of the Templates and Communications pages needs a native reader.**
+5. **Communications took 1.3 seconds for 30 days and 2.9 seconds for a year on made-up data** (50,000 leads, 200,000 messages sent, 30,000 threads; a developer PC with nothing else running). The reply time is the largest part. Look at it again when a college sends that many.

@@ -7,6 +7,7 @@
 // profile needs the profile's consent; the navigation count is the unread count, capped at 100.
 import { randomUUID } from "node:crypto";
 import { has, nameOf, type Lead, type LeadsState, type Tpl, type Who } from "./fake-leads";
+import { registered } from "./fake-templates";
 
 export type FakeMessage = {
   id: string; direction: "inbound" | "outbound"; kind: string; body_enc: string | null; delivery_status: string | null; failure_code: string | null; template_name: string | null;
@@ -44,7 +45,6 @@ const effective = (st: LeadsState, c: FakeConversation): string | null => {
   return l.length === 1 ? (l[0] as Lead).id : null;
 };
 const fullName = (l: Lead): string => [l.first_name, l.last_name].filter(Boolean).join(" ");
-const registered = (t: Tpl): boolean => (t.channel === "sms" ? Boolean(t.dlt_template_id && t.dlt_header && t.dlt_category) : t.channel === "whatsapp" ? t.wa_approval_status === "approved" && Boolean(t.wa_template_name) : true);
 const hex = (b: unknown): string | null => (typeof b === "string" && b.startsWith("\\x") && b.length > 2 ? b : null);
 
 // app.reply_block_reason: free text only on WhatsApp and strictly inside 24 hours; a template on its own channel, never marketing, only a registered one.

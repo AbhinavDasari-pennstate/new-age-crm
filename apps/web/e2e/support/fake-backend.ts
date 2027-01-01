@@ -10,6 +10,8 @@ import { CORS, parseEnvelope, readBody, type StoredEnvelope } from "@newage/core
 import { defaultNotices, isAdultOn, isoToday, type NoticeBody } from "@newage/core/enquiry";
 import { ANON_KEY, APP, FAKE_PORT, HOOK_SECRET, SERVICE_KEY, TOTP_CODE, TURNSTILE_OK, appEnv } from "./env";
 import { accountParentRpc, handedOverEnquiry, takenOver, ownedProfiles, parentState, publicParentRpc, resetParent, serviceParentRpc, setPath, staffParentRpc, turnEighteen } from "./fake-parent";
+import { templateRpc } from "./fake-templates";
+import { communicationsRpc } from "./fake-communications";
 import { arrive, deliverPending, inboxRpc, type FakeConversation } from "./fake-inbox";
 import { freshLeads, leadRpc, withdrawnAtOf, type Lead, type LeadsState, type Tpl } from "./fake-leads";
 import { applicantRpc, formsRpc, freshApply, seedApply, seedStaffApplications, staffApplicationsRpc, type ApplyState, type FakeMessage, type FormsState, type LinkedFacts } from "./fake-applications";
@@ -43,7 +45,10 @@ const ACCOUNTS: Record<string, Account> = {
   // R2-M8: the leadership viewer, who reads totals and nothing else.
   viewer: { id: "00000000-0000-4000-8000-0000000000ac", email: "viewer@college.test", staff: true, roles: ["LDR"] },
   // R2-M6: the accounts officer, whose only page is Payments.
-  accounts: { id: "00000000-0000-4000-8000-0000000000ad", email: "accounts@college.test", staff: true, roles: ["ACC"] },
+  accounts: { id: "00000000-0000-4000-8000-0000000000af", email: "accounts@college.test", staff: true, roles: ["ACC"] },
+  // R3-M3: marketing. They read leads with contact masked, add, import and export them, and nothing else about a person.
+  marketing: { id: "00000000-0000-4000-8000-0000000000ad", email: "marketing@college.test", staff: true, roles: ["MKM"] },
+  executive: { id: "00000000-0000-4000-8000-0000000000ae", email: "executive@college.test", staff: true, roles: ["MKE"] },
 };
 const PEOPLE = [
   { id: ACCOUNTS.admin!.id, name: "Asha Admin", work_email: ACCOUNTS.admin!.email, status: "active", roles: [{ membership_id: "00000000-0000-4000-8000-0000000000c1", role: "ADM", team_id: null, valid_to: null }], mfa_enrolled: false, deleted_at: null },
@@ -158,6 +163,8 @@ export type State = {
   forms: FormsState;
   apply: ApplyState;
   pay: PaymentsState;
+  // Communications with no message in it, for the spec that reads the empty page.
+  noMessages?: boolean;
 };
 // A spec moves the sign-in gate's clock forward instead of waiting out the resend cooldown.
 let skewMs = 0;
@@ -320,7 +327,7 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   const who = { id: c.sub ?? "", name: account?.email ?? "", roles: account?.roles ?? [], aal: c.aal ?? "aal1" };
   // What the staff screens ask the consent ledger (the person's page and a test both write to it).
   const withdrawnAt = (leadId: string): string | null => withdrawnAtOf(st.consents, leadId);
-  const led = leadRpc(st.leads, name, args, who, withdrawnAt) ?? mydayRpc(st.leads, name, args, who, withdrawnAt) ?? inboxRpc(st.leads, name, args, who, Date.now() + skewMs) ?? overviewRpc(st.leads, name, args, who, Date.now() + skewMs);
+  const led = templateRpc(st.leads, name, args, who) ?? leadRpc(st.leads, name, args, who, withdrawnAt) ?? mydayRpc(st.leads, name, args, who, withdrawnAt) ?? inboxRpc(st.leads, name, args, who, Date.now() + skewMs) ?? overviewRpc(st.leads, name, args, who, Date.now() + skewMs) ?? communicationsRpc(name, args, who, Date.now() + skewMs, st.noMessages === true);
   if (led) return json(res, led.status, led.data);
   if (!aal2) return fail(res, 403, "42501", "second factor required");
   const theirs = staffParentRpc(st, name, args, holder);
@@ -495,6 +502,7 @@ const server = createServer(async (req, res) => {
     if (path === "/__test/myday-drafts") { seedMyDayDrafts(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/overview-seed") { seedOverview(st.leads); return json(res, 200, { ok: true }); }
     if (path === "/__test/overview-empty") { emptyOverview(st.leads); return json(res, 200, { ok: true }); }
+    if (path === "/__test/communications-empty") { st.noMessages = true; return json(res, 200, { ok: true }); }
     if (path === "/__test/message-line") {
       // What the worker would have written after a send or a reply: one message line on a lead's timeline, its text already encrypted by the spec.
       const q = Object.fromEntries(url.searchParams);

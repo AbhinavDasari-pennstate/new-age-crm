@@ -27,7 +27,7 @@ export const ID = {
   staff: {
     DIR: uuid("4", 1), LDR: uuid("4", 2), ADM: uuid("4", 3), DPO: uuid("4", 4), TL_A: uuid("4", 5), TL_B: uuid("4", 6),
     CNS_A: uuid("4", 7), CNS_B: uuid("4", 8), TC: uuid("4", 9), STAFF_X: uuid("4", 10), SPARE_STAFF: uuid("4", 11), STAFF_DISPOSABLE: uuid("4", 12), STAFF_BARE: uuid("4", 13),
-    SCR: uuid("4", 14), MOF: uuid("4", 15), ACC: uuid("4", 16),
+    SCR: uuid("4", 14), MOF: uuid("4", 15), ACC: uuid("4", 16), MKM: uuid("4", 17), MKE: uuid("4", 18),
   },
   holder: { APL: uuid("5", 1), GRD: uuid("5", 2), PAR_ADULT: uuid("5", 3), HOLDER_X: uuid("5", 4), SPARE_HOLDER: uuid("5", 5), NOBODY: uuid("6", 1) },
   lead: { L1: uuid("7", 1), L2: uuid("7", 2), L3: uuid("7", 3), L4: uuid("7", 4), L5: uuid("7", 5), L6: uuid("7", 6), LX: uuid("7", 7) },
@@ -105,7 +105,7 @@ export const NOTICE_BODY = JSON.stringify({
 });
 export const NOTICE_BODY_SQL = `'${NOTICE_BODY.replace(/'/g, "''")}'::jsonb`;
 
-export type StaffKey = "DIR" | "LDR" | "ADM" | "DPO" | "TL_A" | "TL_B" | "CNS_A" | "CNS_B" | "TC" | "SCR" | "MOF" | "ACC" | "STAFF_X" | "STAFF_DISPOSABLE" | "STAFF_BARE";
+export type StaffKey = "DIR" | "LDR" | "ADM" | "DPO" | "TL_A" | "TL_B" | "CNS_A" | "CNS_B" | "TC" | "SCR" | "MOF" | "ACC" | "MKM" | "MKE" | "STAFF_X" | "STAFF_DISPOSABLE" | "STAFF_BARE";
 export type Membership = { label: string; id: string; staff: StaffKey; role: string; tenant: TenantKey; teamId: string | null; programmeIds: string[]; queueStages: string[] };
 
 export const MEMBERSHIPS: Membership[] = [
@@ -124,11 +124,14 @@ export const MEMBERSHIPS: Membership[] = [
   { label: "m:SCR", id: uuid("8", 12), staff: "SCR", role: "SCR", tenant: "T1", teamId: null, programmeIds: [ID.p1], queueStages: ["under_scrutiny"] },
   { label: "m:MOF", id: uuid("8", 13), staff: "MOF", role: "MOF", tenant: "T1", teamId: null, programmeIds: [ID.p2], queueStages: [] },
   { label: "m:ACC", id: uuid("8", 14), staff: "ACC", role: "ACC", tenant: "T1", teamId: null, programmeIds: [ID.p1], queueStages: ["under_scrutiny"] },
+  // R3: marketing reads every lead of the college, masked, so neither has a team, programmes or a queue.
+  { label: "m:MKM", id: uuid("8", 15), staff: "MKM", role: "MKM", tenant: "T1", teamId: null, programmeIds: [], queueStages: [] },
+  { label: "m:MKE", id: uuid("8", 16), staff: "MKE", role: "MKE", tenant: "T1", teamId: null, programmeIds: [], queueStages: [] },
 ];
 
 const STAFF_NAMES: Record<StaffKey, string> = {
   DIR: "Dir Test", LDR: "Ldr Test", ADM: "Adm Test", DPO: "Dpo Test", TL_A: "Tl A Test", TL_B: "Tl B Test",
-  CNS_A: "Cns A Test", CNS_B: "Cns B Test", TC: "Tc Test", SCR: "Scr Test", MOF: "Mof Test", ACC: "Acc Test", STAFF_X: "Staff X Test", STAFF_DISPOSABLE: "Disposable Staff", STAFF_BARE: "Staff Without Role",
+  CNS_A: "Cns A Test", CNS_B: "Cns B Test", TC: "Tc Test", SCR: "Scr Test", MOF: "Mof Test", ACC: "Acc Test", MKM: "Mkm Test", MKE: "Mke Test", STAFF_X: "Staff X Test", STAFF_DISPOSABLE: "Disposable Staff", STAFF_BARE: "Staff Without Role",
 };
 const STAFF_TENANT = (k: StaffKey): TenantKey => (k === "STAFF_X" ? "T2" : "T1");
 

@@ -5,6 +5,7 @@
 // Notes arrive as ciphertext from the app and go back out unchanged, as they do in the real tables.
 import { randomUUID } from "node:crypto";
 import type { FakeConversation } from "./fake-inbox";
+import { registered } from "./fake-templates";
 
 export type Who = { id: string; name: string; roles: string[]; aal: string };
 export type Lead = {
@@ -26,6 +27,9 @@ export type Tpl = {
   id: string; code: string; name: string; channel: "sms" | "whatsapp" | "email"; language: "en" | "hi"; category: "marketing" | "utility" | "authentication"; subject: string | null; body: string;
   variable_count: number; consent_purpose: string; dlt_template_id: string | null; dlt_header: string | null; dlt_category: string | null; wa_template_name: string | null;
   wa_approval_status: string | null; system_use: string | null; active: boolean;
+  // R3-M3: the approval cycle (support/fake-templates.ts). Absent on the seeded rows, which read as they did before.
+  approval_status?: "draft" | "submitted" | "approved" | "rejected" | null; created_by?: string | null; submitted_at?: string | null; submitted_by?: string | null;
+  decided_at?: string | null; decided_by?: string | null; decision_note?: string | null; updated_at?: string;
 };
 export type Send = { id: string; lead_id: string; channel: string; template_id: string; status: "queued" | "sending" | "sent" | "failed" | "cancelled"; cancel_code: string | null; created_at: string; queued_by: string; vars_enc: string | null };
 export type Audit = { action: string; table: string; row_id: string | null; detail: Record<string, unknown> };
@@ -36,7 +40,7 @@ export const PROG_PHYSICS = "33333333-3333-4333-8333-000000000001";
 export const PROG_ENGLISH = "33333333-3333-4333-8333-000000000002";
 export const COUNSELLOR = "00000000-0000-4000-8000-0000000000a3"; // Ravi, who signs in
 export const COUNSELLOR2 = "00000000-0000-4000-8000-0000000000a4"; // Meera, who does not
-const NAMES: Record<string, string> = { "00000000-0000-4000-8000-0000000000a1": "Asha Admin", [COUNSELLOR]: "Ravi Counsellor", [COUNSELLOR2]: "Meera Counsellor" };
+const NAMES: Record<string, string> = { "00000000-0000-4000-8000-0000000000a1": "Asha Admin", [COUNSELLOR]: "Ravi Counsellor", [COUNSELLOR2]: "Meera Counsellor", "00000000-0000-4000-8000-0000000000ad": "Mira Marketing", "00000000-0000-4000-8000-0000000000ae": "Esha Executive" };
 const DEFAULT_STAGES: Omit<Stage, "id">[] = [
   { code: "new", name_en: "New", name_hi: "नई", position: 10, kind: "open", sub_reasons: [], active: true },
   { code: "contacted", name_en: "Contacted", name_hi: "संपर्क हुआ", position: 20, kind: "open", sub_reasons: [{ code: "interested", name_en: "Interested", name_hi: "रुचि है" }, { code: "call_back", name_en: "Call back later", name_hi: "बाद में फ़ोन करें" }], active: true },
@@ -98,8 +102,11 @@ const refuse = (message: string) => ({ status: 403, data: { code: "42501", messa
 export const has = (who: Who, ...r: string[]): boolean => who.roles.some((x) => r.includes(x));
 export const aal2 = (who: Who): boolean => who.aal === "aal2";
 export const nameOf = (id: string | null): string | null => (id ? (NAMES[id] ?? null) : null);
+// R3-M3: marketing reads every lead of the college (masked), adds and imports. They are left out of canSee, so all that hangs on it
+// (timeline, follow-ups, contact, edits, sends) is empty or refused for them, as the database does with lead.edit and the pii rights.
+export const marketing = (who: Who): boolean => has(who, "MKM", "MKE");
 const leadName = (l: Lead): string => [l.first_name, l.last_name].filter(Boolean).join(" ");
-const visible = (st: LeadsState, who: Who): Lead[] => st.leads.filter((l) => !l.duplicate_of && !l.restricted && (has(who, "DIR", "ADM", "TL") || (has(who, "CNS") && l.owner_id === who.id)));
+const visible = (st: LeadsState, who: Who): Lead[] => st.leads.filter((l) => !l.duplicate_of && !l.restricted && (has(who, "DIR", "ADM", "TL") || marketing(who) || (has(who, "CNS") && l.owner_id === who.id)));
 export const canSee = (st: LeadsState, who: Who, id: string): Lead | undefined => st.leads.find((l) => l.id === id && !l.restricted && (has(who, "DIR", "ADM", "TL") || (has(who, "CNS") && l.owner_id === who.id)));
 export const survivor = (st: LeadsState, id: string): string => st.leads.find((l) => l.id === id)?.duplicate_of ?? id;
 const touch = (st: LeadsState, lead: Lead, who: Who, kind: string, extra: Partial<Line> = {}): Line => {
@@ -137,7 +144,6 @@ function row(st: LeadsState, l: Lead) {
   return { id: l.id, enquiry_ref: l.enquiry_ref, first_name: l.first_name, last_name: l.last_name, phone_masked: l.phone_masked, email_masked: l.email_masked, state: l.state, city: l.city, source: l.source, campaign: null, stage: l.stage, sub_reason: l.sub_reason, owner_id: l.owner_id, owner_name: nameOf(l.owner_id), team_id: l.team_id, programme_ids: l.programme_ids, verified: l.verified, adult: true, created_at: l.created_at, last_activity_at: l.last_activity_at, next_follow_up_at: next };
 }
 
-const registered = (t: Tpl): boolean => (t.channel === "sms" ? Boolean(t.dlt_template_id && t.dlt_header && t.dlt_category) : t.channel === "whatsapp" ? t.wa_approval_status === "approved" && Boolean(t.wa_template_name) : true);
 
 function followRow(st: LeadsState, t: Task) {
   const l = st.leads.find((x) => x.id === survivor(st, t.lead_id));
@@ -146,8 +152,8 @@ function followRow(st: LeadsState, t: Task) {
 
 // Returns undefined for a name this module does not know, so the caller can answer "no such function".
 export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>, who: Who, withdrawnAt: WithdrawnAt = () => null): { status: number; data: unknown } | undefined {
-  const staffOnly = has(who, "DIR", "ADM", "TL", "CNS", "TC", "DPO", "LDR");
-  const writes = new Set(["create_lead", "update_lead", "update_lead_contact", "log_interaction", "schedule_follow_up", "update_follow_up", "change_stage", "assign_leads", "merge_leads", "dismiss_duplicate", "save_view", "delete_saved_view", "seed_default_stages", "save_stage", "save_assignment_rule", "delete_assignment_rule", "export_leads_masked", "read_contact", "reveal", "queue_message", "save_template"]);
+  const staffOnly = has(who, "DIR", "ADM", "TL", "CNS", "TC", "DPO", "LDR") || marketing(who);
+  const writes = new Set(["create_lead", "update_lead", "update_lead_contact", "log_interaction", "schedule_follow_up", "update_follow_up", "change_stage", "assign_leads", "merge_leads", "dismiss_duplicate", "save_view", "delete_saved_view", "seed_default_stages", "save_stage", "save_assignment_rule", "delete_assignment_rule", "export_leads_masked", "read_contact", "reveal", "queue_message", "save_template", "move_template"]);
   if (!staffOnly) return writes.has(name) ? refuse("permission denied") : undefined;
   const f = (a.p_filters ?? {}) as Record<string, string>;
   const ids = (a.p_lead_ids ?? []) as string[];
@@ -168,11 +174,11 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       return ok({ in_view: all.length, untouched: count("untouched"), overdue: count("overdue"), unassigned: count("unassigned") });
     }
     case "get_lead": {
-      const l = canSee(st, who, String(a.p_id));
+      const l = marketing(who) ? st.leads.find((x) => x.id === String(a.p_id) && !x.restricted) : canSee(st, who, String(a.p_id));
       if (!l) return ok(null);
       const wide = has(who, "DIR", "ADM", "TL");
       return ok({ ...row(st, l), team_name: l.team_id ? "Counselling A" : null, programmes: l.programme_ids.map((id) => ({ id, name: id === PROG_PHYSICS ? "BSc Physics" : "MA English" })), adult: true, duplicate_of: l.duplicate_of, merged_at: l.merged_at,
-        can_edit: aal2(who), can_assign: aal2(who) && wide, can_merge: aal2(who) && wide, can_see_contact: aal2(who) && has(who, "CNS", "TL", "DIR"), can_reveal: aal2(who) && has(who, "ADM", "DIR", "DPO", "TL"), contact_withdrawn_at: withdrawnAt(l.id) });
+        can_edit: aal2(who) && !marketing(who), can_assign: aal2(who) && wide, can_merge: aal2(who) && wide, can_see_contact: aal2(who) && has(who, "CNS", "TL", "DIR"), can_reveal: aal2(who) && has(who, "ADM", "DIR", "DPO", "TL"), contact_withdrawn_at: withdrawnAt(l.id) });
     }
     case "lead_timeline": {
       const id = String(a.p_lead_id);
@@ -209,7 +215,7 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       return ok({ overdue: open.filter((x) => Date.parse(x.due_at) < Date.now()).length, today: open.filter((x) => Date.parse(x.due_at) >= day && Date.parse(x.due_at) < day + 86_400_000).length, upcoming: open.filter((x) => Date.parse(x.due_at) >= day + 86_400_000 && Date.parse(x.due_at) < day + 8 * 86_400_000).length, done_today: done.filter((x) => Date.parse(x.completed_at ?? "") >= day).length, due_30d: done.length + open.filter((x) => Date.parse(x.due_at) < Date.now()).length, on_time_30d: done.filter((x) => (x.completed_at ?? "") <= x.due_at).length });
     }
     case "list_stages": return ok(st.stages.sort((x, y) => x.position - y.position).map((x) => ({ ...x, target_days: x.target_days ?? null })));
-    case "list_assignees": return ok([{ id: COUNSELLOR, name: "Ravi Counsellor", team_id: TEAM, team_name: "Counselling A" }, { id: COUNSELLOR2, name: "Meera Counsellor", team_id: TEAM, team_name: "Counselling A" }]);
+    case "list_assignees": return ok(marketing(who) ? [] : [{ id: COUNSELLOR, name: "Ravi Counsellor", team_id: TEAM, team_name: "Counselling A" }, { id: COUNSELLOR2, name: "Meera Counsellor", team_id: TEAM, team_name: "Counselling A" }]);
     case "list_teams": return ok([{ id: TEAM, name: "Counselling A" }]);
     case "list_saved_views": return ok(st.views.map((v) => ({ ...v, mine: v.owner_id === who.id })));
     case "list_duplicate_pairs": {
@@ -233,7 +239,7 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
     }
 
     case "create_lead": {
-      if (!has(who, "DIR", "ADM", "TL", "CNS", "TC")) return refuse("permission denied");
+      if (!has(who, "DIR", "ADM", "TL", "CNS", "TC") && !marketing(who)) return refuse("permission denied");
       const m = second();
       if (m) return m;
       const dob = String(a.p_dob ?? "");
@@ -421,38 +427,7 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       audit(st, "delete", "assignment_rules", String(a.p_id));
       return ok({ deleted: true });
     }
-    // R1-M10. The same contract as api.list_templates, api.save_template, api.queue_message and api.lead_sends (supabase/tests/database/templates_api.test.sql and send_guards.test.sql).
-    case "list_templates": return ok(st.templates.map((t) => ({ ...t, registered: registered(t) })).sort((x, y) => x.channel.localeCompare(y.channel) || x.code.localeCompare(y.code)));
-    case "save_template": {
-      const m = second();
-      if (m) return m;
-      if (!has(who, "ADM")) return ok({ saved: false, code: "no_access" });
-      const f = (a.p_fields ?? {}) as Record<string, string | boolean>;
-      const nz = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
-      const body = String(f.body ?? "");
-      if (!nz(f.system_use) && !body.includes("{{ref}}")) return ok({ saved: false, code: "needs_reference" });
-      if (f.category === "marketing" && !body.includes("{{withdraw}}")) return ok({ saved: false, code: "needs_withdraw_link" });
-      if (f.category !== "marketing" && body.includes("{{withdraw}}")) return ok({ saved: false, code: "withdraw_link_not_allowed" });
-      const count = f.channel === "sms" ? body.split("{#var#}").length - 1 : new Set(body.match(/\{\{\d+\}\}/g) ?? []).size;
-      const bad = (body.match(/\{\{(\d+)\}\}/g) ?? []).some((x) => Number(x.slice(2, -2)) > count);
-      if (bad) return ok({ saved: false, code: "bad_variables" });
-      const prev = st.templates.find((t) => t.id === a.p_id);
-      if (a.p_id && !prev) return ok({ saved: false, code: "not_found" });
-      if (prev && (prev.code !== f.code || prev.channel !== f.channel || prev.language !== f.language)) return ok({ saved: false, code: "bad_change" });
-      if (!prev && st.templates.some((t) => t.code === f.code && t.language === f.language)) return ok({ saved: false, code: "duplicate" });
-      if (f.channel === "sms" && f.category === "marketing" !== (f.dlt_category === "promotional") && nz(f.dlt_category)) return ok({ saved: false, code: "invalid", constraint: "templates_dlt_class" });
-      // templates_system_use: the message about documents is a utility text with no values, for application processing.
-      const purpose = f.category === "marketing" ? `marketing_${f.channel}` : String(f.consent_purpose || "counselling_contact");
-      if (f.system_use === "document_deficiency" && (f.category !== "utility" || purpose !== "application_processing" || count !== 0)) return ok({ saved: false, code: "invalid", constraint: "templates_system_use" });
-      const t: Tpl = {
-        id: prev?.id ?? randomUUID(), code: String(f.code), name: String(f.name), channel: f.channel as Tpl["channel"], language: f.language as Tpl["language"], category: f.category as Tpl["category"], subject: nz(f.subject), body,
-        variable_count: count, consent_purpose: purpose, dlt_template_id: nz(f.dlt_template_id), dlt_header: nz(f.dlt_header), dlt_category: nz(f.dlt_category),
-        wa_template_name: nz(f.wa_template_name), wa_approval_status: nz(f.wa_approval_status), system_use: nz(f.system_use), active: f.active !== false,
-      };
-      st.templates = [...st.templates.filter((x) => x.id !== t.id), t];
-      audit(st, prev ? "update" : "insert", "templates", t.id);
-      return ok({ saved: true, id: t.id });
-    }
+    // R1-M10. The same contract as api.queue_message and api.lead_sends (supabase/tests/database/send_guards.test.sql). The template functions are in fake-templates.ts.
     case "queue_message": {
       const m = second();
       if (m) return m;
@@ -489,7 +464,7 @@ export function leadRpc(st: LeadsState, name: string, a: Record<string, unknown>
       return ok([{ granted: true, code: "ok", ciphertext: l.phone_enc }]);
     }
     case "export_leads_masked": {
-      if (!has(who, "DIR", "ADM", "DPO", "TL")) return ok({ granted: false, code: "not_permitted" });
+      if (!has(who, "DIR", "ADM", "DPO", "TL") && !marketing(who)) return ok({ granted: false, code: "not_permitted" });
       const m = second();
       if (m) return m;
       const view = visible(st, who).filter((l) => matches(st, who, l, f));

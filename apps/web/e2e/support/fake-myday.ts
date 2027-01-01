@@ -64,7 +64,7 @@ function queue(st: LeadsState, who: Who, withdrawnAt: WithdrawnAt) {
   return { rules, rows };
 }
 
-const importGate = (who: Who): string | null => (!has(who, "DIR", "ADM") ? "not_permitted" : !aal2(who) ? "mfa_required" : null);
+const importGate = (who: Who): string | null => (!has(who, "DIR", "ADM", "MKM", "MKE") ? "not_permitted" : !aal2(who) ? "mfa_required" : null);
 
 export function mydayRpc(st: LeadsState, name: string, a: Record<string, unknown>, who: Who, withdrawnAt: WithdrawnAt = () => null): { status: number; data: unknown } | undefined {
   const my = st.myday;
@@ -221,16 +221,16 @@ export function mydayRpc(st: LeadsState, name: string, a: Record<string, unknown
       return ok({ [key]: true });
     }
     case "existing_contacts": {
-      if (!has(who, "DIR", "ADM") || !aal2(who)) return ok(null);
+      if (!has(who, "DIR", "ADM", "MKM", "MKE") || !aal2(who)) return ok(null);
       const phones = new Set((a.p_phone_indexes ?? []) as string[]);
       return ok({ phone: [...new Set(st.leads.filter((l) => !l.duplicate_of && phones.has(l.phone_bidx)).map((l) => l.phone_bidx))], email: [] });
     }
     case "list_imports": {
-      if (!has(who, "DIR", "ADM") || !aal2(who)) return ok(null);
+      if (!has(who, "DIR", "ADM", "MKM", "MKE") || !aal2(who)) return ok(null);
       return ok([...my.imports].reverse().map((r) => ({ ...r, error_rows: undefined })));
     }
     case "get_import": {
-      if (!has(who, "DIR", "ADM") || !aal2(who)) return ok(null);
+      if (!has(who, "DIR", "ADM", "MKM", "MKE") || !aal2(who)) return ok(null);
       return ok(my.imports.find((x) => x.id === a.p_id) ?? null);
     }
     default:

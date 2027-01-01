@@ -64,6 +64,10 @@ export const seedMyDay = async (): Promise<void> => {
 export const seedOverview = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/overview-seed`);
 };
+// A period with no message in it, on the Communications page.
+export const noMessages = async (): Promise<void> => {
+  await fetch(`${FAKE}/__test/communications-empty`);
+};
 // Three applications on the seeded leads, for the staff list (support/fake-applications.ts).
 export const seedApplications = async (): Promise<void> => {
   await fetch(`${FAKE}/__test/applications-seed`);
@@ -125,5 +129,6 @@ export async function signInAndEnrol(page: Page, account = "admin@college.test")
   await expect(page).toHaveURL(/\/staff\/mfa$/);
   await page.getByLabel("6 digit code").fill(TOTP_CODE);
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page).toHaveURL(/\/staff$/);
+  // Marketing's home is Communications; everybody else these specs sign in lands on Staff home.
+  await expect(page).toHaveURL(/^(marketing|executive)@/.test(account) ? /\/staff\/communications$/ : /\/staff$/);
 }

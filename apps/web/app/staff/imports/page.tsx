@@ -12,7 +12,7 @@ import { importsOn, importStore } from "../../../lib/import-store";
 import { getImport, listImports, type ImportRun, type ImportStatus } from "../../../lib/myday-api";
 import { doneText, errorText, mcopy, mfill, type MyDayKey } from "../../../lib/myday-copy";
 import { api, requireStaff } from "../../../lib/session-server";
-import { StaffFrame, staffLang } from "../../../lib/staff-frame";
+import { canImport, StaffFrame, staffLang } from "../../../lib/staff-frame";
 
 export const dynamic = "force-dynamic";
 
@@ -156,7 +156,7 @@ export default async function Imports({ searchParams }: { searchParams: Promise<
         </>
       ) : runs === null ? (
         <MarginRow columnClassName="py-4">
-          {roles.some((r) => r === "DIR" || r === "ADM") ? (
+          {canImport(roles) ? (
             <>
               <p role="status" className="text-lead">{c("impNeedMfa")}</p>
               <Button variant="quiet" asChild>

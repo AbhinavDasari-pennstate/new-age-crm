@@ -19,7 +19,7 @@ import { contactCrypto } from "../../../../lib/leads-crypto";
 import { copy, doneNotice, errorNotice, fill, reasonName, sourceName, sourceOptions, stageName, text, whyNotSent, type CopyKey } from "../../../../lib/leads-copy";
 import type { Lang } from "../../../../lib/messages";
 import { api, requireStaff } from "../../../../lib/session-server";
-import { StaffFrame, staffLang } from "../../../../lib/staff-frame";
+import { seesLeadHistory, StaffFrame, staffLang } from "../../../../lib/staff-frame";
 
 export const dynamic = "force-dynamic";
 
@@ -388,7 +388,7 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
           </MarginRow>
           {lines.length === 0 ? (
             <MarginRow columnClassName="pb-4">
-              <p className="text-mut">{c("nothingYet")}</p>
+              <p className="text-mut">{c(seesLeadHistory(roles) ? "nothingYet" : "historyNotShown")}</p>
             </MarginRow>
           ) : (
             <ul>
@@ -422,64 +422,66 @@ export default async function LeadRecord({ params, searchParams }: { params: Pro
         </div>
 
         {/* On a phone the open follow-ups come before the Register, and the details after it. From lg up they stand in a column on the right. */}
-        <section aria-label={c("fuTitle")} className={cn("order-1 pt-2 lg:col-start-2 lg:row-start-1 lg:self-start", sectionPad)}>
-          <div className="border-t border-line pt-3 pb-3">
-            <h2 className="font-serif text-section font-semibold text-pri">{c("fuTitle")}</h2>
-            {open_.length === 0 ? <p className="mt-1 text-mut">{c("fuNone")}</p> : null}
-            {open_.map(({ f, note }) => {
-              const late = new Date(f.due_at).getTime() < now.getTime();
-              return (
-                <div key={f.id} className="mt-2 pb-2">
-                  <p className="font-semibold">{note ?? c("fuTitle")}</p>
-                  <p className={late ? "text-hot" : "text-ink"}>
-                    {fmtDM(f.due_at, lang)}, {fmtTime(f.due_at, lang)}, {lateText(f.due_at, now, lang)}
-                  </p>
-                  {canAct ? (
-                    <div className="mt-1 flex flex-wrap items-end gap-2">
-                      <form method="post" action="/staff/follow-ups/action">
-                        <input type="hidden" name="task" value={f.id} />
-                        <input type="hidden" name="back" value={here} />
-                        <Button type="submit" name="intent" value="done" variant="primary">{c("fuDone")}</Button>
-                      </form>
-                      <form method="post" action="/staff/follow-ups/action">
-                        <input type="hidden" name="task" value={f.id} />
-                        <input type="hidden" name="back" value={here} />
-                        <input type="hidden" name="was" value={f.due_at} />
-                        <input type="hidden" name="days" value="1" />
-                        <Button type="submit" name="intent" value="move">{c("fuTomorrow")}</Button>
-                      </form>
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-          {pending.length > 0 ? (
+        {seesLeadHistory(roles) ? (
+          <section aria-label={c("fuTitle")} className={cn("order-1 pt-2 lg:col-start-2 lg:row-start-1 lg:self-start", sectionPad)}>
             <div className="border-t border-line pt-3 pb-3">
-              <h2 className="font-serif text-section font-semibold text-pri">{c("sendsTitle")}</h2>
-              <ul>
-                {pending.map((s) => (
-                  <li key={s.id} className="mt-2">
-                    {s.status === "failed" ? (
-                      <>
-                        <p className="font-semibold">{notDelivered(s.channel, s.template_name, s.cancel_code, lang)}</p>
-                        <p className="text-note text-mut">{fmtDM(s.created_at, lang)} {fmtTime(s.created_at, lang)}</p>
-                      </>
-                    ) : (
-                      <>
-                        <p className="font-semibold">{s.template_name ?? c(CHANNEL_WORD[s.channel] ?? "kNote")}</p>
-                        <p className="text-note text-mut">
-                          {c(SEND_STATE[s.status] as CopyKey)}
-                          {s.cancel_code ? `, ${c(whyNotSent(s.cancel_code))}` : ""}, {fmtDM(s.created_at, lang)} {fmtTime(s.created_at, lang)}
-                        </p>
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <h2 className="font-serif text-section font-semibold text-pri">{c("fuTitle")}</h2>
+              {open_.length === 0 ? <p className="mt-1 text-mut">{c("fuNone")}</p> : null}
+              {open_.map(({ f, note }) => {
+                const late = new Date(f.due_at).getTime() < now.getTime();
+                return (
+                  <div key={f.id} className="mt-2 pb-2">
+                    <p className="font-semibold">{note ?? c("fuTitle")}</p>
+                    <p className={late ? "text-hot" : "text-ink"}>
+                      {fmtDM(f.due_at, lang)}, {fmtTime(f.due_at, lang)}, {lateText(f.due_at, now, lang)}
+                    </p>
+                    {canAct ? (
+                      <div className="mt-1 flex flex-wrap items-end gap-2">
+                        <form method="post" action="/staff/follow-ups/action">
+                          <input type="hidden" name="task" value={f.id} />
+                          <input type="hidden" name="back" value={here} />
+                          <Button type="submit" name="intent" value="done" variant="primary">{c("fuDone")}</Button>
+                        </form>
+                        <form method="post" action="/staff/follow-ups/action">
+                          <input type="hidden" name="task" value={f.id} />
+                          <input type="hidden" name="back" value={here} />
+                          <input type="hidden" name="was" value={f.due_at} />
+                          <input type="hidden" name="days" value="1" />
+                          <Button type="submit" name="intent" value="move">{c("fuTomorrow")}</Button>
+                        </form>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
             </div>
-          ) : null}
-        </section>
+            {pending.length > 0 ? (
+              <div className="border-t border-line pt-3 pb-3">
+                <h2 className="font-serif text-section font-semibold text-pri">{c("sendsTitle")}</h2>
+                <ul>
+                  {pending.map((s) => (
+                    <li key={s.id} className="mt-2">
+                      {s.status === "failed" ? (
+                        <>
+                          <p className="font-semibold">{notDelivered(s.channel, s.template_name, s.cancel_code, lang)}</p>
+                          <p className="text-note text-mut">{fmtDM(s.created_at, lang)} {fmtTime(s.created_at, lang)}</p>
+                        </>
+                      ) : (
+                        <>
+                          <p className="font-semibold">{s.template_name ?? c(CHANNEL_WORD[s.channel] ?? "kNote")}</p>
+                          <p className="text-note text-mut">
+                            {c(SEND_STATE[s.status] as CopyKey)}
+                            {s.cancel_code ? `, ${c(whyNotSent(s.cancel_code))}` : ""}, {fmtDM(s.created_at, lang)} {fmtTime(s.created_at, lang)}
+                          </p>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
 
         {canAct ? (
           <section aria-label={c("detailsTitle")} className={cn("order-3 pt-1 pb-6 lg:col-start-2 lg:row-start-2 lg:self-start", sectionPad)}>

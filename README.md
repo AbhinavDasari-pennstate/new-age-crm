@@ -94,7 +94,7 @@ To add a check: add the job, a bad fixture in `ci/fixtures/bad/`, and a case in 
 | Generated | From | Used by |
 |---|---|---|
 | `supabase/migrations/..._rbac_seed.sql` | roles, permissions and their scopes | the database: `app.can()` reads these rows |
-| `supabase/tests/database/rls_matrix_r2.test.sql` | every principal x every table x select, insert, update, delete, plus every principal through `api.whoami` and `api.list_leads` | `pgtap`; it prints the assertion count with `plan()` |
+| `supabase/tests/database/rls_matrix_r3.test.sql` | every principal x every table x select, insert, update, delete, plus every principal through `api.whoami` and `api.list_leads` | `pgtap`; it prints the assertion count with `plan()` |
 | `packages/core/src/rbac/nav.generated.ts` | the nav per role | the web app, later |
 
 The seed migration is rewritten in place until a deploy has applied it. After that, run `pnpm rbac:generate --new-migration` (a second `_rbac_sync.sql` is written, and the check follows the newest one) so a migration that already ran is never edited.
@@ -275,7 +275,7 @@ Staff pages: My Day (`/staff/my-day`, for the director, team leader, counsellor 
 
 **Reminders.** A device turns them on from My Day: the browser makes a push subscription for the staff area, the app stores it for the signed-in person (at most 10 devices each; when a staff page opens on a device whose reminder is another person's, that reminder is deleted and the browser's subscription ended, so reminders are off until this person turns them on). The payload is a count and a link ("You have 4 follow-ups due"), never a name, a number or a lead id (`push-payload.test.ts`). On an iPhone it works only for the installed app (added to the Home Screen).
 
-**Tests.** Unit: `packages/core/src/imports`, `nba` (`nba-rules.test.ts`), `push` (`push-payload.test.ts`), the route tests under each page, `staff-sw.test.ts`. pgTAP: `my_day`, `imports_push`, and the generated matrix (`rls_matrix_r2`). Playwright: `my-day`, `imports`, `nba-rules`, `push`, on the fake backend (`apps/web/e2e/support/fake-myday.ts`). Integration: `apps/worker/test/import-dob.int.test.ts` (10 adults, 5 minors and 5 blank rows write exactly 10; the store is empty; the error file has row numbers only); it needs the local stack and runs in `pnpm test:int:load`, after the probe.
+**Tests.** Unit: `packages/core/src/imports`, `nba` (`nba-rules.test.ts`), `push` (`push-payload.test.ts`), the route tests under each page, `staff-sw.test.ts`. pgTAP: `my_day`, `imports_push`, and the generated matrix (`rls_matrix_r3`). Playwright: `my-day`, `imports`, `nba-rules`, `push`, on the fake backend (`apps/web/e2e/support/fake-myday.ts`). Integration: `apps/worker/test/import-dob.int.test.ts` (10 adults, 5 minors and 5 blank rows write exactly 10; the store is empty; the error file has row numbers only); it needs the local stack and runs in `pnpm test:int:load`, after the probe.
 
 **Not verified yet.** Real S3 for the file store; real Web Push delivery (the payload and the stored subscription are proved, the send to a push service is not: the sender is an interface with a fake); the worker jobs (push send, import expiry, assignment) exist as functions and are not on a timer; the Hindi copy needs a native reader.
 
@@ -331,7 +331,7 @@ Leaders see the funnel and where enquiries wait at `/staff/overview` (Enquiries,
 
 **The baseline is external.** The college's current first-response time has to be measured over at least two weeks of its present process (a register, a spreadsheet, the phone log) before the pilot starts. The administrator records it on the pilot page (minutes, the two dates, where it came from). Until then the first-response target reads "No baseline yet", never zero and never met. Only the administrator can set it (`setup.manage` at the second factor).
 
-**The per-role scope suite on the deployed commit.** The unauthorised-access target says each role sees only its scope. That is proved by the pgTAP files that call each function as each role (`kpi_scope`, `bottleneck`, `pilot_metrics`, `leads_scope`, and the generated `rls_matrix_r2`). The CI `pgtap` job runs every one of them on a fresh database with all migrations on every pull request and every push to `main`. A production deploy runs only from `main`, for a commit with a recorded review PASS and a green CI run on that exact commit (`ci/src/deploy-guard.ts`), and that run is green only when `pgtap` and `postgrest-probe` are, with every other job. To run the same suite by hand against a database: `pnpm exec supabase start`, then `pnpm exec supabase test db`, and `pnpm assert:tap <file>` on the saved output. The pilot report's access section is the second half: the director reads the refused and privileged counts every week and signs off in the audit log's review (nothing automatic does that).
+**The per-role scope suite on the deployed commit.** The unauthorised-access target says each role sees only its scope. That is proved by the pgTAP files that call each function as each role (`kpi_scope`, `bottleneck`, `pilot_metrics`, `leads_scope`, and the generated `rls_matrix_r3`). The CI `pgtap` job runs every one of them on a fresh database with all migrations on every pull request and every push to `main`. A production deploy runs only from `main`, for a commit with a recorded review PASS and a green CI run on that exact commit (`ci/src/deploy-guard.ts`), and that run is green only when `pgtap` and `postgrest-probe` are, with every other job. To run the same suite by hand against a database: `pnpm exec supabase start`, then `pnpm exec supabase test db`, and `pnpm assert:tap <file>` on the saved output. The pilot report's access section is the second half: the director reads the refused and privileged counts every week and signs off in the audit log's review (nothing automatic does that).
 
 **Tests.** pgTAP: `kpi_scope`, `matview_location`, `bottleneck`, `pilot_metrics` (and `erasure_restricted` classifies each new function). Vitest: `apps/web/lib/overview-api.test.ts`, `overview-copy.test.ts`, `apps/worker/src/overview-refresh.test.ts`. Playwright: `bottleneck.spec.ts`, `overview.spec.ts` on the fake backend (`apps/web/e2e/support/fake-overview.ts`, which mirrors the function contracts; the real rules are proved in pgTAP). PostgREST integration: `apps/worker/test/pilot-metrics.int.test.ts`, run alone by `pnpm test:int:pilot` after everything else in the `postgrest-probe` job.
 
@@ -426,9 +426,9 @@ POST documents/open    -->   the row rule and an audit row, then a 60 s link
 - It is checked again as it leaves: a draft touched, sent or removed since then, an intake or a lead closed since then, a withdrawal, a handover, or three days past its time, and it is cancelled.
 - The link is `/account/resume/<application id>`: no name, no number, no answer. Signed out, it goes through sign-in and then to the section and field the draft was left at.
 
-**The unpaid fee (R2-M6).** A sent application whose application fee is unpaid for 24 hours gets the same treatment, once: one counsellor task and one reminder with the use "Unpaid application fee reminder" (`fee_reminder`), under the same consent, quiet hours, minor and restriction rules. Only while online payment is on and the fee can be paid: not while a payment waits. The link opens the person's account. The task closes, and a queued reminder is cancelled, when the application leaves `submitted` (paid, waived, withdrawn). The recovered drafts figure counts drafts only. A linked parent gets nothing. `20270101140000_fee_reminder.sql`; pgTAP `abandonment`.
+**The unpaid fee (R2-M6).** A sent application whose application fee is unpaid for 24 hours gets the same treatment, once: one counsellor task and one reminder with the use "Unpaid fee reminder" (`fee_reminder`), under the same consent, quiet hours, minor and restriction rules. Only while online payment is on and the fee can be paid: not while a payment waits. The link opens the person's account. The task closes, and a queued reminder is cancelled, when the application leaves `submitted` (paid, waived, withdrawn). The recovered drafts figure counts drafts only. A linked parent gets nothing. `20270101140000_fee_reminder.sql`; pgTAP `abandonment`.
 
-**Before a reminder can go out.** The administrator enters the college's own registered text in Setup, Templates, with the use "Unfinished application reminder", once per channel and language. None is seeded. Without one the counsellor still gets the task.
+**Before a reminder can go out.** The administrator or the marketing manager adds the college's own registered text under Templates, with the use "Unfinished application reminder", and records its approval (see Marketing roles, Templates and Communications), once per channel and language. None is seeded. Without one the counsellor still gets the task.
 
 **The recovered drafts figure** is the drafts that were left and later sent, over the drafts that were left, for those left inside the chosen dates and inside the caller's own scope.
 
@@ -456,7 +456,7 @@ Everything a service writes about itself carries ids, never personal data, and s
 
 **Who.** Users and Roles gives the Scrutiny Officer and the Merit and Offers Officer, with their programmes; the database sets the statuses they work (`fee_paid`, `under_scrutiny`). A finished application (`docs_verified`) leaves the officer's sight; only the merit and offers officer can reopen a document on it.
 
-**The message.** Asking sends the college's own template, once for everything asked. The college writes and registers it in Setup, Templates with the use "Asking for documents": a service text with no values, for application processing, that names no document and says to sign in at the Documents page. None is seeded. With no usable template, or without the applicant's consent, the task still stands on their page and the officer's screen says why nothing went.
+**The message.** Asking sends the college's own template, once for everything asked. The college writes and registers it under Templates with the use "Asking for documents": a service text with no values, for application processing, that names no document and says to sign in at the Documents page. None is seeded. With no usable template, or without the applicant's consent, the task still stands on their page and the officer's screen says why nothing went.
 
 At most one such message waits for an application: asking again while it waits sends nothing more. A request whose message failed, was cancelled or never went is offered again, and asking sends one for everything open that has none. It is checked again as it leaves, including one that failed and came back to be retried, and cancelled when nothing is asked any more (the file came, the college dropped the request, or the application left scrutiny), when the profile is restricted or frozen, or when consent was withdrawn. The lead's page says why.
 
@@ -533,3 +533,35 @@ The second factor is always needed. Publishing tells no applicant and changes no
 | Staff's pages | `apps/web/app/staff/payments`, `apps/web/app/staff/setup/fees` |
 
 **Tests.** pgTAP: `payments_*`, `intake_fees`, `no_card_columns`, and additions to `abandonment` and `privacy_requests`. Vitest: `packages/core/src/payments`, the routes and the worker loop, against an in-memory stand-in. Playwright: `payments.spec.ts`, with a stand-in payment page, and `payments-staff.spec.ts` for the staff's pages. Through PostgREST: `payments-replay.int.test.ts` and `reconcile.int.test.ts` (`vitest.flows.config.ts`); both need Docker and have never run, so they first run in CI.
+
+## Marketing roles, Templates and Communications (R3-M3)
+
+**Roles.** The marketing manager (MKM) and the marketing executive (MKE) hold the grants of blueprint 4.3: they read every lead with the contact masked, add, import and export them (masked), write templates and read the college's totals. They read no full contact, category, disability, date of birth, note, follow-up, document, application or payment, and send nothing to a person. `marketing_roles.test.sql` asks for each of these as both roles.
+
+**Templates.** One page per text under Templates, one line per language. A text moves like this:
+
+| State | What it means | Who moves it on |
+|---|---|---|
+| Draft | being written, off | the executive, the manager and the administrator write it |
+| Submitted | handed in on the DLT portal or to Meta, words fixed | the manager or the administrator |
+| Approved | can be chosen when sending | the manager or the administrator; an SMS needs its DLT template id, header and class, a WhatsApp text its name in Meta |
+| Refused | with the reason, back to whoever corrects it | the manager or the administrator |
+| Paused | Meta paused a WhatsApp text | the manager or the administrator |
+
+- An email text has no portal: it goes from draft to approved.
+- New Age sends nothing to a portal. The page records what a person did there, and a DLT id is checked for its shape only.
+- The words of a submitted or approved text never change in place. Put it back to draft, which switches it off and clears its DLT id, or write a new one.
+- Only an approved text leaves. Every path that sends asks `app.template_registered`, when a message is queued and again as it goes. Consent, STOP, age, restriction and freeze are asked as before.
+- The sign-in code and the breach notice texts are changed by the administrator only.
+
+**Asking for documents (R2-M5) needs a text.** None is seeded. Under Templates choose New template, Service, and the use "Asking for documents"; write a text without values that says to sign in at the address the form shows; submit it on the portal; then record the approval. The unfinished application reminder is added the same way.
+
+**Communications** (`/staff/communications`), the first page of both marketing roles. Per channel for a period and the one before it: sent, delivered, no delivery report yet, read, people who replied within 72 hours, failed with the three most common reasons, stopped marketing messages, and SMS refused for the template; and the median time to the first answer on WhatsApp.
+
+- `api.communications` returns counts only. Profiles that are deleted, restricted or frozen are left out, as on the Overview.
+- Sent and Failed count messages a provider was given. One that our own checks stopped (no consent, do-not-disturb, an unregistered text) is in neither, and the page says so. The codes of those checks are listed by name in the function: a new one in `packages/core/src/messaging/send.ts` or `render.ts` goes on that list too.
+- Not measured, and said so instead of showing 0: email opens, replies by email, SMS reads.
+- The answer time ends at our first answer by the inbox's rules: a message or a logged call, in the thread or on the lead's page. A thread staff cannot answer (a number without a profile) is not waiting. It counts round the clock, because the product has no working hours.
+- People who replied: a person whose message failed is not counted.
+
+**Code.** `20270101200000` to `20270101220000`; `apps/web/app/staff/setup/templates`, `apps/web/app/staff/communications`. **Tests.** pgTAP: `rls_matrix_r3`, `marketing_roles`, `template_approval`, `communications`. Playwright: `templates-manager.spec.ts`, `messaging.spec.ts`, `communications.spec.ts`, `imports.spec.ts` on the fake backend.
