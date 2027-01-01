@@ -292,7 +292,7 @@ No way past the database rules or sign-in was found. Three findings. The review 
    6. Only then set `payments_ready_ref` in `app.settings` by hand.
 2. **Built from the gateway's public documents and never run against it:** the order, fetch, list, refund and settlement calls, the hosted checkout form, the two signatures and the webhook. The answer after a failed payment is not documented.
 3. **The gateway switches a webhook off after 24 hours of failures.** While no gateway is configured the route answers 503; turn the webhook on only after the settings are in.
-4. **`payments-replay.int.test.ts` and `reconcile.int.test.ts` have not run.** They need the local stack and first run in CI.
+4. **`payments-replay.int.test.ts` and `reconcile.int.test.ts` run in CI only.** They need the local stack in Docker.
 5. **Seams.** R2-M7 owns refunds by policy (a refund with status `requested` is theirs; the worker never touches it). R2-M9 fills `app.payment_captured` for the admission fee, adds the hold check to `app.fee_due` and seat checks to the nightly run. R2-M12 takes figures per officer and the finance reports from the payment rows.
 6. **Somebody who comes back from the payment page in another browser** signs in and lands on the account page, not on the payment, because sign-in keeps no `next` address.
 7. **Receipts are printed from the page.** No PDF is made.

@@ -355,7 +355,7 @@ Not built:
 - a PDF receipt (the page prints);
 - staff push or email for a gap.
 
-Never run: `payments-replay.int.test.ts` and `reconcile.int.test.ts` (no Docker here; they first run in CI); anything against the real gateway. The hosted page's answer after a failed payment is not documented, so the return page believes only a signed success and otherwise says the payment was not completed.
+`payments-replay.int.test.ts` and `reconcile.int.test.ts` run in CI only (no Docker here). Never run: anything against the real gateway. The hosted page's answer after a failed payment is not documented, so the return page believes only a signed success and otherwise says the payment was not completed.
 
 Closed from earlier milestones: what finance keeps when a lead is purged is decided (the reading above, R2-M1); an accounts officer can be invited, and the database gives them no queue, so they read no enquiry (R2-M1); the accounts officer reads the applicant's name where a payment needs it (part of the R2-M1 note; seats and handovers are still not read); the access export now says what was paid, the receipt and what came back.
 
