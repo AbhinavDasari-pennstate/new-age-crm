@@ -397,7 +397,7 @@ The next milestones inherit:
 
 Closed from earlier milestones: seats left is counted from `seat_allocations` (R2-M8); `app.payment_captured`, the hold check in `app.fee_due` and the seat checks in the nightly run (R2-M6).
 
-Verified: TO BE FILLED IN ON THE FINAL HEAD.
+Verified locally on `69f05fb`, with campaigns (R3-M4) merged in; after it only this line changed: whole unit suite (2,714 passed, 15 skipped), typecheck, lint, migration lint, `rbac:check`, every pgTAP file on a throwaway PostgreSQL 18 (112 files, 14,285 checks, none failed), and the whole browser suite at 390 and 1440 (968 passed, 4 skipped). Fifty real sessions confirming one free seat at one moment: 1 allocated, 49 refunds, no error. Three storms of 40 payers for 10 seats, with webhooks repeated, holds running out and a list published in the middle: 10 of 10 seats each time, one refund for each payment without a seat, nothing for the nightly check to find. Six integration files (21 of 21) against a small scratch server in place of the local stack. Not verified: the same files in Docker (CI only), a real gateway, the real Supabase, a native reading of the Hindi.
 
 ## R3-M3 Marketing roles, Templates and DLT manager, Communications (branch `r3-m3`)
 
