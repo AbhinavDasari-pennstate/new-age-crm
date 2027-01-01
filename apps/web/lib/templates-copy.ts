@@ -57,6 +57,8 @@ const WORDS = {
   sysDraft: ["Application reminder", "अधूरे आवेदन की याद दिलाना"],
   sysFee: ["Unpaid fee reminder", "बकाया आवेदन फ़ीस की याद दिलाना"],
   sysDocuments: ["Asking for documents", "दस्तावेज़ माँगना"],
+  sysSeatLost: ["Payment that got no seat", "भुगतान पर सीट न मिलना"],
+  seatLostHint: ["Sent by itself when an admission payment gets no seat. A utility text with nothing to fill in. Write no amount and promise no date.", "प्रवेश फ़ीस के भुगतान पर सीट न मिलने पर अपने आप भेजा जाता है। बिना खाली जगह वाला यूटिलिटी पाठ। कोई रकम न लिखें और तारीख का वादा न करें।"],
   resumeHint: ["The text must carry {{resume}}: it becomes the link back to the person's unfinished application, or to their account for an unpaid fee.", "पाठ में {{resume}} होना चाहिए: वह व्यक्ति के अधूरे आवेदन पर, या बकाया फ़ीस के लिए उनके खाते पर, लौटने का लिंक बन जाता है।"],
   documentsHint: ["A service text with no values. Name no document in it: say to sign in, and paste this address:", "बिना मान वाला सेवा पाठ। इसमें किसी दस्तावेज़ का नाम न लिखें: साइन इन करने को कहें, और यह पता चिपकाएँ:"],
   saveDraft: ["Save draft", "मसौदा सहेजें"],

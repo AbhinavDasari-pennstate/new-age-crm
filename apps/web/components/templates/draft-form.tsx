@@ -96,6 +96,7 @@ export function DraftForm({ lang, admin, documentsAddress, values: v, error, id,
           {(Object.keys(SYSTEM_KEY) as NonNullable<Template["system_use"]>[]).filter((k) => admin || !isAdminText(k)).map((k) => <option key={k} value={k}>{t(SYSTEM_KEY[k])}</option>)}
         </SelectField>
       )}
+      <p className={decided ? (decided.system === "seat_lost" ? "text-note text-mut" : "hidden") : "hidden text-note text-mut [form:has(option[value=seat_lost]:checked)_&]:block"}>{t("seatLostHint")}</p>
       <p className={decided ? (decided.system === "document_deficiency" ? "min-w-0 text-note text-mut [overflow-wrap:anywhere]" : "hidden") : "hidden min-w-0 text-note text-mut [overflow-wrap:anywhere] [form:has(option[value$=deficiency]:checked)_&]:block"}>
         {t("documentsHint")} <span className="font-semibold text-ink">{documentsAddress}</span>
       </p>

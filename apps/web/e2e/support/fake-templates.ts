@@ -32,8 +32,8 @@ function broken(t: Tpl): string | null {
   if (t.dlt_header !== null && !/^[A-Za-z0-9]{3,11}$/.test(t.dlt_header)) return "templates_dlt_header_check";
   if (t.wa_template_name !== null && !/^[a-z][a-z0-9_]{0,100}$/.test(t.wa_template_name)) return "templates_wa_template_name_check";
   if (t.channel === "sms" && t.dlt_category && (t.category === "marketing") !== (t.dlt_category === "promotional")) return "templates_dlt_class";
-  // templates_system_use: the message about documents is a utility text with no values, for application processing.
-  if (t.system_use === "document_deficiency" && (t.category !== "utility" || t.consent_purpose !== "application_processing" || t.variable_count !== 0)) return "templates_system_use";
+  // templates_system_use: the messages about documents and about a lost seat are utility texts with no values, for application processing.
+  if ((t.system_use === "document_deficiency" || t.system_use === "seat_lost") && (t.category !== "utility" || t.consent_purpose !== "application_processing" || t.variable_count !== 0)) return "templates_system_use";
   return null;
 }
 
