@@ -17,7 +17,7 @@ What the DPO and the people who run the system need to know about requests, eras
 
 `apps/worker/src/privacy-purge.ts` runs every hour (safe to repeat; a notice waits its 48 hours either way) when the worker has `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. It calls `api.svc_purge_run()`, which does three things in one transaction:
 
-1. A restricted profile past the floor is hard-deleted, with its notes and follow-ups (its contact went when the erasure was approved). The audit log is never rewritten or deleted: the erasure writes its own rows (ids and counts only).
+1. A restricted profile past the floor is hard-deleted, with its notes and follow-ups (its contact went when the erasure was approved). With the last profile of an account goes the account and its sign-in record in `auth.users`; an account with another profile, one a turning-18 case still names, and a staff member's sign-in are kept. The audit log is never rewritten or deleted: the erasure writes its own rows (ids and counts only).
 2. A lead that has aged past its retention period (counted from the latest thing done on any profile merged into it) gets a notice queued, and is deleted 48 hours after the notice was queued. A lead with no deliverable contact is deleted at once (there is no one to tell).
 3. A lead under a legal hold is skipped and counted.
 
@@ -48,5 +48,4 @@ The KPI "withdrawals not yet applied" on `/staff/privacy` counts withdrawals old
 
 - **lawyer, item 2:** the retention periods and the notice wording. **lawyer, item 7:** what the audit log may keep after an erasure (today it keeps ids, counts and times, never the person's data, and is never rewritten).
 - The DPO name and contact are test values until the college names one.
-- Deleting the sign-in record in `auth.users` is a GoTrue admin call that is not made: the purge deletes the product's data, not the account at Supabase Auth (plan/followups.md R1-M6 item 11 is where the decision about that table sits).
 - Agent tools (R1-M14) do not exist yet, so "a restricted profile is absent from agent tools" has no test; it is proved for every `api` function.
