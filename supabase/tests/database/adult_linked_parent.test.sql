@@ -87,6 +87,22 @@ insert into app.payments (tenant_id, application_id, payer, purpose, method, amo
   ('11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000001', 'applicant', 'admission_fee', 'card', 4200000, 'created', null, null);
 insert into app.offers (tenant_id, application_id, programme_id, quota, category_seat, fee_due_paise, expires_at, status, letter_key) values
   ('11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000001', '33333333-3333-4333-8333-000000000001', 'management', 'obc_ncl', 4200000, now() + interval '5 days', 'issued', 'letters/secret');
+-- R2-M9: every open offer holds a seat, as app.offer_seat writes it (an offer with none cannot be paid); the hold ends with the offer.
+create function pg_temp.hold_offers() returns void language sql as $fn$
+  insert into app.seat_matrix (tenant_id, programme_id, intake_id, category, horizontal, quota, sanctioned)
+  select distinct o.tenant_id, o.programme_id, a.intake_id, 'gen', 'none', 'general', 100 from app.offers o join app.applications a on a.id = o.application_id
+  on conflict do nothing;
+  with h as (
+    insert into app.seat_allocations (tenant_id, seat_matrix_id, application_id, lead_id, intake_id, status, held_at, expires_at)
+    select o.tenant_id, s.id, a.id, a.lead_id, a.intake_id, 'held', least(now(), o.expires_at) - interval '1 day', o.expires_at
+    from app.offers o join app.applications a on a.id = o.application_id
+    join app.seat_matrix s on s.programme_id = o.programme_id and s.intake_id = a.intake_id and s.category = 'gen' and s.horizontal = 'none' and s.quota = 'general'
+    where o.seat_allocation_id is null and o.status in ('issued', 'accepted')
+    returning id, application_id)
+  update app.offers o set seat_allocation_id = h.id from h where o.application_id = h.application_id and o.seat_allocation_id is null;
+  update app.seat_allocations r set expires_at = o.expires_at from app.offers o where o.seat_allocation_id = r.id and r.status = 'held';
+$fn$;
+select pg_temp.hold_offers();
 
 -- The handover: the job opens the case, the student proves their contact and DigiLocker, and the parent's link becomes the adult-linked one.
 create temp table asha as select id as lead_id, enquiry_ref, dob_declared as dob from app.leads where first_name = 'Asha';

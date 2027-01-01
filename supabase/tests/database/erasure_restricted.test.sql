@@ -501,7 +501,9 @@ insert into classified (fn, how) values
   ('merit_inputs', 'exercised'), ('svc_save_merit_draft', 'exercised'), ('merit_list', 'exercised'), ('merit_home', 'exercised'), ('publish_merit_list', 'exercised'),
   ('merit_waiting', 'no profile'),
   -- R2-M9: the minute job that frees holds takes a number and answers with two; the people it offers are only live profiles (seat_open).
-  ('svc_expire_holds', 'no profile');
+  ('svc_expire_holds', 'no profile'),
+  -- R2-M9: the nightly check of seats takes nothing and answers with a number.
+  ('svc_check_seats', 'no profile');
 
 select is(
   (select string_agg(p.proname::text, ',' order by p.proname) from pg_proc p where p.pronamespace = 'api'::regnamespace and p.proname not in (select fn from classified)),

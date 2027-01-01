@@ -256,15 +256,34 @@ select is(pg_temp.pay('pay_14', 'order_14', 'refunded', 'evt_14r', 50000, 'INR',
 select is(pg_temp.adm(10), '0:not_due', 'no offer, no admission fee');
 insert into app.offers (id, tenant_id, application_id, programme_id, fee_due_paise, expires_at, status, category_seat) values
   ('0ffe0000-0000-4000-8000-000000000010', '11111111-1111-4111-8111-000000000001', pg_temp.app(10), '33333333-3333-4333-8333-000000000001', 4200000, now() + interval '5 days', 'issued', 'obc_ncl');
+-- R2-M9: every open offer holds a seat, as app.offer_seat writes it (an offer with none cannot be paid); the hold ends with the offer.
+create function pg_temp.hold_offers() returns void language sql as $fn$
+  insert into app.seat_matrix (tenant_id, programme_id, intake_id, category, horizontal, quota, sanctioned)
+  select distinct o.tenant_id, o.programme_id, a.intake_id, 'gen', 'none', 'general', 100 from app.offers o join app.applications a on a.id = o.application_id
+  on conflict do nothing;
+  with h as (
+    insert into app.seat_allocations (tenant_id, seat_matrix_id, application_id, lead_id, intake_id, status, held_at, expires_at)
+    select o.tenant_id, s.id, a.id, a.lead_id, a.intake_id, 'held', least(now(), o.expires_at) - interval '1 day', o.expires_at
+    from app.offers o join app.applications a on a.id = o.application_id
+    join app.seat_matrix s on s.programme_id = o.programme_id and s.intake_id = a.intake_id and s.category = 'gen' and s.horizontal = 'none' and s.quota = 'general'
+    where o.seat_allocation_id is null and o.status in ('issued', 'accepted')
+    returning id, application_id)
+  update app.offers o set seat_allocation_id = h.id from h where o.application_id = h.application_id and o.seat_allocation_id is null;
+  update app.seat_allocations r set expires_at = o.expires_at from app.offers o where o.seat_allocation_id = r.id and r.status = 'held';
+$fn$;
+select pg_temp.hold_offers();
 update app.applications set status = 'offer_issued' where id = pg_temp.app(10);
 select is(pg_temp.adm(10), '4200000:answer_first', 'an offer not yet answered');
 select is(pg_temp.val(pg_temp.holder(2), $$select api.start_payment(pg_temp.app(10), 'admission_fee') ->> 'status'$$), 'answer_first', 'cannot be paid online');
 select is(pg_temp.fee(10), '50000:not_due', 'and no application fee once it moved on');
 update app.offers set status = 'accepted' where id = '0ffe0000-0000-4000-8000-000000000010';
+select pg_temp.hold_offers();
 select is(pg_temp.adm(10), '4200000:due', 'accepted, it is due');
 update app.offers set expires_at = now() - interval '1 minute' where id = '0ffe0000-0000-4000-8000-000000000010';
+select pg_temp.hold_offers();
 select is(pg_temp.adm(10), '4200000:expired', 'past its end, it is not taken');
 update app.offers set expires_at = now() + interval '5 days' where id = '0ffe0000-0000-4000-8000-000000000010';
+select pg_temp.hold_offers();
 update app.applications set status = 'withdrawn' where id = pg_temp.app(10);
 select is(pg_temp.adm(10), '0:not_due', 'nor after a withdrawal');
 update app.applications set status = 'accepted' where id = pg_temp.app(10);
@@ -290,7 +309,7 @@ select is(pg_temp.val(pg_temp.holder(2), $$select api.start_payment(pg_temp.app(
 select is(pg_temp.val(pg_temp.holder(2), $$select api.start_payment(pg_temp.app(10), 'admission_fee') ->> 'status'$$), 'ready', 'and starting does not make it wait again');
 select is(pg_temp.pay('pay_10', 'order_10', 'captured', 'evt_10b', 4200000, 'INR', 'card'), 'captured', 'captured at last');
 select is((select status from app.applications where id = pg_temp.app(10)), 'accepted', 'an admission fee moves no application status');
-select is(pg_temp.adm(10), '4200000:not_due', 'and is not due any more');
+select is(pg_temp.adm(10), '0:not_due', 'and is not due any more');
 select is(pg_temp.val(pg_temp.holder(2), $$select api.my_payments(pg_temp.lead(10)) ->> 'due'$$), '[]', 'nothing due');
 
 -- Consent withdrawn after a payment started: the news is still applied.

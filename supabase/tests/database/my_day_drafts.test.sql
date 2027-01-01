@@ -97,7 +97,7 @@ select pg_temp.apply_(n, 'offer_issued') from unnest(array[6, 7, 8, 9, 10, 12, 1
 select pg_temp.offer(6, pg_temp.day_end() + interval '1 day' - interval '1 minute');
 select pg_temp.offer(7, pg_temp.day_end() + interval '1 day' + interval '1 minute');
 select pg_temp.offer(8, now() + interval '1 hour', 'accepted');
-insert into app.payments (tenant_id, application_id, payer, purpose, amount_paise, status, captured_at) values ('11111111-1111-4111-8111-000000000001', pg_temp.app(8), 'applicant', 'admission_fee', 500000, 'captured', now());
+insert into app.payments (tenant_id, application_id, payer, purpose, amount_paise, status, captured_at, offer_id) values ('11111111-1111-4111-8111-000000000001', pg_temp.app(8), 'applicant', 'admission_fee', 500000, 'captured', now(), (select id from app.offers where application_id = pg_temp.app(8)));
 select pg_temp.offer(9, now() + interval '1 hour', 'declined');
 select pg_temp.offer(10, now() + interval '1 hour', 'issued', 0);
 select pg_temp.apply_(11, 'draft');
