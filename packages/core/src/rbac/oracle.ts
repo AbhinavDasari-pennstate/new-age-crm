@@ -491,6 +491,13 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.templates set updated_at = now()",
     deleteSql: `delete from app.templates where id = '${ID.template.wa}'`, deleteRowId: ID.template.wa,
   },
+  // R3-M4: read by whoever may draft campaigns; no policy writes one.
+  campaigns: {
+    selectMode: "ids", selectSql: "select id from app.campaigns",
+    insertSql: `insert into app.campaigns (tenant_id, name, view_name, filters, template_id) values ('${tid("T1")}', 'Oracle', 'Everyone', '{}', '${ID.template.sms}')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.campaigns set updated_at = now()",
+    deleteSql: `delete from app.campaigns where id = '${ID.campaign.c1}'`, deleteRowId: ID.campaign.c1,
+  },
   message_sends: {
     selectMode: "ids", selectSql: "select id from app.message_sends",
     insertSql: `insert into app.message_sends (tenant_id, lead_id, channel, template_id, purpose, dest_bidx) values ('${tid("T1")}', '${ID.lead.L1}', 'whatsapp', '${ID.template.wa}', 'counselling_contact', 'tmp-dest')`, insertRow: { tenant: T1, cols: { lead_id: ID.lead.L1 } },

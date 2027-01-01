@@ -613,7 +613,7 @@ $$;
 -- ---- the api -----------------------------------------------------------------------------------------------------------
 
 -- Why the caller may not, and the audit row of it: null when they may. Sending, testing and stopping ask comm.bulk too.
-create function app.campaign_denied(p_send boolean, p_id uuid default null)
+create function app.campaign_audit_denied(p_send boolean, p_id uuid default null)
 returns text
 language plpgsql
 security definer
@@ -645,7 +645,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_code text := app.campaign_denied(false);
+  v_code text := app.campaign_audit_denied(false);
   v_out jsonb;
 begin
   if v_code is not null then
@@ -679,7 +679,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_code text := app.campaign_denied(false, p_id);
+  v_code text := app.campaign_audit_denied(false, p_id);
   c app.campaigns;
   t app.templates;
   v_tcode text;
@@ -756,7 +756,7 @@ set search_path = ''
 as $$
 declare
   f jsonb := coalesce(p_fields, '{}'::jsonb);
-  v_code text := app.campaign_denied(false, p_id);
+  v_code text := app.campaign_audit_denied(false, p_id);
   c app.campaigns;
   t app.templates;
   v_name text;
@@ -809,7 +809,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_code text := app.campaign_denied(true, p_id);
+  v_code text := app.campaign_audit_denied(true, p_id);
   v_at timestamptz := coalesce(p_at, now());
   c app.campaigns;
   t app.templates;
@@ -860,7 +860,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_code text := app.campaign_denied(true, p_id);
+  v_code text := app.campaign_audit_denied(true, p_id);
   c app.campaigns;
   t app.templates;
   v_lead uuid;
@@ -909,7 +909,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_code text := app.campaign_denied(true, p_id);
+  v_code text := app.campaign_audit_denied(true, p_id);
   c app.campaigns;
   v_n integer;
 begin
@@ -951,11 +951,11 @@ revoke all on function
   app.campaign_audience(jsonb, uuid, timestamptz), app.campaign_send_block_reason(app.message_sends, timestamptz), app.campaign_own_refusals(),
   app.campaign_queue_limit(), app.campaign_template_code(app.templates), app.campaign_lock(uuid), app.campaign_save_impl(uuid, text, text, jsonb, uuid),
   app.campaign_waiting_lock(), app.campaign_send_impl(uuid, uuid[], jsonb, timestamptz), app.campaign_stop_impl(uuid), app.campaign_test_impl(uuid, uuid),
-  app.campaign_lines(uuid[]), app.campaign_left_out(jsonb), app.campaign_fields(app.campaigns), app.campaign_denied(boolean, uuid)
+  app.campaign_lines(uuid[]), app.campaign_left_out(jsonb), app.campaign_fields(app.campaigns), app.campaign_audit_denied(boolean, uuid)
   from public;
 grant execute on function
   app.campaign_extra_reason(uuid, text, text, timestamptz), app.campaign_ledger(text), app.campaign_own_refusals(), app.campaign_queue_limit(),
   app.campaign_template_code(app.templates), app.campaign_lock(uuid), app.campaign_save_impl(uuid, text, text, jsonb, uuid), app.campaign_waiting_lock(),
   app.campaign_send_impl(uuid, uuid[], jsonb, timestamptz), app.campaign_stop_impl(uuid), app.campaign_test_impl(uuid, uuid), app.campaign_lines(uuid[]),
-  app.campaign_left_out(jsonb), app.campaign_fields(app.campaigns), app.campaign_denied(boolean, uuid)
+  app.campaign_left_out(jsonb), app.campaign_fields(app.campaigns), app.campaign_audit_denied(boolean, uuid)
   to app_owner;
