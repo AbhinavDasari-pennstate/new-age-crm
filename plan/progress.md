@@ -428,7 +428,9 @@ Readings taken (the safer one where the blueprint is silent):
 - a campaign message is not a counsellor's contact: the enquiry still counts as not contacted;
 - what still waits three days after its time is not sent any more;
 - the manager can stop a campaign: 7.23 does not name it;
-- the number on the send button is the count when the page was opened. The audience is worked out again as it is sent, so a new enquiry can be in it.
+- the number on the send button is the count when the page was opened. The audience is worked out again as it is sent, so a new enquiry can be in it;
+- a send that meets somebody else's long save stops, nothing is sent, and the manager presses again: nobody loses what they typed;
+- while sending is switched off a campaign can be drafted and neither tested nor sent.
 
 The next milestones inherit:
 - R3-M5 can use `app.campaign_extra_reason` and the quiet hours in `app.claim_sends_impl` for journeys;
