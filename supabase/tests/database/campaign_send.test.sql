@@ -1,7 +1,7 @@
 -- R3-M4: drafting, sending, testing and stopping a campaign: who may, which text, when it leaves, what it changes on the
 -- profile, and the figures. The profiles a campaign reaches are campaign_audience.test.sql.
 begin;
-select plan(88);
+select plan(92);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text
 language plpgsql as $fn$
@@ -170,6 +170,11 @@ create temp table nobody as select pg_temp.draft(3) as id;
 select is(pg_temp.send(5, (select id from nobody)) ->> 'code', 'nobody', 'an audience of 0 is not sent');
 create or replace function app.campaign_queue_limit() returns integer language sql immutable set search_path = '' as $$ select 2 $$;
 select is(pg_temp.send(5, (select id from d)) ->> 'code', 'too_many', 'more than may wait at once');
+select is(pg_temp.get(5, (select id from d)) #>> '{draft,audience}', '3', 'the page still counts them');
+-- More than twice the limit is not judged at all.
+create or replace function app.campaign_queue_limit() returns integer language sql immutable set search_path = '' as $$ select 1 $$;
+select is(pg_temp.get(5, (select id from d)) -> 'draft', '{"in_view": 3, "audience": null, "left_out": []}'::jsonb, 'far too many: the page gives no number for the audience');
+select is(pg_temp.send(5, (select id from d)) ->> 'code', 'too_many', 'and nothing is sent');
 create or replace function app.campaign_queue_limit() returns integer language sql immutable set search_path = '' as $$ select 10000 $$;
 select is(pg_temp.send(5, (select id from d)) ->> 'audience', '3', 'sent: the audience is queued');
 select is(pg_temp.send(5, (select id from d)) ->> 'code', 'not_draft', 'a second press queues nothing');
@@ -197,6 +202,9 @@ select is(pg_temp.send(5, (select id from many)) ->> 'audience', '32', 'thirty-t
 select is(pg_temp.val(pg_temp.uid('4', 1), format('select api.queue_message(%L, %L, %L, 0)::text', pg_temp.lid(1), pg_temp.uid('b', 6), null))::jsonb ->> 'queued', 'true', 'then a counsellor''s message is queued');
 update app.message_sends set scheduled_at = now() + interval '1 second' where campaign_id is null;
 select is(pg_temp.claim(pg_temp.ist(1, '12:00')), 'other', 'it leaves before the campaign queued ahead of it');
+insert into app.message_sends (id, tenant_id, lead_id, channel, template_id, purpose, dest_bidx, scheduled_at, campaign_id, campaign_test)
+values (pg_temp.uid('f', 3), pg_temp.uid('1', 1), pg_temp.lid(1), 'whatsapp', pg_temp.uid('b', 1), 'marketing_whatsapp', 'p-1', now() + interval '1 second', (select id from many), true);
+select is(app.claim_sends_impl(1, pg_temp.ist(1, '12:00')) #>> '{0,id}', pg_temp.uid('f', 3)::text, 'a test does not wait behind a campaign either');
 select is(pg_temp.claim(pg_temp.ist(1, '20:59')), 'campaign', '20:59: campaign messages still leave');
 select is(pg_temp.claim(pg_temp.ist(1, '21:00')), 'none', '21:00: nothing of a campaign leaves');
 select is(pg_temp.claim(pg_temp.ist(2, '08:59')), 'none', '08:59: still nothing');

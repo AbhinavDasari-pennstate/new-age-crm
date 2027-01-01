@@ -51,15 +51,14 @@ alter table app.message_sends
 create unique index message_sends_campaign_once_idx on app.message_sends (campaign_id, lead_id) where campaign_id is not null and not campaign_test;
 create index message_sends_campaign_idx on app.message_sends (campaign_id) where campaign_id is not null;
 
--- A withdrawal is looked up by the number or address it was bound to.
-create index consents_withdrawn_phone_idx on app.consents (tenant_id, phone_bidx) where withdrawn_at is not null;
-create index consents_withdrawn_email_idx on app.consents (tenant_id, email_bidx) where withdrawn_at is not null;
+-- The latest answer given on a number or an address.
+create index consents_phone_purpose_idx on app.consents (tenant_id, phone_bidx, purpose, seq desc) where phone_bidx is not null;
+create index consents_email_purpose_idx on app.consents (tenant_id, email_bidx, purpose, seq desc) where email_bidx is not null;
 
 -- ---- the extra reasons -------------------------------------------------------------------------------------------------
 
--- Has the last answer for this purpose on this number or address been a withdrawal? It counts the ledger rows bound to the
--- number, and every row of the profiles that hold it (and of the duplicates merged into them), whatever their state. A
--- consent given on a live profile of the number after the withdrawal opens it again.
+-- Was the last answer for this purpose on this number or address a withdrawal? The ledger binds each answer to the contact it was
+-- given on, so this sees every profile that holds or held it, merged or not.
 create function app.campaign_number_withdrawn(p_channel text, p_bidx text, p_purpose text)
 returns boolean
 language plpgsql
@@ -67,39 +66,13 @@ stable
 security definer
 set search_path = ''
 as $$
-declare
-  v_tenant uuid := app.tenant_id();
-  v_ids uuid[];
-  v_live uuid[];
-  v_seq bigint;
 begin
   if p_channel = 'email' then
-    select coalesce(array_agg(l.id), '{}'), coalesce(array_agg(l.id) filter (where l.deleted_at is null and l.restricted_at is null and l.frozen_at is null and l.erasure_state = 'none'), '{}')
-      into v_ids, v_live from app.leads l where l.tenant_id = v_tenant and l.email_bidx = p_bidx and l.duplicate_of is null;
-  else
-    select coalesce(array_agg(l.id), '{}'), coalesce(array_agg(l.id) filter (where l.deleted_at is null and l.restricted_at is null and l.frozen_at is null and l.erasure_state = 'none'), '{}')
-      into v_ids, v_live from app.leads l where l.tenant_id = v_tenant and l.phone_bidx = p_bidx and l.duplicate_of is null;
+    return coalesce((select c.withdrawn_at is not null from app.consents c
+      where c.tenant_id = app.tenant_id() and c.email_bidx = p_bidx and c.purpose = p_purpose order by c.seq desc limit 1), false);
   end if;
-  v_ids := v_ids || array(select d.id from app.leads d where d.duplicate_of = any (v_ids) and d.tenant_id = v_tenant);
-
-  select max(x.seq) into v_seq from (
-    select c.seq from app.consents c
-      where c.tenant_id = v_tenant and c.purpose = p_purpose and c.withdrawn_at is not null and c.lead_id = any (v_ids)
-    union all
-    select c.seq from app.consents c
-      where c.tenant_id = v_tenant and c.purpose = p_purpose and c.withdrawn_at is not null and p_channel = 'email' and c.email_bidx = p_bidx
-    union all
-    select c.seq from app.consents c
-      where c.tenant_id = v_tenant and c.purpose = p_purpose and c.withdrawn_at is not null and p_channel <> 'email' and c.phone_bidx = p_bidx
-  ) x;
-  if v_seq is null then
-    return false;
-  end if;
-  return not exists (
-    select 1 from app.consents c
-    where c.tenant_id = v_tenant and c.lead_id = any (v_live) and c.purpose = p_purpose and c.seq > v_seq and c.given_at is not null and c.withdrawn_at is null
-      and case when p_channel = 'email' then c.email_bidx else c.phone_bidx end = p_bidx
-  );
+  return coalesce((select c.withdrawn_at is not null from app.consents c
+    where c.tenant_id = app.tenant_id() and c.phone_bidx = p_bidx and c.purpose = p_purpose order by c.seq desc limit 1), false);
 end
 $$;
 
@@ -150,7 +123,8 @@ $$;
 
 -- Every profile a view holds for a marketing text, with why it is left out (null: it is sent). Owned by app_owner, so the
 -- caller's row policies apply and a restricted or frozen profile is not there at all. The cheap refusals come first; only
--- the shared check can let a profile in, and it is asked again when the message leaves.
+-- the shared check can let a profile in, and it is asked again when the message leaves. That check costs about 0.2 ms a profile, so a
+-- view with more than twice the queue limit left after the cheap refusals is not judged at all: each of those answers too_many.
 create function app.campaign_audience(p_filters jsonb, p_template uuid, p_now timestamptz default now())
 returns table (lead_id uuid, code text)
 language plpgsql
@@ -169,16 +143,21 @@ begin
       from app.leads l
       where l.tenant_id = app.tenant_id() and %s
     ),
-    judged as materialized (
-      select v.id, v.created_at, v.bidx, coalesce(
-               case when v.bidx is null then 'no_contact'
-                    when v.marketing_blocked then 'marketing_blocked'
-                    when not v.adult then 'minor_marketing'
-                    when g.id is null then 'no_opt_in' end,
-               app.send_block_reason(v.id, $3, $2),
-               app.campaign_extra_reason(v.id, $1, $4, $2)) as code
+    sifted as materialized (
+      select v.id, v.created_at, v.bidx,
+             case when v.bidx is null then 'no_contact'
+                  when v.marketing_blocked then 'marketing_blocked'
+                  when not v.adult then 'minor_marketing'
+                  when g.id is null then 'no_opt_in' end as code
       from in_view v
       left join app.campaign_ledger($4) g(id) on g.id = v.id
+    ),
+    judged as materialized (
+      select f.id, f.created_at, f.bidx, case
+               when f.code is not null then f.code
+               when (select count(*) from sifted c where c.code is null) > 2 * app.campaign_queue_limit() then 'too_many'
+               else coalesce(app.send_block_reason(f.id, $3, $2), app.campaign_extra_reason(f.id, $1, $4, $2)) end as code
+      from sifted f
     )
     -- One number gets one message, however many profiles hold it.
     select j.id,
@@ -191,7 +170,7 @@ $$;
 
 -- ---- reasons that stop a queued campaign message -------------------------------------------------------------------------
 
--- Asked first in app.queued_send_block_reason. A test is not the campaign: none of these three apply to it.
+-- The campaign's own reasons. A test is not the campaign: none of these three apply to it.
 create function app.campaign_send_block_reason(s app.message_sends, p_now timestamptz)
 returns text
 language plpgsql
@@ -222,7 +201,29 @@ begin
 end
 $$;
 
--- The latest definition (20261224220000) with the two campaign branches added; every other message is judged as before.
+-- The one decision for a queued campaign message: the campaign's own reasons, the shared check, the contact it was queued for, and
+-- what the shared check does not ask.
+create function app.campaign_queued_reason(s app.message_sends, p_now timestamptz)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_code text := coalesce(app.campaign_send_block_reason(s, p_now), app.send_block_reason(s.lead_id, s.template_id, p_now));
+begin
+  if v_code is not null then
+    return v_code;
+  end if;
+  if (select case when s.channel = 'email' then l.email_bidx else l.phone_bidx end from app.leads l where l.id = s.lead_id) is distinct from s.dest_bidx then
+    return 'contact_changed';
+  end if;
+  return app.campaign_extra_reason(s.lead_id, s.channel, s.purpose, p_now);
+end
+$$;
+
+-- The latest definition (20261224220000) with the campaign's branch added; every other message is judged as before.
 create or replace function app.queued_send_block_reason(s app.message_sends, p_now timestamptz)
 returns text
 language plpgsql
@@ -234,12 +235,8 @@ declare
   v_code text;
   v_now_bidx text;
 begin
-  -- R3-M4: a campaign message has reasons of its own, first.
   if s.campaign_id is not null then
-    v_code := app.campaign_send_block_reason(s, p_now);
-    if v_code is not null then
-      return v_code;
-    end if;
+    return app.campaign_queued_reason(s, p_now);
   end if;
   if s.purpose = 'breach_notice' then
     return app.breach_send_block_reason(s);
@@ -281,15 +278,12 @@ begin
   if v_now_bidx is distinct from s.dest_bidx then
     return 'contact_changed';
   end if;
-  -- R3-M4: and what the shared check does not ask.
-  if s.campaign_id is not null then
-    return app.campaign_extra_reason(s.lead_id, s.channel, s.purpose, p_now);
-  end if;
   return null;
 end
 $$;
 
--- The latest definition (20261224100200); campaign messages wait for quiet hours to end and go after every other message.
+-- The latest definition (20261224100200); campaign messages wait for quiet hours to end, and go after every other message (a test
+-- waits for quiet hours only).
 create or replace function app.claim_sends_impl(p_limit integer, p_now timestamptz)
 returns jsonb
 language plpgsql
@@ -314,7 +308,7 @@ begin
       -- Held reminders are passed over here, so they never use up the batch.
       and (app.after_quiet_hours(v_now) <= v_now or not exists (select 1 from app.abandoned_drafts d where d.send_id = x.id and d.tenant_id = x.tenant_id))
       and (x.campaign_id is null or app.after_quiet_hours(v_now) <= v_now)
-    order by (x.campaign_id is not null), x.scheduled_at, x.id
+    order by (x.campaign_id is not null and not x.campaign_test), x.scheduled_at, x.id
     limit greatest(coalesce(p_limit, 20), 0)
     for update skip locked
   loop
@@ -700,8 +694,9 @@ begin
   if c.state = 'draft' and v_tcode is null then
     select jsonb_build_object(
              'in_view', coalesce(sum(q.n), 0),
-             'audience', coalesce(sum(q.n) filter (where q.code is null), 0),
-             'left_out', app.campaign_left_out(jsonb_object_agg(q.code, q.n) filter (where q.code is not null)))
+             -- Null: too many to count, so the view has to be narrowed.
+             'audience', case when not coalesce(bool_or(q.code = 'too_many'), false) then coalesce(sum(q.n) filter (where q.code is null), 0) end,
+             'left_out', app.campaign_left_out(jsonb_object_agg(q.code, q.n) filter (where q.code is not null) - 'too_many'))
       into v_draft
     from (select a.code, count(*) as n from app.campaign_audience(c.filters, c.template_id) a group by a.code) q;
   end if;
@@ -842,6 +837,9 @@ begin
   select coalesce((select array_agg(a.lead_id) from a where a.code is null), '{}'),
          (select jsonb_object_agg(q.code, q.n) from (select a.code, count(*) as n from a where a.code is not null group by a.code) q)
     into v_leads, v_left;
+  if v_left ? 'too_many' then
+    return jsonb_build_object('sent', false, 'code', 'too_many');
+  end if;
   if cardinality(v_leads) = 0 then
     return jsonb_build_object('sent', false, 'code', 'nobody');
   end if;
@@ -948,7 +946,7 @@ alter function app.campaign_audience(jsonb, uuid, timestamptz) owner to app_owne
 
 revoke all on function
   app.campaign_number_withdrawn(text, text, text), app.campaign_extra_reason(uuid, text, text, timestamptz), app.campaign_ledger(text),
-  app.campaign_audience(jsonb, uuid, timestamptz), app.campaign_send_block_reason(app.message_sends, timestamptz), app.campaign_own_refusals(),
+  app.campaign_audience(jsonb, uuid, timestamptz), app.campaign_send_block_reason(app.message_sends, timestamptz), app.campaign_queued_reason(app.message_sends, timestamptz), app.campaign_own_refusals(),
   app.campaign_queue_limit(), app.campaign_template_code(app.templates), app.campaign_lock(uuid), app.campaign_save_impl(uuid, text, text, jsonb, uuid),
   app.campaign_waiting_lock(), app.campaign_send_impl(uuid, uuid[], jsonb, timestamptz), app.campaign_stop_impl(uuid), app.campaign_test_impl(uuid, uuid),
   app.campaign_lines(uuid[]), app.campaign_left_out(jsonb), app.campaign_fields(app.campaigns), app.campaign_audit_denied(boolean, uuid)
