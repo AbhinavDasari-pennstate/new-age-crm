@@ -34,7 +34,7 @@ export function rulesProblem(p: unknown): RulesProblem | null {
   if (tie_breaks.some((t) => !in_(TIE_BREAKS, t)) || new Set(tie_breaks).size !== tie_breaks.length) return "tie_breaks";
   const usesEntrance = "entrance" in weights || tie_breaks.includes("entrance");
   if (usesEntrance !== (outOf !== undefined) || (outOf !== undefined && !(typeof outOf === "number" && outOf > 0 && outOf <= 100000))) return "entrance_out_of";
-  if (conversions.length > 12 || !conversions.every(conversionOk) || new Set(conversions.map((c) => `${(c as Conversion).from}>${(c as Conversion).to}`)).size !== conversions.length) return "conversions";
+  if (conversions.length > 12 || !conversions.every(conversionOk) || new Set(conversions.map((c) => (c as Conversion).from)).size !== conversions.length) return "conversions";
   return null;
 }
 

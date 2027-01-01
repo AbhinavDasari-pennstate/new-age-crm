@@ -44,6 +44,12 @@ describe("rulesProblem answers the codes of app.merit_rules_problem, in its orde
     ];
     for (const conversions of pairs) expect(bad({ conversions })).toBe("conversions");
   });
+
+  it("gives a category one row only, and takes a chain through a second category", () => {
+    // A second row for the same category could never move anything.
+    expect(bad({ conversions: [{ from: "st", to: "sc" }, { from: "st", to: "gen" }] })).toBe("conversions");
+    expect(bad({ conversions: [{ from: "st", to: "sc" }, { from: "sc", to: "gen" }] })).toBeNull();
+  });
 });
 
 describe("rulesFromForm", () => {

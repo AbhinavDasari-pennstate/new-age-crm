@@ -204,6 +204,11 @@ describe("conversions", () => {
     expect(seats(back)).toEqual(["A:sc-none", "B:st-none"]);
   });
 
+  it("sends an ST seat through SC to general when nobody of ST or SC waits", () => {
+    const e = run(ranked(["G1"], ["G2"]), convert({ from: "st", to: "sc" }, { from: "sc", to: "gen" }), [cell("st", "none", 1)]);
+    expect(seats(e)).toEqual(["G1:st-none"]);
+  });
+
   it("keeps a category's seat while one of its own people waits", () => {
     // One ST seat for women, no ST woman, an ST man without a seat.
     const people = ranked(["A", "sc"], ["B", "st"]);

@@ -480,7 +480,7 @@ The access export (Download my data) lists what the college asked for: the docum
 
 **What a college enters first**, in this order:
 1. The seats of each programme, by category, for each quota (Seat Matrix). Seats for women, for disability and for defence are their own numbers, not a part of the ordinary row.
-2. The rules of each programme and intake: how much Class 10, Class 12, the degree and the entrance score count (they add up to 100), the highest possible entrance score, how equal scores are separated, and whether seats nobody takes move elsewhere. By default they stay empty. Every save is a new version.
+2. The rules of each programme and intake: how much Class 10, Class 12, the degree and the entrance score count (they add up to 100), the highest possible entrance score, how equal scores are separated, and whether seats nobody takes move elsewhere. By default they stay empty. A category stands on one row only; to pass its seats on to a third category, add a row for the second (ST to SC, then SC to General, which also sends SC's own untaken seats on). Every save is a new version.
 3. Entrance scores, if the rules use them.
 
 Only applications whose documents are complete are ranked. A category counts when its certificate is verified; otherwise the person counts under general and the list says so.

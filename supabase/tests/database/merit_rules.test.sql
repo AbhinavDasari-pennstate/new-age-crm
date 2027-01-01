@@ -1,6 +1,6 @@
 -- R2-M8: the merit rules of a programme and intake. One code for each fault in the rules document; each save is a new version.
 begin;
-select plan(50);
+select plan(52);
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2', p_role text default 'authenticated') returns text
 language plpgsql as $fn$
 declare v text; v_state text;
@@ -86,6 +86,9 @@ select is(pg_temp.problem(x.w::jsonb), 'conversions', 'conversions: ' || x.w) fr
   ('{"conversions":["st"]}'), ('{"conversions":[{"from":"st","to":"sc","x":1}]}')) x(w);
 select is(pg_temp.problem(jsonb_build_object('conversions', (select jsonb_agg(jsonb_build_object('from', f, 'to', t))
   from unnest(array['ews', 'obc_ncl', 'sc', 'st']) f, unnest(array['gen', 'ews', 'obc_ncl', 'sc']) t where f <> t))), 'conversions', 'at most 12');
+
+select is(pg_temp.problem('{"conversions":[{"from":"st","to":"sc"},{"from":"st","to":"gen"}]}'), 'conversions', 'a category stands on one row only: a second row could never move a seat');
+select is(pg_temp.problem('{"conversions":[{"from":"st","to":"sc"},{"from":"sc","to":"gen"}]}'), 'ok', 'a chain through a second category is taken');
 
 -- ---- saving -------------------------------------------------------------------------------------------------------------------
 select is(pg_temp.save(10, 31, pg_temp.good(), 0), '{"status":"saved","version":1}'::jsonb, 'a merit officer saves the first version');

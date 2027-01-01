@@ -273,6 +273,7 @@ function RulesForm({ p, intake, quota, lang, latest, typed, problem }: { p: Prog
       </fieldset>
       <fieldset>
         <legend className="mb-1 font-serif text-name font-semibold">{t("conversions")}</legend>
+        <p className="mb-2 text-small text-mut">{t("oneRow")}</p>
         <div className="grid gap-3">
           {Array.from({ length: rows }, (_, i) => (
             <div key={i} className="grid gap-3 border-t border-line pt-2 sm:grid-cols-2">

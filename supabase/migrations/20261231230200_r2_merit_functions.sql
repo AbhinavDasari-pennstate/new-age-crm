@@ -252,7 +252,8 @@ begin
          and (((c ->> 'from') = any (v_cats) and c ->> 'from' <> 'gen' and (c ->> 'to') = any (v_cats) and c ->> 'to' <> c ->> 'from')
            or (c ->> 'from' in ('pwd', 'women', 'defence') and c ->> 'to' = 'same'))
        end, false))
-     or (select count(*) <> count(distinct c) from jsonb_array_elements(p -> 'conversions') c) then
+     -- One row a category: a second row for it could never move a seat, as the first takes all that are left over.
+     or (select count(*) <> count(distinct c ->> 'from') from jsonb_array_elements(p -> 'conversions') c) then
     return 'conversions';
   end if;
   return null;
