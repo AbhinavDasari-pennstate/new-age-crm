@@ -110,7 +110,7 @@ describe("matchScores", () => {
   });
 
   it("leaves a row out with its reason and number", () => {
-    const m = matchScores(rows(["nobody", "5"], ["", "5"], ["R400", "5"], ["R100", "absent"], ["R200", "99"], ["NA-2027-00003", "98"]), people);
+    const m = matchScores(rows(["nobody", "5"], ["", "5"], ["R400", "5"], ["R100", "absent"], ["R200", "99"], ["r 200", "98"]), people);
     expect(m.scores).toEqual([]);
     expect(m.errors).toEqual([
       { row: 2, reason: "not_found" }, { row: 3, reason: "not_found" }, { row: 4, reason: "ambiguous" }, { row: 5, reason: "no_score" },
@@ -119,9 +119,37 @@ describe("matchScores", () => {
     expect(m.counts).toEqual({ rows: 6, matched: 0, not_found: 2, no_score: 1, twice: 2, ambiguous: 1 });
   });
 
-  it("takes only scores the database keeps: 0 to 100000 with at most 4 decimals", () => {
-    for (const bad of ["", "-1", "100000.1", "1e3", "99.12345", "5,5"]) expect(matchScores(rows(["R100", bad]), people).errors).toEqual([{ row: 2, reason: "no_score" }]);
-    for (const [text, value] of [["0", 0], ["100000", 100000], ["99.1234", 99.1234], ["7.50000000", 7.5]] as const) expect(matchScores(rows(["R100", text]), people).scores).toEqual([{ application_id: "a1", score: value }]);
+  it("counts the same application number twice, and the same roll number twice", () => {
+    const m = matchScores(rows(["NA-2027-00002", "5"], ["na-2027-00002", "6"]), people);
+    expect(m.scores).toEqual([]);
+    expect(m.counts.twice).toBe(2);
+  });
+
+  it("gives two named applications of one person each their own score", () => {
+    const m = matchScores(rows(["NA-2027-00002", "50"], ["NA-2027-00003", "60"]), people);
+    expect(m.scores).toEqual([{ application_id: "a2", score: 50 }, { application_id: "a3", score: 60 }]);
+    expect(m.errors).toEqual([]);
+  });
+
+  it("puts a roll number row on the applications the other rows did not name", () => {
+    const m = matchScores(rows(["NA-2027-00003", "60"], ["R200", "50"]), people);
+    expect(m.scores).toEqual([{ application_id: "a2", score: 50 }, { application_id: "a3", score: 60 }]);
+    expect(m.counts).toMatchObject({ rows: 2, matched: 2, twice: 0 });
+    // A named application keeps to its own row, also when that row has no score.
+    const none = matchScores(rows(["NA-2027-00003", "absent"], ["R200", "50"]), people);
+    expect(none.scores).toEqual([{ application_id: "a2", score: 50 }]);
+    expect(none.errors).toEqual([{ row: 2, reason: "no_score" }]);
+  });
+
+  it("keeps a named row to its application when the person has more rows that count for nothing", () => {
+    const m = matchScores(rows(["NA-2027-00002", "50"], ["R200", "1"], ["R200", "2"]), people);
+    expect(m.scores).toEqual([{ application_id: "a2", score: 50 }]);
+    expect(m.counts.twice).toBe(2);
+  });
+
+  it("takes only scores the database keeps: 0 to 100000 with at most 8 decimals", () => {
+    for (const bad of ["", "-1", "100000.1", "1e3", "99.123456789", "5,5"]) expect(matchScores(rows(["R100", bad]), people).errors).toEqual([{ row: 2, reason: "no_score" }]);
+    for (const [text, value] of [["0", 0], ["100000", 100000], ["98.1234567", 98.1234567], ["99999.99999999", 99999.99999999], ["7.5000000000", 7.5]] as const) expect(matchScores(rows(["R100", text]), people).scores).toEqual([{ application_id: "a1", score: value }]);
   });
 
   it("names the first 500 rows only and counts them all", () => {

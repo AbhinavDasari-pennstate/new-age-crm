@@ -63,48 +63,63 @@ export type ScoreMatch = {
   errors: { row: number; reason: ScoreReason }[];
 };
 
-/** 0 to 100000 with at most 4 decimals, as app.entrance_scores keeps it. Anything else is no score: a score is never rounded. */
+/** 0 to 100000 with at most 8 decimals (an NTA percentile has 7), as app.entrance_scores keeps it. Anything else is no score: a score is never rounded. */
 function scoreOf(text: string): number | null {
-  if (!/^\d{1,6}(\.\d{1,4}0*)?$/.test(text)) return null;
+  if (!/^\d{1,6}(\.\d{1,8}0*)?$/.test(text)) return null;
   const n = Number(text);
   return n <= 100_000 ? n : null;
 }
 
 /**
- * A person is a profile (lead_id): found by an application number of theirs, else by the roll number they wrote, and their score
- * goes on every application of theirs here.
+ * A person is a profile (lead_id): found by an application number of theirs, else by the roll number they wrote. With one row,
+ * their score goes on every application of theirs here. With more, a row by application number is that application's own score,
+ * and a row by roll number goes on those not named. The same number on two rows counts for neither.
  */
 export function matchScores(rows: ScoreRow[], candidates: (Pick<ScoreCandidate, "application_id" | "lead_id" | "application_number"> & { roll: string | null })[]): ScoreMatch {
-  const byNumber = new Map<string, string>();
+  const byNumber = new Map<string, { lead: string; application: string }>();
   const byRoll = new Map<string, Set<string>>();
   const applications = new Map<string, string[]>();
   for (const c of candidates) {
-    byNumber.set(plain(c.application_number), c.lead_id);
+    byNumber.set(plain(c.application_number), { lead: c.lead_id, application: c.application_id });
     const roll = plain(c.roll ?? "");
     if (roll) byRoll.set(roll, (byRoll.get(roll) ?? new Set()).add(c.lead_id));
     applications.set(c.lead_id, [...(applications.get(c.lead_id) ?? []), c.application_id]);
   }
   const found = rows.map((r) => {
     const number = plain(r.number);
-    const application = byNumber.get(number);
-    const leads = application ? [application] : [...(byRoll.get(number) ?? [])];
-    return { row: r.row, lead: leads.length === 1 ? (leads[0] as string) : null, why: leads.length > 1 ? ("ambiguous" as const) : ("not_found" as const), score: scoreOf(r.score) };
+    const named = byNumber.get(number);
+    const leads = named ? [named.lead] : [...(byRoll.get(number) ?? [])];
+    return {
+      row: r.row, lead: leads.length === 1 ? (leads[0] as string) : null, why: leads.length > 1 ? ("ambiguous" as const) : ("not_found" as const),
+      application: named?.application ?? null,
+      /** What must not come twice: the application named, or the person's roll number. */
+      key: named ? `application ${named.application}` : `roll ${number}`, score: scoreOf(r.score),
+    };
   });
   const times = new Map<string, number>();
-  for (const f of found) if (f.lead) times.set(f.lead, (times.get(f.lead) ?? 0) + 1);
+  const personRows = new Map<string, number>();
+  const namedApplications = new Set<string>();
+  for (const f of found) {
+    if (!f.lead) continue;
+    times.set(f.key, (times.get(f.key) ?? 0) + 1);
+    personRows.set(f.lead, (personRows.get(f.lead) ?? 0) + 1);
+    if (f.application) namedApplications.add(f.application);
+  }
 
   const counts = { rows: rows.length, matched: 0, not_found: 0, no_score: 0, twice: 0, ambiguous: 0 };
   const scores: ScoreMatch["scores"] = [];
   const errors: ScoreMatch["errors"] = [];
   for (const f of found) {
-    const reason: ScoreReason | null = !f.lead ? f.why : (times.get(f.lead) as number) > 1 ? "twice" : f.score === null ? "no_score" : null;
+    const reason: ScoreReason | null = !f.lead ? f.why : (times.get(f.key) as number) > 1 ? "twice" : f.score === null ? "no_score" : null;
     if (reason) {
       counts[reason]++;
       if (errors.length < MAX_ERRORS) errors.push({ row: f.row, reason });
       continue;
     }
     counts.matched++;
-    for (const application_id of applications.get(f.lead as string) as string[]) scores.push({ application_id, score: f.score as number });
+    const theirs = applications.get(f.lead as string) as string[];
+    const to = personRows.get(f.lead as string) === 1 ? theirs : f.application ? [f.application] : theirs.filter((id) => !namedApplications.has(id));
+    for (const application_id of to) scores.push({ application_id, score: f.score as number });
   }
   scores.sort((a, b) => (a.application_id < b.application_id ? -1 : a.application_id > b.application_id ? 1 : 0));
   return { scores, counts, errors };
