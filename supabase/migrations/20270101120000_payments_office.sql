@@ -27,9 +27,10 @@ begin
     perform app.audit_denied('fee_setup', v_code, 'intakes');
     return jsonb_build_object('granted', false, 'code', v_code);
   end if;
-  return jsonb_build_object('granted', true, 'code', 'ok', 'intakes', coalesce((
+  return jsonb_build_object('granted', true, 'code', 'ok', 'online', app.payments_on(), 'gst_percent', (select s.fee_gst_percent from app.settings s), 'intakes', coalesce((
     select jsonb_agg(jsonb_build_object('intake_id', i.id, 'academic_year', i.academic_year, 'opens_on', i.opens_on, 'closes_on', i.closes_on,
-        'application_fee_paise', f.application_fee, 'admission_fee_paise', f.admission_fee) order by i.academic_year desc, i.opens_on, i.id)
+        'application_fee_paise', f.application_fee, 'admission_fee_paise', f.admission_fee,
+        'waiting', (select count(*) from app.applications a where a.intake_id = i.id and a.tenant_id = i.tenant_id and a.status = 'submitted' and a.deleted_at is null)) order by i.academic_year desc, i.opens_on, i.id)
     from app.intakes i
     cross join lateral (
       select coalesce(sum(x.amount_paise) filter (where x.kind = 'application_fee'), 0) as application_fee,
@@ -559,7 +560,9 @@ begin
   -- The amount includes the tax; round() takes a half up.
   v_tax := round(p.amount_paise * p.gst_percent / (100 + p.gst_percent));
   return jsonb_build_object('granted', true, 'code', 'ok', 'receipt_number', p.receipt_number, 'paid_on', (p.captured_at at time zone 'Asia/Kolkata')::date,
-    'name', v_name, 'application_number', a.application_number, 'purpose', p.purpose, 'method', p.method, 'amount_paise', p.amount_paise, 'payer', p.payer,
+    'name', v_name, 'application_number', a.application_number, 'purpose', p.purpose, 'method', p.method, 'amount_paise', p.amount_paise,
+    -- Who paid is known for an online payment only: the office writes down for whom.
+    'payer', case when p.channel = 'online' then p.payer end,
     'returned_on', (select (max(f.processed_at) at time zone 'Asia/Kolkata')::date from app.refunds f where f.payment_id = p.id and f.status = 'processed'),
     'tax', case when p.gst_percent is not null then jsonb_build_object('percent', p.gst_percent, 'gstin', p.gstin, 'tax_paise', v_tax, 'rest_paise', p.amount_paise - v_tax) end);
 end
@@ -585,22 +588,9 @@ as $$
   )
 $$;
 
--- The payments of live profiles, as the figures and the export count them.
-create function app.live_payments()
-returns setof app.payments
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select m.* from app.payments m
-  join app.applications a on a.id = m.application_id and a.deleted_at is null
-  join app.leads l on l.id = a.lead_id and l.deleted_at is null and l.restricted_at is null and l.frozen_at is null
-  where m.tenant_id = app.tenant_id()
-$$;
-
 -- What was collected in a range of India days (the day paid), by fee and by channel, and what is going back. A waiver, a duplicate and a
--- returned payment are not collected. Null for whoever may not read the figures.
+-- returned payment are not collected. Money stays in the figures when a profile is restricted, frozen or removed: a sum names nobody. Null for
+-- whoever may not read the figures.
 create function app.payment_summary_impl(p_from date, p_to date)
 returns jsonb
 language plpgsql
@@ -618,8 +608,8 @@ begin
     return jsonb_build_object('code', 'bad_input');
   end if;
   with m as (
-    select x.purpose, x.channel, x.amount_paise, x.status, x.method from app.live_payments() x
-    where x.captured_at >= (p_from::timestamp at time zone 'Asia/Kolkata') and x.captured_at < ((p_to + 1)::timestamp at time zone 'Asia/Kolkata')
+    select x.purpose, x.channel, x.amount_paise, x.status, x.method from app.payments x
+    where x.tenant_id = app.tenant_id() and x.captured_at >= (p_from::timestamp at time zone 'Asia/Kolkata') and x.captured_at < ((p_to + 1)::timestamp at time zone 'Asia/Kolkata')
   ), c as (
     select * from m where status in ('captured', 'captured_no_seat') and method is distinct from 'waiver'
   )
@@ -641,7 +631,8 @@ begin
 end
 $$;
 
--- Rows for a file: no name, phone or email. One privileged_read row says the range and how many rows.
+-- Rows for a file: no name, phone or email. A payment of a restricted, frozen or removed profile keeps its row, so the file adds up with the
+-- gateway's, without the application and receipt numbers. One privileged_read row says the range and how many rows.
 create function app.export_payments_impl(p_from date, p_to date)
 returns jsonb
 language plpgsql
@@ -666,8 +657,8 @@ begin
     return jsonb_build_object('granted', false, 'code', v_code);
   end if;
   with found as (
-    select x.*, coalesce(x.captured_at, x.created_at) as at from app.live_payments() x
-    where (coalesce(x.captured_at, x.created_at) at time zone 'Asia/Kolkata')::date between p_from and p_to
+    select x.*, coalesce(x.captured_at, x.created_at) as at from app.payments x
+    where x.tenant_id = app.tenant_id() and (coalesce(x.captured_at, x.created_at) at time zone 'Asia/Kolkata')::date between p_from and p_to
       and app.payment_state(x.status, x.channel, x.method) <> 'started'
     order by coalesce(x.captured_at, x.created_at), x.id
     limit v_cap + 1
@@ -675,13 +666,15 @@ begin
     select * from found order by at, id limit v_cap
   )
   select coalesce(jsonb_agg(jsonb_build_object(
-      'application_number', a.application_number, 'receipt_number', m.receipt_number, 'purpose', m.purpose, 'channel', m.channel, 'method', m.method,
+      'application_number', case when v.live then a.application_number end, 'receipt_number', case when v.live then m.receipt_number end,
+      'purpose', m.purpose, 'channel', m.channel, 'method', m.method,
       'amount_paise', m.amount_paise, 'state', app.payment_state(m.status, m.channel, m.method), 'paid_at', m.captured_at, 'settled_at', m.settled_at,
       'settlement_id', m.settlement_id, 'gateway_payment_id', m.razorpay_payment_id, 'returned_paise', f.paise, 'returned_at', f.at) order by m.at, m.id), '[]'::jsonb),
     (select count(*) from found)
   into v_rows, v_n
   from page m
   join app.applications a on a.id = m.application_id
+  cross join lateral (select app.payer_profile_live(a.lead_id) as live) v
   cross join lateral (select sum(r.amount_paise) as paise, max(r.processed_at) as at from app.refunds r where r.payment_id = m.id and r.status = 'processed') f;
   perform app.audit_event('privileged_read', 'payments', null,
     array['amount_paise', 'application_number', 'method', 'purpose', 'razorpay_payment_id', 'receipt_number', 'settlement_id'], null,
@@ -749,11 +742,11 @@ $$;
 
 revoke all on function
   app.payment_state(text, text, text), app.payment_reader(), app.payment_item(app.payments, text, text, boolean), app.list_payments_impl(jsonb, int, int),
-  app.get_payment_impl(uuid), app.payment_receipt_impl(uuid), app.payment_sees_figures(), app.live_payments(), app.payment_summary_impl(date, date),
+  app.get_payment_impl(uuid), app.payment_receipt_impl(uuid), app.payment_sees_figures(), app.payment_summary_impl(date, date),
   app.export_payments_impl(date, date), app.payment_attention_impl()
 from public;
 grant execute on function
   app.payment_state(text, text, text), app.payment_reader(), app.payment_item(app.payments, text, text, boolean), app.list_payments_impl(jsonb, int, int),
-  app.get_payment_impl(uuid), app.payment_receipt_impl(uuid), app.payment_sees_figures(), app.live_payments(), app.payment_summary_impl(date, date),
+  app.get_payment_impl(uuid), app.payment_receipt_impl(uuid), app.payment_sees_figures(), app.payment_summary_impl(date, date),
   app.export_payments_impl(date, date), app.payment_attention_impl()
 to app_owner;

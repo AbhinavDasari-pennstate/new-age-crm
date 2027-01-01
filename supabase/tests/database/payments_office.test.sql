@@ -4,7 +4,7 @@
 --   B. the check: never by the recorder, refused, already paid, changed
 --   C. waiver, admission fee, minor, restricted profile, find_payer
 begin;
-select plan(89);
+select plan(90);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text language plpgsql as $fn$
 declare v text; v_state text; v_role text := case when p_sub is null then 'anon' else 'authenticated' end;
@@ -150,6 +150,8 @@ select is(pg_temp.rec(2, 1, 'bank_transfer', p_ref => '200000000003', p_bank => 
 select is(pg_temp.chk(3, pg_temp.pid(1)), 'approved', 'another accounts officer approves');
 select is((select status || ':' || (receipt_number ~ '^NA-R[0-9]{2}-[0-9]{6}$')::text || ':' || (checked_by = pg_temp.s(3))::text || ':' || (captured_at is not null)::text from app.payments where id = pg_temp.pid(1)),
   'captured:true:true:true', 'taken, with a receipt');
+select is(pg_temp.val(pg_temp.s(1), format($$select (api.payment_receipt(%L) ->> 'method') || ':' || coalesce(api.payment_receipt(%L) ->> 'payer', 'not said')$$, pg_temp.pid(1), pg_temp.pid(1))),
+  'bank_transfer:not said', 'the receipt does not guess who came to the office');
 select is((select status from app.applications where id = pg_temp.a(1)), 'fee_paid', 'and the application moves');
 select is(pg_temp.chk(1, pg_temp.pid(1)), 'not_waiting', 'twice is not_waiting');
 select is(pg_temp.rec(2, 1, p_ref => 'DD999999'), 'not_due', 'nothing is recorded for a paid fee');

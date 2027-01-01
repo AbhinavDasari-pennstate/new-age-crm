@@ -124,7 +124,7 @@ select is(
   (select string_agg(p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'api' and p.proname ~ 'export'),
   'export_leads_masked,export_payments,privacy_export', 'the three export functions: the masked lead list, the payments file and the person''s own data');
 select is(
-  (select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('export_payments_impl', 'live_payments') and p.prosrc ~* 'sensitive|categor|quota|offers|waitlist|merit|seat_'),
+  (select count(*) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname = 'export_payments_impl' and p.prosrc ~* 'sensitive|categor|quota|offers|waitlist|merit|seat_'),
   0::bigint, 'the payments file reads nothing that carries a category');
 select is(
   (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace

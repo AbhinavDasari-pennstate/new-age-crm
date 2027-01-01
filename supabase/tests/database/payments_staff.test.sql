@@ -259,8 +259,8 @@ select is(pg_temp.ids(pg_temp.list(1)), '2,3,4,6,7,8', 'a restricted profile is 
 select is(pg_temp.one(1, pg_temp.p(1)) ->> 'code', 'no_access', 'nor opened');
 select is(pg_temp.receipt(pg_temp.h(1), pg_temp.p(1)) ->> 'code', 'no_access', 'nor its receipt for the payer');
 select is(pg_temp.receipt(pg_temp.s(1), pg_temp.p(1)) ->> 'code', 'no_access', 'nor for staff');
-select is(pg_temp.sum(1) ->> 'collected_paise', '0', 'nor in the figures');
-select is(jsonb_array_length(pg_temp.export(1) -> 'rows'), 6, 'nor in the export');
+select is(pg_temp.sum(1) ->> 'collected_paise', '2050000', 'the money stays in the figures, which name nobody');
+select is((select count(*) || ' rows, ' || count(r ->> 'application_number') || ' named' from jsonb_array_elements(pg_temp.export(1) -> 'rows') r), '9 rows, 6 named', 'the file adds up, without the numbers that lead to them');
 
 select * from finish();
 rollback;

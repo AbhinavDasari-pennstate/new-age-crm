@@ -1,7 +1,7 @@
 -- R2-M6 T2: the fee schedule of an intake. setup.manage with the second factor; a schedule shared by two intakes is copied first; a zero
 -- application fee moves the applications that were waiting for it on to scrutiny.
 begin;
-select plan(34);
+select plan(35);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text language plpgsql as $fn$
 declare v text; v_state text; v_role text := case when p_sub is null then 'anon' else 'authenticated' end;
@@ -109,8 +109,10 @@ insert into app.payments (tenant_id, application_id, payer, purpose, amount_pais
 select is(pg_temp.save(9, 1, 60000, 2500000), 'saved', 'saved');
 select is(pg_temp.fees(1) || ' ' || pg_temp.fees(2), '60000/2500000 50000/0', 'this intake has its own copy, the other keeps its fees');
 select is((select amount_paise from app.payments where razorpay_order_id = 'order_1'), 50000::bigint, 'a payment already made keeps its amount');
-select is(pg_temp.val(pg_temp.s(9), $$select string_agg(x ->> 'academic_year' || ':' || coalesce(x ->> 'application_fee_paise', '0') || ':' || coalesce(x ->> 'admission_fee_paise', '0'), ',' order by x ->> 'academic_year')
-  from jsonb_array_elements(api.fee_settings() -> 'intakes') x$$), '2027-28:60000:2500000,2028-29:50000:0', 'and reads them');
+select is(pg_temp.val(pg_temp.s(9), $$select string_agg(x ->> 'academic_year' || ':' || coalesce(x ->> 'application_fee_paise', '0') || ':' || coalesce(x ->> 'admission_fee_paise', '0') || ':' || (x ->> 'waiting'), ',' order by x ->> 'academic_year')
+  from jsonb_array_elements(api.fee_settings() -> 'intakes') x$$), '2027-28:60000:2500000:' || (select count(*) from app.applications where intake_id = pg_temp.i(1) and status = 'submitted') || ',2028-29:50000:0:0',
+  'and reads them, with how many applications wait for the fee');
+select is(pg_temp.val(pg_temp.s(9), $$select (r ->> 'online') || ':' || coalesce(r ->> 'gst_percent', 'off') from (select api.fee_settings() r) x$$), 'false:off', 'online payment and tax are off');
 select is(pg_temp.save(9, 1, 60000, 2500000), 'saved', 'saving the same again');
 select is((select count(*) from app.fee_schedules), 2::bigint, 'makes no further copy');
 

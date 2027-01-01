@@ -198,7 +198,7 @@ insert into probes (label, sub, aal, stmt) values
   ('get_payment', '44444444-4444-4444-8444-000000000001', 'aal2', $$select api.get_payment('d0d0d0d0-0000-4000-8000-000000000001') ->> 'code'$$),
   ('payment_receipt', '55555555-5555-4555-8555-000000000001', 'aal1', $$select api.payment_receipt('d0d0d0d0-0000-4000-8000-000000000003') ->> 'code'$$),
   ('payment_summary', '44444444-4444-4444-8444-000000000001', 'aal2', $$select api.payment_summary(current_date - 30, current_date + 1) ->> 'collected_paise'$$),
-  ('export_payments', '44444444-4444-4444-8444-000000000001', 'aal2', $$select jsonb_array_length(api.export_payments(current_date - 30, current_date + 1) -> 'rows')::text$$),
+  ('export_payments', '44444444-4444-4444-8444-000000000001', 'aal2', $$select count(*) || ' rows, ' || count(x ->> 'application_number') || ' named' from jsonb_array_elements(api.export_payments(current_date - 30, current_date + 1) -> 'rows') x$$),
   ('payment_attention', '44444444-4444-4444-8444-000000000009', 'aal2', $$select api.payment_attention()::text$$),
   ('payment_checks', '44444444-4444-4444-8444-000000000001', 'aal2', $$select count(*)::text from jsonb_array_elements(api.payment_checks() -> 'open') g where g ->> 'application_number' = 'NA-A27-900001'$$);
 
@@ -265,8 +265,8 @@ select is((select before_seen || ',' || after_seen from probes where label = 'ch
 select is((select before_seen || ' then ' || after_seen from probes where label = 'list_payments'), '3 then 0', 'list_payments: L1''s payments are in no list');
 select is((select before_seen || ',' || after_seen from probes where label = 'get_payment'), 'ok,no_access', 'get_payment: nor opened');
 select is((select before_seen || ',' || after_seen from probes where label = 'payment_receipt'), 'ok,no_access', 'payment_receipt: nor its receipt for its own payer');
-select is((select before_seen || ' then ' || after_seen from probes where label = 'payment_summary'), '50000 then 0', 'payment_summary: nor in the figures');
-select is((select before_seen || ' then ' || after_seen from probes where label = 'export_payments'), '3 then 0', 'export_payments: nor in the file');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'payment_summary'), '50000 then 50000', 'payment_summary: the money stays in the sums, which name nobody');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'export_payments'), '3 rows, 3 named then 3 rows, 0 named', 'export_payments: the file keeps the money, without the numbers that lead to the person');
 select is((select before_seen || ' then ' || after_seen from probes where label = 'payment_attention'), '2 then 1', 'payment_attention: the waiting one is gone, the open gap (money) stays');
 select is((select before_seen || ' then ' || after_seen from probes where label = 'payment_checks'), '1 then 0', 'payment_checks: a gap of L1 no longer says whose it is');
 select is((select after_seen from probes where label = 'list_leads'), '0', 'after: L1 is not in the list');
