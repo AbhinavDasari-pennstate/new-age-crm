@@ -3,7 +3,7 @@
 -- person: no contact, no category, no date of birth, no note, no follow-up, no application, no document, no message.
 -- Every question below is asked twice, as the manager and as the executive, at aal2, about a lead that has all of it.
 begin;
-select plan(97);
+select plan(98);
 
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text
 language plpgsql as $fn$
@@ -80,6 +80,7 @@ select is(pg_temp.both($$select ((api.get_lead('77777777-7777-4777-8777-00000000
   'and none of the three holds a date of birth, a category, a note, a document or an application');
 select is(pg_temp.both($$select count(*)::text from api.list_templates()$$), '4 / 4', 'both list the templates the college starts with');
 select is(pg_temp.both($$select (api.overview() ->> 'granted')$$), 'true / true', 'both read the Overview figures');
+select is(pg_temp.both($$select (api.communications() ->> 'granted')$$), 'true / true', 'and the Communications figures');
 
 -- The import, from the run to the finish: the executive and the manager each write a lead through it.
 select is(pg_temp.val('44444444-4444-4444-8444-000000000002', $$select (api.import_start('99999999-9999-4999-8999-000000000001', 'Kochi fair', 'none') ->> 'started')$$), 'true', 'the executive starts an import run');
