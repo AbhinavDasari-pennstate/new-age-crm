@@ -130,7 +130,8 @@ export default async function Payments({ searchParams }: { searchParams: Promise
             ) : (
               <>
                 <p className="text-small text-mut">{pay(lang, "s_figuresDays", { from: fmtDM(range.from, lang), to: fmtDM(range.to, lang) })}</p>
-                <div className="md:[&>dl]:grid md:[&>dl]:grid-cols-3 md:[&>dl]:gap-x-8 [&>dl>div]:py-2">
+                {/* The figures of a column share the amount's width, so that a large sum moves every label with it and none stands out of line. */}
+                <div className="[&>dl]:grid [&>dl]:grid-cols-[minmax(70px,max-content)_minmax(0,1fr)] [&>dl>div]:col-span-2 [&>dl>div]:grid-cols-subgrid [&>dl>div]:py-2 md:[&>dl]:grid-cols-[repeat(3,minmax(70px,max-content)_minmax(0,1fr))] md:[&>dl]:gap-x-8">
                   <Figures items={figures} />
                 </div>
               </>
@@ -231,7 +232,7 @@ function Line({ row, lang }: { row: StaffPayment; lang: Lang }) {
             {row.application_number === null ? <span>{pay(lang, "s_closedName")}</span> : (
               <>
                 <span>{row.name}</span>
-                <span className="font-sans text-note font-normal text-mut">{row.application_number}</span>
+                <span className="font-sans text-note font-normal whitespace-nowrap text-mut">{row.application_number}</span>
               </>
             )}
           </a>

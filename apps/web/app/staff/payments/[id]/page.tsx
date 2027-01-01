@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { Notice } from "../../../../components/leads/notice";
 import { Facts } from "../../../../components/payments/facts";
+import { keepWhole } from "../../../../components/payments/keep-whole";
 import { ReceiptSheet } from "../../../../components/payments/receipt-sheet";
 import { PrintButton } from "../../../../components/portal/print-button";
 import { Button } from "../../../../components/ui/button";
@@ -10,7 +11,7 @@ import { StatusText } from "../../../../components/ui/status-text";
 import { baseConfig } from "../../../../lib/config";
 import { fmtLong } from "../../../../lib/dates";
 import type { Lang } from "../../../../lib/messages";
-import type { Office, PaymentDetail, Receipt, StaffPayment } from "../../../../lib/payments";
+import { paidElsewhere, type Office, type PaymentDetail, type Receipt, type StaffPayment } from "../../../../lib/payments";
 import { money, pay, type PayKey } from "../../../../lib/payments-copy";
 import { CHECK_FORM, typed } from "../../../../lib/payments-server";
 import { staffError } from "../../../../lib/payments-staff";
@@ -69,15 +70,19 @@ export default async function Payment({ params, searchParams }: { params: Promis
   const otherError = q.error && !noteError ? (checkError ?? staffError(lang, q.error)) : null;
 
   const lines: [string, ReactNode][] = [
-    [pay(lang, "s_who"), p.application_number === null ? pay(lang, "s_closedName") : `${p.name}, ${p.application_number}`],
+    [pay(lang, "s_who"), p.application_number === null ? pay(lang, "s_closedName") : keepWhole(`${p.name}, ${p.application_number}`, p.application_number)],
     [pay(lang, "s_item"), pt(lang, p.purpose)],
   ];
   if (p.amount_paise !== undefined) lines.push([pay(lang, "s_amount"), <b key="a" className="font-semibold">{money(p.amount_paise, lang)}</b>]);
   lines.push([pay(lang, "s_state"), pay(lang, `s_state_${p.state}` as PayKey)]);
   if (p.method) lines.push([pay(lang, "s_how"), pay(lang, `method_${p.method}` as PayKey)]);
-  lines.push(p.paid_at ? [pay(lang, "s_paidOn"), fmtLong(p.paid_at, lang)] : [pay(lang, "s_madeOn"), fmtLong(p.made_at, lang)]);
+  // An office payment's day is the day it was entered, not the draft's own date.
+  lines.push(p.paid_at ? [pay(lang, "s_paidOn"), fmtLong(p.paid_at, lang)] : [pay(lang, p.channel === "office" ? "s_recordedOn" : "s_madeOn"), fmtLong(p.made_at, lang)]);
   if (p.receipt_number) lines.push([pay(lang, "s_receipt"), p.receipt_number]);
   if (p.settled_at) lines.push([pay(lang, "s_settledOn"), fmtLong(p.settled_at, lang)]);
+
+  // With the fee already paid, an approval can only be refused by the database, so it is not offered.
+  const refuseOnly = d.can_check && paidElsewhere(d.others, q.error);
 
   return (
     <StaffFrame session={session} roles={roles} current="/staff/payments" title={title}>
@@ -95,10 +100,13 @@ export default async function Payment({ params, searchParams }: { params: Promis
             <form method="post" action="/staff/payments/action" className="grid gap-3 sm:max-w-md">
               <input type="hidden" name="intent" value="check" />
               <input type="hidden" name="payment_id" value={p.id} />
-              {office && p.method ? <p className="text-lead">{vouch(lang, p, office)}</p> : null}
+              {refuseOnly ? (
+                // The answer to an approval already says it at the top of the page.
+                q.error === "already_paid" ? null : <p className="text-lead">{pay(lang, "s_chk_already_paid")}</p>
+              ) : office && p.method ? <p className="text-lead">{vouch(lang, p, office)}</p> : null}
               <TextareaField label={pay(lang, "s_checkNote")} name="note" maxLength={300} defaultValue={kept.id === p.id ? (kept.note ?? "") : ""} error={noteError} />
               <div className="flex flex-wrap gap-3">
-                <Button type="submit" name="ok" value="1" variant="primary">{pay(lang, "s_approve")}</Button>
+                {refuseOnly ? null : <Button type="submit" name="ok" value="1" variant="primary">{pay(lang, "s_approve")}</Button>}
                 <Button type="submit" name="ok" value="0">{pay(lang, "s_refuse")}</Button>
               </div>
             </form>
@@ -180,9 +188,11 @@ export default async function Payment({ params, searchParams }: { params: Promis
   );
 }
 
-// What the second person vouches for, in one sentence, from what the first wrote down.
+// What the second person vouches for, in one sentence, from what the first wrote down. A closed record names no application, so nobody can vouch
+// for which one the money is for.
 function vouch(lang: Lang, p: StaffPayment, o: Office): string {
-  return pay(lang, `s_vouch_${p.method}` as PayKey, {
+  const closed = p.application_number === null && p.method !== "waiver" ? "_closed" : "";
+  return pay(lang, `s_vouch_${p.method}${closed}` as PayKey, {
     reference: o.reference ?? "", bank: o.bank ?? "", day: o.received_on ? fmtLong(o.received_on, lang) : "", amount: money(p.amount_paise ?? 0, lang),
   });
 }

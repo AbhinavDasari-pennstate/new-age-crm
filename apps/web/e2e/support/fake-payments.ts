@@ -270,12 +270,12 @@ function staffRpc(e: PaymentsEnv, name: string, args: Record<string, unknown>): 
       if (r.office!.recordedBy === s!.id) return { status: "own" };
       const note = String(args.p_note ?? "").trim();
       if (note.length > 300 || (args.p_ok !== true && note.length < 3)) return { status: "bad_input" };
+      if (args.p_ok === true && e.p.rows.some((x) => x !== r && x.appId === r.appId && x.purpose === r.purpose && SETTLED.includes(x.status))) return { status: "already_paid" };
       Object.assign(r.office!, { checkedBy: s!.id, checkedAt: new Date().toISOString(), checkNote: note || null });
       if (args.p_ok !== true) {
         Object.assign(r, { status: "failed" });
         return { status: "refused" };
       }
-      if (e.p.rows.some((x) => x !== r && x.appId === r.appId && x.purpose === r.purpose && SETTLED.includes(x.status))) return { status: "already_paid" };
       issueReceipt(e, r);
       return { status: "approved" };
     }

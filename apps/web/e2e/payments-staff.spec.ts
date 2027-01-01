@@ -53,6 +53,7 @@ test("one person records a demand draft, cannot check it, and a second person ap
 
   await record(page, ASHA.number, "12");
   await expect(main(page)).toContainText("For Asha Rao, application NA-A27-000011");
+  await expect(page.getByRole("heading", { name: "Details" })).toBeVisible();
   await expect(main(page)).toContainText("₹1,000");
   // The amount is read, never typed.
   expect(await page.locator('input[name*="amount"]').count()).toBe(0);
@@ -74,6 +75,7 @@ test("one person records a demand draft, cannot check it, and a second person ap
   const address = new URL(page.url()).pathname;
   await expect(main(page)).toContainText("Recorded. It now waits for a second person to check it.");
   await expect(main(page)).toContainText("You recorded this, so somebody else has to check it.");
+  await expect(main(page)).toContainText("Recorded on");
   await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
   await clean(page);
   await lookWhenShooting(page, info, "staff-pay-own");
@@ -125,6 +127,8 @@ test("money waiting for its check is still approved after the person's record is
   await expect(main(second)).not.toContainText(whose);
   await main(second).getByRole("link", { name: closed }).click();
   await expect(main(second)).toContainText("Approving says that demand draft 0045127799");
+  await expect(main(second)).toContainText("for ₹1,000, is in the office.");
+  await expect(main(second)).not.toContainText("for this application");
   await expect(main(second)).toContainText(closed);
   await expect(main(second)).not.toContainText(whose);
   await clean(second);
@@ -151,13 +155,19 @@ test("the whole way works without JavaScript, and an online payment taken meanwh
   await expect(main(plain)).toContainText("You recorded this, so somebody else has to check it.");
   const address = new URL(plain.url()).pathname;
 
-  // The payer pays online before anybody checked the office entry.
-  await seedPayments({ taken: { number: DEV.number, method: "upi" } });
+  // The payer pays online while the second person has the page open: the approval is answered, and only refusing is left.
   const second = await other(browser, false);
   await director(second);
   await second.goto(address);
+  await seedPayments({ taken: { number: DEV.number, method: "upi" } });
   await second.getByRole("button", { name: "Approve" }).click();
   await expect(main(second)).toContainText("This fee was paid meanwhile. Refuse this one, with a note.");
+  await expect(second.getByRole("button", { name: "Approve" })).toHaveCount(0);
+  // Opened again, the page knows from the other payment.
+  await second.goto(address);
+  await expect(main(second)).toContainText("This fee was paid meanwhile. Refuse this one, with a note.");
+  await expect(main(second)).not.toContainText("Approving says");
+  await expect(second.getByRole("button", { name: "Approve" })).toHaveCount(0);
   // The picture needs scripts: the same page in a browser that has them.
   const seeing = await other(browser);
   await seeing.context().addCookies(await second.context().cookies());
@@ -177,14 +187,15 @@ test("the whole way works without JavaScript, and an online payment taken meanwh
 
 test("the morning after a mismatch the accounts officer and the director cannot miss it; nobody else sees it", async ({ page, browser }, info) => {
   test.setTimeout(300_000);
-  await seedPayments({ taken: { number: ASHA.number, method: "card" } });
+  // Large sums, so that the picture shows "In brief" holding them: ₹48,75,000 taken and ₹12,50,000 on its way back.
+  await seedPayments({ taken: { number: ASHA.number, method: "card", amount: 487_500_000, returning: 125_000_000 } });
   await signInAccounts(page);
   await page.goto("/staff/payments/checks");
   await expect(main(page)).toContainText("No night has been checked.");
   await lookWhenShooting(page, info, "staff-pay-checks-never");
 
   const day = (back: number) => new Date(Date.now() + 330 * 60_000 - back * 86_400_000).toISOString().slice(0, 10);
-  const night = (back: number, gaps: number) => ({ day: day(back), status: "done", gateway_count: 2, gateway_paise: 250_000, our_count: 1, our_paise: 100_000, recovered: 0, gaps });
+  const night = (back: number, gaps: number) => ({ day: day(back), status: "done", gateway_count: 2, gateway_paise: 250_000, our_count: gaps ? 1 : 2, our_paise: gaps ? 100_000 : 250_000, recovered: 0, gaps });
   await seedPayments({
     nights: [night(1, 1), night(3, 0)],
     gaps: [{ id: "00000000-0000-4000-8000-00000000a001", kind: "unknown_payment", gateway_payment_id: "pay_Lost00000001", payment_id: null, application_number: null, gateway_paise: 150_000, our_paise: null, found_at: new Date().toISOString() }],
@@ -193,6 +204,18 @@ test("the morning after a mismatch the accounts officer and the director cannot 
   await expect(main(page)).toContainText("The nightly check found 1 thing to look into.");
   // The count is beside Payments in the sidebar; on a phone the accounts officer lands on the list, where the line above says it.
   if (info.project.name === "desktop-1440") await expect(page.getByRole("link", { name: /^Payments\s*1/ })).toBeVisible();
+  await expect(main(page)).toContainText("₹48,75,000");
+  await expect(main(page)).toContainText("₹12,50,000");
+  // "In brief": no amount takes two lines or runs into its label, and the labels of a column start at one edge.
+  const figures = await main(page).locator("section[aria-labelledby=brief] dl > div").evaluateAll((all) => all.map((d) => {
+    const dt = d.querySelector("dt")!.getBoundingClientRect();
+    const dd = d.querySelector("dd")!;
+    const amount = document.createRange();
+    amount.selectNodeContents(document.createTreeWalker(dd, NodeFilter.SHOW_TEXT).nextNode()!);
+    return { column: Math.round(d.getBoundingClientRect().left), label: Math.round(dt.left), lines: new Set([...amount.getClientRects()].map((r) => Math.round(r.top))).size, overlap: amount.getBoundingClientRect().right > dt.left };
+  }));
+  expect(figures.filter((f) => f.lines !== 1 || f.overlap)).toEqual([]);
+  for (const column of new Set(figures.map((f) => f.column))) expect(new Set(figures.filter((f) => f.column === column).map((f) => f.label)).size).toBe(1);
   await clean(page);
   await lookWhenShooting(page, info, "staff-pay-list");
 

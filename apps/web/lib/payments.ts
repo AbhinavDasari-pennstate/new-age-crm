@@ -170,7 +170,7 @@ export type ExportPayment = {
   application_number: string | null; receipt_number: string | null; purpose: string; channel: string; method: string | null; amount_paise: number; state: string;
   paid_at: string | null; settled_at: string | null; settlement_id: string | null; gateway_payment_id: string | null; returned_paise: number | null; returned_at: string | null;
 };
-const EXPORT_HEAD = ["Application number", "Receipt number", "Fee", "How it came", "Method", "Amount (rupees)", "State", "Paid on", "Settled on", "Settlement", "Payment id", "Returned (rupees)", "Returned on"];
+const EXPORT_HEAD = ["Application number", "Receipt number", "Fee", "How it came", "Method", "Amount (rupees)", "Status", "Paid on", "Settled on", "Settlement", "Payment id", "Returned (rupees)", "Returned on"];
 
 /** The accounts file: no name, phone or email, and no cell that a spreadsheet would run. */
 export function paymentsCsv(rows: readonly ExportPayment[]): string {
@@ -182,3 +182,7 @@ export function paymentsCsv(rows: readonly ExportPayment[]): string {
   );
   return [EXPORT_HEAD.join(","), ...lines].join("\r\n") + "\r\n";
 }
+
+/** Whether the fee of a payment waiting for its check is already paid: by another payment, or as the database just answered an approval. */
+export const paidElsewhere = (others: readonly Pick<StaffPayment, "state">[], error: string | undefined): boolean =>
+  error === "already_paid" || others.some((o) => o.state === "paid" || o.state === "waived");

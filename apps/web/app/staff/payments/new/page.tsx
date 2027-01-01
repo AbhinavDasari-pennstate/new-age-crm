@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { Notice } from "../../../../components/leads/notice";
 import { Facts } from "../../../../components/payments/facts";
+import { keepWhole } from "../../../../components/payments/keep-whole";
 import { Button } from "../../../../components/ui/button";
 import { Input } from "../../../../components/ui/input";
 import { MarginHeading, MarginRow, PageHeader } from "../../../../components/ui/margin";
@@ -89,7 +90,7 @@ export default async function RecordPayment({ searchParams }: { searchParams: Pr
     <>
       {code && !field ? <Notice error={staffError(lang, code)} /> : null}
       <MarginRow columnClassName="pt-2">
-        <p className="text-lead font-semibold">{pay(lang, "s_for", { name: found.name, number: found.application_number })}</p>
+        <p className="text-lead font-semibold">{keepWhole(pay(lang, "s_for", { name: found.name, number: found.application_number }), found.application_number)}</p>
         <a href="/staff/payments/new" className={LINK}>{pay(lang, "s_findAgain")}</a>
         {open.length ? (
           <Facts lines={open.map((d) => [pt(lang, d.purpose), <b key={d.purpose} className="font-semibold">{money(d.amount_paise, lang)}</b>])} />
@@ -106,7 +107,7 @@ export default async function RecordPayment({ searchParams }: { searchParams: Pr
 
       {open.length ? (
         <>
-          <MarginHeading>{pay(lang, "s_record")}</MarginHeading>
+          <MarginHeading>{pay(lang, "s_details")}</MarginHeading>
           <MarginRow columnClassName="pb-4">
             <form method="post" action="/staff/payments/action" className="grid gap-4 sm:max-w-md">
               <input type="hidden" name="intent" value="record" />

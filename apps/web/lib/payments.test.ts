@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badOfficeField, feeState, figureRange, nights, parsePaymentFilters, parseRupees, paymentsCsv, paymentsHref, paymentView, type MyPayments, type Night } from "./payments";
+import { badOfficeField, feeState, figureRange, nights, paidElsewhere, parsePaymentFilters, parseRupees, paymentsCsv, paymentsHref, paymentView, type MyPayments, type Night } from "./payments";
 import { money } from "./payments-copy";
 
 // What the payer's pages make of the database's answers. The rule that matters: nothing says "due" or offers to pay for money the college
@@ -162,9 +162,22 @@ describe("the accounts file", () => {
   it("holds no name, phone or email, writes rupees and India dates, and no cell can run as a formula", () => {
     const csv = paymentsCsv([row, { ...row, application_number: null, receipt_number: null, settlement_id: "@x", returned_paise: 100_050, returned_at: "2027-01-02T05:00:00Z" }]);
     const [head, first, second] = csv.split("\r\n");
-    expect(head).toBe("Application number,Receipt number,Fee,How it came,Method,Amount (rupees),State,Paid on,Settled on,Settlement,Payment id,Returned (rupees),Returned on");
+    expect(head).toBe("Application number,Receipt number,Fee,How it came,Method,Amount (rupees),Status,Paid on,Settled on,Settlement,Payment id,Returned (rupees),Returned on");
     expect(head).not.toMatch(/name|phone|email/i);
     expect(first).toBe("NA-A27-000001,NA-R27-000001,application_fee,office,dd,1000.50,paid,2027-01-02,,'=HYPERLINK(1),,,");
     expect(second).toBe(",,application_fee,office,dd,1000.50,paid,2027-01-02,,'@x,,1000.50,2027-01-02");
+  });
+});
+
+describe("paidElsewhere", () => {
+  const other = (state: "paid" | "waived" | "refused" | "confirming") => ({ state });
+  it("is true when another payment of the fee settled it, or the database just said so", () => {
+    expect(paidElsewhere([other("refused"), other("paid")], undefined)).toBe(true);
+    expect(paidElsewhere([other("waived")], undefined)).toBe(true);
+    expect(paidElsewhere([], "already_paid")).toBe(true);
+  });
+  it("is false otherwise", () => {
+    expect(paidElsewhere([other("refused"), other("confirming")], "bad_input")).toBe(false);
+    expect(paidElsewhere([], undefined)).toBe(false);
   });
 });

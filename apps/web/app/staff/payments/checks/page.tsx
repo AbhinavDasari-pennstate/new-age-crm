@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { Notice } from "../../../../components/leads/notice";
+import { keepWhole } from "../../../../components/payments/keep-whole";
 import { Button } from "../../../../components/ui/button";
 import { Input } from "../../../../components/ui/input";
 import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../../components/ui/margin";
@@ -159,7 +160,7 @@ function GapFacts({ lang, gap: g, closed }: { lang: Lang; gap: Gap; closed?: boo
       <p className="font-serif text-name font-semibold">{pay(lang, known)}</p>
       {closed ? null : <p className="text-lead">{pay(lang, `s_do_${g.kind}` as PayKey)}</p>}
       <p className="text-note break-all text-mut tabular-nums">
-        {g.application_number ? pay(lang, "applicationNo", { number: g.application_number }) : g.gateway_payment_id ? pay(lang, "s_gatewayId", { id: g.gateway_payment_id }) : ""}
+        {g.application_number ? keepWhole(pay(lang, "applicationNo", { number: g.application_number }), g.application_number) : g.gateway_payment_id ? pay(lang, "s_gatewayId", { id: g.gateway_payment_id }) : ""}
       </p>
       {g.gateway_paise !== null || g.our_paise !== null ? (
         <p className="tabular-nums">

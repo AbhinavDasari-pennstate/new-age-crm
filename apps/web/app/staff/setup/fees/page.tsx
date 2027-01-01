@@ -77,8 +77,8 @@ export default async function Fees({ searchParams }: { searchParams: Promise<{ d
               <form method="post" action="/staff/setup/fees/action" className="grid gap-3 sm:max-w-md">
                 <input type="hidden" name="intake_id" value={i.intake_id} />
                 <Input label={pay(lang, "s_appFee")} name="application_fee" inputMode="decimal" autoComplete="off" defaultValue={mine.application_fee ?? rupees(i.application_fee_paise)} hint={pay(lang, "s_feeHint")} error={badApp ? error : undefined} />
-                <Input label={pay(lang, "s_admFee")} name="admission_fee" inputMode="decimal" autoComplete="off" defaultValue={mine.admission_fee ?? rupees(i.admission_fee_paise)} hint={pay(lang, "s_feeHint")} error={badAdm ? error : undefined} />
                 {i.waiting > 0 ? <p className="text-warn">{i.waiting === 1 ? pay(lang, "s_waitingOne") : pay(lang, "s_waiting", { n: fmtCount(i.waiting) })}</p> : null}
+                <Input label={pay(lang, "s_admFee")} name="admission_fee" inputMode="decimal" autoComplete="off" defaultValue={mine.admission_fee ?? rupees(i.admission_fee_paise)} hint={pay(lang, "s_feeHint")} error={badAdm ? error : undefined} />
                 <div>
                   <Button type="submit" variant="primary" wrap>{pay(lang, "s_saveFees", { year: i.academic_year })}</Button>
                 </div>
