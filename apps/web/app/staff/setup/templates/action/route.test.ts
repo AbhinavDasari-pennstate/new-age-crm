@@ -119,7 +119,10 @@ describe("POST /staff/setup/templates/action, a draft", () => {
     expect(set).toMatch(/Path=\/staff\/setup\/templates/);
     expect(set).toMatch(/Max-Age=120/);
     expect(set).not.toContain("Open day");
-    expect(keptTemplateForm(/=([^;]*)/.exec(set)?.[1], ENV.SESSION_SECRET ?? "")).toMatchObject({ id: ID, code: "open_day", channel: "sms", body: "Open day on {#var#}. Ref {{ref}}\nनमस्ते" });
+    expect(keptTemplateForm(/=([^;]*)/.exec(set)?.[1], ENV.SESSION_SECRET ?? "")).toEqual({
+      id: ID, code: "open_day", name: "Open day", channel: "sms", language: "en", category: "marketing", subject: "leftover", body: "Open day on {#var#}. Ref {{ref}}\nनमस्ते", dlt_template_id: "1107170000000000001", dlt_header: "NEWAGE",
+      dlt_category: "promotional", wa_template_name: "leftover", wa_approval_status: "approved", system_use: "", active: "1", note: "",
+    });
   });
 
   it("keeps the form for a shape it refused itself, and sets no cookie when the save went through", async () => {
@@ -160,7 +163,7 @@ describe("POST /staff/setup/templates/action, a move", () => {
       [{ moved: false, code: "cannot_publish" }, "cannot_publish"], [{ moved: false, code: "changed" }, "changed"], [{ moved: false, code: "bad_state" }, "bad_state"],
       [{ moved: false, code: "note_required" }, "note_required"], [{ moved: false, code: "use_taken" }, "use_taken"], [{ moved: false, code: "setup_only" }, "setup_only"],
       [{ moved: false, code: "invalid", constraint: "templates_dlt_template_id_check" }, "tpl_dlt_id"], [{ moved: false, code: "invalid", constraint: "templates_dlt_header_check" }, "tpl_dlt_header"],
-      [{ moved: false, code: "invalid", constraint: "templates_dlt_category_check" }, "tpl_dlt_class_missing"], [{ moved: false, code: "invalid", constraint: "templates_wa_template_name_check" }, "tpl_wa_name"],
+      [{ moved: false, code: "invalid", constraint: "templates_dlt_category_check" }, "tpl_dlt_class_missing"], [{ moved: false, code: "invalid", constraint: "templates_dlt_class" }, "tpl_dlt_class"], [{ moved: false, code: "invalid", constraint: "templates_wa_template_name_check" }, "tpl_wa_name"],
     ];
     for (const [json, code] of reasons) {
       vi.stubGlobal("fetch", fakeFetch({ move_template: { json } }).fetch);

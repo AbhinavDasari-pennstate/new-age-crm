@@ -53,6 +53,7 @@ test("an administrator enters a template, with a sentence for each thing the reg
   await page.getByLabel("Text", { exact: true }).fill("Hello {{1}}, thank you for your enquiry.\n\nRef {{ref}}");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("status")).toHaveText("Draft saved.");
+  await expect(page.getByRole("heading", { level: 1, name: "Welcome email" })).toBeVisible();
   expect((await backendState()).templates.map((t) => t.code)).toContain("welcome_mail");
 
   // A marketing text with no place for the link that stops these messages is refused, with a sentence that says where it goes.
@@ -64,7 +65,22 @@ test("an administrator enters a template, with a sentence for each thing the reg
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("status")).toContainText("{{withdraw}}");
   await expect(page.getByLabel("Text", { exact: true })).toHaveValue("Offer {#var#} Ref {{ref}}");
-  // An approved text shows no form, and the channel of an edit cannot be changed.
+  await page.getByLabel("Text", { exact: true }).fill("Offer {#var#} Ref {{ref}} Stop: {{withdraw}}");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("status")).toHaveText("Draft saved.");
+  // Editing one template shows its own channel's fields only, and its code, channel and language are words, not boxes.
+  await expect(page.getByText("Code bad_promo. SMS, English. The code, channel and language cannot change after the first save.")).toBeVisible();
+  const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Save draft" }) });
+  const boxes = form.locator("input:not([type=hidden]), select, textarea");
+  expect(await boxes.evaluateAll((all) => all.map((x) => x.getAttribute("name")))).toEqual(["name", "category", "body", "system_use"]);
+  // A marketing SMS can only be approved as promotional, and a service one never is.
+  const classes = page.getByLabel("DLT class").locator("option");
+  await expect(classes).toHaveText(["Choose", "Promotional"]);
+  await page.getByLabel("Kind of message").selectOption("utility");
+  await page.getByLabel("Text", { exact: true }).fill("Fee {#var#} Ref {{ref}}");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(classes).toHaveText(["Choose", "Service, implied consent", "Service, explicit consent", "Transactional"]);
+  // An approved text shows no form.
   await page.goto(`${LIST}/${await templateId("application_update")}`);
   await expect(page.getByRole("button", { name: "Save draft" })).toHaveCount(0);
   await expect(page.getByText("This text is approved, so it cannot be edited.", { exact: false })).toBeVisible();
@@ -166,6 +182,10 @@ test.describe("a refused template save on the smallest phone", () => {
     const status = page.getByRole("status");
     await expect(status).toContainText("{{withdraw}}");
     await expect(status, "the refusal is in the first screen, not below it").toBeInViewport({ ratio: 1 });
+    // It is a line of the page, not one nested in the form: it starts where the page's own lines start.
+    const box = (await status.boundingBox())!;
+    const line = (await page.getByRole("link", { name: "All templates" }).boundingBox())!;
+    expect(box.x).toBeCloseTo(line.x, 0);
     await expect(page.getByLabel("Code", { exact: true })).toHaveValue("bad_promo");
     expect(await page.getByRole("status").count(), "said once").toBe(1);
   });

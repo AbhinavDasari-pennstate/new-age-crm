@@ -4,7 +4,7 @@
 --   C. a text that is not approved leaves through no path, and the consent, minor, STOP, restricted and frozen checks still bite
 --   D. a draft beside an approved text does not hide it from the lookups by use
 begin;
-select plan(132);
+select plan(137);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text, p_role text default 'authenticated') returns text
 language plpgsql as $fn$
@@ -109,6 +109,10 @@ select is(pg_temp.answer(pg_temp.save(3, pg_temp.f('d_sms', 'sms', 'hi'), pg_tem
 select is(pg_temp.answer(pg_temp.save(2, pg_temp.f('d_sms', 'sms', 'hi', '{"body":"Ref {{ref}} Bye {#var#}"}'), pg_temp.tpl('d_sms', 'hi'))), 'locked', 'nor the manager its words');
 select is(pg_temp.move(2, pg_temp.tpl('d_sms', 'hi'), 'approve') ->> 'constraint', 'templates_dlt_template_id_check', 'an SMS with no DLT id is not approved');
 select is(pg_temp.move(2, pg_temp.tpl('d_sms', 'hi'), 'approve', '{"dlt_template_id":"12"}') ->> 'code', 'invalid', 'nor with an id of the wrong shape');
+select is(pg_temp.move(2, pg_temp.tpl('d_sms', 'hi'), 'approve', pg_temp.dlt() - 'dlt_header') ->> 'constraint', 'templates_dlt_header_check', 'nor without a sender header');
+select is(pg_temp.move(2, pg_temp.tpl('d_sms', 'hi'), 'approve', pg_temp.dlt() - 'dlt_category') ->> 'constraint', 'templates_dlt_category_check', 'nor without a DLT class');
+select is(pg_temp.move(2, pg_temp.tpl('d_sms', 'hi'), 'approve', pg_temp.dlt() || '{"dlt_category":"loud"}') ->> 'constraint', 'templates_dlt_category_check', 'nor with a class the register does not know');
+select is(pg_temp.move(2, pg_temp.tpl('d_sms', 'hi'), 'approve', pg_temp.dlt() || '{"dlt_category":"promotional"}') ->> 'constraint', 'templates_dlt_class', 'nor a service text as promotional');
 select is(pg_temp.row(pg_temp.tpl('d_sms', 'hi')), 'submitted|-|false|-', 'it stays submitted');
 select is(pg_temp.answer(pg_temp.move(2, pg_temp.tpl('d_sms', 'hi'), 'approve', pg_temp.dlt())), 'ok', 'with the id, header and class it is approved');
 select is(pg_temp.row(pg_temp.tpl('d_sms', 'hi')), 'approved|-|true|' || (pg_temp.dlt() ->> 'dlt_template_id'), 'approved and on');
@@ -229,6 +233,7 @@ select is((select app.queued_send_block_reason(s, now()) from app.message_sends 
 -- Marketing texts, once approved, still meet every check on the person.
 select is(pg_temp.answer(pg_temp.save(3, pg_temp.f('m_sms', 'sms', 'en', '{"category":"marketing","body":"Ref {{ref}} Open day {#var#} {{withdraw}}","dlt_category":"promotional"}'))), 'ok', 'the executive drafts a marketing SMS');
 select is(pg_temp.answer(pg_temp.save(3, pg_temp.f('m_wa', 'whatsapp', 'en', '{"category":"marketing","body":"Ref {{ref}} Open day {{1}} {{withdraw}}"}'))), 'ok', 'and a WhatsApp one');
+select is(pg_temp.move(2, pg_temp.tpl('m_sms'), 'approve', pg_temp.dlt()) ->> 'constraint', 'templates_dlt_class', 'a marketing SMS is not approved as a service one');
 select is(pg_temp.answer(pg_temp.move(2, pg_temp.tpl('m_sms'), 'approve', pg_temp.dlt() || '{"dlt_category":"promotional"}')), 'ok', 'the manager approves the SMS');
 select is(pg_temp.answer(pg_temp.move(2, pg_temp.tpl('m_wa'), 'approve')), 'ok', 'and the WhatsApp text');
 create function pg_temp.guard(n int, p_code text) returns text language sql as $$ select coalesce(app.send_block_reason(pg_temp.lead(n), pg_temp.tpl(p_code)), 'allowed') $$;
