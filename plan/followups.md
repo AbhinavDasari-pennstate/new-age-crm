@@ -279,3 +279,4 @@ No way past the database rules or sign-in was found. Three findings. The review 
 
 1. **The Hindi of the Seat Matrix and Merit Lists pages needs a native reader.**
 2. **`score-import.int.test.ts` has not run on a developer machine.** It needs the local stack, so it first runs in CI.
+3. **`lead_actions.test.sql` fails by chance, about once in 100 fresh databases, on any branch.** It looks for `c0ffee` in whole audit rows, and the random hash of one of the 2,600 rows the migrations write can hold those six characters (seen on 1 January 2027; the note was not in the log). Look in the row without `hash` and `prev_hash`.
