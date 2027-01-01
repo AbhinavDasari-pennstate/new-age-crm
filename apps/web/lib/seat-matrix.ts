@@ -1,0 +1,84 @@
+import { CATEGORIES, HORIZONTALS, TIE_BREAKS, type Category, type Horizontal } from "@newage/core/merit";
+
+// What api.seat_matrix and api.merit_rules answer (20261231100200), and the plain sums and form reading of the Seat Matrix pages.
+export const QUOTA_CODES = ["general", "management", "nri", "foreign", "supernumerary"] as const;
+export type Quota = (typeof QUOTA_CODES)[number];
+export const parseQuota = (v: string | undefined): Quota => QUOTA_CODES.find((q) => q === v) ?? "general";
+export const CELL_HORIZONTALS = ["none", ...HORIZONTALS] as const;
+
+export type Name = { en: string; hi: string };
+export type Cell = { id?: string; category: Category; horizontal: "none" | Horizontal; sanctioned: number; filled?: number; remaining?: number };
+export type QuotaSeats = { quota: Quota; published_at: string | null; cells: Cell[] };
+export type Programme = { id: string; name: Name; can_manage: boolean; detail: boolean; total: number; filled: number; remaining: number; quotas?: QuotaSeats[] };
+export type Intake = { id: string; academic_year: string; opens_on: string | null; closes_on: string | null };
+export type SeatMatrix = { granted: true; code: string; intakes: Intake[]; intake_id: string | null; programmes: Programme[] };
+export type Refused = { granted: false; code: string };
+export type RuleVersion = { version: number; rules: import("@newage/core/merit").Rules; saved_at: string; saved_by_name: string | null };
+export type MeritRules = { granted: true; programme: { id: string; name: Name } | null; academic_year: string | null; latest: RuleVersion | null; versions: RuleVersion[] };
+
+/** Seats and seats left of each category, all quotas and horizontals together. left is null where nothing is said about what is taken. */
+export function categoryTotals(p: Programme): Record<Category, { seats: number; left: number | null }> {
+  const out = Object.fromEntries(CATEGORIES.map((c) => [c, { seats: 0, left: p.detail ? 0 : null }])) as Record<Category, { seats: number; left: number | null }>;
+  for (const cell of (p.quotas ?? []).flatMap((q) => q.cells)) {
+    const t = out[cell.category];
+    t.seats += cell.sanctioned;
+    if (t.left !== null) t.left += cell.remaining ?? 0;
+  }
+  return out;
+}
+
+/** The latest day a list of the programme was published, over its quotas. */
+export const publishedOn = (p: Programme): string | null => (p.quotas ?? []).map((q) => q.published_at).filter((d): d is string => Boolean(d)).sort().at(-1) ?? null;
+
+const indiaDay = (d: Date): string => new Date(d.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+
+/** Whole days from today (India) to the closing date, negative once it is past. */
+export const closingDays = (closesOn: string, now: Date): number => Math.round((Date.parse(closesOn) - Date.parse(indiaDay(now))) / 86_400_000);
+
+/** Programme and category pairs that still have seats, once the intake closes in five days or fewer. */
+export function openPairs(programmes: Programme[], closesOn: string | null, now: Date): number {
+  if (!closesOn) return 0;
+  const days = closingDays(closesOn, now);
+  if (days < 0 || days > 5) return 0;
+  return programmes.filter((p) => p.detail).reduce((n, p) => n + Object.values(categoryTotals(p)).filter((t) => (t.left ?? 0) > 0).length, 0);
+}
+
+export const seatField = (category: string, horizontal: string): string => `s_${category}_${horizontal}`;
+
+const text = (form: { get(name: string): unknown }, name: string): string => {
+  const v = form.get(name);
+  return typeof v === "string" ? v.trim() : "";
+};
+
+/** All twenty cells of the quota that was posted (an empty box is 0 seats), or null when one is not a whole number up to 10,000. */
+export function seatCells(form: { get(name: string): unknown }): { category: Category; horizontal: string; sanctioned: number }[] | null {
+  const cells = CATEGORIES.flatMap((category) => CELL_HORIZONTALS.map((horizontal) => ({ category, horizontal, typed: text(form, seatField(category, horizontal)) || "0" })));
+  if (cells.some((c) => !/^\d{1,5}$/.test(c.typed) || Number(c.typed) > 10000)) return null;
+  return cells.map(({ typed, ...c }) => ({ ...c, sanctioned: Number(typed) }));
+}
+
+// A refused form goes back into the address, so only plain numbers and known codes are kept, never text somebody typed.
+const NUMBER = /^\d{1,6}(\.\d{1,8})?$/;
+const FROM = [...CATEGORIES.filter((c) => c !== "gen"), ...HORIZONTALS] as readonly string[];
+const TO = [...CATEGORIES, "same"] as readonly string[];
+
+function kept(form: { get(name: string): unknown }, names: string[], ok: (name: string, v: string) => boolean): Record<string, string> {
+  return Object.fromEntries(names.map((n) => [n, text(form, n)] as const).filter(([n, v]) => v !== "" && ok(n, v)));
+}
+
+export const keptSeats = (form: { get(name: string): unknown }): Record<string, string> =>
+  kept(form, CATEGORIES.flatMap((c) => CELL_HORIZONTALS.map((h) => seatField(c, h))), (_, v) => /^\d{1,6}$/.test(v));
+
+export const RULE_FIELDS = {
+  weights: ["weight_class_10", "weight_class_12", "weight_degree", "weight_entrance", "entrance_out_of"],
+  ties: TIE_BREAKS.map((_, i) => `tie_${i + 1}`),
+  conversions: Array.from({ length: 12 }, (_, i) => [`from_${i + 1}`, `to_${i + 1}`]).flat(),
+};
+
+export const keptRules = (form: { get(name: string): unknown }): Record<string, string> =>
+  kept(form, [...RULE_FIELDS.weights, ...RULE_FIELDS.ties, ...RULE_FIELDS.conversions], (n, v) =>
+    n.startsWith("tie_") ? (TIE_BREAKS as readonly string[]).includes(v) : n.startsWith("from_") ? FROM.includes(v) : n.startsWith("to_") ? TO.includes(v) : NUMBER.test(v),
+  );
+
+export const CONVERSION_FROM = FROM;
+export const CONVERSION_TO = TO;

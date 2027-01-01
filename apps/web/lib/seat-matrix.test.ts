@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { categoryTotals, closingDays, keptRules, keptSeats, openPairs, seatCells, type Programme } from "./seat-matrix";
+
+const cell = (category: "gen" | "sc", horizontal: "none" | "women", sanctioned: number, filled?: number) => ({ id: `${category}-${horizontal}`, category, horizontal, sanctioned, ...(filled === undefined ? {} : { filled, remaining: sanctioned - filled }) });
+const prog = (detail: boolean, cells: ReturnType<typeof cell>[]): Programme => ({ id: "p", name: { en: "P", hi: "P" }, can_manage: true, detail, total: 0, filled: 0, remaining: 0, quotas: [{ quota: "general", published_at: null, cells }] });
+
+describe("seat matrix figures", () => {
+  it("adds the quotas and horizontals of a category up, and gives no left where nothing is said about what is taken", () => {
+    const two: Programme = { ...prog(true, [cell("gen", "none", 5, 2), cell("gen", "women", 3, 3)]), quotas: [{ quota: "general", published_at: null, cells: [cell("gen", "none", 5, 2), cell("gen", "women", 3, 3)] }, { quota: "nri", published_at: null, cells: [cell("gen", "none", 1, 0)] }] };
+    expect(categoryTotals(two).gen).toEqual({ seats: 9, left: 4 });
+    expect(categoryTotals(two).sc).toEqual({ seats: 0, left: 0 });
+    expect(categoryTotals(prog(false, [cell("gen", "none", 5)])).gen).toEqual({ seats: 5, left: null });
+  });
+
+  it("counts programme and category pairs with seats left, only within five days of the closing date", () => {
+    const programmes = [prog(true, [cell("gen", "none", 5, 2), cell("sc", "none", 1, 1)]), prog(false, [cell("gen", "none", 5)])];
+    const now = new Date("2027-06-25T10:00:00+05:30");
+    expect(openPairs(programmes, "2027-06-30", now)).toBe(1);
+    expect(openPairs(programmes, "2027-07-01", now)).toBe(0);
+    expect(openPairs(programmes, "2027-06-24", now)).toBe(0);
+    expect(openPairs(programmes, null, now)).toBe(0);
+    expect(closingDays("2027-06-25", now)).toBe(0);
+  });
+
+  it("reads the posted seats, all twenty of a quota, and refuses what is not a count", () => {
+    const form = new FormData();
+    form.set("s_gen_none", "60");
+    form.set("s_sc_women", " 4 ");
+    const cells = seatCells(form)!;
+    expect(cells).toHaveLength(20);
+    expect(cells.find((c) => c.category === "gen" && c.horizontal === "none")).toMatchObject({ sanctioned: 60 });
+    expect(cells.find((c) => c.category === "sc" && c.horizontal === "women")).toMatchObject({ sanctioned: 4 });
+    expect(cells.find((c) => c.category === "st" && c.horizontal === "none")).toMatchObject({ sanctioned: 0 });
+    for (const bad of ["ten", "-1", "1.5", "10001"]) {
+      form.set("s_gen_none", bad);
+      expect(seatCells(form), bad).toBeNull();
+    }
+  });
+
+  it("keeps only numbers and known codes from a refused form", () => {
+    const form = new FormData();
+    form.set("s_gen_none", "60");
+    form.set("s_ews_none", "free text");
+    form.set("weight_class_12", "50");
+    form.set("weight_class_10", "<script>");
+    form.set("entrance_out_of", "800");
+    form.set("tie_1", "older");
+    form.set("tie_2", "anything");
+    form.set("from_1", "st");
+    form.set("to_1", "sc");
+    form.set("from_2", "women");
+    form.set("to_2", "nonsense");
+    expect(keptSeats(form)).toEqual({ s_gen_none: "60" });
+    expect(keptRules(form)).toEqual({ weight_class_12: "50", entrance_out_of: "800", tie_1: "older", from_1: "st", to_1: "sc", from_2: "women" });
+  });
+});
