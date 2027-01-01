@@ -252,8 +252,8 @@ function Rows({ rows, lang }: { rows: ListRow[]; lang: Lang }): ReactNode {
         return (
           <li key={r.application_id}>
             <MarginRow
-              margin={r.rank_overall === null ? null : <MarginNote strong={fmtCount(r.rank_overall)}>{r.score === null ? null : <span className="block break-all tabular-nums">{scoreText(r.score)}</span>}</MarginNote>}
-              marginClassName="pt-3"
+              margin={r.rank_overall === null ? null : <MarginNote strong={fmtCount(r.rank_overall)}>{r.score === null ? null : <span className={`block whitespace-nowrap tabular-nums ${scoreText(r.score).length > 8 ? "max-md:text-[10px]" : ""}`}>{scoreText(r.score)}</span>}</MarginNote>}
+              marginClassName="pt-3 max-md:pr-1 max-md:pl-0.5"
               columnClassName="border-t border-line py-2.5"
             >
               <p className="font-serif text-name font-semibold">{`${r.first_name} ${r.last_name ?? ""}`.trim()}</p>

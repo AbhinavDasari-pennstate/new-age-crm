@@ -50,8 +50,8 @@ test("scores come in, a draft is made, the director publishes it and the Seat Ma
 
   await bringIn(page, sumOf(SCORE_FILE));
   await expect(page.getByText("8 of 10 rows matched and were stored.")).toBeVisible();
-  await expect(page.getByText("no applicant has this number (1): rows 10")).toBeVisible();
-  await expect(page.getByText("no score, or not a number (1): rows 11")).toBeVisible();
+  await expect(page.getByText("no applicant has this number (1), rows: 10")).toBeVisible();
+  await expect(page.getByText("no score, or not a number (1), rows: 11")).toBeVisible();
   await expect(page.getByText(`Checksum starts ${sumOf(SCORE_FILE).slice(0, 12)}`)).toBeVisible();
   await expectAccessible(page);
   await lookWhenShooting(page, info, "scores-imported");
@@ -87,6 +87,9 @@ test("scores come in, a draft is made, the director publishes it and the Seat Ma
   await expect(person(page, "Devansh Patel")).toContainText("Says OBC-NCL, certificate not verified, so counted as general");
   await expect(person(page, "Sana Qureshi")).toContainText("Not ranked: no entrance score");
   await expect(page.getByText("ST seat, moved under the rules because nobody of ST was waiting")).toBeVisible();
+  // A score of ten digits stays on one line inside the margin.
+  const long = page.getByText("72.03425925");
+  expect(await long.evaluate((el) => el.getBoundingClientRect().left >= 0 && el.scrollWidth <= el.parentElement!.clientWidth)).toBe(true);
   await expect(page.getByText("Merit score out of 100: Class 12 marks 40, entrance score 60 (out of 800).", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "Make the draft list" })).toHaveCount(0);
   await expectAccessible(page);
@@ -101,8 +104,8 @@ test("scores come in, a draft is made, the director publishes it and the Seat Ma
   await page.getByRole("link", { name: "Publish" }).click();
   await expect(page.getByText("It cannot be taken back.")).toBeVisible();
   await expect(page.getByText("Applicants are not told by this.")).toBeVisible();
-  await expect(page.getByText("3 people are not on it because their documents are still being checked.")).toBeVisible();
-  await expect(page.getByText("8 people are ranked on it, and it gives 6 seats.")).toBeVisible();
+  await expect(page.getByText("Not on it because their documents are still being checked: 3.")).toBeVisible();
+  await expect(page.getByText("People ranked on it: 8. Seats it gives: 6.")).toBeVisible();
   await expectAccessible(page);
   await lookWhenShooting(page, info, "publish-confirm");
   await page.getByRole("button", { name: "Publish the list" }).click();
