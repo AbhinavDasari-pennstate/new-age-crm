@@ -5,7 +5,7 @@ import { expectFits, shot } from "./support/look";
 
 test.beforeEach(resetBackend);
 
-const ASK = "Your college needs a document from you. Sign in to see which one. Ref {{ref}}";
+const ASK = "Your college needs a document from you. Sign in to see which one.";
 
 test("the message about documents says which address to paste and is saved for application processing", async ({ page }, info) => {
   await signInAndEnrol(page);
