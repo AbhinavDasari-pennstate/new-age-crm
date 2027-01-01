@@ -8,7 +8,7 @@ import { quotaName } from "../../../../lib/applications-copy";
 import { fmtCount } from "../../../../lib/count";
 import { fmtDate, fmtDM, fmtTime } from "../../../../lib/dates";
 import type { Lang } from "../../../../lib/messages";
-import { PAGE_SIZE, parseShow, rowWords, scoreText, type ListRow, type MeritHome, type MeritList, type Show } from "../../../../lib/merit";
+import { marginScore, PAGE_SIZE, parseShow, rowWords, type ListRow, type MeritHome, type MeritList, type Show } from "../../../../lib/merit";
 import { categoryShort, merit, mfill, ruleLines, type MeritKey } from "../../../../lib/merit-copy";
 import { LINK, meritFrame, meritRefused } from "../../../../lib/merit-page";
 import { parseQuota, type Refused } from "../../../../lib/seat-matrix";
@@ -161,6 +161,7 @@ export default async function ProgrammeList({ params, searchParams }: { params: 
               <StatusText tone="warn">{t(`stale_${list.stale}`)}</StatusText>
             </p>
           ) : null}
+          {draft && list.stale && !officer ? <p className="text-lead">{t("officerRemakes")}</p> : null}
           {draft && !list.stale && list.counts.new_since ? <p className="text-lead">{mfill(t("newSince"), { n: fmtCount(list.counts.new_since) })}</p> : null}
           {director && draft && !list.stale && list.own_draft ? <p className="text-lead">{t("ownDraft")}</p> : null}
           {draft && !list.stale && !director ? <p className="text-lead text-mut">{t("waitsDirector")}</p> : null}
@@ -183,8 +184,9 @@ export default async function ProgrammeList({ params, searchParams }: { params: 
 
       {list.rules ? (
         <>
-          <MarginHeading>{mfill(t("listRules"), { n: list.rule_version ?? 1 })}</MarginHeading>
+          <MarginHeading>{t("listRules")}</MarginHeading>
           <MarginRow columnClassName="pb-2">
+            <p className="text-small text-mut">{mfill(t("listVersion"), { n: list.rule_version ?? 1 })}</p>
             {ruleLines(list.rules, lang).map((line) => (
               <p key={line} className="mt-1 text-lead">{line}</p>
             ))}
@@ -252,8 +254,8 @@ function Rows({ rows, lang }: { rows: ListRow[]; lang: Lang }): ReactNode {
         return (
           <li key={r.application_id}>
             <MarginRow
-              margin={r.rank_overall === null ? null : <MarginNote strong={fmtCount(r.rank_overall)}>{r.score === null ? null : <span className={`block whitespace-nowrap tabular-nums ${scoreText(r.score).length > 8 ? "max-md:text-[10px]" : ""}`}>{scoreText(r.score)}</span>}</MarginNote>}
-              marginClassName="pt-3 max-md:pr-1 max-md:pl-0.5"
+              margin={r.rank_overall === null ? null : <MarginNote strong={fmtCount(r.rank_overall)}>{r.score === null ? null : <span className="block whitespace-nowrap tabular-nums">{marginScore(r.score)}</span>}</MarginNote>}
+              marginClassName="pt-3"
               columnClassName="border-t border-line py-2.5"
             >
               <p className="font-serif text-name font-semibold">{`${r.first_name} ${r.last_name ?? ""}`.trim()}</p>

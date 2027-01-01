@@ -68,6 +68,15 @@ export function seatCells(form: { get(name: string): unknown }): { category: Cat
   return changed.map(({ typed, ...c }) => ({ ...c, sanctioned: Number(typed) }));
 }
 
+/**
+ * Whether a box of a refused save is one to mark: changed, and typed lower than what is taken of it (for one who reads that) or
+ * than what is saved (for one who does not, so that nothing on their page says how many are taken).
+ */
+export function boxAtFault(detail: boolean, typed: string, opened: string, cell: Cell | undefined): boolean {
+  const n = Number(typed || "0");
+  return n !== Number(opened || "0") && n < ((detail ? cell?.filled : cell?.sanctioned) ?? 0);
+}
+
 // A refused form goes back into the address, so only plain numbers and known codes are kept, never text somebody typed.
 const NUMBER = /^\d{1,6}(\.\d{1,8})?$/;
 const FROM = [...CATEGORIES.filter((c) => c !== "gen"), ...HORIZONTALS] as readonly string[];

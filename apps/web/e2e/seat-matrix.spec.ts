@@ -217,8 +217,13 @@ test("fewer seats than a published list has given are refused, in words for who 
   await page.goto(programmePage(PHYSICS));
   await block(page, "OBC").getByLabel("Ordinary seats").fill("11");
   await page.getByRole("button", { name: "Save the seats" }).click();
-  await expect(page.getByRole("status")).toHaveText("A list of these seats is published, so seats can be added and not taken away here. Ask the director.");
+  const words = "A list for these seats is published, so you can add seats here but not take any away. Ask the director.";
+  await expect(page.getByRole("status")).toHaveText(words);
   await expect(block(page, "OBC").getByLabel("Ordinary seats")).toHaveValue("11");
+  // The box at fault is marked and read with the words; no other is.
+  await expect(block(page, "OBC").getByLabel("Ordinary seats")).toHaveAttribute("aria-invalid", "true");
+  await expect(block(page, "OBC").getByLabel("Ordinary seats")).toHaveAccessibleDescription(words);
+  await expect(page.locator('input[aria-invalid="true"]')).toHaveCount(1);
   await lookWhenShooting(page, info, "programme-below-admin");
   await page.context().clearCookies();
   await signInAndEnrol(page, "director@college.test");
@@ -226,6 +231,9 @@ test("fewer seats than a published list has given are refused, in words for who 
   await block(page, "General").getByLabel("Ordinary seats").fill("7");
   await page.getByRole("button", { name: "Save the seats" }).click();
   await expect(page.getByRole("status")).toHaveText("Fewer than the published list has given. Nothing was changed.");
+  await expect(block(page, "General").getByLabel("Ordinary seats")).toHaveAccessibleDescription(/^Fewer than the published list has given\..* taken, .* left$/);
+  await expect(page.locator('input[aria-invalid="true"]')).toHaveCount(1);
+  await lookWhenShooting(page, info, "programme-below-director");
 });
 
 const OPENED = { seats: [{ programme: PHYSICS, category: "obc_ncl", sanctioned: 10 }, { programme: PHYSICS, category: "ews", sanctioned: 5 }] };

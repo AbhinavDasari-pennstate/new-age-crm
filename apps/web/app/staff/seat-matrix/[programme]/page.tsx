@@ -1,20 +1,19 @@
 import { CATEGORIES, TIE_BREAKS, type Conversion, type Rules } from "@newage/core/merit";
 import type { ReactNode } from "react";
 import { Notice } from "../../../../components/leads/notice";
-import { Pick } from "../../../../components/leads/field";
 import { Button } from "../../../../components/ui/button";
 import { Icon } from "../../../../components/ui/icon";
 import { Input } from "../../../../components/ui/input";
 import { MarginHeading, MarginRow, PageHeader } from "../../../../components/ui/margin";
 import { StatusText } from "../../../../components/ui/status-text";
-import { quotaName } from "../../../../lib/applications-copy";
 import { fmtDate, fmtTime } from "../../../../lib/dates";
 import type { Lang } from "../../../../lib/messages";
-import { categoryShort, merit, mfill, ruleLines, tieName, type MeritKey } from "../../../../lib/merit-copy";
+import { categoryShort, merit, mfill, quotaTab, ruleLines, tieName, type MeritKey } from "../../../../lib/merit-copy";
 import {
-  CELL_HORIZONTALS, CONVERSION_FROM, CONVERSION_TO, openedField, parseQuota, QUOTA_CODES, seatField,
+  boxAtFault, CELL_HORIZONTALS, CONVERSION_FROM, CONVERSION_TO, openedField, parseQuota, QUOTA_CODES, seatField,
   type MeritRules, type Programme, type Refused, type RuleVersion, type SeatMatrix,
 } from "../../../../lib/seat-matrix";
+import { SelectField } from "../../../../lib/select-field";
 import { api, requireStaff } from "../../../../lib/session-server";
 import { StaffFrame, staffLang } from "../../../../lib/staff-frame";
 
@@ -23,6 +22,7 @@ export const dynamic = "force-dynamic";
 type Who = { kind: string; roles?: string[] };
 type Q = Record<string, string | string[] | undefined>;
 const LIST = "/staff/seat-matrix";
+const SEATS_SAID = "seats-said";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LINK = "inline-flex min-h-11 min-w-11 items-center justify-center";
 const SUMMARY = "inline-flex min-h-11 cursor-pointer list-none items-center gap-1 font-semibold text-pri underline underline-offset-4";
@@ -87,6 +87,8 @@ export default async function ProgrammeSeats({ params, searchParams }: { params:
   const seatsRefused = error === "bad_input" || error === "below_filled" || (error === "no_access" && one("form") === "seats");
   const rulesRefused = error === "bad_rules" || error === "changed" || (error === "no_access" && one("form") === "rules");
 
+  // A refused save of seats is said under their heading.
+  const atSeats = !!error && one("form") === "seats";
   // What the rules form left behind is said beside the rules, which the address points at.
   const atRules = done === "rules" || done === "same" || (!!error && one("form") === "rules");
 
@@ -97,20 +99,25 @@ export default async function ProgrammeSeats({ params, searchParams }: { params:
       <MarginRow>
         <a href={`${LIST}?intake=${intake.id}`} className={`${LINK} font-semibold text-pri underline underline-offset-4`}>{t("back")}</a>
       </MarginRow>
-      {atRules ? null : <Notice done={doneText} error={errorText} />}
+      {atRules || atSeats ? null : <Notice done={doneText} error={errorText} />}
 
       <MarginHeading>{t("seats")}</MarginHeading>
+      {atSeats ? (
+        <div id={SEATS_SAID}>
+          <Notice error={errorText} />
+        </div>
+      ) : null}
       <MarginRow columnClassName="pb-1">
         <nav aria-label={t("quotas")} className="flex flex-wrap gap-x-4 text-body">
           {QUOTA_CODES.map((code) => (
             <a key={code} href={here(code)} aria-current={code === quota ? "true" : undefined} className={code === quota ? `${LINK} font-semibold text-pri underline underline-offset-4` : `${LINK} text-ink hover:underline`}>
-              {quotaName(lang, code)}
+              {quotaTab(lang, code, (p.quotas?.find((x) => x.quota === code)?.cells ?? []).reduce((n, c) => n + c.sanctioned, 0))}
             </a>
           ))}
         </nav>
       </MarginRow>
       <MarginRow columnClassName="pb-6">
-        <Seats p={p} intake={intake.id} quota={quota} lang={lang} typed={seatsRefused ? one : null} />
+        <Seats p={p} intake={intake.id} quota={quota} lang={lang} typed={seatsRefused ? one : null} below={error === "below_filled"} />
       </MarginRow>
 
       <div id="rules" className="scroll-mt-20">
@@ -166,7 +173,7 @@ function Version({ v, lang }: { v: RuleVersion; lang: Lang }) {
 }
 
 // One block per category, each with its four numbers, two by two on a phone. Empty boxes are no seats.
-function Seats({ p, intake, quota, lang, typed }: { p: Programme; intake: string; quota: string; lang: Lang; typed: ((k: string) => string) | null }) {
+function Seats({ p, intake, quota, lang, typed, below }: { p: Programme; intake: string; quota: string; lang: Lang; typed: ((k: string) => string) | null; below: boolean }) {
   const t = merit(lang);
   const cells = p.quotas?.find((x) => x.quota === quota)?.cells ?? [];
   return (
@@ -183,6 +190,7 @@ function Seats({ p, intake, quota, lang, typed }: { p: Programme; intake: string
               const field = seatField(c, h);
               // A refused form keeps the numbers the page was first opened with.
               const opened = openedField(c, h);
+              const fault = below && !!typed && boxAtFault(p.detail, typed(field), typed(opened), cell);
               return (
                 <div key={`${quota}-${field}`}>
                   <input type="hidden" name={opened} value={typed ? typed(opened) : (cell?.sanctioned ?? "")} />
@@ -192,6 +200,8 @@ function Seats({ p, intake, quota, lang, typed }: { p: Programme; intake: string
                     inputMode="numeric"
                     autoComplete="off"
                     maxLength={6}
+                    invalid={fault}
+                    aria-describedby={fault ? SEATS_SAID : undefined}
                     readOnly={!p.can_manage}
                     defaultValue={typed ? typed(field) : (cell?.sanctioned ?? "")}
                     hint={p.detail && cell ? mfill(t("takenLeft"), { taken: cell.filled ?? 0, left: cell.remaining ?? 0 }) : undefined}
@@ -234,6 +244,7 @@ function RulesForm({ p, intake, quota, lang, latest, typed, problem }: { p: Prog
       <input type="hidden" name="version" value={latest?.version ?? 0} />
       <fieldset>
         <legend className="mb-1 font-serif text-name font-semibold">{t("weights")}</legend>
+        <p className="mb-2 text-small text-mut">{t("weightsSum")}</p>
         <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4">
           {(["class_10", "class_12", "degree", "entrance"] as const).map((part) => (
             <Input
@@ -265,12 +276,12 @@ function RulesForm({ p, intake, quota, lang, latest, typed, problem }: { p: Prog
         <legend className="mb-1 font-serif text-name font-semibold">{t("ties")}</legend>
         <div className="grid gap-3 sm:grid-cols-3">
           {TIE_LABELS.map((label, i) => (
-            <Pick key={label} label={t(label)} name={`tie_${i + 1}`} defaultValue={value(`tie_${i + 1}`, rules?.tie_breaks[i])} invalid={bad("tie_breaks")} aria-describedby={bad("tie_breaks") ? "ties-error" : undefined}>
+            <SelectField key={label} label={t(label)} name={`tie_${i + 1}`} defaultValue={value(`tie_${i + 1}`, rules?.tie_breaks[i])} invalid={bad("tie_breaks")} aria-describedby={bad("tie_breaks") ? "ties-error" : undefined}>
               <option value="">{t("nothing")}</option>
               {TIE_BREAKS.map((v) => (
-                <option key={v} value={v}>{tieName(lang, v)}</option>
+                <option key={v} value={v}>{capital(tieName(lang, v))}</option>
               ))}
-            </Pick>
+            </SelectField>
           ))}
         </div>
         {bad("tie_breaks") ? said("ties-error", "tie_breaks") : null}
@@ -281,18 +292,18 @@ function RulesForm({ p, intake, quota, lang, latest, typed, problem }: { p: Prog
         <div className="grid gap-3">
           {Array.from({ length: rows }, (_, i) => (
             <div key={i} className="grid gap-3 border-t border-line pt-2 sm:grid-cols-2">
-              <Pick label={t("from")} name={`from_${i + 1}`} defaultValue={value(`from_${i + 1}`, conversions[i]?.from)} invalid={bad("conversions")} aria-describedby={bad("conversions") ? "conversions-error" : undefined}>
+              <SelectField label={t("from")} name={`from_${i + 1}`} defaultValue={value(`from_${i + 1}`, conversions[i]?.from)} invalid={bad("conversions")} aria-describedby={bad("conversions") ? "conversions-error" : undefined}>
                 <option value="">{t("nothing")}</option>
                 {CONVERSION_FROM.map((v) => (
                   <option key={v} value={v}>{seatsOf(lang, v)}</option>
                 ))}
-              </Pick>
-              <Pick label={t("to")} name={`to_${i + 1}`} defaultValue={value(`to_${i + 1}`, conversions[i]?.to)} invalid={bad("conversions")} aria-describedby={bad("conversions") ? "conversions-error" : undefined}>
+              </SelectField>
+              <SelectField label={t("to")} name={`to_${i + 1}`} defaultValue={value(`to_${i + 1}`, conversions[i]?.to)} invalid={bad("conversions")} aria-describedby={bad("conversions") ? "conversions-error" : undefined}>
                 <option value="">{t("nothing")}</option>
                 {CONVERSION_TO.map((v) => (
                   <option key={v} value={v}>{v === "same" ? t("toSame") : seatsOf(lang, v)}</option>
                 ))}
-              </Pick>
+              </SelectField>
             </div>
           ))}
         </div>
@@ -304,6 +315,9 @@ function RulesForm({ p, intake, quota, lang, latest, typed, problem }: { p: Prog
     </form>
   );
 }
+
+// A choice starts with a capital; the same words inside a sentence do not.
+const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
 // A category by its short name, and the three horizontals by theirs.
 function seatsOf(lang: Lang, v: string): string {

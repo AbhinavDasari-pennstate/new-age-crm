@@ -113,7 +113,7 @@ export default async function SeatMatrixPage({ searchParams }: { searchParams: P
       </>,
     );
 
-  const { groups, rows } = table(data.programmes, lang, href, opens);
+  const { groups, rows, split } = table(data.programmes, lang, href, opens);
   const detail = data.programmes.some((p) => p.detail);
   const figures: Figure[] = [
     { value: total, label: t("totalSeats") },
@@ -127,7 +127,10 @@ export default async function SeatMatrixPage({ searchParams }: { searchParams: P
       {header}
       <DataTable caption={t("caption")} labelHeading={t("programme")} marginHeading={t("marginHeading")} groups={groups} rows={rows} />
       <MarginRow>
+        {split ? <p className="mt-3 text-small text-mut md:hidden">{t("slideHint")}</p> : null}
         <p className="mt-3 text-small text-mut">{t("key")}</p>
+        {detail ? <p className="mt-1 text-small text-mut">{t("shadedKey")}</p> : null}
+        {data.programmes.some(opens) ? <p className="mt-1 text-small text-mut">{t("openKey")}</p> : null}
       </MarginRow>
       <MarginRow columnClassName="pb-6">
         <section aria-labelledby="brief" className="max-w-md">
@@ -144,7 +147,7 @@ export default async function SeatMatrixPage({ searchParams }: { searchParams: P
   the seats of each category and one figure left per programme (those who set seats and read no counts), and with totals only, which
   holds no category word.
 */
-function table(programmes: Programme[], lang: Lang, href: (p: Programme) => string, opens: (p: Programme) => boolean): { groups: ColumnGroup[]; rows: TableRow[] } {
+function table(programmes: Programme[], lang: Lang, href: (p: Programme) => string, opens: (p: Programme) => boolean): { groups: ColumnGroup[]; rows: TableRow[]; split: boolean } {
   const t = merit(lang);
   const detail = programmes.some((p) => p.detail);
   const split = detail || programmes.some((p) => p.quotas);
@@ -202,5 +205,5 @@ function table(programmes: Programme[], lang: Lang, href: (p: Programme) => stri
   // A foot row is not a category that has run out.
   const foot = rows.at(-1)!;
   foot.groups = foot.groups.map((g) => ({ ...g, shaded: false }));
-  return { groups, rows };
+  return { groups, rows, split };
 }

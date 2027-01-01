@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryTotals, closingDays, keptRules, keptSeats, openPairs, seatCells, type Programme } from "./seat-matrix";
+import { boxAtFault, categoryTotals, closingDays, keptRules, keptSeats, openPairs, seatCells, type Programme } from "./seat-matrix";
 
 const cell = (category: "gen" | "sc", horizontal: "none" | "women", sanctioned: number, filled?: number) => ({ id: `${category}-${horizontal}`, category, horizontal, sanctioned, ...(filled === undefined ? {} : { filled, remaining: sanctioned - filled }) });
 const prog = (detail: boolean, cells: ReturnType<typeof cell>[]): Programme => ({ id: "p", name: { en: "P", hi: "P" }, can_manage: true, detail, total: 0, filled: 0, remaining: 0, quotas: [{ quota: "general", published_at: null, cells }] });
@@ -63,6 +63,15 @@ describe("seat matrix figures", () => {
     form.set("was_gen_pwd", "free text");
     expect(keptSeats(form)).toMatchObject({ was_obc_ncl_none: "10", was_ews_none: "5" });
     expect(keptSeats(form)).not.toHaveProperty("was_gen_pwd");
+  });
+
+  it("marks the box at fault: below what is saved for one who reads no count, below what is taken for one who does", () => {
+    const saved = cell("gen", "none", 12, 8);
+    expect(["11", "8", "7", "", "12"].map((typed) => boxAtFault(false, typed, "12", saved))).toEqual([true, true, true, true, false]);
+    expect(["11", "8", "7", "", "12"].map((typed) => boxAtFault(true, typed, "12", saved))).toEqual([false, false, true, true, false]);
+    // A box the person did not touch was not sent, whatever was saved since; a box never saved has nothing to be below.
+    expect(boxAtFault(false, "10", "10", saved)).toBe(false);
+    expect(boxAtFault(false, "3", "", undefined)).toBe(false);
   });
 
   it("keeps only numbers and known codes from a refused form", () => {

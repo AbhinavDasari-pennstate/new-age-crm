@@ -88,7 +88,7 @@ export function DataTable({
               {labelHeading}
             </th>
             {groups.map((g, i) => (
-              <th key={i} scope="colgroup" colSpan={g.columns.length} className="px-1.5 pt-1 pb-2 text-center text-small font-semibold text-ink">
+              <th key={i} scope="colgroup" colSpan={g.columns.length} className={cn("px-1.5 pt-1 pb-2 text-small font-semibold text-ink", g.columns.length === 1 ? "text-right" : "text-center")}>
                 {g.label}
               </th>
             ))}

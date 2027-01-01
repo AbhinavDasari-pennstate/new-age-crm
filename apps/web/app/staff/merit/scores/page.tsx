@@ -1,6 +1,5 @@
-import type { ScoreReason } from "@newage/core/merit";
 import { Notice } from "../../../../components/leads/notice";
-import { Pick, TextBox } from "../../../../components/leads/field";
+import { TextBox } from "../../../../components/leads/field";
 import { Button } from "../../../../components/ui/button";
 import { Icon } from "../../../../components/ui/icon";
 import { Input } from "../../../../components/ui/input";
@@ -8,9 +7,10 @@ import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../../co
 import { fmtCount } from "../../../../lib/count";
 import { fmtDM } from "../../../../lib/dates";
 import type { Lang } from "../../../../lib/messages";
-import type { ScoreImport, ScoreImports } from "../../../../lib/merit";
+import { notStored, type ScoreImport, type ScoreImports } from "../../../../lib/merit";
 import { merit, mfill, type MeritKey } from "../../../../lib/merit-copy";
 import { LINK, meritFrame, meritRefused } from "../../../../lib/merit-page";
+import { SelectField } from "../../../../lib/select-field";
 import type { Refused } from "../../../../lib/seat-matrix";
 import { api, requireStaff } from "../../../../lib/session-server";
 import { staffLang } from "../../../../lib/staff-frame";
@@ -21,7 +21,6 @@ type Who = { kind: string; roles?: string[] };
 type Q = Record<string, string | string[] | undefined>;
 const PAGE = "/staff/merit/scores";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const REASONS: ScoreReason[] = ["not_found", "no_score", "twice", "ambiguous"];
 // A refusal is said beside the field it is about.
 const FIELD: Record<string, "programmes" | "label" | "file" | "sum" | "number" | "score"> = {
   no_programme: "programmes", no_access: "programmes", no_label: "label", no_file: "file", empty: "file", unreadable: "file", too_large: "file",
@@ -29,7 +28,9 @@ const FIELD: Record<string, "programmes" | "label" | "file" | "sum" | "number" |
 };
 // Refusals about no field in particular.
 const SAID = ["nothing_matched", "bad_input"];
-const ROWS_SHOWN = 50;
+
+// The file box is sized as the other boxes of this form are.
+const SAME_SIZE = "[&>input]:min-h-[var(--na-control)] [&>input]:text-field [&>span]:mb-1.5 [&>span]:text-lead";
 
 export default async function Scores({ searchParams }: { searchParams: Promise<Q> }) {
   const session = await requireStaff();
@@ -67,11 +68,11 @@ export default async function Scores({ searchParams }: { searchParams: Promise<Q
 
       <MarginRow columnClassName="pb-6">
         <form method="post" action={`${PAGE}/action`} encType="multipart/form-data" className="grid max-w-xl gap-5 pt-3">
-          <Pick label={t("intake")} name="intake" defaultValue={intake}>
+          <SelectField label={t("intake")} name="intake" defaultValue={intake}>
             {data.intakes.map((i) => (
               <option key={i.id} value={i.id}>{i.academic_year}</option>
             ))}
-          </Pick>
+          </SelectField>
           <fieldset aria-describedby={field === "programmes" ? "programmes-error" : undefined}>
             <legend className="mb-1 text-lead font-semibold">{t("programmesLabel")}</legend>
             {data.programmes.map((p) => (
@@ -84,7 +85,7 @@ export default async function Scores({ searchParams }: { searchParams: Promise<Q
           </fieldset>
           <Input label={t("scoresName")} name="label" maxLength={80} autoComplete="off" hint={t("scoresNameHint")} error={at("label")} />
           <div>
-            <TextBox label={t("scoresFile")} name="file" type="file" accept=".csv,text/csv" aria-invalid={field === "file" || undefined} aria-describedby={field === "file" ? "file-error" : undefined} />
+            <TextBox className={SAME_SIZE} label={t("scoresFile")} name="file" type="file" accept=".csv,text/csv" aria-invalid={field === "file" || undefined} aria-describedby={field === "file" ? "file-error" : undefined} />
             {field === "file" ? <p id="file-error" className="mt-2 text-small font-semibold text-hot">{said}</p> : null}
           </div>
           <Input label={t("checksumLabel")} name="checksum" autoComplete="off" spellCheck={false} maxLength={100} defaultValue={one("sum")} hint={t("checksumHint")} error={at("sum")} />
@@ -132,20 +133,15 @@ export default async function Scores({ searchParams }: { searchParams: Promise<Q
 // What came of the file just brought in: how many, and the rows an officer can do something about.
 function Imported({ i, lang }: { i: ScoreImport; lang: Lang }) {
   const t = merit(lang);
-  const left = REASONS.filter((r) => i.counts[r]);
+  const left = notStored(i, lang);
   return (
-    <MarginRow columnClassName="pt-2">
+    <MarginRow columnClassName="py-2">
       <div role="status" className="grid gap-1 text-lead">
         <p className="font-semibold text-ok">{mfill(t("imported"), { matched: fmtCount(i.matched), rows: fmtCount(i.rows_total) })}</p>
-        {left.length ? <p>{t("notStored")}</p> : null}
-        {left.map((reason) => {
-          const rows = i.errors.filter((e) => e.reason === reason).map((e) => e.row);
-          const n = i.counts[reason] ?? 0;
-          const shown = rows.slice(0, ROWS_SHOWN).join(", ") + (n > Math.min(rows.length, ROWS_SHOWN) ? mfill(t("rowsMore"), { n: fmtCount(n - Math.min(rows.length, ROWS_SHOWN)) }) : "");
-          return (
-            <p key={reason} className="break-words">{mfill(t("rowsList"), { reason: t(`r_${reason}`), n: fmtCount(n), rows: shown })}</p>
-          );
-        })}
+        {left ? <p>{left.head}</p> : null}
+        {left?.lines.map((line) => (
+          <p key={line} className="break-words">{line}</p>
+        ))}
         <p>{t("importedDraft")}</p>
       </div>
     </MarginRow>

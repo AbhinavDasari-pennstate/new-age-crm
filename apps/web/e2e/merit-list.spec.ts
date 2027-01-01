@@ -30,7 +30,7 @@ const sumOf = (text: string) => createHash("sha256").update(text).digest("hex");
 test("scores come in, a draft is made, the director publishes it and the Seat Matrix shows what is left", async ({ page }, info) => {
   await seedMeritSeats(LISTS);
   await signInMerit(page);
-  await expect(page.getByText("9 ready, no list yet")).toBeVisible();
+  await expect(page.getByText("No list yet", { exact: true })).toBeVisible();
   await expect(page.getByText("6 seats, 9 ready, 3 with documents still being checked")).toBeVisible();
   await expectAccessible(page);
   await lookWhenShooting(page, info, "merit-home-officer");
@@ -50,8 +50,9 @@ test("scores come in, a draft is made, the director publishes it and the Seat Ma
 
   await bringIn(page, sumOf(SCORE_FILE));
   await expect(page.getByText("8 of 10 rows matched and were stored.")).toBeVisible();
-  await expect(page.getByText("no applicant has this number (1), rows: 10")).toBeVisible();
-  await expect(page.getByText("no score, or not a number (1), rows: 11")).toBeVisible();
+  await expect(page.getByText("Not stored: 2 rows. Row 1 is the headings.")).toBeVisible();
+  await expect(page.getByText("No applicant has this number: row 10.")).toBeVisible();
+  await expect(page.getByText("No score, or not a number: row 11.")).toBeVisible();
   await expect(page.getByText(`Checksum starts ${sumOf(SCORE_FILE).slice(0, 12)}`)).toBeVisible();
   await expectAccessible(page);
   await lookWhenShooting(page, info, "scores-imported");
@@ -80,15 +81,16 @@ test("scores come in, a draft is made, the director publishes it and the Seat Ma
 
   // What stands beside each person.
   await expect(person(page, "Aarav Menon")).toContainText("General rank 1, General seat");
-  await expect(person(page, "Aarav Menon")).toContainText("Class 12 94.40, entrance 712");
+  await expect(person(page, "Aarav Menon")).toContainText("Class 12: 94.40, entrance: 712");
   await expect(person(page, "Lakshmi Venkataraghavan")).toContainText("General seat for women");
-  await expect(person(page, "Farah Ali")).toContainText(/Same score as rank \d, placed after by date of birth/);
+  await expect(person(page, "Farah Ali")).toContainText(/Same score as rank \d\. Date of birth decided the order\./);
   await expect(person(page, "Kavita Bairwa")).toContainText("SC rank 1, SC seat");
-  await expect(person(page, "Devansh Patel")).toContainText("Says OBC-NCL, certificate not verified, so counted as general");
+  await expect(person(page, "Devansh Patel")).toContainText("Says OBC-NCL, certificate not verified, so counted as General");
   await expect(person(page, "Sana Qureshi")).toContainText("Not ranked: no entrance score");
   await expect(page.getByText("ST seat, moved under the rules because nobody of ST was waiting")).toBeVisible();
-  // A score of ten digits stays on one line inside the margin.
-  const long = page.getByText("72.03425925");
+  // The margin holds two decimals at the normal size, inside its column; the full figure stands with the marks.
+  await expect(page.getByText(/^Score 72\.03425925, Class 12: /)).toBeVisible();
+  const long = page.getByText("72.03", { exact: true });
   expect(await long.evaluate((el) => el.getBoundingClientRect().left >= 0 && el.scrollWidth <= el.parentElement!.clientWidth)).toBe(true);
   await expect(page.getByText("Merit score out of 100: Class 12 marks 40, entrance score 60 (out of 800).", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "Make the draft list" })).toHaveCount(0);
@@ -152,6 +154,7 @@ test("a draft made before the rules changed cannot be published", async ({ page 
   await signInAndEnrol(page, "director@college.test");
   await page.goto(LIST);
   await expect(page.getByText("The rules were changed after this draft was made. It must be made again.")).toBeVisible();
+  await expect(page.getByText("The merit officer has to make it again.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Publish" })).toHaveCount(0);
   await expectAccessible(page);
   await lookWhenShooting(page, info, "list-stale");
@@ -167,7 +170,9 @@ test("a draft with nobody ranked says so, has no Publish and does not wait for t
   await page.goto(LIST);
   await expect(page.getByText("Nobody on this draft could be ranked. The list says why for each person. Put that right, then make it again.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Publish" })).toHaveCount(0);
+  await expect(person(page, "Aarav Menon")).toContainText("General category");
   await expect(person(page, "Aarav Menon")).toContainText("Not ranked: no entrance score");
+  await expect(page.getByText("The merit officer has to make it again.")).toBeVisible();
   await expectAccessible(page);
   await lookWhenShooting(page, info, "list-unranked");
 
@@ -175,6 +180,7 @@ test("a draft with nobody ranked says so, has no Publish and does not wait for t
   await signInMerit(page);
   await page.goto(LIST);
   await expect(page.getByRole("button", { name: "Make it again" })).toBeVisible();
+  await expect(page.getByText("The merit officer has to make it again.")).toHaveCount(0);
 });
 
 test("the director publishes with JavaScript off", async ({ page, browser, baseURL }) => {

@@ -1,8 +1,14 @@
 import type { Rules } from "@newage/core/merit";
 import { describe, expect, it } from "vitest";
-import { ruleLines } from "./merit-copy";
+import { quotaTab, ruleLines } from "./merit-copy";
 
 const rules = (over: Partial<Rules> = {}): Rules => ({ weights: { class_12: 40, entrance: 60 }, entrance_out_of: 800, tie_breaks: ["class_12", "older"], conversions: [{ from: "st", to: "sc" }, { from: "women", to: "same" }], ...over });
+
+describe("a quota tab", () => {
+  it("carries the quota's name and its seats", () => {
+    expect([quotaTab("en", "general", 45), quotaTab("en", "management", 5), quotaTab("hi", "general", 45)]).toEqual(["General quota, 45", "Management quota, 5", "सामान्य कोटा, 45"]);
+  });
+});
 
 describe("the merit rules in words", () => {
   it("says the weights, the ties and the conversions, in English and in Hindi", () => {

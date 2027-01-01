@@ -492,7 +492,7 @@ Only applications whose documents are complete are ranked. A category counts whe
 
 The file is read in memory and never stored. Rows that could not be matched are named by their row number.
 
-**How ranks and seats are worked out.** Each part of the score is taken over its highest possible value, weighted, and rounded to 8 decimals; the rounded figure is what is compared and what is shown. A person missing a part the rules use is not ranked, and the list says why. Equal scores go by the college's tie-breaks, then the lower application number. General seats are open to everyone in rank order; then each reserved category's seats go to its own people. Seats nobody takes move only where the rules say so.
+**How ranks and seats are worked out.** Each part of the score is taken over its highest possible value, weighted, and rounded to 8 decimals; the rounded figure, the full score, is what is compared. The list shows two decimals beside each person, and the full score with their marks where two decimals would hide digits. A person missing a part the rules use is not ranked, and the list says why. Equal scores go by the college's tie-breaks, then the lower application number. General seats are open to everyone in rank order; then each reserved category's seats go to its own people. Seats nobody takes move only where the rules say so.
 
 **Who sees what.**
 

@@ -1,5 +1,8 @@
 import type { Category, Conversion, Horizontal, Part, Rules, TieBreak } from "@newage/core/merit";
+import { quotaName } from "./applications-copy";
+import { fmtCount } from "./count";
 import type { Lang } from "./messages";
+import type { Quota } from "./seat-matrix";
 
 // Every word of the Seat Matrix and the merit rules, English and Hindi. The merit list pages add theirs here. The Hindi wants a native
 // reader before a college sees it (plan/followups.md).
@@ -39,7 +42,11 @@ const C = {
   totalSeats: ["Seats in all", "कुल सीटें"],
   takenFigure: ["Seats taken", "भरी सीटें"],
   percentTaken: ["Percent taken", "भरी सीटों का प्रतिशत"],
-  openPairs: ["Categories with seats left, 5 days or fewer to the closing date", "आख़िरी तारीख़ में 5 दिन या कम, और सीटें खाली वाली श्रेणियाँ"],
+  openPairs: ["Categories with seats left, 5 days or fewer to the closing date", "खाली सीटों वाली श्रेणियाँ, जिनकी आख़िरी तारीख़ में 5 दिन या कम बचे हैं"],
+  slideHint: ["Slide the table sideways for the other categories and all seats.", "बाकी श्रेणियाँ और कुल सीटें देखने के लिए तालिका को बगल में खिसकाएँ।"],
+  shadedKey: ["A shaded category has no seats left.", "रंगी हुई श्रेणी में कोई सीट खाली नहीं है।"],
+  openKey: ["Open a programme to see or change its seats and rules.", "किसी कार्यक्रम की सीटें और नियम देखने या बदलने के लिए उसे खोलें।"],
+  quotaTab: ["{quota} quota, {n}", "{quota} कोटा, {n}"],
 
   back: ["All programmes", "सभी कार्यक्रम"],
   seats: ["Seats", "सीटें"],
@@ -54,8 +61,8 @@ const C = {
   seatsBadInput: ["Use whole numbers from 0 to 10,000. Nothing was changed.", "0 से 10,000 तक की पूरी संख्या लिखें। कुछ नहीं बदला।"],
   belowFilled: ["Fewer than the published list has given. Nothing was changed.", "जारी सूची में दी गई सीटों से कम नहीं कर सकते। कुछ नहीं बदला।"],
   belowFilledSetup: [
-    "A list of these seats is published, so seats can be added and not taken away here. Ask the director.",
-    "इन सीटों की सूची जारी हो चुकी है, इसलिए यहाँ सीटें बढ़ाई जा सकती हैं, घटाई नहीं। निदेशक से कहें।",
+    "A list for these seats is published, so you can add seats here but not take any away. Ask the director.",
+    "इन सीटों की एक सूची जारी हो चुकी है, इसलिए यहाँ आप सीटें बढ़ा सकते हैं, घटा नहीं सकते। निदेशक से कहें।",
   ],
 
   rules: ["Rules", "नियम"],
@@ -63,7 +70,8 @@ const C = {
   noRules: ["No rules yet.", "अभी कोई नियम नहीं है।"],
   changeRules: ["Change the rules", "नियम बदलें"],
   setRules: ["Set the rules", "नियम तय करें"],
-  weights: ["Weights, adding to 100", "भार, कुल 100"],
+  weights: ["Weights", "भार"],
+  weightsSum: ["They must add up to 100.", "इनका कुल 100 होना चाहिए।"],
   w_class_10: ["Class 10 marks", "कक्षा 10 के अंक"],
   w_class_12: ["Class 12 marks", "कक्षा 12 के अंक"],
   w_degree: ["Degree marks", "डिग्री के अंक"],
@@ -76,12 +84,12 @@ const C = {
   tie4: ["Fourth", "चौथा"],
   tie5: ["Fifth", "पाँचवाँ"],
   tie6: ["Sixth", "छठा"],
-  nothing: ["Nothing", "कुछ नहीं"],
+  nothing: ["Not used", "चुना नहीं"],
   conversions: ["Seats nobody takes", "जो सीटें कोई न ले"],
   oneRow: ["One row for each category. To go on to a third, add a row for the second (ST to SC, then SC to General).", "हर श्रेणी के लिए एक पंक्ति। तीसरी श्रेणी तक ले जाने के लिए दूसरी श्रेणी की अलग पंक्ति जोड़ें (एसटी से एससी, फिर एससी से सामान्य)।"],
-  from: ["Seats nobody takes in", "किस श्रेणी की खाली सीटें"],
-  to: ["go to", "किसे मिलें"],
-  toSame: ["ordinary seats, same category", "साधारण सीटें, वही श्रेणी"],
+  from: ["From", "कहाँ से"],
+  to: ["Go to", "कहाँ जाएँ"],
+  toSame: ["Ordinary seats, same category", "साधारण सीटें, वही श्रेणी"],
   saveRules: ["Save the rules", "नियम सहेजें"],
   rulesSaved: ["Saved as a new version. A draft merit list made earlier must be made again.", "नया संस्करण सहेज लिया। पहले बनी मेरिट सूची का मसौदा दोबारा बनाना होगा।"],
   rulesSame: ["These are already the rules. Nothing was changed.", "नियम पहले से यही हैं। कुछ नहीं बदला।"],
@@ -107,7 +115,6 @@ const C = {
   mDraft: ["Draft", "मसौदा"],
   mPublished: ["Published", "जारी"],
   stNoRules: ["No rules yet", "अभी कोई नियम नहीं"],
-  stReady: ["{n} ready, no list yet", "{n} तैयार, अभी कोई सूची नहीं"],
   stDraft: ["Draft of {n}, not published yet", "{n} का मसौदा, अभी जारी नहीं"],
   stPublished: ["Published, {given} seats given, {waiting} waiting", "जारी, {given} सीटें दी गईं, {waiting} प्रतीक्षा में"],
   mlQuiet: ["{seats} seats, {ready} ready, {checking} with documents still being checked", "{seats} सीटें, {ready} तैयार, {checking} के दस्तावेज़ अभी जाँच में"],
@@ -126,6 +133,7 @@ const C = {
   stale_facts: ["Somebody's marks or certificates changed after this draft was made. It must be made again.", "मसौदा बनने के बाद किसी के अंक या प्रमाणपत्र बदले हैं। इसे दोबारा बनाना होगा।"],
   stale_unranked: ["Nobody on this draft could be ranked. The list says why for each person. Put that right, then make it again.", "इस मसौदे में किसी को क्रम नहीं दिया जा सका। सूची हर व्यक्ति के लिए कारण बताती है। उसे ठीक करें, फिर दोबारा बनाएँ।"],
   newSince: ["Became ready after this draft was made, and not on it: {n}.", "मसौदा बनने के बाद तैयार हुए और इसमें नहीं: {n}।"],
+  officerRemakes: ["The merit officer has to make it again.", "मेरिट अधिकारी को इसे दोबारा बनाना होगा।"],
   ownDraft: ["You made this draft, so another director has to publish it.", "यह मसौदा आपने बनाया है, इसलिए इसे किसी दूसरे निदेशक को जारी करना होगा।"],
   needRules: ["Set them on the Seat Matrix page of this programme.", "इन्हें इस कार्यक्रम के सीट तालिका पेज पर तय करें।"],
   toSetup: ["Seats and rules", "सीटें और नियम"],
@@ -148,7 +156,8 @@ const C = {
   e_no_rules: ["There are no rules yet. Nothing was made.", "अभी कोई नियम नहीं है। कुछ नहीं बना।"],
   e_no_seats: ["No seats are set yet. Nothing was made.", "अभी कोई सीट तय नहीं है। कुछ नहीं बना।"],
   e_no_access: ["You cannot do this.", "आप यह नहीं कर सकते।"],
-  listRules: ["Rules of this list, version {n}", "इस सूची के नियम, संस्करण {n}"],
+  listRules: ["Rules of this list", "इस सूची के नियम"],
+  listVersion: ["Version {n}", "संस्करण {n}"],
   viewsLabel: ["Parts of the list", "सूची के हिस्से"],
   viewAll: ["Everyone, {n}", "सभी, {n}"],
   viewCat: ["{cat} seats: {given} given of {n}", "{cat} सीटें: {n} में से {given} दी गईं"],
@@ -164,12 +173,14 @@ const C = {
   seat_pwd: [" for disability", ", दिव्यांगता के लिए"],
   seat_defence: [" for defence", ", रक्षा के लिए"],
   movedSeat: ["{seat}, moved under the rules because nobody of {cat} was waiting", "{seat}, नियम से यहाँ आई क्योंकि {cat} का कोई इंतज़ार में नहीं था"],
-  waitingWord: ["Waiting", "प्रतीक्षा में"],
-  mk_class_10: ["Class 10 {v}", "कक्षा 10 {v}"],
-  mk_class_12: ["Class 12 {v}", "कक्षा 12 {v}"],
-  mk_degree: ["degree {v}", "डिग्री {v}"],
-  mk_entrance: ["entrance {v}", "प्रवेश परीक्षा {v}"],
-  sameAs: ["Same score as rank {n}, placed after by {rule}", "क्रम {n} के बराबर स्कोर, {rule} के आधार पर बाद में"],
+  waitingWord: ["waiting", "प्रतीक्षा में"],
+  catOnly: ["{cat} category", "{cat} श्रेणी"],
+  mk_score: ["Score {v}", "स्कोर {v}"],
+  mk_class_10: ["Class 10: {v}", "कक्षा 10: {v}"],
+  mk_class_12: ["Class 12: {v}", "कक्षा 12: {v}"],
+  mk_degree: ["degree: {v}", "डिग्री: {v}"],
+  mk_entrance: ["entrance: {v}", "प्रवेश परीक्षा: {v}"],
+  sameAs: ["Same score as rank {n}. {rule} decided the order.", "क्रम {n} के बराबर स्कोर। क्रम {rule} के आधार पर तय हुआ।"],
   by_class_10: ["Class 10 marks", "कक्षा 10 के अंक"],
   by_class_12: ["Class 12 marks", "कक्षा 12 के अंक"],
   by_degree: ["degree marks", "डिग्री के अंक"],
@@ -177,7 +188,7 @@ const C = {
   by_older: ["date of birth", "जन्म तिथि"],
   by_applied_first: ["when they applied", "आवेदन के समय"],
   by_application_number: ["application number", "आवेदन नंबर"],
-  said: ["Says {cat}, certificate not verified, so counted as general", "{cat} बताया है, प्रमाणपत्र सत्यापित नहीं है, इसलिए सामान्य में गिना गया"],
+  said: ["Says {cat}, certificate not verified, so counted as General", "{cat} बताया है, प्रमाणपत्र सत्यापित नहीं है, इसलिए सामान्य में गिना गया"],
   lo_no_class_10: ["Not ranked: no Class 10 marks", "क्रम नहीं: कक्षा 10 के अंक नहीं हैं"],
   lo_no_class_12: ["Not ranked: no Class 12 marks", "क्रम नहीं: कक्षा 12 के अंक नहीं हैं"],
   lo_no_degree: ["Not ranked: no degree marks", "क्रम नहीं: डिग्री के अंक नहीं हैं"],
@@ -194,8 +205,8 @@ const C = {
   scoresFile: ["The file (CSV)", "फ़ाइल (CSV)"],
   checksumLabel: ["SHA-256 checksum of the file", "फ़ाइल का SHA-256 चेकसम"],
   checksumHint: [
-    "The board that gives the file may give it. To work it out on Windows: Get-FileHash file.csv. On a Mac: shasum -a 256 file.csv.",
-    "फ़ाइल देने वाला बोर्ड इसे दे सकता है। Windows पर निकालने के लिए: Get-FileHash file.csv, Mac पर: shasum -a 256 file.csv।",
+    "The exam board may give it. If not: on Windows, open PowerShell and type Get-FileHash and the file name. On a Mac, open Terminal and type shasum -a 256 and the file name.",
+    "परीक्षा बोर्ड इसे दे सकता है। नहीं तो: Windows पर PowerShell खोलकर Get-FileHash और फ़ाइल का नाम लिखें। Mac पर Terminal खोलकर shasum -a 256 और फ़ाइल का नाम लिखें।",
   ],
   headingsTitle: ["The file's headings", "फ़ाइल के कॉलम के नाम"],
   headingsHint: ["Usual names are found by themselves.", "आम नाम अपने आप पहचान लिए जाते हैं।"],
@@ -218,15 +229,17 @@ const C = {
   x_nothing_matched: ["No row matched an applicant of these programmes. Nothing was stored.", "कोई पंक्ति इन कार्यक्रमों के किसी आवेदक से नहीं मिली। कुछ नहीं सहेजा गया।"],
   x_bad_input: ["The form did not arrive whole. Nothing was stored.", "फ़ॉर्म पूरा नहीं पहुँचा। कुछ नहीं सहेजा गया।"],
   x_no_access: ["You cannot bring in scores for these programmes.", "आप इन कार्यक्रमों के स्कोर नहीं ला सकते।"],
-  scoresRefused: ["The scores were not brought in. See the note beside the field.", "स्कोर नहीं लाए गए। बॉक्स के पास लिखी बात देखें।"],
+  scoresRefused: ["The scores were not brought in. See the note in red below, then write the exam name and choose the file again.", "स्कोर नहीं लाए गए। नीचे लाल रंग में लिखी बात देखें, फिर परीक्षा का नाम लिखें और फ़ाइल दोबारा चुनें।"],
   imported: ["{matched} of {rows} rows matched and were stored.", "{rows} में से {matched} पंक्तियाँ मिलीं और सहेजी गईं।"],
   importedDraft: ["A draft merit list made before this must be made again.", "इससे पहले बना मेरिट सूची का मसौदा दोबारा बनाना होगा।"],
-  notStored: ["Not stored:", "नहीं सहेजी गईं:"],
-  r_not_found: ["no applicant has this number", "इस नंबर का कोई आवेदक नहीं"],
-  r_no_score: ["no score, or not a number", "स्कोर नहीं है, या संख्या नहीं है"],
-  r_twice: ["the same person on two rows", "एक ही व्यक्ति दो पंक्तियों में"],
-  r_ambiguous: ["two applicants wrote this roll number", "यह रोल नंबर दो आवेदकों ने लिखा है"],
-  rowsList: ["{reason} ({n}), rows: {rows}", "{reason} ({n}), पंक्तियाँ: {rows}"],
+  notStoredOne: ["Not stored: 1 row. Row 1 is the headings.", "नहीं सहेजी गई: 1 पंक्ति। पंक्ति 1 में कॉलम के नाम हैं।"],
+  notStored: ["Not stored: {n} rows. Row 1 is the headings.", "नहीं सहेजी गईं: {n} पंक्तियाँ। पंक्ति 1 में कॉलम के नाम हैं।"],
+  r_not_found: ["No applicant has this number", "इस नंबर का कोई आवेदक नहीं"],
+  r_no_score: ["No score, or not a number", "स्कोर नहीं है, या संख्या नहीं है"],
+  r_twice: ["The same person on two rows", "एक ही व्यक्ति दो पंक्तियों में"],
+  r_ambiguous: ["Two applicants wrote this roll number", "यह रोल नंबर दो आवेदकों ने लिखा है"],
+  oneRowLeft: ["{reason}: row {rows}.", "{reason}: पंक्ति {rows}।"],
+  rowsLeft: ["{reason}: rows {rows}.", "{reason}: पंक्तियाँ {rows}।"],
   rowsMore: [" and {n} more", " और {n} अन्य"],
   importsSoFar: ["Imports so far", "अब तक लाए गए स्कोर"],
   noImports: ["No scores have been brought in for this intake.", "इस सत्र के लिए अभी कोई स्कोर नहीं लाया गया है।"],
@@ -241,6 +254,8 @@ export const mfill = (text: string, values: Record<string, string | number>): st
 
 const CATEGORY: Record<Category, Pair> = { gen: ["General", "सामान्य"], ews: ["EWS", "ईडब्ल्यूएस"], obc_ncl: ["OBC", "ओबीसी"], sc: ["SC", "एससी"], st: ["ST", "एसटी"] };
 export const categoryShort = (lang: Lang, c: Category): string => pick(lang, CATEGORY[c]);
+/** A quota on a programme's page: its name and the seats saved in it. */
+export const quotaTab = (lang: Lang, quota: Quota, seats: number): string => mfill(pick(lang, C.quotaTab), { quota: quotaName(lang, quota), n: fmtCount(seats) });
 
 const PART: Record<Part, Pair> = { class_10: ["Class 10 marks", "कक्षा 10 के अंक"], class_12: ["Class 12 marks", "कक्षा 12 के अंक"], degree: ["degree marks", "डिग्री के अंक"], entrance: ["entrance score", "प्रवेश परीक्षा का स्कोर"] };
 const TIE: Record<TieBreak, Pair> = {
