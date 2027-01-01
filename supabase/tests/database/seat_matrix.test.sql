@@ -1,7 +1,7 @@
 -- R2-M8: seats by programme, intake and quota. Who reads what (only the merit officer and the director learn how many of a
 -- category are taken), who saves, and that every refusal leaves a denied row.
 begin;
-select plan(45);
+select plan(41);
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2', p_role text default 'authenticated') returns text
 language plpgsql as $fn$
 declare v text; v_state text;

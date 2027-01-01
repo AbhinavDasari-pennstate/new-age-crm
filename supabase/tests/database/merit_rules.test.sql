@@ -1,6 +1,6 @@
 -- R2-M8: the merit rules of a programme and intake. One code for each fault in the rules document; each save is a new version.
 begin;
-select plan(40);
+select plan(50);
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2', p_role text default 'authenticated') returns text
 language plpgsql as $fn$
 declare v text; v_state text;

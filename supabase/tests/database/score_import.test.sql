@@ -1,7 +1,7 @@
 -- R2-M8: entrance scores. Candidates leave as ids and a sealed roll number; only the web server imports, only when the checksum
 -- holds, only for a merit officer of every programme named. The export of a person carries their scores and their published place.
 begin;
-select plan(40);
+select plan(37);
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2', p_role text default 'authenticated') returns text
 language plpgsql as $fn$
 declare v text; v_state text;
@@ -128,7 +128,7 @@ select is((select string_agg(right(application_id::text, 3) || ':' || right(prog
 select is(pg_temp.imp(10, pg_temp.scores(pg_temp.sc(201, '650')), '{31}', upper(pg_temp.sum_of('file'))) ->> 'status', 'imported', 'a second file, capitals forgiven');
 select is((select score from app.entrance_scores where application_id = pg_temp.uid(201)), 650::numeric, 'the newer value replaces the older');
 select is((select count(*) from app.score_imports), 2::bigint, 'the older import stays');
-select ok((select bool_and(a::text !~ 'CUET' and a::text !~ '612') from app.audit_log a where action = 'insert' and table_name in ('score_imports', 'entrance_scores')), 'the audit log holds field names, never values');
+select ok((select bool_and(concat_ws(' ', a.fields::text, a.reason, a.detail::text) !~ 'CUET|612\.5|\m650\M') from app.audit_log a where a.table_name in ('score_imports', 'entrance_scores')), 'the audit log holds field names, never values');
 
 -- ---- reading the imports --------------------------------------------------------------------------------------------------------
 select is(jsonb_array_length(pg_temp.list(10) -> 'imports'), 2, 'the merit officer reads the imports of their programme');
