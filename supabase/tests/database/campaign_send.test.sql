@@ -1,7 +1,7 @@
 -- R3-M4: drafting, sending, testing and stopping a campaign: who may, which text, when it leaves, what it changes on the
 -- profile, and the figures. The profiles a campaign reaches are campaign_audience.test.sql.
 begin;
-select plan(95);
+select plan(98);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text
 language plpgsql as $fn$
@@ -347,6 +347,16 @@ select is((select concat_ws(', ', l.v ->> 'created_by_name', l.v ->> 'sent_by_na
   'Staff 6, Staff 5', 'the list says who drafted and who sent');
 select is((select string_agg(l.v ->> 'id', ',' order by l.n) from listed l where l.v ->> 'id' in ((select id from sent_last)::text, (select id from made_between)::text)),
   (select id from sent_last)::text || ',' || (select id from made_between)::text, 'a draft made before a campaign was sent comes after it');
+
+-- ---- who waits for whom -----------------------------------------------------------------------------------------------------
+-- One session cannot show two sessions waiting on each other, so the order of the locks is read from the functions, as
+-- assignment_run_gives_way.test.sql does. Both faults were shown with parallel connections before they were mended.
+select is((select position('for key share' in p.prosrc) between 1 and position('insert into app.message_sends' in p.prosrc) from pg_proc p where p.oid = 'app.campaign_send_impl(uuid, uuid[], jsonb, timestamptz)'::regprocedure),
+  true, 'a send takes every profile of its audience before its first audited write, so it never waits for a save that waits for it');
+select is((select p.proconfig @> array['lock_timeout=200ms'] from pg_proc p where p.oid = 'app.campaign_send_impl(uuid, uuid[], jsonb, timestamptz)'::regprocedure),
+  true, 'and where a save of many profiles still crosses it, the send is the one that gives way');
+select is((select position('for update skip locked' in p.prosrc) > position('update app.message_sends' in p.prosrc) from pg_proc p where p.oid = 'app.campaign_stop_impl(uuid)'::regprocedure),
+  true, 'Stop passes over what a worker holds, and never waits for it');
 
 -- ---- nothing names a person -------------------------------------------------------------------------------------------------
 select is(

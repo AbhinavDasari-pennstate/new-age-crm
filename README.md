@@ -584,6 +584,8 @@ A campaign is a saved view, one approved marketing text and a time. The marketin
 - So somebody who withdraws, writes STOP, or is restricted or frozen after the campaign was sent gets nothing more of it.
 - An SMS text needs its DLT id, header and class. The do-not-disturb register is asked as each SMS leaves, so the audience cannot show it beforehand; the campaign page counts those people afterwards.
 - Campaign messages leave after every other message, 20 a minute, between 9:00 and 21:00 India time. At most 10,000 wait at once. A view with more than 20,000 people who might be written to is not counted: the page asks for a narrower one.
+- While `MESSAGING_PROVIDER` is off a campaign can be drafted, and neither tested nor sent: it is sent only once, and its messages would wait for ever.
+- A large send takes the row of every profile in its audience before it writes, and gives up after a fifth of a second of waiting for a lock: somebody saving one of those profiles never loses what they typed, and the manager presses again. Stop passes over the messages a worker holds.
 - A campaign message is the system's, not a counsellor's contact: the enquiry still counts as not contacted.
 - A campaign keeps a copy of the view's filters and of the text, so a view or text changed later does not change what was sent.
 - Not measured, and said so instead of showing 0: enquiries and applications that came from a campaign, clicks, replies by email.

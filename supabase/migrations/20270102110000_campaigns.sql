@@ -467,11 +467,15 @@ begin
 end
 $$;
 
+-- A large send and somebody saving a profile in its audience must not wait on each other: a save takes the profile's row, then the
+-- audit chain lock. So the send takes every row before its first audited write, and where a save of many profiles still crosses it,
+-- the send gives way, as a run of assignment does (20261221200102): the manager presses again, nobody loses what they typed.
 create function app.campaign_send_impl(p_id uuid, p_leads uuid[], p_left_out jsonb, p_at timestamptz)
 returns void
 language plpgsql
 security definer
 set search_path = ''
+set lock_timeout = '200ms'
 as $$
 declare
   c app.campaigns;
@@ -482,6 +486,7 @@ begin
     return;
   end if;
   select * into t from app.templates x where x.id = c.template_id and x.tenant_id = c.tenant_id;
+  perform 1 from app.leads l where l.tenant_id = c.tenant_id and l.id = any (p_leads) order by l.id for key share;
   insert into app.message_sends (tenant_id, lead_id, channel, template_id, var_count, purpose, dest_bidx, scheduled_at, queued_by, created_by, campaign_id)
   select c.tenant_id, l.id, t.channel, t.id, 0, t.consent_purpose, case when t.channel = 'email' then l.email_bidx else l.phone_bidx end, p_at, app.uid(), app.uid(), c.id
   from app.leads l
@@ -506,9 +511,11 @@ begin
   if not found then
     return null;
   end if;
-  -- What a worker holds at this moment is left alone; if it comes back to the queue, the check stops it.
+  -- What a worker holds at this moment is passed over, never waited for: it waits for the audit chain lock this has. If it comes back
+  -- to the queue, the check stops it.
   update app.message_sends set status = 'cancelled', cancel_code = 'campaign_stopped', updated_at = now()
-  where campaign_id = p_id and tenant_id = app.tenant_id() and status = 'queued' and not campaign_test;
+  where id in (select x.id from app.message_sends x
+               where x.campaign_id = p_id and x.tenant_id = app.tenant_id() and x.status = 'queued' and not x.campaign_test for update skip locked);
   get diagnostics v_n = row_count;
   return v_n;
 end
