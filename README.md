@@ -473,3 +473,43 @@ The access export (Download my data) lists what the college asked for: the docum
 | Applicant's side | `apps/web/app/account/documents`, `apps/web/app/api/v1/documents/remove` |
 
 **Tests.** pgTAP: `scrutiny_scope`, `scrutiny_flow`, `scrutiny_kpi`. Playwright: `scrutiny.spec.ts`, `documents.spec.ts`, `users-roles.spec.ts`, `templates-documents.spec.ts` on the fake backend (`apps/web/e2e/support/fake-scrutiny.ts`). Integration: `deficiency.int.test.ts`, in `pnpm test:int:messaging`.
+
+## Merit lists and the Seat Matrix (R2-M8)
+
+**What is built.** One merit round for each programme and quota, from rules the college writes. The Seat Matrix (`/staff/seat-matrix`) keeps the seats and the rules. Merit Lists (`/staff/merit`) shows where every list stands; `/staff/merit/scores` brings in entrance scores; a programme's page makes the draft and publishes it. A published list is fixed.
+
+**What a college enters first**, in this order:
+1. The seats of each programme, by category, for each quota (Seat Matrix). Seats for women, for disability and for defence are their own numbers, not a part of the ordinary row.
+2. The rules of each programme and intake: how much Class 10, Class 12, the degree and the entrance score count (they add up to 100), the highest possible entrance score, how equal scores are separated, and whether seats nobody takes move elsewhere. By default they stay empty. Every save is a new version.
+3. Entrance scores, if the rules use them.
+
+Only applications whose documents are complete are ranked. A category counts when its certificate is verified; otherwise the person counts under general and the list says so.
+
+**The score file.** A CSV file of up to 5 MB and 20,000 rows, with one column for the person's application number or entrance roll number and one for the score. The usual headings are found by themselves; others can be typed. The officer also gives the file's SHA-256 checksum, and a file that does not match it is not read. To work out the checksum:
+
+- Windows (PowerShell): `Get-FileHash scores.csv`
+- Mac: `shasum -a 256 scores.csv`
+
+The file is read in memory and never stored. Rows that could not be matched are named by their row number.
+
+**How ranks and seats are worked out.** Each part of the score is taken over its highest possible value, weighted, and rounded to 8 decimals; the rounded figure is what is compared and what is shown. A person missing a part the rules use is not ranked, and the list says why. Equal scores go by the college's tie-breaks, then the lower application number. General seats are open to everyone in rank order; then each reserved category's seats go to its own people. Seats nobody takes move only where the rules say so.
+
+**Who sees what.**
+
+| | Seats and rules | Merit lists and categories |
+|---|---|---|
+| Director | all | all; publishes, but never a draft they made |
+| Merit and Offers Officer | their programmes | their programmes; imports scores and makes drafts |
+| Administrator | all seats, and one taken figure per programme | none |
+| Leadership viewer | one figure per programme, no category | none |
+| Counsellor, team leader, tele-caller, scrutiny officer | none | none |
+
+The second factor is always needed. Publishing tells no applicant and changes no application status.
+
+| What | Where |
+|---|---|
+| Rules and ranking | `packages/core/src/merit` |
+| Database | `supabase/migrations/20261231100000` to `20261231110000` |
+| Pages | `apps/web/app/staff/seat-matrix`, `apps/web/app/staff/merit` |
+
+**Tests.** pgTAP: the merit, seat and score files in `supabase/tests/database`. Vitest: the engine, the score file and the two pages' handlers. Playwright: `seat-matrix.spec.ts`, `merit-list.spec.ts` on the fake backend (`apps/web/e2e/support/fake-merit.ts`). Integration: `apps/worker/test/score-import.int.test.ts`.

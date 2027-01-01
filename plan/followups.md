@@ -264,3 +264,8 @@ No way past the database rules or sign-in was found. Three findings. The review 
 3. **Applications rows go by role and status.** An officer who also holds a role that reads other programmes is offered the scrutiny link there and the page refuses. Fix, if it happens: have `api.list_applications` say which rows the person may scrutinise.
 4. **A stopped draft reminder says only "could not be sent".** The lead's page has no words for `draft_moved` (R2-M3); add them beside `nothing_asked` in `whyNotSent` (`apps/web/lib/leads-copy.ts`).
 5. **Withdrawing an application (R2-M7) closes its open requests.** Nothing withdraws one yet. When it can, `app.deficiencies` rows still open would go on being counted on the account page.
+
+## From R2-M8 build
+
+1. **The Hindi of the Seat Matrix and Merit Lists pages needs a native reader.**
+2. **`score-import.int.test.ts` has not run on a developer machine.** It needs the local stack, so it first runs in CI.
