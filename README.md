@@ -532,7 +532,7 @@ The second factor is always needed. Publishing tells no applicant and changes no
 | Payer's pages | `apps/web/app/account/payments` |
 | Staff's pages | `apps/web/app/staff/payments`, `apps/web/app/staff/setup/fees` |
 
-**Tests.** pgTAP: `payments_*`, `intake_fees`, `no_card_columns`, and additions to `abandonment` and `privacy_requests`. Vitest: `packages/core/src/payments`, the routes and the worker loop, against an in-memory stand-in. Playwright: `payments.spec.ts`, with a stand-in payment page, and `payments-staff.spec.ts` for the staff's pages. Through PostgREST: `payments-replay.int.test.ts` and `reconcile.int.test.ts` (`vitest.flows.config.ts`); both need Docker and have never run, so they first run in CI.
+**Tests.** pgTAP: `payments_*`, `intake_fees`, `no_card_columns`, and additions to `abandonment` and `privacy_requests`. Vitest: `packages/core/src/payments`, the routes and the worker loop, against an in-memory stand-in. Playwright: `payments.spec.ts`, with a stand-in payment page, and `payments-staff.spec.ts` for the staff's pages. Through PostgREST: `payments-replay.int.test.ts` and `reconcile.int.test.ts` (`vitest.flows.config.ts`); both need Docker, so they run in CI only.
 
 ## Marketing roles, Templates and Communications (R3-M3)
 
