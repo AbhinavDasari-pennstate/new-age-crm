@@ -137,8 +137,8 @@ describe("loadModel on rbac.yaml", () => {
         }
       }
     }
-    // The 28 tables of the base, plus the parent starts and the three tables of the turning-18 handover (R1-M7), the four of My Day, imports and push (R1-M9), the four of messaging (R1-M10) and the three of privacy (R1-M12). R2-M1 adds nineteen, R2-M3 the abandoned drafts, R2-M4 the files to delete and R2-M5 what the applicant is asked for.
-    expect(model.tables).toHaveLength(70);
+    // The 28 tables of the base, plus the parent starts and the three tables of the turning-18 handover (R1-M7), the four of My Day, imports and push (R1-M9), the four of messaging (R1-M10) and the three of privacy (R1-M12). R2-M1 adds nineteen, R2-M3 the abandoned drafts, R2-M4 the files to delete and R2-M5 what the applicant is asked for. R2-M6 adds the payment checks and gaps.
+    expect(model.tables).toHaveLength(72);
   });
 
   it("lists only nav items whose permission the role holds", () => {
