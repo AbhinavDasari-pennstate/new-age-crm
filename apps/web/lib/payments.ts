@@ -63,7 +63,7 @@ export const CHANNELS = ["online", "office"] as const;
 export const OFFICE_METHODS = ["dd", "bank_transfer", "waiver"] as const;
 
 export type StaffPayment = {
-  id: string; application_id: string; application_number: string | null; name: string; purpose: Purpose; state: StaffState; paid_at: string | null; made_at: string;
+  id: string; application_id: string | null; application_number: string | null; name: string; purpose: Purpose; state: StaffState; paid_at: string | null; made_at: string;
   amount_paise?: number; method?: string | null; channel?: "online" | "office"; receipt_number?: string | null; settled_at?: string | null;
 };
 export type Refused = { granted: false; code: string };

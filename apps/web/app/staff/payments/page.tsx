@@ -227,8 +227,13 @@ function Line({ row, lang }: { row: StaffPayment; lang: Lang }) {
       <MarginRow marginClassName="pt-3" margin={<MarginNote strong={fmtDM(row.paid_at ?? row.made_at, lang)} />} columnClassName="border-t border-line py-3">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-x-3 gap-y-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)] md:items-center">
           <a href={`/staff/payments/${row.id}`} className="flex min-h-11 min-w-0 flex-wrap items-center gap-x-2 font-serif text-name font-semibold break-words hover:text-pri hover:underline">
-            <span>{row.name || pay(lang, "s_noName")}</span>
-            <span className="font-sans text-note font-normal text-mut">{row.application_number ?? pay(lang, "s_noNumber")}</span>
+            {/* A closed record names nobody: only money waiting for its check is still listed. */}
+            {row.application_number === null ? <span>{pay(lang, "s_closedName")}</span> : (
+              <>
+                <span>{row.name}</span>
+                <span className="font-sans text-note font-normal text-mut">{row.application_number}</span>
+              </>
+            )}
           </a>
           <span className="min-w-0">
             {pt(lang, row.purpose)}

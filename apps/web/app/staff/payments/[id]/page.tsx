@@ -38,15 +38,21 @@ export default async function Payment({ params, searchParams }: { params: Promis
   const d: PaymentDetail = UUID.test(id) ? await api<PaymentDetail>(session, "get_payment", { p_id: id }) : { granted: false, code: "no_access" };
   const back = <a href="/staff/payments" className={LINK}>{pay(lang, "s_back")}</a>;
   const title = pay(lang, "s_paymentTitle");
+  const done = q.done === "recorded" ? pay(lang, "s_recorded") : q.done === "approved" ? pay(lang, "s_approved") : q.done === "refused" ? pay(lang, "s_refusedDone") : null;
 
   if (!d.granted) {
+    // A closed record's money no longer opens once it is checked: say what was done, not that it cannot be shown.
+    const checked = d.code === "no_access" && (q.done === "approved" || q.done === "refused");
     return (
       <StaffFrame session={session} roles={roles} current="/staff/payments" title={title}>
         <PageHeader title={title} hideTitleOnPhone />
+        <Notice done={checked ? done : null} />
         <MarginRow columnClassName="pt-2">
-          <p role="status" className="text-lead">
-            <StatusText tone="warn">{pay(lang, d.code === "mfa_required" ? "s_mfa" : "s_gone")}</StatusText>
-          </p>
+          {checked ? null : (
+            <p role="status" className="text-lead">
+              <StatusText tone="warn">{pay(lang, d.code === "mfa_required" ? "s_mfa" : "s_gone")}</StatusText>
+            </p>
+          )}
           {d.code === "mfa_required" ? <a href="/staff/mfa" className={LINK}>{pay(lang, "s_finish")}</a> : null}
           <p>{back}</p>
         </MarginRow>
@@ -61,10 +67,9 @@ export default async function Payment({ params, searchParams }: { params: Promis
   const checkError = q.error && CHECK_ERRORS.includes(q.error) ? pay(lang, `s_chk_${q.error}` as PayKey) : null;
   const noteError = q.error === "bad_input" || q.error === "aadhaar" ? (checkError ?? undefined) : undefined;
   const otherError = q.error && !noteError ? (checkError ?? staffError(lang, q.error)) : null;
-  const done = q.done === "recorded" ? pay(lang, "s_recorded") : q.done === "approved" ? pay(lang, "s_approved") : q.done === "refused" ? pay(lang, "s_refusedDone") : null;
 
   const lines: [string, ReactNode][] = [
-    [pay(lang, "s_who"), `${p.name || pay(lang, "s_noName")}, ${p.application_number ?? pay(lang, "s_noNumber")}`],
+    [pay(lang, "s_who"), p.application_number === null ? pay(lang, "s_closedName") : `${p.name}, ${p.application_number}`],
     [pay(lang, "s_item"), pt(lang, p.purpose)],
   ];
   if (p.amount_paise !== undefined) lines.push([pay(lang, "s_amount"), <b key="a" className="font-semibold">{money(p.amount_paise, lang)}</b>]);

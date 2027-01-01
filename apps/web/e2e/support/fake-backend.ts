@@ -400,7 +400,7 @@ const server = createServer(async (req, res) => {
     // Payments: switch online payment on or off, add an offer's fee, an office entry or a sent application, or mark a try as refused.
     if (path === "/__test/payments") {
       const s = JSON.parse((await body(req)) || "{}") as { on?: boolean; offer?: { index?: number; amount: number; status: "issued" | "accepted"; expiresAt: string }; office?: { index?: number; method: string }; refused?: string; application?: { leadId: string; by: string };
-        applicants?: { number: string; name: string }[]; taken?: { number: string; method: string }; nights?: Night[]; gaps?: Gap[] };
+        applicants?: { number: string; name: string }[]; taken?: { number: string; method: string }; nights?: Night[]; gaps?: Gap[]; closed?: string[] };
       if (s.on !== undefined) st.pay.on = s.on;
       if (s.application) {
         st.apply.apps.push({ id: randomUUID(), leadId: s.application.leadId, intakeId: st.intakes[0]!.id, programmeIds: [st.programmes[0]!.id], status: "submitted", feeCharged: true, number: "NA-A27-000007", submittedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), answers: {}, resumeKey: null });
@@ -418,6 +418,8 @@ const server = createServer(async (req, res) => {
         st.pay.rows.push({ id: randomUUID(), appId: a.id, payer: "applicant", purpose: "application_fee", amount: 100_000, channel: "online", method: s.taken.method, status: "captured", orderId: "order_T1", ref: "pay_T1", receipt: `NA-R27-${String(++st.pay.receipts).padStart(6, "0")}`, capturedAt: now, updatedAt: now });
         a.status = "fee_paid";
       }
+      // The person's record is restricted, frozen or removed from here on.
+      for (const n of s.closed ?? []) st.apply.apps.find((x) => x.number === n)!.closed = true;
       if (s.nights) st.pay.nights.push(...s.nights);
       if (s.gaps) st.pay.gaps.push(...s.gaps);
       if (s.offer) st.pay.offers[st.apply.apps[s.offer.index ?? 0]!.id] = s.offer;

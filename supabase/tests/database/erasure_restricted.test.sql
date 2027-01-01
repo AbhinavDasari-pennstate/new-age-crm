@@ -9,7 +9,7 @@
 -- The restriction here is set by a bare update, with the contact index and owner left in place, so the test proves the policies and
 -- helpers do the hiding, not the clearing of columns that the approval also does.
 begin;
-select plan(112);
+select plan(113);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -261,13 +261,15 @@ select is((select before_seen || ',' || after_seen from probes where label = 'st
 select is((select before_seen || ',' || after_seen from probes where label = 'my_checkout'), 'ok,no_access', 'my_checkout: nor does the page of one already started');
 select is((select before_seen || ',' || after_seen from probes where label = 'find_payer'), 'ok,not_found', 'find_payer: a restricted profile is no such number');
 select is((select before_seen || ',' || after_seen from probes where label = 'record_office_payment'), 'not_due,no_access', 'record_office_payment: nothing is recorded once restricted');
-select is((select before_seen || ',' || after_seen from probes where label = 'check_office_payment'), 'refused,no_access', 'check_office_payment: nor is a waiting one decided');
+select is((select before_seen || ',' || after_seen from probes where label = 'check_office_payment'), 'refused,no_access', 'check_office_payment: the one refused before is settled, and is not decided again once restricted');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000009', 'aal2', $$select api.check_office_payment('d0d0d0d0-0000-4000-8000-000000000004', false, 'No such transfer') ->> 'status'$$), 'refused',
+  'check_office_payment: one still waiting is decided, for the money is already with the college');
 select is((select before_seen || ' then ' || after_seen from probes where label = 'list_payments'), '3 then 0', 'list_payments: L1''s payments are in no list');
 select is((select before_seen || ',' || after_seen from probes where label = 'get_payment'), 'ok,no_access', 'get_payment: nor opened');
 select is((select before_seen || ',' || after_seen from probes where label = 'payment_receipt'), 'ok,no_access', 'payment_receipt: nor its receipt for its own payer');
 select is((select before_seen || ' then ' || after_seen from probes where label = 'payment_summary'), '50000 then 50000', 'payment_summary: the money stays in the sums, which name nobody');
 select is((select before_seen || ' then ' || after_seen from probes where label = 'export_payments'), '3 rows, 3 named then 3 rows, 0 named', 'export_payments: the file keeps the money, without the numbers that lead to the person');
-select is((select before_seen || ' then ' || after_seen from probes where label = 'payment_attention'), '2 then 1', 'payment_attention: the waiting one is gone, the open gap (money) stays');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'payment_attention'), '2 then 2', 'payment_attention: the money waiting for its check stays, as the open gap (money) does');
 select is((select before_seen || ' then ' || after_seen from probes where label = 'payment_checks'), '1 then 0', 'payment_checks: a gap of L1 no longer says whose it is');
 select is((select after_seen from probes where label = 'list_leads'), '0', 'after: L1 is not in the list');
 select is((select after_seen from probes where label = 'search_leads'), '0', 'after: nor in the search');

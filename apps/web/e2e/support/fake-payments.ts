@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import type { Due, Gap, MyPayments, Night, Paid, Purpose, StaffPayment, StaffState } from "../../lib/payments";
 
-export type FakeApp = { id: string; leadId: string; status: string; number: string | null; feeCharged?: boolean; dates?: { fee_paid_at?: string | null } };
+export type FakeApp = { id: string; leadId: string; status: string; number: string | null; feeCharged?: boolean; closed?: boolean; dates?: { fee_paid_at?: string | null } };
 export type PaymentRow = {
   id: string; appId: string; payer: "applicant" | "guardian"; purpose: Purpose; amount: number; channel: "online" | "office"; method: string | null;
   status: "created" | "authorized" | "failed" | "captured" | "duplicate" | "refunded";
@@ -153,7 +153,13 @@ function shaped(e: PaymentsEnv, r: PaymentRow, full: boolean): StaffPayment {
   const a = e.apps.find((x) => x.id === r.appId)!;
   const state = staffState(r);
   const base = { id: r.id, application_id: a.id, application_number: a.number, name: e.name(a.leadId), purpose: r.purpose, state: !full && state === "waived" ? "paid" : state, paid_at: r.capturedAt, made_at: r.updatedAt };
-  return full ? { ...base, amount_paise: r.amount, method: r.method, channel: r.channel, receipt_number: r.receipt, settled_at: null } : base;
+  const out = full ? { ...base, amount_paise: r.amount, method: r.method, channel: r.channel, receipt_number: r.receipt, settled_at: null } : base;
+  return a.closed ? { ...out, application_id: null, application_number: null, name: "" } : out;
+}
+
+/** A closed record is in no answer, except money waiting for its check, for who reads every row. */
+function visible(e: PaymentsEnv, r: PaymentRow, roles: string[]): boolean {
+  return !e.apps.find((x) => x.id === r.appId)!.closed || (isWide(roles) && staffState(r) === "to_check" && r.method !== "waiver");
 }
 
 function attention(e: PaymentsEnv): number {
@@ -188,6 +194,7 @@ function staffRpc(e: PaymentsEnv, name: string, args: Record<string, unknown>): 
       const q = f.q?.toUpperCase();
       if (!full && (f.channel || f.state === "waived" || q?.startsWith("NA-R"))) return no("bad_filter");
       const rows = e.p.rows
+        .filter((r) => visible(e, r, roles))
         .map((r) => ({ r, out: shaped(e, r, full) }))
         .filter(({ r, out }) => (f.state ? out.state === f.state : out.state !== "started") && (!f.purpose || r.purpose === f.purpose) && (!f.channel || r.channel === f.channel)
           && (!f.from || indiaDay(r.capturedAt ?? r.updatedAt) >= f.from) && (!f.to || indiaDay(r.capturedAt ?? r.updatedAt) <= f.to)
@@ -201,17 +208,17 @@ function staffRpc(e: PaymentsEnv, name: string, args: Record<string, unknown>): 
       if (!full && !isCut(roles)) return no("no_access");
       if (!mfa) return no("mfa_required");
       const r = e.p.rows.find((x) => x.id === args.p_id);
-      if (!r) return no("no_access");
+      if (!r || !visible(e, r, roles)) return no("no_access");
       const a = e.apps.find((x) => x.id === r.appId)!;
       const o = r.office;
       const d = feeDue(e, a, r.purpose);
-      const canRecord = roles.includes("ACC") && (d.code === "due" || d.code === "answer_first") && waiting(e, a.id, r.purpose) !== "office";
-      const others = e.p.rows.filter((x) => x !== r && x.appId === r.appId && x.purpose === r.purpose && staffState(x) !== "started").map((x) => shaped(e, x, full));
+      const canRecord = !a.closed && roles.includes("ACC") && (d.code === "due" || d.code === "answer_first") && waiting(e, a.id, r.purpose) !== "office";
+      const others = e.p.rows.filter((x) => !a.closed && x !== r && x.appId === r.appId && x.purpose === r.purpose && staffState(x) !== "started").map((x) => shaped(e, x, full));
       const base = { granted: true, code: "ok", payment: shaped(e, r, full), others, can_check: isWide(roles) && staffState(r) === "to_check" && o?.recordedBy !== s!.id, can_record: canRecord };
       if (!full) return base;
       return {
         ...base, refund: null,
-        office: o ? { reference: o.reference, bank: o.bank, received_on: o.receivedOn, note: o.note, recorded_by: e.staffName(o.recordedBy), recorded_at: r.updatedAt, checked_by: o.checkedBy ? e.staffName(o.checkedBy) : null, checked_at: o.checkedAt ?? null, check_note: o.checkNote ?? null } : null,
+        office: o ? { reference: o.reference, bank: o.bank, received_on: o.receivedOn, ...(a.closed ? {} : { note: o.note }), recorded_by: e.staffName(o.recordedBy), recorded_at: r.updatedAt, checked_by: o.checkedBy ? e.staffName(o.checkedBy) : null, checked_at: o.checkedAt ?? null, check_note: o.checkNote ?? null } : null,
         ...(isWide(roles) ? { gateway: { order_id: r.orderId, payment_id: r.ref } } : {}),
       };
     }
@@ -258,6 +265,7 @@ function staffRpc(e: PaymentsEnv, name: string, args: Record<string, unknown>): 
       if (!isWide(roles)) return { status: "no_access" };
       if (!mfa) return { status: "mfa_required" };
       const r = e.p.rows.find((x) => x.id === args.p_payment_id);
+      if (r && !visible(e, r, roles)) return { status: "no_access" };
       if (!r || staffState(r) !== "to_check") return { status: "not_waiting" };
       if (r.office!.recordedBy === s!.id) return { status: "own" };
       const note = String(args.p_note ?? "").trim();

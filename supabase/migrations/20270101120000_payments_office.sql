@@ -148,6 +148,17 @@ as $$
     and l.deleted_at is null and l.duplicate_of is null and l.restricted_at is null and l.frozen_at is null and l.erasure_state = 'none')
 $$;
 
+-- Money the office took that still waits for its second check. The college holds it, so it is counted and decided whatever happened to the
+-- profile since; to who reads every row it then names nobody. A waiver holds no money and goes with the person.
+create function app.office_money_waits(m app.payments)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(m.channel = 'office' and m.status = 'created' and m.method <> 'waiver', false)
+$$;
+
 create function app.office_refusal(p_perm text)
 returns text
 language sql
@@ -280,12 +291,15 @@ begin
   if v_code is null then
     select m.application_id into v_application from app.payments m where m.id = p_payment_id and m.tenant_id = app.tenant_id();
     select a.lead_id into v_lead from app.applications a where a.id = v_application and a.deleted_at is null for update;
-    if v_lead is null or not app.payer_profile_live(v_lead) then
+    if v_lead is not null then
+      select * into p from app.payments m where m.id = p_payment_id for update;
+    end if;
+    -- A closed profile decides nothing, except over money already with the college.
+    if v_lead is null or not (app.payer_profile_live(v_lead) or app.office_money_waits(p)) then
       v_code := 'no_access';
     end if;
   end if;
   if v_code is null then
-    select * into p from app.payments m where m.id = p_payment_id for update;
     v_code := case
       when p.channel <> 'office' or p.status <> 'created' then 'not_waiting'
       when p.recorded_by = app.uid() then 'own'
@@ -345,11 +359,11 @@ end
 $$;
 
 revoke all on function
-  app.fee_setup_refusal(), app.fee_settings_impl(), app.save_intake_fees_impl(uuid, bigint, bigint), app.payer_profile_live(uuid), app.office_refusal(text),
+  app.fee_setup_refusal(), app.fee_settings_impl(), app.save_intake_fees_impl(uuid, bigint, bigint), app.payer_profile_live(uuid), app.office_money_waits(app.payments), app.office_refusal(text),
   app.find_payer_impl(text), app.record_office_payment_impl(uuid, text, text, text, text, date, text), app.check_office_payment_impl(uuid, boolean, text)
 from public;
 grant execute on function
-  app.fee_setup_refusal(), app.fee_settings_impl(), app.save_intake_fees_impl(uuid, bigint, bigint), app.payer_profile_live(uuid), app.office_refusal(text),
+  app.fee_setup_refusal(), app.fee_settings_impl(), app.save_intake_fees_impl(uuid, bigint, bigint), app.payer_profile_live(uuid), app.office_money_waits(app.payments), app.office_refusal(text),
   app.find_payer_impl(text), app.record_office_payment_impl(uuid, text, text, text, text, date, text), app.check_office_payment_impl(uuid, boolean, text)
 to app_owner;
 
@@ -453,13 +467,17 @@ begin
     return jsonb_build_object('granted', false, 'code', v_code);
   end if;
 
-  with found as materialized (
-    select m.id, coalesce(m.captured_at, m.created_at) as at, x.full
+  with scope as materialized (
+    select x as id from app.applications_scope_impl('payment.view') x
+  ), found as materialized (
+    select m.id, coalesce(m.captured_at, m.created_at) as at, x.full, sc.id is not null as named
     from app.payments m
     join app.applications a on a.id = m.application_id
+    left join scope sc on sc.id = a.id
     cross join lateral (select r.every_row or a.programme_ids && r.programmes as full) x
     cross join lateral (select app.payment_state(m.status, m.channel, m.method) as state) s
-    where m.tenant_id = app.tenant_id() and m.application_id in (select app.applications_scope_impl('payment.view'))
+    where m.tenant_id = app.tenant_id()
+      and (sc.id is not null or (r.every_row and a.deleted_at is null and app.office_money_waits(m)))
       and case when v_state is null then s.state <> 'started'
                when x.full then s.state = v_state
                else (case when s.state = 'waived' then 'paid' else s.state end) = v_state end
@@ -467,13 +485,14 @@ begin
       and (v_channel is null or (x.full and m.channel = v_channel))
       and (v_from is null or (coalesce(m.captured_at, m.created_at) at time zone 'Asia/Kolkata')::date >= v_from)
       and (v_to is null or (coalesce(m.captured_at, m.created_at) at time zone 'Asia/Kolkata')::date <= v_to)
-      and (v_q is null or a.application_number = v_q or (x.full and m.receipt_number = v_q))
+      and (v_q is null or (sc.id is not null and a.application_number = v_q) or (x.full and m.receipt_number = v_q))
   ), page as (
     select * from found order by at desc, id
     limit least(greatest(coalesce(p_limit, 50), 0), 200) offset greatest(coalesce(p_offset, 0), 0)
   )
   select jsonb_build_object('total', (select count(*) from found),
-    'rows', coalesce(jsonb_agg(app.payment_item(m, a.application_number, concat_ws(' ', l.first_name, l.last_name), q.full) order by q.at desc, q.id), '[]'::jsonb))
+    'rows', coalesce(jsonb_agg(app.payment_item(m, case when q.named then a.application_number end, case when q.named then concat_ws(' ', l.first_name, l.last_name) else '' end, q.full)
+      || case when q.named then '{}'::jsonb else '{"application_id": null}'::jsonb end order by q.at desc, q.id), '[]'::jsonb))
   into v_out
   from page q
   join app.payments m on m.id = q.id
@@ -495,6 +514,7 @@ declare
   p app.payments;
   a app.applications;
   v_name text;
+  v_named boolean;
   v_full boolean;
   v_record boolean;
   v_check boolean;
@@ -507,9 +527,10 @@ begin
   elsif not app.mfa_ok() then
     v_code := 'mfa_required';
   else
-    select * into p from app.payments x where x.id = p_id and x.tenant_id = app.tenant_id()
-      and x.application_id in (select app.applications_scope_impl('payment.view'));
-    if not found then
+    select * into p from app.payments x where x.id = p_id and x.tenant_id = app.tenant_id();
+    v_named := coalesce(p.application_id in (select app.applications_scope_impl('payment.view')), false);
+    if not (v_named or (r.every_row and app.office_money_waits(p)
+        and exists (select 1 from app.applications x where x.id = p.application_id and x.deleted_at is null))) then
       v_code := 'no_access';
     end if;
   end if;
@@ -518,19 +539,20 @@ begin
     return jsonb_build_object('granted', false, 'code', v_code);
   end if;
   select * into a from app.applications x where x.id = p.application_id;
-  select concat_ws(' ', l.first_name, l.last_name) into v_name from app.leads l where l.id = a.lead_id;
+  select case when v_named then concat_ws(' ', l.first_name, l.last_name) else '' end into v_name from app.leads l where l.id = a.lead_id;
   v_full := r.every_row or a.programme_ids && r.programmes;
   v_record := app.staff_holds(app.uid(), 'payment.record');
   v_check := app.staff_holds(app.uid(), 'payment.check');
   select d.code into v_due from app.fee_due(a.id, p.purpose) d;
   v_out := jsonb_build_object('granted', true, 'code', 'ok',
-    'payment', app.payment_item(p, a.application_number, v_name, v_full),
+    'payment', app.payment_item(p, case when v_named then a.application_number end, v_name, v_full)
+      || case when v_named then '{}'::jsonb else '{"application_id": null}'::jsonb end,
     'others', coalesce((
       select jsonb_agg(app.payment_item(m, a.application_number, v_name, v_full) order by m.created_at desc, m.id)
       from app.payments m
-      where m.application_id = a.id and m.purpose = p.purpose and m.id <> p.id and app.payment_state(m.status, m.channel, m.method) <> 'started'), '[]'::jsonb),
+      where v_named and m.application_id = a.id and m.purpose = p.purpose and m.id <> p.id and app.payment_state(m.status, m.channel, m.method) <> 'started'), '[]'::jsonb),
     'can_check', v_check and p.channel = 'office' and p.status = 'created' and p.recorded_by <> app.uid(),
-    'can_record', v_record and v_due in ('due', 'answer_first')
+    'can_record', v_named and v_record and v_due in ('due', 'answer_first')
       and not exists (select 1 from app.payments m where m.application_id = a.id and m.purpose = p.purpose and m.channel = 'office' and m.status = 'created'));
   if v_full then
     v_out := v_out || jsonb_build_object('refund', (
@@ -543,6 +565,10 @@ begin
           'checked_by', app.staff_display_name(p.checked_by), 'checked_at', p.checked_at, 'check_note', p.check_note) end,
         'gateway', jsonb_build_object('order_id', p.razorpay_order_id, 'payment_id', p.razorpay_payment_id));
     end if;
+  end if;
+  -- Free text can name the person.
+  if not v_named then
+    v_out := v_out #- '{office,note}';
   end if;
   return v_out;
 end
@@ -651,7 +677,7 @@ begin
   into v_out;
   return v_out || jsonb_build_object(
     'to_check', (select count(*) from app.payments m join app.applications a on a.id = m.application_id and a.deleted_at is null
-      where m.tenant_id = app.tenant_id() and m.channel = 'office' and m.status = 'created' and app.payer_profile_live(a.lead_id)),
+      where m.tenant_id = app.tenant_id() and m.channel = 'office' and m.status = 'created' and (app.payer_profile_live(a.lead_id) or app.office_money_waits(m))),
     'open_gaps', case when app.can_wide('payment.view') then (select count(*) from app.payment_gaps g where g.tenant_id = app.tenant_id() and g.closed_at is null) end);
 end
 $$;
@@ -729,7 +755,8 @@ begin
   if app.staff_holds(app.uid(), 'payment.check') then
     v_n := v_n + (select count(*) from app.payments m
       join app.applications a on a.id = m.application_id and a.deleted_at is null
-      where m.tenant_id = app.tenant_id() and m.channel = 'office' and m.status = 'created' and m.recorded_by <> app.uid() and app.payer_profile_live(a.lead_id));
+      where m.tenant_id = app.tenant_id() and m.channel = 'office' and m.status = 'created' and m.recorded_by <> app.uid()
+        and (app.payer_profile_live(a.lead_id) or app.office_money_waits(m)));
   end if;
   return v_n;
 end

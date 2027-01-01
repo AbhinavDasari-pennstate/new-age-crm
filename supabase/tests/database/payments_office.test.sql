@@ -3,8 +3,9 @@
 --   A. who may record and check, and the reference and date rules
 --   B. the check: never by the recorder, refused, already paid, changed
 --   C. waiver, admission fee, minor, restricted profile, find_payer
+--   D. money waiting for its check is settled whatever happened to the profile, naming nobody
 begin;
-select plan(92);
+select plan(113);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text language plpgsql as $fn$
 declare v text; v_state text; v_role text := case when p_sub is null then 'anon' else 'authenticated' end;
@@ -192,7 +193,7 @@ select is(pg_temp.rec(2, 5, 'waiver', null, null, current_date, 'Scholarship'), 
 update app.leads set erasure_state = 'restricted', restricted_at = now() where id = pg_temp.l(4);
 select is(pg_temp.rec(2, 4, p_ref => 'DD666666'), 'no_access', 'a restricted profile takes nothing');
 update app.leads set erasure_state = 'restricted', restricted_at = now() where id = pg_temp.l(5);
-select is(pg_temp.chk(1, pg_temp.pid(5)), 'no_access', 'nor is a waiting one approved');
+select is(pg_temp.chk(1, pg_temp.pid(5)), 'no_access', 'nor is a waiting waiver approved: it holds no money and goes with the person');
 update app.leads set erasure_state = 'none', restricted_at = null where id in (pg_temp.l(4), pg_temp.l(5));
 
 select is(pg_temp.val(pg_temp.s(2), $$select r ->> 'granted' || ':' || (r ->> 'code') || ':' || (r ->> 'name') || ':' || (r ->> 'application_number') || ':' || (r ->> 'application_id' = pg_temp.a(3)::text)::text
@@ -204,6 +205,43 @@ select is(pg_temp.val(pg_temp.s(2), $$select api.find_payer('NA-A27-000003') ->>
 select is(pg_temp.val(pg_temp.s(2), $$select api.find_payer('NA-A27-999999') ->> 'code'$$), 'not_found', 'no such number');
 update app.leads set erasure_state = 'restricted', restricted_at = now() where id = pg_temp.l(3);
 select is(pg_temp.val(pg_temp.s(2), $$select api.find_payer('NA-A27-000003')::text$$), '{"code": "not_found", "granted": false}', 'a restricted profile answers as no such number');
+
+-- ---- D. money that waits for its second check is settled whatever happened to the profile ----------------------------------
+-- The college already holds it. Profile 3 (an admission fee waiting) is restricted; so are 6 (an application fee waiting) and 5 (a waiver).
+update app.payments set note = 'Brought in by the uncle of Pay6' where id = pg_temp.pid(6);
+update app.leads set erasure_state = 'restricted', restricted_at = now() where id in (pg_temp.l(5), pg_temp.l(6));
+create function pg_temp.sum(p_key text) returns text language sql as $$ select pg_temp.val(pg_temp.s(1), format($q$select api.payment_summary(current_date - 30, current_date + 1) ->> %L$q$, p_key)) $$;
+create function pg_temp.list(p_staff int, p_filters text default '{}') returns text language sql as $$ select pg_temp.val(pg_temp.s(p_staff), format('select api.list_payments(%L)::text', p_filters)) $$;
+create function pg_temp.one(p_staff int, p_id uuid) returns text language sql as $$ select pg_temp.val(pg_temp.s(p_staff), format('select api.get_payment(%L)::text', p_id)) $$;
+-- Anything that says whose it is: a name, an application number or id, the office's note.
+create function pg_temp.whose(p_answer text) returns boolean language sql as $$
+  select p_answer ~* ('(Pay[356]|Er[356]|NA-A27-00000[356]|uncle|' || pg_temp.a(3) || '|' || pg_temp.a(5) || '|' || pg_temp.a(6) || ')') $$;
+create temp table closed as select pg_temp.pid(6) as six, pg_temp.pid(3, 'admission_fee') as three, pg_temp.pid(5) as five, pg_temp.sum('collected_paise')::bigint as collected;
+
+select is(pg_temp.rec(2, 6, p_ref => 'DD616161'), 'no_access', 'nothing new is recorded for a closed profile');
+select is(pg_temp.sum('to_check'), '2', 'the money waiting is counted, the waiver is not');
+select is(pg_temp.val(pg_temp.s(3), 'select api.payment_attention()::text')::bigint, (select count(*) from app.payment_gaps where closed_at is null) + 2, 'and so in the menu number of who checks');
+select is((select string_agg(coalesce(x ->> 'application_number', '-') || ':' || (x ->> 'name') || ':' || coalesce(x ->> 'application_id', '-') || ':' || (x ->> 'purpose'), ',' order by x ->> 'purpose')
+  from jsonb_array_elements(pg_temp.list(1, '{"state":"to_check"}')::jsonb -> 'rows') x), '-::-:admission_fee,-::-:application_fee', 'who reads every row sees them, naming nobody');
+select is(pg_temp.whose(pg_temp.list(1)), false, 'nothing in the list says whose they are');
+select is(pg_temp.list(2, '{"state":"to_check","purpose":"admission_fee","channel":"office"}')::jsonb ->> 'total', '1', 'found by state, fee and channel');
+select is(pg_temp.list(1, '{"q":"NA-A27-000006"}')::jsonb ->> 'total', '0', 'and never by the number of a closed profile');
+select is((select (j ->> 'code') || ':' || (j #>> '{payment,name}') || ':' || coalesce(j #>> '{payment,application_number}', '-') || ':' || coalesce(j #>> '{payment,application_id}', '-')
+    || ':' || (j ->> 'others') || ':' || (j ->> 'can_check') || ':' || (j ->> 'can_record') || ':' || (j -> 'office' ? 'reference') || ':' || (j -> 'office' ? 'note')
+  from (select pg_temp.one(1, (select six from closed))::jsonb j) x), 'ok::-:-:[]:true:false:true:false', 'its page opens for the check, with no name, no others and no note');
+select is(pg_temp.whose(pg_temp.one(1, (select six from closed))) or pg_temp.whose(pg_temp.one(3, (select three from closed))), false, 'and nothing on it says whose it is');
+select is(pg_temp.chk(1, (select five from closed)) || ':' || (pg_temp.one(1, (select five from closed))::jsonb ->> 'code'), 'no_access:no_access', 'a waiver of a closed profile is neither decided nor opened');
+select is((pg_temp.list(s.n, '{"state":"to_check"}')::jsonb -> 'rows' @> jsonb_build_array(jsonb_build_object('id', (select six from closed))))::text || ':' || (pg_temp.one(s.n, (select six from closed))::jsonb ->> 'code'),
+  'false:no_access', 'staff ' || s.n || ' sees nothing of it') from unnest(array[4, 5, 6]) s(n);
+select is(pg_temp.chk(1, (select six from closed)), 'approved', 'approved for a restricted profile');
+select is((select status || ':' || (receipt_number is not null)::text from app.payments where id = (select six from closed)), 'captured:true', 'captured');
+select is(pg_temp.sum('collected_paise')::bigint - (select collected from closed), 50000::bigint, 'and in the collected sum');
+select is((pg_temp.one(1, (select six from closed))::jsonb ->> 'code') || ':' || (pg_temp.list(1)::jsonb -> 'rows' @> jsonb_build_array(jsonb_build_object('id', (select six from closed))))::text,
+  'no_access:false', 'once settled it neither opens nor is listed');
+select is(pg_temp.chk(3, (select six from closed)), 'no_access', 'nor is it decided again');
+select is(pg_temp.chk(1, (select three from closed), false, 'Wrong student'), 'refused', 'refused with a note');
+select is((select status from app.payments where id = (select three from closed)), 'failed', 'failed');
+select is(pg_temp.rec(2, 4, p_ref => 'DD444444'), 'recorded', 'and the same draft is recorded for the right application');
 
 select is((select count(*) from app.audit_log a where a.detail::text || coalesce(a.reason, '') ~* '(Pay[0-9] Er|DD[0-9]{6}|Scholarship)'), 0::bigint, 'no audit row holds a value');
 

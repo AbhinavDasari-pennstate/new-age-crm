@@ -108,6 +108,38 @@ test("one person records a demand draft, cannot check it, and a second person ap
   await second.context().close();
 });
 
+test("money waiting for its check is still approved after the person's record is closed, naming nobody", async ({ page, browser }, info) => {
+  test.setTimeout(300_000);
+  await signInAccounts(page);
+  await record(page, MEERA.number, "004512 7799");
+  await save(page);
+  await expect(page).toHaveURL(/\?done=recorded$/);
+  await seedPayments({ closed: [MEERA.number] });
+
+  const closed = "Name not shown: this person's record is closed";
+  const whose = /Meera|Iyer|NA-A27-000013/;
+  const second = await other(browser);
+  await director(second);
+  await second.goto("/staff/payments?state=to_check");
+  await expect(main(second)).toContainText(closed);
+  await expect(main(second)).not.toContainText(whose);
+  await main(second).getByRole("link", { name: closed }).click();
+  await expect(main(second)).toContainText("Approving says that demand draft 0045127799");
+  await expect(main(second)).toContainText(closed);
+  await expect(main(second)).not.toContainText(whose);
+  await clean(second);
+  await lookWhenShooting(second, info, "staff-pay-check-closed");
+
+  await second.getByRole("button", { name: "Approve" }).click();
+  await expect(main(second)).toContainText("Approved. The fee now counts as paid.");
+  await expect(main(second)).not.toContainText("cannot be shown");
+  await expect(main(second)).not.toContainText(whose);
+  await expect(second.getByRole("link", { name: "Back to Payments" })).toBeVisible();
+  await clean(second);
+  await lookWhenShooting(second, info, "staff-pay-closed-done");
+  await second.context().close();
+});
+
 test("the whole way works without JavaScript, and an online payment taken meanwhile is said", async ({ page, browser }, info) => {
   test.setTimeout(240_000);
   await signInAccounts(page);
