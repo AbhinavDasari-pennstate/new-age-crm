@@ -9,7 +9,7 @@
 -- The restriction here is set by a bare update, with the contact index and owner left in place, so the test proves the policies and
 -- helpers do the hiding, not the clearing of columns that the approval also does.
 begin;
-select plan(92);
+select plan(99);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -314,6 +314,32 @@ select is((select count(*) from app.entrance_scores), 0::bigint, 'and nothing is
 select is(pg_temp.import_for('abababab-abab-4bab-8bab-000000000022'), 'imported', 'the control''s is taken');
 select is((select count(*) from app.entrance_scores where application_id = 'abababab-abab-4bab-8bab-000000000022'), 1::bigint, 'and stored');
 
+-- R2-M8: the merit functions. L2 is ready for a list; L1, restricted, is not there.
+update app.applications set status = 'docs_verified' where id in ('abababab-abab-4bab-8bab-000000000021', 'abababab-abab-4bab-8bab-000000000022');
+insert into app.merit_rules (tenant_id, programme_id, intake_id, version, rules) values ('11111111-1111-4111-8111-000000000001', '33333333-3333-4333-8333-000000000001',
+  'eeeeeeee-eeee-4eee-8eee-000000000002', 1, '{"weights": {"class_12": 100}, "tie_breaks": [], "conversions": []}');
+insert into app.seat_matrix (tenant_id, programme_id, intake_id, category, sanctioned) values ('11111111-1111-4111-8111-000000000001', '33333333-3333-4333-8333-000000000001',
+  'eeeeeeee-eeee-4eee-8eee-000000000002', 'gen', 1);
+create function pg_temp.merit(p_sub int, p_call text) returns jsonb language sql as $f$
+  select pg_temp.val(('44444444-4444-4444-8444-' || lpad(p_sub::text, 12, '0'))::uuid, 'aal2', format('select (%s)::text', format(p_call,
+    '33333333-3333-4333-8333-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000002')))::jsonb
+$f$;
+select is((select string_agg(a ->> 'application_number', ',') from jsonb_array_elements(pg_temp.merit(10, 'api.merit_inputs(%L, %L, ''general'')') -> 'applicants') a),
+  'RS-2', 'the merit engine is not given the restricted profile');
+create function pg_temp.draft(p_app text) returns text language sql as $f$
+  select pg_temp.svc(format($$select api.svc_save_merit_draft('44444444-4444-4444-8444-000000000010', '33333333-3333-4333-8333-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000002', 'general', 1,
+    jsonb_build_array(jsonb_build_object('application_id', %L, 'category', 'gen', 'rank_overall', 1, 'rank_category', 1, 'score', 1, 'parts', '{}'::jsonb, 'input_hash', %L))) ->> 'status'$$,
+    p_app, pg_temp.merit(10, 'api.merit_inputs(%L, %L, ''general'')') -> 'applicants' -> 0 ->> 'hash'))
+$f$;
+select is(pg_temp.draft('abababab-abab-4bab-8bab-000000000021'), 'changed', 'a draft naming the restricted profile is refused');
+select is(pg_temp.draft('abababab-abab-4bab-8bab-000000000022'), 'saved', 'the control''s is saved');
+select is((select string_agg(r ->> 'application_number', ',') from jsonb_array_elements(pg_temp.merit(1, 'api.merit_list(%L, %L, ''general'')') -> 'rows') r), 'RS-2', 'the list shows the control');
+update app.leads set erasure_state = 'restricted', restricted_at = now() where id = '77777777-7777-4777-8777-000000000002';
+select is(pg_temp.merit(1, 'api.merit_list(%L, %L, ''general'')') -> 'rows', '[]'::jsonb, 'and not once it is restricted');
+select is((select r ->> 'ready' from jsonb_array_elements(pg_temp.merit(1, 'api.merit_home(''eeeeeeee-eeee-4eee-8eee-000000000002'')') -> 'rows') r), '0', 'nor is it counted on the home page');
+select is(pg_temp.merit(1, 'api.publish_merit_list(%L, %L, ''general'', ' || quote_literal((select run_id from app.merit_lists limit 1)) || ')') ->> 'status', 'stale',
+  'and the draft that holds it is not published');
+
 -- ---- D. the convention --------------------------------------------------------------------------------------------------------
 -- Functions that use a profile and are exercised above (reads in B, writes in C), by name.
 create temp table classified (fn text primary key, how text not null);
@@ -409,7 +435,10 @@ insert into classified (fn, how) values
   ('svc_documents_to_scan', 'no profile'), ('svc_document_result', 'no profile'), ('svc_files_to_delete', 'no profile'), ('svc_file_deleted', 'no profile'),
   -- R2-M8: seats, rules and the import log name no person; the score candidates and the import are exercised above.
   ('seat_matrix', 'no profile'), ('save_seats', 'no profile'), ('merit_rules', 'no profile'), ('save_merit_rules', 'no profile'), ('score_imports', 'no profile'),
-  ('score_candidates', 'exercised'), ('svc_import_scores', 'exercised');
+  ('score_candidates', 'exercised'), ('svc_import_scores', 'exercised'),
+  -- R2-M8: the merit lists, exercised above; the count of waiting drafts names no person.
+  ('merit_inputs', 'exercised'), ('svc_save_merit_draft', 'exercised'), ('merit_list', 'exercised'), ('merit_home', 'exercised'), ('publish_merit_list', 'exercised'),
+  ('merit_waiting', 'no profile');
 
 select is(
   (select string_agg(p.proname::text, ',' order by p.proname) from pg_proc p where p.pronamespace = 'api'::regnamespace and p.proname not in (select fn from classified)),

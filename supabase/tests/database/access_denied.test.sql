@@ -192,8 +192,8 @@ select is_empty(
 );
 select is_empty(
   $$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where n.nspname = 'api' and p.prosrc ~ 'privileged_read' and p.proname not in ('get_lead_sensitive', 'export_leads_masked', 'record_privileged_read', 'privacy_export', 'get_applicant_sensitive', 'get_my_application', 'list_applications', 'application_counts', 'accessibility_support', 'open_document', 'scrutiny_application', 'score_candidates') $$,
-  'only the twelve known api functions write privileged_read rows (R1-M12 added the person''s own export, R2-M1 the applicant''s sensitive record, R2-M2 the person''s own application, the category filter of the staff list and its counts, the accessibility flag, R2-M4 a document''s file, R2-M5 an application under scrutiny, R2-M8 the score file''s candidates)'
+     where n.nspname = 'api' and p.prosrc ~ 'privileged_read' and p.proname not in ('get_lead_sensitive', 'export_leads_masked', 'record_privileged_read', 'privacy_export', 'get_applicant_sensitive', 'get_my_application', 'list_applications', 'application_counts', 'accessibility_support', 'merit_inputs', 'merit_list', 'open_document', 'scrutiny_application', 'score_candidates') $$,
+  'only the fourteen known api functions write privileged_read rows (R1-M12 added the person''s own export, R2-M1 the applicant''s sensitive record, R2-M2 the person''s own application, the category filter of the staff list and its counts, the accessibility flag, R2-M4 a document''s file, R2-M5 an application under scrutiny, R2-M8 the score file''s candidates, what the merit engine is given and a merit list)'
 );
 select is_empty(
   $$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
