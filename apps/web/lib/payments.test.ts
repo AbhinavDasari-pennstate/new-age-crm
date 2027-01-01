@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feeState, paymentView, type MyPayments } from "./payments";
+import { badOfficeField, feeState, figureRange, nights, parsePaymentFilters, parseRupees, paymentsCsv, paymentsHref, paymentView, type MyPayments, type Night } from "./payments";
 import { money } from "./payments-copy";
 
 // What the payer's pages make of the database's answers. The rule that matters: nothing says "due" or offers to pay for money the college
@@ -73,5 +73,96 @@ describe("paymentView: one payment after coming back", () => {
     expect(paymentView({ state: "open", failed: true }, undefined)).toBe("failed");
     expect(paymentView({ state: "closed", failed: true }, undefined)).toBe("failed_closed");
     expect(paymentView({ state: "waiting", failed: true }, undefined)).toBe("confirming");
+  });
+});
+
+// ---- the staff's pages (R2-M6 T5) ----------------------------------------------------------------------------------------------
+
+describe("the filters of the staff's list", () => {
+  const from = (q: Record<string, string>) => parsePaymentFilters((k) => q[k]);
+
+  it("keeps only values the database knows, and a real date", () => {
+    expect(from({ state: "to_check", purpose: "admission_fee", channel: "office", from: "2027-01-01", to: "2027-01-31", q: " NA-A27-000001 " })).toEqual({
+      state: "to_check", purpose: "admission_fee", channel: "office", from: "2027-01-01", to: "2027-01-31", q: "NA-A27-000001",
+    });
+    expect(from({ state: "started", purpose: "x", channel: "cash", from: "yesterday", to: "2027-02-30", q: "" })).toEqual({});
+  });
+
+  it("never writes the typed number into an address", () => {
+    const href = paymentsHref({ state: "paid", q: "NA-A27-000001" });
+    expect(href).toBe("/staff/payments?state=paid&searched=1");
+    expect(paymentsHref({})).toBe("/staff/payments");
+    expect(paymentsHref({ from: "2027-01-01" }, { page: "2" })).toBe("/staff/payments?from=2027-01-01&page=2");
+  });
+
+  it("counts the figures from the first of the month until today unless days were chosen", () => {
+    expect(figureRange({}, "2027-03-09")).toEqual({ from: "2027-03-01", to: "2027-03-09" });
+    expect(figureRange({ from: "2027-01-15" }, "2027-03-09")).toEqual({ from: "2027-01-15", to: "2027-03-09" });
+    expect(figureRange({ to: "2027-02-20" }, "2027-03-09")).toEqual({ from: "2027-02-01", to: "2027-02-20" });
+  });
+});
+
+describe("the nightly checks as a list of nights", () => {
+  const night = (day: string, status = "done") => ({ day, status }) as Night;
+
+  it("names every night since the first, newest first, and says which did not run", () => {
+    // 03:00 in India on 9 January: the night of the 8th is due.
+    const out = nights([night("2027-01-07"), night("2027-01-05")], new Date("2027-01-08T21:30:00Z"));
+    expect(out.map((n) => [n.day, n.check?.status ?? null])).toEqual([["2027-01-08", null], ["2027-01-07", "done"], ["2027-01-06", null], ["2027-01-05", "done"]]);
+  });
+
+  it("does not call last night missed before two in the morning, and lists at most fourteen", () => {
+    expect(nights([night("2027-01-07")], new Date("2027-01-08T19:30:00Z")).map((n) => n.day)).toEqual(["2027-01-07"]);
+    const old = nights([night("2026-11-01")], new Date("2027-01-08T21:30:00Z"));
+    expect(old).toHaveLength(14);
+    expect(old[0]?.day).toBe("2027-01-08");
+    expect(nights([], new Date())).toEqual([]);
+  });
+});
+
+describe("which box of an office payment was wrong", () => {
+  const dd = { method: "dd", reference: "123456", bank: "State Bank", received_on: "2027-01-01", note: "" };
+  const at = (over: Partial<typeof dd>) => badOfficeField({ ...dd, ...over }, "2027-01-02");
+
+  it("names the box the database's rules turn down", () => {
+    expect(at({})).toBeNull();
+    expect(at({ method: "" })).toBe("method");
+    expect(at({ reference: "12 34" })).toBe("reference");
+    expect(at({ reference: "x".repeat(21) })).toBe("reference");
+    expect(at({ method: "bank_transfer", reference: "x".repeat(40), bank: "" })).toBeNull();
+    expect(at({ bank: " " })).toBe("bank");
+    expect(at({ received_on: "2027-01-03" })).toBe("received_on");
+    expect(at({ received_on: "2026-01-01" })).toBe("received_on");
+    expect(at({ received_on: "" })).toBe("received_on");
+    expect(at({ note: "n".repeat(301) })).toBe("note");
+    expect(at({ method: "waiver", reference: "", bank: "" })).toBe("note");
+    expect(at({ method: "waiver", reference: "", bank: "", note: "Scholarship" })).toBeNull();
+  });
+});
+
+describe("rupees typed for a fee", () => {
+  it("become paise, nothing is no fee, and anything else is refused", () => {
+    expect(parseRupees("1,25,000")).toBe(12_500_000);
+    expect(parseRupees("₹ 500.5")).toBe(50_050);
+    expect(parseRupees("")).toBe(0);
+    expect(parseRupees("0")).toBe(0);
+    expect(parseRupees("10,00,000")).toBe(100_000_000);
+    for (const bad of ["1000001", "-1", "five", "1.234", "1e5"]) expect(parseRupees(bad), bad).toBeNull();
+  });
+});
+
+describe("the accounts file", () => {
+  const row = {
+    application_number: "NA-A27-000001", receipt_number: "NA-R27-000001", purpose: "application_fee", channel: "office", method: "dd", amount_paise: 100_050,
+    state: "paid", paid_at: "2027-01-01T20:00:00Z", settled_at: null, settlement_id: "=HYPERLINK(1)", gateway_payment_id: null, returned_paise: null, returned_at: null,
+  } as const;
+
+  it("holds no name, phone or email, writes rupees and India dates, and no cell can run as a formula", () => {
+    const csv = paymentsCsv([row, { ...row, application_number: null, receipt_number: null, settlement_id: "@x", returned_paise: 100_050, returned_at: "2027-01-02T05:00:00Z" }]);
+    const [head, first, second] = csv.split("\r\n");
+    expect(head).toBe("Application number,Receipt number,Fee,How it came,Method,Amount (rupees),State,Paid on,Settled on,Settlement,Payment id,Returned (rupees),Returned on");
+    expect(head).not.toMatch(/name|phone|email/i);
+    expect(first).toBe("NA-A27-000001,NA-R27-000001,application_fee,office,dd,1000.50,paid,2027-01-02,,'=HYPERLINK(1),,,");
+    expect(second).toBe(",,application_fee,office,dd,1000.50,paid,2027-01-02,,'@x,,1000.50,2027-01-02");
   });
 });
