@@ -5,7 +5,7 @@
 --   D. identification: a right enquiry reference and code is accepted, a wrong pair is refused and recorded as access_denied without
 --      the reference; only the service role can ask, and only for a DPO.
 begin;
-select plan(103);
+select plan(106);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -257,6 +257,30 @@ create temp table export_files as select (pg_temp.val('55555555-5555-4555-8555-0
 select is((select d -> 'documents' from export_files), jsonb_build_array(jsonb_build_object('type', 'class_12', 'source', 'upload', 'uploaded_at', '2027-05-30T04:00:00+00:00'::timestamptz,
   'verification_status', 'rejected', 'rejection_code', 'wrong_person', 'rejection_reason', 'This is someone else.', 'decided_at', '2027-06-04T04:00:00+00:00'::timestamptz)),
   'each file held, its decision and why; a removed one is not there');
+
+
+-- ---- G. the payments in the export (R2-M6) -----------------------------------------------------------------------------------------
+-- What the person paid and how. A linked parent who paid reads only as "guardian". The office's words and who worked on it stay out;
+-- the reference the payer gave is theirs and is in.
+delete from app.payments where application_id = 'abababab-abab-4bab-8bab-000000000009';
+insert into app.payments (id, tenant_id, application_id, payer, purpose, method, amount_paise, status, receipt_number, gst_percent, gstin, razorpay_order_id, razorpay_payment_id, captured_at, created_at) values
+  ('abcdabcd-abcd-4bcd-8bcd-000000000001', '11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000009', 'guardian', 'application_fee', 'upi', 59000, 'refunded',
+   'NA-R27-000001', 18, '32ABCDE1234F1Z5', 'order_zz', 'pay_zz', '2027-06-05 04:00+00', '2027-06-05 03:00+00');
+insert into app.refunds (tenant_id, application_id, payment_id, reason, amount_paise, status, processed_at) values
+  ('11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000009', 'abcdabcd-abcd-4bcd-8bcd-000000000001', 'duplicate_capture', 59000, 'processed', '2027-06-07 04:00+00');
+insert into app.payments (id, tenant_id, application_id, payer, purpose, channel, method, amount_paise, status, reference, bank, note, recorded_by, recorded_at, checked_by, checked_at, check_note, receipt_number, captured_at, created_at) values
+  ('abcdabcd-abcd-4bcd-8bcd-000000000002', '11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000009', 'applicant', 'admission_fee', 'office', 'bank_transfer', 100000, 'captured',
+   'UTR778899', 'State Bank', 'zz-office-note', '44444444-4444-4444-8444-000000000001', '2027-06-06 04:00+00', '44444444-4444-4444-8444-000000000002', '2027-06-06 05:00+00', 'zz-check-note',
+   'NA-R27-000002', '2027-06-06 05:00+00', '2027-06-06 04:00+00');
+create temp table export_pay as select (pg_temp.val('55555555-5555-4555-8555-000000000001', 'aal1', $$select (api.privacy_export('77777777-7777-4777-8777-000000000001'))::text$$))::jsonb -> 'data' as d;
+select is((select d -> 'payments' -> 0 from export_pay), jsonb_build_object('purpose', 'application_fee', 'payer', 'guardian', 'method', 'upi', 'amount_paise', 59000, 'status', 'refunded',
+    'created_at', '2027-06-05T03:00:00+00:00'::timestamptz, 'paid_at', '2027-06-05T04:00:00+00:00'::timestamptz, 'receipt_number', 'NA-R27-000001', 'reference', null, 'bank', null,
+    'tax', jsonb_build_object('percent', 18.00, 'gstin', '32ABCDE1234F1Z5', 'tax_paise', 9000), 'returned_at', '2027-06-07T04:00:00+00:00'::timestamptz),
+  'an online payment by a parent: item, amount, how, state, when, receipt, tax and when it came back');
+select is((select d -> 'payments' -> 1 from export_pay), jsonb_build_object('purpose', 'admission_fee', 'payer', 'applicant', 'method', 'bank_transfer', 'amount_paise', 100000, 'status', 'captured',
+    'created_at', '2027-06-06T04:00:00+00:00'::timestamptz, 'paid_at', '2027-06-06T05:00:00+00:00'::timestamptz, 'receipt_number', 'NA-R27-000002', 'reference', 'UTR778899', 'bank', 'State Bank',
+    'tax', null, 'returned_at', null), 'an office payment carries the reference the payer gave');
+select is((select d::text ~ 'zz-|pay_zz|order_zz|44444444-|"Dir"|"Adm"|recorded|checked|note":"zz' from export_pay), false, 'and no office note, no checker, no staff name or id, no gateway id');
 
 select * from finish();
 rollback;
