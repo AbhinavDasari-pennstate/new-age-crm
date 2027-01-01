@@ -10,7 +10,9 @@ export const FEE_PAISE = 50_000;
 
 export type Applicant = { holderId: string; leadId: string; applicationId: string };
 
-export function paymentsSetup(holderIds: string[]): { sql: string; applicants: Applicant[] } {
+export type Setup = { sql: string; applicants: Applicant[]; programmeId: string; intakeId: string; scheduleId: string };
+
+export function paymentsSetup(holderIds: string[]): Setup {
   const tenant = `'${TENANT.T1}'`;
   const programme = randomUUID();
   const schedule = randomUUID();
@@ -40,7 +42,7 @@ insert into app.fee_items (tenant_id, fee_schedule_id, kind, amount_paise) value
 insert into app.intakes (id, tenant_id, academic_year, opens_on, fee_schedule_id) values ('${intake}', ${tenant}, '${tag}', current_date - 1, '${schedule}');
 ${rows.join("")}
 `;
-  return { sql, applicants };
+  return { sql, applicants, programmeId: programme, intakeId: intake, scheduleId: schedule };
 }
 
 /** The night starts from nothing checked: the matrix fixture has a check dated in 2027, which would move the days due. */

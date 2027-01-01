@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { paymentsRuntime, type PaymentsRuntime } from "@newage/core/payments";
 import { startGatewayServer, type FakeGateway } from "@newage/core/payments-test-support";
-import { paymentsSetup, type Applicant } from "./payments-fixture";
+import { paymentsSetup, type Applicant, type Setup } from "./payments-fixture";
 import { apiUrl, holderToken, newUser, rpc, serviceKey } from "./privacy-support";
 import { stackFetch } from "./support/stack";
 
@@ -14,11 +14,11 @@ export function sql(text: string): string {
   return execFileSync("docker", ["exec", "-i", "supabase_db_newage", "psql", "-U", "postgres", "-d", "postgres", "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-1", "-f", "-"], { input: text, encoding: "utf8" }).trim();
 }
 
-export type World = { applicants: Applicant[]; rt: PaymentsRuntime; gateway: FakeGateway; close: () => Promise<void>; order: (a: Applicant) => Promise<{ orderId: string; paymentId: string }> };
+export type World = Omit<Setup, "sql"> & { rt: PaymentsRuntime; gateway: FakeGateway; close: () => Promise<void>; order: (a: Applicant, purpose?: "application_fee" | "admission_fee") => Promise<{ orderId: string; paymentId: string }> };
 
 export async function paymentsWorld(count: number): Promise<World> {
   const holders = await Promise.all(Array.from({ length: count }, async () => newUser(`pay-${randomUUID().slice(0, 8)}@flows.example.test`)));
-  const { sql: setup, applicants } = paymentsSetup(holders);
+  const { sql: setup, ...made } = paymentsSetup(holders);
   sql(setup);
   const seed = randomBytes(16).toString("hex");
   const server = await startGatewayServer({ seed });
@@ -27,9 +27,9 @@ export async function paymentsWorld(count: number): Promise<World> {
     { fetch: stackFetch },
   )!;
   return {
-    applicants, rt, gateway: server.fake, close: server.close,
-    async order(a) {
-      const started = await rpc<{ status: string; payment_id: string; amount_paise: number }>(holderToken(a.holderId), "start_payment", { p_application_id: a.applicationId, p_purpose: "application_fee" });
+    ...made, rt, gateway: server.fake, close: server.close,
+    async order(a, purpose = "application_fee") {
+      const started = await rpc<{ status: string; payment_id: string; amount_paise: number }>(holderToken(a.holderId), "start_payment", { p_application_id: a.applicationId, p_purpose: purpose });
       if (started.json?.status !== "ready") throw new Error(`the payment was not started: ${JSON.stringify(started.json)}`);
       const order = await rt.gateway.createOrder(started.json.amount_paise, started.json.payment_id.replaceAll("-", ""));
       await rt.api.attachOrder(started.json.payment_id, order.id);
