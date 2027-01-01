@@ -2,7 +2,7 @@
 -- the manager sees (api.campaign) is beside it; and the same cases happen again after the campaign has been queued, where
 -- each is cancelled before it leaves and never claimed.
 begin;
-select plan(60);
+select plan(63);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text
 language plpgsql as $fn$
@@ -189,6 +189,13 @@ select is(pg_temp.draft(2), '20/3', 'a stage filter: fewer in view, fewer in the
 select is(pg_temp.draft(3), '19/2', 'a city filter added: fewer again');
 select is(pg_temp.draft(4), '17/1', 'a programme filter added: fewer again');
 select is(pg_temp.draft(5), '3/0', 'a view that asks for minors only gives an audience of 0');
+
+create function pg_temp.try(p_n int) returns text language sql as $fn$
+  select pg_temp.val(pg_temp.uid('4', 5), format('select api.test_campaign(%L, %L, %L)::text', (select id from camp where n = 1), (select out ->> 'seen' from camp where n = 1), 'NA-27-CA' || lpad(p_n::text, 4, '0')))::jsonb ->> 'code'
+$fn$;
+select is(pg_temp.try(15), 'no_profile', 'a test to a restricted profile finds nobody');
+select is(pg_temp.try(16), 'no_profile', 'nor to a frozen one');
+select is((select count(*) from app.message_sends where lead_id in (pg_temp.lid(15), pg_temp.lid(16))), 0::bigint, 'and nothing is queued for either');
 
 -- ---- the same people, after the campaign was queued -------------------------------------------------------------------
 select pg_temp.lead(n, p_city => 'Queue') from generate_series(31, 48) n;
