@@ -33,6 +33,12 @@ describe("PayLists: a lost seat and a difference going back", () => {
     expect(html).toContain("The last seat was gone before this payment reached the college. The whole amount is being returned.");
     expect(html).toContain("This application is among those at the front of the waitlist.");
   });
+  it("still says why, and names the waitlist, once the money is back, and offers the receipt that says so", () => {
+    const html = page([], [lost("upi", { state: "no_seat_returned", on_waitlist: true })]);
+    expect(html).toContain("This payment did not get a seat. The whole amount was returned.");
+    expect(html).toContain("This application is among those at the front of the waitlist.");
+    expect(html).toContain("NA-R27-000009");
+  });
   it("says the office returns an office payment, and promises no date", () => {
     expect(page([], [lost("dd")])).toContain("This payment did not get a seat. The admissions office has to return the whole amount.");
     expect(page([], [lost("dd", { on_waitlist: true })])).toContain("The last seat was gone by the time this payment was checked. The admissions office has to return the whole amount.");

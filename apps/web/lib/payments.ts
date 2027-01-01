@@ -9,8 +9,8 @@ export type Purpose = Extract<PortalKey, "application_fee" | "admission_fee">;
 export type Due = { application_id: string; application_number: string; purpose: Purpose; amount_paise: number; due_at: string | null; code: "due" | "answer_first" | "expired"; waiting: "office" | "gateway" | null };
 export type Paid = {
   id: string; application_number: string; purpose: Purpose; amount_paise: number; method: string | null;
-  state: "paid" | "waived" | "checking" | "refunding" | "refunded" | "no_seat"; paid_at: string | null; receipt: string | null;
-  /** With no_seat: the person is on the waitlist for that seat, ahead of those who did not lose one. */
+  state: "paid" | "waived" | "checking" | "refunding" | "refunded" | "no_seat" | "no_seat_returned"; paid_at: string | null; receipt: string | null;
+  /** With no_seat and no_seat_returned: the person is on the waitlist for that seat, ahead of those who did not lose one. */
   on_waitlist?: boolean;
   /** A cheaper seat: the difference that goes back, and whether the gateway has returned it. */
   part_paise?: number; part_returned?: boolean;
@@ -50,7 +50,7 @@ export function paymentView(checkout: { state: "open" | "waiting" | "paid" | "cl
     if (row.receipt) return "receipt";
     if (row.state === "waived") return "waived";
     if (row.state === "refunding") return "returning";
-    if (row.state === "refunded") return "returned";
+    if (row.state === "refunded" || row.state === "no_seat_returned") return "returned";
     if (byOffice(row.method)) return "office";
     // Another try of this fee went through meanwhile: there is nothing to wait for.
     return checkout.state === "paid" ? "already" : "confirming";

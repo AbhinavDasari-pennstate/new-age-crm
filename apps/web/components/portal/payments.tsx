@@ -96,7 +96,7 @@ function PaidRow({ p, lang }: { p: Paid; lang: Lang }) {
         <p className="text-lead">
           <StatusText tone={p.state === "paid" ? "ok" : "plain"}>{pay(lang, stateKey(p))}</StatusText>
         </p>
-        {p.state === "no_seat" && p.on_waitlist ? <p className="text-lead">{pay(lang, "onWaitlist")}</p> : null}
+        {p.on_waitlist ? <p className="text-lead">{pay(lang, "onWaitlist")}</p> : null}
         {p.part_paise ? <p className="text-body">{pay(lang, partKey(p), { amount: money(p.part_paise, lang) })}</p> : null}
         {/* A payment that got no seat is not a paid fee, so its receipt is not offered. */}
         {p.receipt && p.state !== "no_seat" ? (

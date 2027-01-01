@@ -8,7 +8,7 @@ export type FakeApp = { id: string; leadId: string; status: string; number: stri
 export type PaymentRow = {
   id: string; appId: string; payer: "applicant" | "guardian"; purpose: Purpose; amount: number; channel: "online" | "office"; method: string | null;
   status: "created" | "authorized" | "failed" | "captured" | "captured_no_seat" | "duplicate" | "refunded";
-  /** R2-M9: on the waitlist for the seat it lost; a cheaper seat's difference going back; an office payment whose seat is gone by the time it is checked. */
+  /** R2-M9: on the waitlist for the seat it lost (given on a refunded row, the refund is for that); a cheaper seat's difference going back; an office payment whose seat is gone by the time it is checked. */
   onWaitlist?: boolean; part?: { paise: number; returned: boolean }; seatGone?: boolean;
   orderId: string | null; ref: string | null; receipt: string | null; capturedAt: string | null; updatedAt: string;
   // The office's facts, for a row it recorded.
@@ -56,7 +56,7 @@ const waiting = (e: PaymentsEnv, appId: string, purpose: string): "office" | "ga
 };
 
 const stateOf = (r: PaymentRow): Paid["state"] =>
-  r.status === "captured" ? (r.method === "waiver" ? "waived" : "paid") : r.status === "captured_no_seat" ? "no_seat" : r.status === "duplicate" ? "refunding" : r.status === "refunded" ? "refunded" : "checking";
+  r.status === "captured" ? (r.method === "waiver" ? "waived" : "paid") : r.status === "captured_no_seat" ? "no_seat" : r.status === "duplicate" ? "refunding" : r.status === "refunded" ? (r.onWaitlist === undefined ? "refunded" : "no_seat_returned") : "checking";
 
 function myPayments(e: PaymentsEnv, leadId: string): MyPayments | { granted: false; code: string } {
   if (!e.mayPay(leadId)) return { granted: false, code: "no_access" };
@@ -71,7 +71,7 @@ function myPayments(e: PaymentsEnv, leadId: string): MyPayments | { granted: fal
   const payments: Paid[] = e.p.rows
     .filter((r) => apps.some((a) => a.id === r.appId) && (["authorized", "captured", "captured_no_seat", "duplicate", "refunded"].includes(r.status) || (r.channel === "office" && r.status === "created")))
     .map((r) => ({ id: r.id, application_number: apps.find((a) => a.id === r.appId)!.number ?? "", purpose: r.purpose, amount_paise: r.amount, method: r.method, state: stateOf(r), paid_at: r.capturedAt, receipt: r.receipt,
-      ...(r.status === "captured_no_seat" ? { on_waitlist: !!r.onWaitlist } : {}), ...(r.part ? { part_paise: r.part.paise, part_returned: r.part.returned } : {}) }))
+      ...(r.status === "captured_no_seat" || r.onWaitlist !== undefined ? { on_waitlist: !!r.onWaitlist } : {}), ...(r.part ? { part_paise: r.part.paise, part_returned: r.part.returned } : {}) }))
     .sort((x, y) => (y.paid_at ?? "9").localeCompare(x.paid_at ?? "9"));
   for (const f of (seeded?.fees_due ?? []) as { purpose: Purpose; amount_paise: number; due_at: string | null }[]) {
     due.push({ application_id: "00000000-0000-4000-8000-0000000000f0", application_number: "NA-A27-000900", ...f, code: "due", waiting: null });

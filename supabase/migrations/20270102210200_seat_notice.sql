@@ -76,9 +76,10 @@ begin
   if exists (select 1 from app.leads l where l.id = s.lead_id and (l.restricted_at is not null or l.frozen_at is not null)) then
     return 'lead_unavailable';
   end if;
-  -- ponytail: any lost-seat payment of the profile keeps it going; a message row names no payment, so a second lost seat is not told apart.
-  if not exists (select 1 from app.payments m join app.applications a on a.id = m.application_id
-       where a.lead_id = s.lead_id and m.tenant_id = s.tenant_id and m.purpose = 'admission_fee' and m.status = 'captured_no_seat') then
+  -- It goes while they still wait for the seat they lost, also when the money is back already.
+  -- ponytail: any such wait of the profile keeps it going; a message row names no payment, so a second lost seat is not told apart.
+  if not exists (select 1 from app.waitlist_entries w join app.applications a on a.id = w.application_id
+       where a.lead_id = s.lead_id and w.tenant_id = s.tenant_id and w.reason = 'lost_last_seat' and w.promoted_at is null and app.seat_open(a.id)) then
     return 'seat_lost_over';
   end if;
   return null;

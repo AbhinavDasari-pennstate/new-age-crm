@@ -348,6 +348,7 @@ test("a payment that got no seat never reads as paid; the waitlist is named only
     { number: NUMBER, method: "upi", amount: 5_000_000, status: "captured_no_seat", onWaitlist: true },
     { number: NUMBER, method: "dd", amount: 4_500_000, status: "captured_no_seat" },
     { number: NUMBER, method: "card", amount: 6_000_000, status: "captured", part: { paise: 1_000_000, returned: false } },
+    { number: NUMBER, method: "netbanking", amount: 5_000_000, status: "refunded", onWaitlist: true },
   ] });
   await page.goto("/account/payments");
   const main = page.locator("main");
@@ -355,8 +356,10 @@ test("a payment that got no seat never reads as paid; the waitlist is named only
   await expect(main).toContainText("This application is among those at the front of the waitlist.");
   await expect(main).toContainText("This payment did not get a seat. The admissions office has to return the whole amount.");
   await expect(main).toContainText("₹10,000 of this is being returned, because the new seat costs less.");
-  // Only the payment that has a seat offers its receipt.
-  await expect(main.getByRole("link", { name: /^Receipt / })).toHaveCount(1);
+  // Money that is back still says why.
+  await expect(main).toContainText("This payment did not get a seat. The whole amount was returned.");
+  // The payment that has a seat offers its receipt, and the one that is back a receipt that says so. Money on its way back offers none.
+  await expect(main.getByRole("link", { name: /^Receipt / })).toHaveCount(2);
   await clean(page);
   await lookWhenShooting(page, info, "pay-no-seat-list");
 

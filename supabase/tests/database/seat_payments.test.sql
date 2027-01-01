@@ -7,7 +7,7 @@
 --   E. money after a decline
 --   F. the office: approved after the hold ran out
 begin;
-select plan(58);
+select plan(62);
 
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text language plpgsql as $fn$
 declare v text; v_state text;
@@ -203,6 +203,13 @@ update app.applications set status = 'withdrawn' where id = pg_temp.app(4);
 select is((select p ->> 'on_waitlist' from jsonb_array_elements(pg_temp.mine(4) -> 'payments') p), 'false', 'somebody who withdrew is not told they are waiting');
 update app.applications set status = (select status from was) where id = pg_temp.app(4);
 
+-- The money is back: why, and the waitlist, are still said, the fee is not asked for again, and a message that waited for the morning may leave.
+select pg_temp.svc(format($$select api.svc_refund_result(%L, 'processed', 'rfnd_4')::text$$, (select r.id from app.refunds r join app.payments m on m.id = r.payment_id where m.razorpay_payment_id = 'pay_4')));
+select is(pg_temp.pay_status('pay_4'), 'refunded', 'the whole amount is back');
+select is((select (p ->> 'state') || ':' || (p ->> 'on_waitlist') from jsonb_array_elements(pg_temp.mine(4) -> 'payments') p), 'no_seat_returned:true', 'the payer still reads that there was no seat, and that they are waiting');
+select is((select count(*) from jsonb_array_elements(pg_temp.mine(4) -> 'due') d where d ->> 'purpose' = 'admission_fee'), 0::bigint, 'and is asked for nothing');
+select is((select app.queued_send_block_reason(s, now()) from app.message_sends s join app.templates t on t.id = s.template_id where t.system_use = 'seat_lost'), null::text, 'the message still leaves');
+
 -- A second offer after a lost seat: the old money is gone, the new offer is payable.
 select is(app.decline_offer(pg_temp.offer_id(5)), 'declined', 'the holder gives the seat up');
 insert into last_offer select 4, o.id from app.offers o where o.application_id = pg_temp.app(4) and o.status = 'issued' on conflict (who) do update set id = excluded.id;
@@ -295,7 +302,7 @@ create temp table figures as select pg_temp.val(pg_temp.acc(1), format('select a
   (now() at time zone 'Asia/Kolkata')::date - 1, (now() at time zone 'Asia/Kolkata')::date))::jsonb j;
 select is((select (j ->> 'collected_paise') || ':' || (j -> 'by_purpose' -> 'admission_fee' ->> 'paise') from figures), '710000:710000',
   'money going back is not collected, and the difference is off its payment, in the splits too');
-select is((select (j ->> 'returning_paise') || ':' || (j ->> 'returned_paise') from figures), '400000:40000', 'what is going back and what went back');
+select is((select (j ->> 'returning_paise') || ':' || (j ->> 'returned_paise') from figures), '300000:140000', 'what is going back and what went back');
 select is((select (x -> 'refund' ->> 'reason') || ':' || (x -> 'refund' ->> 'by_hand')
     from (select pg_temp.val(pg_temp.acc(1), format('select api.get_payment(%L)::text',
       (select id from app.payments where application_id = pg_temp.app(10))))::jsonb x) y), 'captured_no_seat:true', 'staff read why, and that the office returns it by hand');
@@ -307,8 +314,7 @@ create temp view lost as select s from app.message_sends s join app.templates t 
 update app.leads set restricted_at = now(), erasure_state = 'restricted' where id = pg_temp.lead(4);
 select is((select app.queued_send_block_reason(l.s, now()) from lost l), 'lead_unavailable', 'a restricted profile is not written to');
 update app.leads set restricted_at = null, erasure_state = 'none' where id = pg_temp.lead(4);
-update app.payments set status = 'refunded' where razorpay_payment_id = 'pay_4';
-select is((select app.queued_send_block_reason(l.s, now()) from lost l), 'seat_lost_over', 'nor once the money is no longer waiting to go back');
+select is((select app.queued_send_block_reason(l.s, now()) from lost l), 'seat_lost_over', 'nor is somebody told who has been given another seat since');
 
 select * from finish();
 rollback;

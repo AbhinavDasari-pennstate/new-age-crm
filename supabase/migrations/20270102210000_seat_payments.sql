@@ -370,7 +370,8 @@ begin
 end
 $$;
 
--- From 20270101300200: a lost seat reads no_seat (with whether they wait), and a difference going back is said on its row.
+-- From 20270101300200: a lost seat reads no_seat, and no_seat_returned once the money is back (each with whether they wait), and a
+-- difference going back is said on its row.
 create or replace function app.my_payments_impl(p_lead_id uuid)
 returns jsonb
 language plpgsql
@@ -394,16 +395,18 @@ begin
     'payments', coalesce((
       select jsonb_agg(jsonb_build_object('id', m.id, 'application_number', a.application_number, 'purpose', m.purpose, 'amount_paise', m.amount_paise, 'method', m.method,
           'state', case when m.status = 'captured' and m.method = 'waiver' then 'waived' when m.status = 'captured' then 'paid'
-                        when m.status = 'captured_no_seat' then 'no_seat' when m.status = 'duplicate' then 'refunding' when m.status = 'refunded' then 'refunded' else 'checking' end,
+                        when m.status = 'captured_no_seat' then 'no_seat' when m.status = 'duplicate' then 'refunding'
+                        when m.status = 'refunded' then case when k.lost then 'no_seat_returned' else 'refunded' end else 'checking' end,
           'paid_at', m.captured_at, 'receipt', m.receipt_number)
           -- A lost last seat: the person waits first on that programme until somebody promotes them.
-          || case when m.status = 'captured_no_seat' then jsonb_build_object('on_waitlist', app.seat_open(m.application_id) and exists (
+          || case when k.lost then jsonb_build_object('on_waitlist', app.seat_open(m.application_id) and exists (
                select 1 from app.offers o join app.waitlist_entries w on w.application_id = m.application_id and w.programme_id = o.programme_id
                where o.id = m.offer_id and w.reason = 'lost_last_seat' and w.promoted_at is null)) else '{}'::jsonb end
           || coalesce((select jsonb_build_object('part_paise', sum(f.amount_paise), 'part_returned', bool_and(f.status = 'processed'))
                from app.refunds f where f.payment_id = m.id and f.reason = 'upgrade_difference' and f.status <> 'failed' having count(*) > 0), '{}'::jsonb)
           order by coalesce(m.captured_at, m.created_at) desc, m.id)
       from app.payments m join app.applications a on a.id = m.application_id
+      cross join lateral (select exists (select 1 from app.refunds f where f.payment_id = m.id and f.reason = 'captured_no_seat') as lost) k
       where a.lead_id = p_lead_id and a.tenant_id = app.tenant_id()
         -- An attempt that was only made or that failed is not listed.
         and (m.status in ('authorized', 'captured', 'captured_no_seat', 'duplicate', 'refunded') or (m.channel = 'office' and m.status = 'created'))), '[]'::jsonb));

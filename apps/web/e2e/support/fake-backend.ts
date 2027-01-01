@@ -408,7 +408,7 @@ const server = createServer(async (req, res) => {
     if (path === "/__test/payments") {
       const s = JSON.parse((await body(req)) || "{}") as { on?: boolean; offer?: { index?: number; amount: number; status: "issued" | "accepted"; expiresAt: string }; office?: { index?: number; method: string }; refused?: string; application?: { leadId: string; by: string };
         applicants?: { number: string; name: string }[]; taken?: { number: string; method: string; amount?: number; returning?: number }; nights?: Night[]; gaps?: Gap[]; closed?: string[];
-        seats?: { number: string; method: string; amount: number; status: "created" | "captured" | "captured_no_seat"; onWaitlist?: boolean; part?: { paise: number; returned: boolean }; seatGone?: boolean }[] };
+        seats?: { number: string; method: string; amount: number; status: "created" | "captured" | "captured_no_seat" | "refunded"; onWaitlist?: boolean; part?: { paise: number; returned: boolean }; seatGone?: boolean }[] };
       if (s.on !== undefined) st.pay.on = s.on;
       if (s.application) {
         st.apply.apps.push({ id: randomUUID(), leadId: s.application.leadId, intakeId: st.intakes[0]!.id, programmeIds: [st.programmes[0]!.id], status: "submitted", feeCharged: true, number: "NA-A27-000007", submittedAt: new Date().toISOString(), updatedAt: new Date().toISOString(), answers: {}, resumeKey: null });
