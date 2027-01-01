@@ -15,17 +15,20 @@ export async function POST(req: NextRequest): Promise<Response> {
   return applicantPost(req, async ({ get, uuid, call, go }) => {
     const application = uuid("app");
     const purpose = get("purpose");
-    if (!application || !PURPOSES.includes(purpose)) return go(BACK, { error: "failed" });
+    // The child a parent was looking at comes back with them, as on the other account pages.
+    const child = uuid("child");
+    const back = child ? `${BACK}?child=${child}` : BACK;
+    if (!application || !PURPOSES.includes(purpose)) return go(back, { error: "failed" });
     let rt: PaymentsRuntime | null;
     try {
       rt = paymentsRuntime(process.env);
     } catch {
       rt = null;
     }
-    if (!rt) return go(BACK, { error: "off" });
+    if (!rt) return go(back, { error: "off" });
     try {
       const s = await call<Started>("start_payment", { p_application_id: application, p_purpose: purpose });
-      if (s.status !== "ready") return go(BACK, { error: s.status });
+      if (s.status !== "ready") return go(back, { error: s.status });
       if (!s.order_id) {
         // The gateway takes a receipt once and up to 40 characters: our payment id and eight more, so a try after a lost answer is not refused.
         const order = await rt.gateway.createOrder(s.amount_paise, s.payment_id.replaceAll("-", "") + randomBytes(4).toString("hex"));
@@ -33,7 +36,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       }
       return go(`${BACK}/checkout?payment=${s.payment_id}`);
     } catch (e) {
-      return go(BACK, { error: e instanceof GatewayError ? "gateway" : raisedFailure(e) });
+      return go(back, { error: e instanceof GatewayError ? "gateway" : raisedFailure(e) });
     }
   });
 }

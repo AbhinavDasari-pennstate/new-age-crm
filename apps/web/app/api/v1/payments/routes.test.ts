@@ -76,6 +76,12 @@ describe("POST /api/v1/payments/start", () => {
     expect(w.called("svc_attach_order")).toEqual([]);
   });
 
+  it("keeps the child a parent was looking at when it goes back, and nothing else that was typed there", async () => {
+    world({ start_payment: { json: { status: "waiting", payment_id: null, amount_paise: null, order_id: null } } });
+    expect(location(await start(startRequest({ ...fields, child: APP_ID, lang: "hi" })))).toBe(`https://app.test/account/payments?child=${APP_ID}&error=waiting&lang=hi`);
+    expect(location(await start(startRequest({ ...fields, child: "https://evil.test" })))).toBe("https://app.test/account/payments?error=waiting");
+  });
+
   it("is off when no gateway is set, and asks nobody", async () => {
     vi.stubEnv("PAYMENT_GATEWAY", "none");
     const w = world({});
