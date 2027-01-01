@@ -9,6 +9,7 @@ import { APP, SESSION_SECRET } from "./support/env";
 import { backendState, expectAccessible, openParentPath, resetBackend, seedApplications, seedMyDay, seedOverview, signInAndEnrol, signInAsStaff, turnEighteen } from "./support/helpers";
 import { PARENT_CONV, seedParentWithTwoChildren } from "./support/inbox";
 import { picture, seedCases, signInOfficer } from "./support/scrutiny";
+import { COLLEGE, PHYSICS, seedMeritSeats } from "./support/merit";
 import { askForCode, childDetails, consent, declareAdult, enterCode, LINK } from "./support/parent";
 
 test.beforeEach(resetBackend);
@@ -114,6 +115,9 @@ async function visit(page: Page, path: string) {
     case "/staff/inbox/[id]":
       path = `/staff/inbox/${PARENT_CONV}`;
       break;
+    case "/staff/seat-matrix/[programme]":
+      path = `/staff/seat-matrix/${PHYSICS}`;
+      break;
     case "/staff/breach/[id]":
       return openBreach(page, { drill: true });
     case "/staff/privacy/[id]":
@@ -133,6 +137,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       }
       if (group === "director") await seedOverview();
       if (group === "director") await seedApplications();
+      if (group === "director") await seedMeritSeats(COLLEGE);
       if (group === "dpo") await makePrivacyRequest(page);
       if (group === "officer") {
         await seedCases([{ name: "Asha Verma", number: "NA-27-000102", hoursAgo: 30, documents: [{ type: "class_10", bytes: await picture(page, ["Marks"]) }] }]);
@@ -143,7 +148,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       for (const path of paths) {
         await test.step(path, async () => {
           await visit(page, path);
-          const pattern = path.replace("[id]", "[0-9a-f-]{36}").replace("[programmeId]", "[0-9a-f-]{36}").replace("[slug]", "bsc-physics");
+          const pattern = path.replace("[id]", "[0-9a-f-]{36}").replace("[programmeId]", "[0-9a-f-]{36}").replace("[programme]", "[0-9a-f-]{36}").replace("[slug]", "bsc-physics");
           await expect(page).toHaveURL((url) => new RegExp(`^${pattern}$`).test(url.pathname));
           await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
           await expectAccessible(page);
