@@ -220,7 +220,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
         <>
           <MarginHeading>{t("testHeading")}</MarginHeading>
           <MarginRow>
-            <form method="post" action={ACTION} className="grid max-w-sm gap-3">
+            <form method="post" action={ACTION} className="grid max-w-sm grid-cols-1 gap-3">
               <input type="hidden" name="intent" value="test" />
               <input type="hidden" name="id" value={c.id} />
               <input type="hidden" name="seen" value={seen} />
@@ -245,7 +245,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                 {audience === 0 ? (
                   <p className="text-lead">{t("nobody")}</p>
                 ) : (
-                  <form method="post" action={ACTION} className="grid max-w-sm gap-3">
+                  <form method="post" action={ACTION} className="grid max-w-sm grid-cols-1 gap-3">
                     <input type="hidden" name="intent" value="send" />
                     <input type="hidden" name="id" value={c.id} />
                     <input type="hidden" name="seen" value={seen} />

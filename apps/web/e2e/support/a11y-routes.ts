@@ -12,5 +12,6 @@ export const routes = {
   merit: ["/staff/merit/scores"],
   accounts: ["/staff/payments", "/staff/payments/new", "/staff/payments/checks", "/staff/payments/[id]"],
   officer: ["/staff/scrutiny", "/staff/scrutiny/[id]"],
+  marketing: ["/staff/campaigns", "/staff/campaigns/new", "/staff/campaigns/[id]"],
   dpo: ["/staff/audit", "/staff/breach", "/staff/breach/[id]", "/staff/privacy", "/staff/privacy/new", "/staff/privacy/retention", "/staff/privacy/[id]"],
 } as const;
