@@ -7,7 +7,7 @@
 --   E. money after a decline
 --   F. the office: approved after the hold ran out
 begin;
-select plan(57);
+select plan(58);
 
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text language plpgsql as $fn$
 declare v text; v_state text;
@@ -197,6 +197,11 @@ select is(pg_temp.messages(4), 1::bigint, 'tells nobody twice');
 select is((select app.queued_send_block_reason(s, now()) from app.message_sends s join app.templates t on t.id = s.template_id where t.system_use = 'seat_lost'), null::text, 'the queued message may leave');
 select is((select (p ->> 'state') || ':' || (p ->> 'on_waitlist') from jsonb_array_elements(pg_temp.mine(4) -> 'payments') p), 'no_seat:true', 'the payer reads no seat, and that they are waiting');
 select is(pg_temp.val(pg_temp.holder(4), format($$select api.my_checkout(%L) ->> 'state'$$, (select id from app.payments where razorpay_payment_id = 'pay_4'))), 'no_seat', 'the checkout page too');
+
+create temp table was as select status from app.applications where id = pg_temp.app(4);
+update app.applications set status = 'withdrawn' where id = pg_temp.app(4);
+select is((select p ->> 'on_waitlist' from jsonb_array_elements(pg_temp.mine(4) -> 'payments') p), 'false', 'somebody who withdrew is not told they are waiting');
+update app.applications set status = (select status from was) where id = pg_temp.app(4);
 
 -- A second offer after a lost seat: the old money is gone, the new offer is payable.
 select is(app.decline_offer(pg_temp.offer_id(5)), 'declined', 'the holder gives the seat up');

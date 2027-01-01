@@ -397,7 +397,7 @@ begin
                         when m.status = 'captured_no_seat' then 'no_seat' when m.status = 'duplicate' then 'refunding' when m.status = 'refunded' then 'refunded' else 'checking' end,
           'paid_at', m.captured_at, 'receipt', m.receipt_number)
           -- A lost last seat: the person waits first on that programme until somebody promotes them.
-          || case when m.status = 'captured_no_seat' then jsonb_build_object('on_waitlist', exists (
+          || case when m.status = 'captured_no_seat' then jsonb_build_object('on_waitlist', app.seat_open(m.application_id) and exists (
                select 1 from app.offers o join app.waitlist_entries w on w.application_id = m.application_id and w.programme_id = o.programme_id
                where o.id = m.offer_id and w.reason = 'lost_last_seat' and w.promoted_at is null)) else '{}'::jsonb end
           || coalesce((select jsonb_build_object('part_paise', sum(f.amount_paise), 'part_returned', bool_and(f.status = 'processed'))
