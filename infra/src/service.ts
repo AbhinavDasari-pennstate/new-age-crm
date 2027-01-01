@@ -124,6 +124,8 @@ export class CollegeService extends Construct {
       ANALYTICS_PROVIDER: "none",
       // No messaging provider is chosen yet (packages/core/src/messaging/runtime.ts).
       MESSAGING_PROVIDER: "none",
+      // Online payment is off: the college has no merchant account with a payment gateway yet (packages/core/src/payments/runtime.ts).
+      PAYMENT_GATEWAY: "none",
     };
     const secretKeys = appSecretKeys(college, environment);
     const secretsFor = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, ecs.Secret.fromSecretsManager(appSecret, k)]));

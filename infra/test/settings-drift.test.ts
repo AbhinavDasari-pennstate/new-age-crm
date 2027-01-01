@@ -9,6 +9,7 @@ import {
 } from "../../apps/web/lib/config";
 import { auditShipper } from "../../apps/worker/src/audit-ship";
 import { messagingMode } from "../../packages/core/src/messaging/runtime";
+import { paymentsMode } from "../../packages/core/src/payments/runtime";
 import { appSecretKeys } from "../src/app-secrets";
 import { ENVIRONMENTS, type CollegeConfig, type Environment } from "../src/college-config";
 import { exampleCollege, exampleConfig } from "../src/example-config";
@@ -38,6 +39,10 @@ const NOT_GIVEN: Record<string, string> = {
   TRACES: "tuning, has a default",
   TRACE_SAMPLE_RATIO: "tuning, has a default",
   MESSAGING_WEBHOOK_SECRET: "only once a messaging provider is chosen",
+  PAYMENT_GATEWAY_URL: "dev and test only",
+  RAZORPAY_KEY_ID: "no merchant account yet",
+  RAZORPAY_KEY_SECRET: "no merchant account yet",
+  RAZORPAY_WEBHOOK_SECRET: "no merchant account yet",
   NEXT_RUNTIME: "Next sets it",
 };
 
@@ -92,6 +97,7 @@ describe.each(["staging", "production"] as const)("the settings on %s, read by t
     const env = processEnv(templates[environment].worker);
     expect(await auditShipper(env)).toMatchObject({ mode: environment === "production" ? "COMPLIANCE" : "GOVERNANCE" });
     expect(messagingMode(env)).toBe("none");
+    expect(paymentsMode(env)).toBe("none");
   });
 
   it("holds what the messaging runtime lists, in both services", () => {
@@ -101,6 +107,7 @@ describe.each(["staging", "production"] as const)("the settings on %s, read by t
         expect(env[name], `${service} ${name}`).toBeTruthy();
       }
       expect(env.MESSAGING_PROVIDER).toBe("none");
+      expect(env.PAYMENT_GATEWAY).toBe("none");
     }
   });
 
