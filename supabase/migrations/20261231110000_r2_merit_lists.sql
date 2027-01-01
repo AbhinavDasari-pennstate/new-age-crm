@@ -382,11 +382,22 @@ as $$
       'state', case when l.published_at is not null then 'published' when l.programme_id is not null then 'draft' else 'none' end,
       'generated_at', l.generated_at, 'generated_by_name', app.staff_display_name(l.generated_by),
       'published_at', l.published_at, 'published_by_name', app.staff_display_name(l.published_by),
-      'rule_version', (app.merit_latest_rules(p.id, p_intake)).version
+      'rule_version', (app.merit_latest_rules(p.id, p_intake)).version,
+      'ranked', n.ranked, 'seated', n.seated, 'waiting', n.ranked - n.seated
     ) order by p.name, p.id, array_position(array['general', 'management', 'nri', 'foreign', 'supernumerary'], f.quota)), '[]'::jsonb))
   from found f
   join app.programmes p on p.id = f.programme_id and p.tenant_id = app.tenant_id() and p.deleted_at is null
   left join lists l on l.programme_id = f.programme_id and l.quota = f.quota
+  -- The people on its draft or published list, as the list page counts them: a profile restricted or removed since is not there.
+  cross join lateral (
+    select count(e.id) filter (where e.left_out is null)::integer as ranked, count(e.seat_matrix_id)::integer as seated
+    from app.merit_lists m
+    join app.merit_list_entries e on e.merit_list_id = m.id and e.tenant_id = m.tenant_id
+    join app.applications a on a.id = e.application_id and a.tenant_id = e.tenant_id and a.deleted_at is null
+    join app.leads x on x.id = a.lead_id and x.tenant_id = a.tenant_id
+      and x.deleted_at is null and x.restricted_at is null and x.frozen_at is null and x.duplicate_of is null
+    where m.tenant_id = app.tenant_id() and m.programme_id = f.programme_id and m.intake_id = p_intake and m.quota = f.quota and m.round = 1 and m.deleted_at is null
+  ) n
 $$;
 
 -- The list page. A person whose profile is restricted, frozen, removed or merged since is not there, not even counted.
@@ -425,7 +436,7 @@ as $$
   ),
   -- Says a category that no verified certificate proves: counted under general, and the officer is told.
   unproven as (
-    select g.application_id from page g
+    select g.application_id, s.category as said from page g
     join app.applicant_sensitive s on s.lead_id = g.lead_id and s.tenant_id = app.tenant_id() and s.category <> 'gen'
     where not exists (select 1 from app.documents d where d.tenant_id = app.tenant_id() and d.application_id = g.application_id
       and d.doc_type = 'category_certificate' and d.deleted_at is null and d.scan_status = 'clean' and d.verification_status = 'verified')
@@ -464,7 +475,8 @@ as $$
         'application_id', g.application_id, 'application_number', g.application_number, 'first_name', g.first_name, 'last_name', g.last_name,
         'category', g.category, 'rank_overall', g.rank_overall, 'rank_category', g.rank_category, 'score', g.score, 'parts', g.parts, 'tied_by', g.tied_by,
         'seat', (select jsonb_build_object('category', s.category, 'horizontal', s.horizontal) from app.seat_matrix s where s.id = g.seat_matrix_id and s.tenant_id = app.tenant_id()),
-        'left_out', g.left_out, 'unproven', exists (select 1 from unproven u where u.application_id = g.application_id)
+        'left_out', g.left_out, 'unproven', exists (select 1 from unproven u where u.application_id = g.application_id),
+        'said', (select u.said from unproven u where u.application_id = g.application_id limit 1)
       ) order by g.rank_overall nulls last, g.application_number, g.application_id)
       from page g), '[]'::jsonb))
 $$;

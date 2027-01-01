@@ -5,7 +5,7 @@
 -- literals as in packages/core/src/merit/contract.test.ts, which feeds the first to the engine and expects the second. Change
 -- both files together.
 begin;
-select plan(80);
+select plan(81);
 set local timezone = 'UTC';
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2', p_role text default 'authenticated') returns text
 language plpgsql as $fn$
@@ -281,11 +281,11 @@ select is(
    from jsonb_array_elements(pg_temp.call(1, 'api.merit_home()') -> 'rows') r where r ->> 'programme_id' = pg_temp.uid(32)::text),
   jsonb_build_array(
     jsonb_build_object('quota', 'general', 'seats', 4, 'ready', 6, 'not_ready', 3, 'state', 'draft', 'generated_by_name', 'Staff 10',
-      'published_at', null, 'published_by_name', null, 'rule_version', 1),
+      'published_at', null, 'published_by_name', null, 'rule_version', 1, 'ranked', 6, 'seated', 2, 'waiting', 4),
     jsonb_build_object('quota', 'management', 'seats', 1, 'ready', 0, 'not_ready', 0, 'state', 'none', 'generated_by_name', null,
-      'published_at', null, 'published_by_name', null, 'rule_version', 1),
+      'published_at', null, 'published_by_name', null, 'rule_version', 1, 'ranked', 0, 'seated', 0, 'waiting', 0),
     jsonb_build_object('quota', 'nri', 'seats', 0, 'ready', 1, 'not_ready', 0, 'state', 'none', 'generated_by_name', null,
-      'published_at', null, 'published_by_name', null, 'rule_version', 1)),
+      'published_at', null, 'published_by_name', null, 'rule_version', 1, 'ranked', 0, 'seated', 0, 'waiting', 0)),
   'home: a row for each quota with seats or applicants');
 select is((select string_agg(distinct r ->> 'programme_id', ',') from jsonb_array_elements(pg_temp.call(12, 'api.merit_home()') -> 'rows') r), pg_temp.uid(32)::text,
   'a merit officer reads their programmes only');
@@ -297,7 +297,8 @@ select is((select string_agg((c ->> 'category') || ' ' || (c ->> 'sanctioned') |
   'ews 2:0, gen 1:1, sc 1:1, st 0:0', 'seats given by the list, cell by cell');
 select is((pg_temp.list(1, 32) -> 'rows' -> 2) - 'application_id',
   '{"application_number": "A-13", "first_name": "First13", "last_name": "Last13", "category": "gen", "rank_overall": 3, "rank_category": 2, "score": 97,
-    "parts": {"class_12": "70.00"}, "tied_by": null, "seat": null, "left_out": null, "unproven": true}'::jsonb, 'a row, with the category that is not proven said');
+    "parts": {"class_12": "70.00"}, "tied_by": null, "seat": null, "left_out": null, "unproven": true, "said": "obc_ncl"}'::jsonb, 'a row, with the category that is not proven said');
+select is(pg_temp.list(1, 32) -> 'rows' -> 1 -> 'said', 'null'::jsonb, 'a proven category is the category, and nothing else is said');
 select is(pg_temp.list(1, 32) -> 'rows' -> 1 -> 'seat', '{"category": "sc", "horizontal": "none"}'::jsonb, 'and the seat of a row');
 select is(pg_temp.numbers(pg_temp.list(1, 32, s)) || ' / ' || (pg_temp.list(1, 32, s) ->> 'total'), want, 'show ' || s)
 from (values ('sc', 'A-12,A-14 / 2'), ('st', 'A-15 / 1'), ('waiting', 'A-13,A-14,A-15,A-16 / 4'), ('left_out', ' / 0'), ('ews', ' / 0')) v(s, want);
