@@ -86,8 +86,13 @@ function kept(form: { get(name: string): unknown }, names: string[], ok: (name: 
   return Object.fromEntries(names.map((n) => [n, text(form, n)] as const).filter(([n, v]) => v !== "" && ok(n, v)));
 }
 
-export const keptSeats = (form: { get(name: string): unknown }): Record<string, string> =>
-  kept(form, CATEGORIES.flatMap((c) => CELL_HORIZONTALS.flatMap((h) => [seatField(c, h), openedField(c, h)])), (_, v) => /^\d{1,6}$/.test(v));
+/** A box that cannot be read goes back to the number it was opened with: left empty, the next press would save it as no seats. */
+export function keptSeats(form: { get(name: string): unknown }): Record<string, string> {
+  const plain = (v: string) => /^\d{1,6}$/.test(v);
+  const names = CATEGORIES.flatMap((c) => CELL_HORIZONTALS.map((h) => [seatField(c, h), openedField(c, h)] as const));
+  const back = names.filter(([box, was]) => text(form, box) !== "" && !plain(text(form, box)) && plain(text(form, was))).map(([box, was]) => [box, text(form, was)]);
+  return { ...kept(form, names.flat(), (_, v) => plain(v)), ...Object.fromEntries(back) };
+}
 
 export const RULE_FIELDS = {
   weights: ["weight_class_10", "weight_class_12", "weight_degree", "weight_entrance", "entrance_out_of"],

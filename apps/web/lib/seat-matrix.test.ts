@@ -65,6 +65,19 @@ describe("seat matrix figures", () => {
     expect(keptSeats(form)).not.toHaveProperty("was_gen_pwd");
   });
 
+  it("gives a box that cannot be read its opening number back, so that the next press does not save it as no seats", () => {
+    const form = new FormData();
+    form.set("s_sc_none", "ten");
+    form.set("was_sc_none", "5");
+    form.set("s_st_none", "");
+    form.set("was_st_none", "4");
+    const again = new FormData();
+    for (const [k, v] of Object.entries(keptSeats(form))) again.set(k, v);
+    expect(again.get("s_sc_none")).toBe("5");
+    // A box that was emptied on purpose stays empty.
+    expect(again.get("s_st_none")).toBeNull();
+  });
+
   it("marks the box at fault: below what is saved for one who reads no count, below what is taken for one who does", () => {
     const saved = cell("gen", "none", 12, 8);
     expect(["11", "8", "7", "", "12"].map((typed) => boxAtFault(false, typed, "12", saved))).toEqual([true, true, true, true, false]);
