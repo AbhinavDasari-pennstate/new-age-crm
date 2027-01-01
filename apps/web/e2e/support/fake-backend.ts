@@ -17,7 +17,7 @@ import { complianceRpc, freshCompliance, type ComplianceState } from "./fake-com
 import { freshPrivacy, privacyRpc, privacyService, type PrivacyState } from "./fake-privacy";
 import { mydayRpc, seedMyDay, seedMyDayDrafts } from "./fake-myday";
 import { emptyOverview, overviewRpc, seedOverview } from "./fake-overview";
-import { meritRpc, meritState, resetMerit, seedMerit, type MeritSeed } from "./fake-merit";
+import { meritRpc, meritService, meritState, resetMerit, seedMerit, type MeritSeed } from "./fake-merit";
 import { digilockerGateway, documentSettingsRpc, documentsRpc, documentsService, documentsState, resetDocuments, seedDocuments, type DocumentSeed } from "./fake-documents";
 import { decideBehindTheirBack, resetScrutiny, scrutinyRpc, scrutinyState, seedScrutiny, type ScrutinySeed } from "./fake-scrutiny";
 
@@ -241,6 +241,8 @@ async function rpc(name: string, args: Record<string, unknown>, auth: string | u
   if (name.startsWith("svc_")) {
     // The privacy functions the server calls with the service key and no person's token (R1-M12).
     if (bearer !== SERVICE_KEY) return fail(res, 401, "42501", "permission denied");
+    const merit = meritService(name, args, Object.values(ACCOUNTS));
+    if (merit) return json(res, merit.status, merit.body);
     const docs = documentsService(name, args);
     if (docs) return json(res, docs.status, docs.body);
     const svc = privacyService(privacyEnv(), name, args, Object.values(ACCOUNTS).filter((a) => a.roles.includes("DPO")).map((a) => a.id));

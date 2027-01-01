@@ -9,7 +9,7 @@ import { APP, SESSION_SECRET } from "./support/env";
 import { backendState, expectAccessible, openParentPath, resetBackend, seedApplications, seedMyDay, seedOverview, signInAndEnrol, signInAsStaff, turnEighteen } from "./support/helpers";
 import { PARENT_CONV, seedParentWithTwoChildren } from "./support/inbox";
 import { picture, seedCases, signInOfficer } from "./support/scrutiny";
-import { COLLEGE, PHYSICS, seedMeritSeats } from "./support/merit";
+import { COLLEGE, PHYSICS, seedMeritSeats, signInMerit } from "./support/merit";
 import { askForCode, childDetails, consent, declareAdult, enterCode, LINK } from "./support/parent";
 
 test.beforeEach(resetBackend);
@@ -118,6 +118,9 @@ async function visit(page: Page, path: string) {
     case "/staff/seat-matrix/[programme]":
       path = `/staff/seat-matrix/${PHYSICS}`;
       break;
+    case "/staff/merit/[programme]":
+      path = `/staff/merit/${PHYSICS}`;
+      break;
     case "/staff/breach/[id]":
       return openBreach(page, { drill: true });
     case "/staff/privacy/[id]":
@@ -137,7 +140,9 @@ for (const colorScheme of ["light", "dark"] as const) {
       }
       if (group === "director") await seedOverview();
       if (group === "director") await seedApplications();
-      if (group === "director") await seedMeritSeats(COLLEGE);
+      if (group === "director" || group === "merit") await seedMeritSeats(COLLEGE);
+      // The merit officer's home is the merit lists, not Staff home.
+      if (group === "merit") await signInMerit(page);
       if (group === "dpo") await makePrivacyRequest(page);
       if (group === "officer") {
         await seedCases([{ name: "Asha Verma", number: "NA-27-000102", hoursAgo: 30, documents: [{ type: "class_10", bytes: await picture(page, ["Marks"]) }] }]);

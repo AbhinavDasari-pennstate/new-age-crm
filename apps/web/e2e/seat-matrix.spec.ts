@@ -1,20 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { TOTP_CODE } from "./support/env";
-import { expectAccessible, resetBackend, signInAndEnrol, signInAsStaff } from "./support/helpers";
+import { expectAccessible, resetBackend, signInAndEnrol } from "./support/helpers";
 import { expectFits, lookWhenShooting, shot } from "./support/look";
-import { COLLEGE, ENGLISH, LAST_YEAR, meritStateNow, PHYSICS, seedMeritSeats } from "./support/merit";
+import { COLLEGE, ENGLISH, LAST_YEAR, meritStateNow, PHYSICS, seedMeritSeats, signInMerit } from "./support/merit";
 
 test.beforeEach(resetBackend);
 
 const PAGE = "/staff/seat-matrix";
-// A merit officer's home is the list of applications, so sign-in does not end on Staff home.
-async function signInMerit(page: Page) {
-  await signInAsStaff(page, "merit@college.test");
-  await expect(page).toHaveURL(/\/staff\/mfa$/);
-  await page.getByLabel("6 digit code").fill(TOTP_CODE);
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page).toHaveURL(/\/staff\/applications$/);
-}
 const pick = (page: Page, name: string) => page.locator(`select[name="${name}"]`);
 const box = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 const programmePage = (id: string) => `${PAGE}/${id}`;
