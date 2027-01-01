@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { fixtureRows } from "./fixture";
 import { checkOutputs, planOutputs, writeOutputs, DEFAULT_SEED_MIGRATION, MATRIX_TEST, NAV_TS } from "./generate";
 
 const repo = new URL("../../../../", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
@@ -76,5 +77,15 @@ describe("checkOutputs", () => {
     const root = scratch();
     writeOutputs(root, planOutputs(root));
     expect(existsSync(dirname(join(root, MATRIX_TEST)))).toBe(true);
+  });
+});
+
+describe("the fixture", () => {
+  it("leaves every enquiry reference to the counter: a fixed NA-27-000001 is the number the counter hands out first in 2027", () => {
+    expect(fixtureRows().leads?.filter((r) => "enquiry_ref" in r.cols)).toEqual([]);
+  });
+
+  it("dates its open turning-18 case out of reach: once its window has passed, the daily job reminds it on the day the flow test expects none", () => {
+    expect(JSON.stringify([fixtureRows().handover_cases, fixtureRows().handover_notices]).match(/date '20[0-8]\d-/g)).toBeNull();
   });
 });

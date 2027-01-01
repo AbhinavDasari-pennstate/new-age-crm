@@ -12,8 +12,9 @@ export function isJob(name: string | undefined): name is JobName {
 
 /**
  * The daily turning-18 run: open cases for children who are now 18, queue the notices and reminders, and erase frozen profiles on
- * their fifteenth day. Notices are only queued: delivery is the messaging milestone's (R1-M10), so nothing is sent from here and a
- * notice stays queued until a notifier exists. `on` is for a test or a catch-up run; it defaults to today (UTC).
+ * their fifteenth day. Notices are only queued: delivery is the messaging milestone's (R1-M10), so no notifier is given and nothing is
+ * sent from here. A notifier given later still gets nothing until the written clearance is recorded in the database
+ * (app.settings.handover_notices_ref). `on` is for a test or a catch-up run; it defaults to today (UTC).
  */
 export async function runTurning18(env: Env, on?: string): Promise<DailyResult> {
   const baseUrl = env.SUPABASE_URL?.trim();

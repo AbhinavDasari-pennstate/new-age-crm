@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { backendState, resetBackend, signInAndEnrol } from "./support/helpers";
 
 test.beforeEach(resetBackend);
@@ -82,6 +82,43 @@ test("sign-out removes this device's reminder subscription", async ({ page, cont
   await page.getByRole("button", { name: "Sign out on this device" }).click();
   await expect(page).toHaveURL(/\/staff\/sign-in\?error=signed_out$/);
   expect(await subscribed()).toBe(false);
+});
+
+// A shared phone: the session runs out, nobody signs out, and the reminder subscription is still in the browser.
+const TURN_ON = "Turn on reminders on this device";
+async function ravisRemindersOnAndSessionGone(page: Page): Promise<void> {
+  await signInAndEnrol(page, "ravi@college.test");
+  await page.goto("/staff/my-day");
+  await page.getByRole("button", { name: TURN_ON }).click();
+  await expect(page.getByText("Reminders are on for this device.")).toBeVisible();
+  await page.context().clearCookies({ name: "na_session" });
+}
+const subscribedInBrowser = (page: Page) => page.evaluate(async () => Boolean(await cookieStore.get("e2e-subscribed")));
+
+test("the next person on a shared phone sees reminders off, and the earlier person's reminder is gone", async ({ page }) => {
+  await ravisRemindersOnAndSessionGone(page);
+  await signInAndEnrol(page, "tl@college.test");
+  await page.goto("/staff/my-day");
+  await expect(page.getByRole("button", { name: TURN_ON })).toBeVisible();
+  await expect(page.getByText("Reminders are on for this device.")).toHaveCount(0);
+  expect((await backendState()).myday.pushes).toEqual([]);
+  expect(await subscribedInBrowser(page)).toBe(false);
+});
+
+test("a person with no My Day ends the earlier person's reminder from their home page", async ({ page }) => {
+  await ravisRemindersOnAndSessionGone(page);
+  await signInAndEnrol(page, "dpo@college.test");
+  await expect.poll(async () => (await backendState()).myday.pushes).toEqual([]);
+  await expect.poll(() => subscribedInBrowser(page)).toBe(false);
+});
+
+test("the same person signing in again keeps their reminders", async ({ page }) => {
+  await ravisRemindersOnAndSessionGone(page);
+  await signInAndEnrol(page, "ravi@college.test");
+  await page.goto("/staff/my-day");
+  await expect(page.getByText("Reminders are on for this device.")).toBeVisible();
+  expect((await backendState()).myday.pushes).toHaveLength(1);
+  expect(await subscribedInBrowser(page)).toBe(true);
 });
 
 test("reminders can be retried if the root worker is missing", async ({ page }) => {

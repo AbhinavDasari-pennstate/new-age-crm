@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ownSubscription } from "../../lib/push-device";
 import { Button } from "../ui/button";
 
 export type ReminderLabels = { on: string; note: string; done: string; off: string; blocked: string; unsupported: string; failed: string };
@@ -21,8 +22,7 @@ export function EnableReminders({ publicKey, lang, labels }: { publicKey: string
     void (async () => {
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return live && setState("unsupported");
       if (Notification.permission === "denied") return live && setState("blocked");
-      const reg = await navigator.serviceWorker.getRegistration("/");
-      const sub = reg ? await reg.pushManager.getSubscription() : null;
+      const sub = await ownSubscription();
       if (live) setState(sub ? "on" : "off");
     })().catch(() => live && setState("off"));
     return () => {

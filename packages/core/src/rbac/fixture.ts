@@ -235,7 +235,7 @@ export function fixtureRows(): Record<string, Row[]> {
   rows.leads = LEADS.map((l, i) => ({
     label: l.key, id: ID.lead[l.key], tenant: l.tenant,
     cols: {
-      id: ID.lead[l.key], tenant_id: t(l.tenant), enquiry_ref: `NA-27-00000${i + 1}`, first_name: `First${l.key}`, last_name: `Last${l.key}`,
+      id: ID.lead[l.key], tenant_id: t(l.tenant), first_name: `First${l.key}`, last_name: `Last${l.key}`,
       phone_masked: `98xxxxxx0${i + 1}`, email_masked: `f***@g***.com`, stage: l.stage, owner_id: l.owner ? ID.staff[l.owner] : null,
       team_id: l.teamId, interested_programme_ids: arr(l.programmeIds), dob_declared: l.dob,
     },
@@ -315,10 +315,10 @@ export function fixtureRows(): Record<string, Row[]> {
   // L4 is the minor whose guardian owns the profile. The fixture gives it an open turning-18 case, with one notice waiting,
   // and the retirement of its parent consent c3, so the three tables of the handover have a row each to be read or refused.
   rows.handover_cases = [
-    { label: "CaseL4", id: ID.caseL4, tenant: "T1", cols: { id: ID.caseL4, tenant_id: t("T1"), lead_id: ID.lead.L4, parent_account_id: ID.holder.GRD, opened_on: raw("date '2027-01-01'"), window_ends_on: raw("date '2027-01-31'") } },
+    { label: "CaseL4", id: ID.caseL4, tenant: "T1", cols: { id: ID.caseL4, tenant_id: t("T1"), lead_id: ID.lead.L4, parent_account_id: ID.holder.GRD, opened_on: raw("date '2099-01-01'"), window_ends_on: raw("date '2099-01-31'") } },
   ];
   rows.handover_notices = [
-    { label: "NoticeL4", id: ID.noticeL4, tenant: "T1", cols: { id: ID.noticeL4, tenant_id: t("T1"), case_id: ID.caseL4, audience: "parent", kind: "first", due_on: raw("date '2027-01-01'") } },
+    { label: "NoticeL4", id: ID.noticeL4, tenant: "T1", cols: { id: ID.noticeL4, tenant_id: t("T1"), case_id: ID.caseL4, audience: "parent", kind: "first", due_on: raw("date '2099-01-01'") } },
   ];
   rows.consent_supersessions = [
     { label: "c3", id: ID.consent.c3, tenant: "T1", cols: { consent_id: ID.consent.c3, tenant_id: t("T1"), lead_id: ID.lead.L4 } },

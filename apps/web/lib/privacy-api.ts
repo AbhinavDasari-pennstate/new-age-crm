@@ -7,7 +7,7 @@ import { api } from "./session-server";
 export type Kpis = {
   open_requests: number; due_in_14_days: number; overdue: number; median_days_to_close: number | null;
   withdrawals_by_purpose: Record<string, number>; erasures_awaiting_second: number; withdrawals_not_applied: number | null;
-  parent_starts_not_completed: number | null; profiles_frozen_by_verified_dob: number | null;
+  parent_starts_not_completed: number; profiles_frozen_by_verified_dob: number;
 };
 export type RequestRow = {
   id: string; kind: string; lead_id: string; enquiry_ref: string; status: string; raised_by: string; verification_method: string;

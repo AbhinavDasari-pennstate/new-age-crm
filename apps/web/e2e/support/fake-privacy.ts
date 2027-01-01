@@ -15,7 +15,7 @@ export type Req = {
 export type PrivacyState = { requests: Req[]; retention: { rule_key: string; period_days: number | null }[]; holds: string[] };
 export const freshPrivacy = (): PrivacyState => ({ requests: [], retention: ["non_converted_lead", "rejected_application", "admitted_record"].map((rule_key) => ({ rule_key, period_days: null })), holds: [] });
 
-type Enquiry = { userId: string; leadId: string; ref: string; firstName: string };
+type Enquiry = { userId: string; leadId: string; ref: string; firstName: string; frozenOn?: string };
 type Consent = { leadId: string; purpose: string; kind: "given" | "withdrawn"; noticeId: string; channel: string; retiredAt?: string; at?: string };
 type Notice = { version: number; language: string; body: { purposes: { purpose: string; label: string }[] } };
 export type Env = { p: PrivacyState; leads: LeadsState; enquiries: Enquiry[]; consents: Consent[]; notices: Notice[] };
@@ -195,9 +195,9 @@ export function privacyRpc(e: Env, name: string, a: Record<string, unknown>, who
           open_requests: open.length, due_in_14_days: open.filter((r) => Date.parse(r.due_at) < Date.now() + 14 * 86_400_000 && Date.parse(r.due_at) >= Date.now()).length,
           overdue: open.filter((r) => Date.parse(r.due_at) < Date.now()).length, median_days_to_close: days.length ? Math.round((days[Math.floor(days.length / 2)] ?? 0) * 10) / 10 : null,
           withdrawals_by_purpose: byPurpose, erasures_awaiting_second: p.requests.filter((r) => r.kind === "erasure" && r.status === "awaiting_second").length,
-          // The messaging queue is real now (nothing is queued in this fake), so the figure is a measured zero. The other two still need the
-          // parent start and the verified date of birth to be counted here.
-          withdrawals_not_applied: 0, parent_starts_not_completed: null, profiles_frozen_by_verified_dob: null,
+          // The messaging queue is real now (nothing is queued in this fake), so the figure is a measured zero. The frozen profiles are this
+          // fake's own; it keeps no parent starts, so that figure is a plain zero.
+          withdrawals_not_applied: 0, parent_starts_not_completed: 0, profiles_frozen_by_verified_dob: e.enquiries.filter((x) => x.frozenOn).length,
         },
       });
     }

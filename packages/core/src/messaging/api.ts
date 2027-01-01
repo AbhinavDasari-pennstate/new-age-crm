@@ -8,6 +8,8 @@ export type StoreInput = { id: string; provider: Channel; event_id: string; kind
 export type ApplyMessage = {
   eventId: string; conversationId: string; channel: "whatsapp" | "sms"; messageId: string; phoneBidx: string; phoneMasked: string;
   phoneEnc: Buffer; bodyEnc: Buffer; occurredAt: string;
+  /** The message is the word STOP: the database withdraws the marketing of this number. */
+  optOut: boolean;
 };
 export type ApplyResult =
   | { status: "applied"; conversation_id: string; interaction_id: string; unknown: boolean; reply_queued: boolean }
@@ -48,7 +50,7 @@ export class PostgrestMessagingApi implements MessagingApi {
   applyMessage(m: ApplyMessage, now?: Date) {
     return this.call<ApplyResult>("svc_apply_inbound_message", {
       p_event_id: m.eventId, p_conversation_id: m.conversationId, p_channel: m.channel, p_provider_message_id: m.messageId, p_number_bidx: m.phoneBidx,
-      p_number_masked: m.phoneMasked, p_number_enc: pgBytea(m.phoneEnc), p_body_enc: pgBytea(m.bodyEnc), p_occurred_at: m.occurredAt, ...at(now),
+      p_number_masked: m.phoneMasked, p_number_enc: pgBytea(m.phoneEnc), p_body_enc: pgBytea(m.bodyEnc), p_occurred_at: m.occurredAt, p_opt_out: m.optOut, ...at(now),
     });
   }
   applyStatus(a: { eventId: string; channel: Channel; messageId: string; status: string; failureCode?: string }, now?: Date) {

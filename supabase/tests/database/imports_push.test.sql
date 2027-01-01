@@ -9,7 +9,7 @@
 --      open run is closed.
 --   Every write above leaves a row in audit_log, and no audit row carries an endpoint, a key or a value.
 begin;
-select plan(95);
+select plan(103);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -174,6 +174,18 @@ create temp table gone as select id from app.push_subscriptions where endpoint =
 grant select on gone to public;
 select is(pg_temp.svc($$select api.svc_push_forget(array[(select id from gone)])::text$$), '1', 'a subscription the push service says is gone is forgotten');
 select is((select count(*) from app.push_subscriptions), 1::bigint, 'and the other stays');
+
+-- Reminders belong to one person (gate item 6). The counsellor turns them on, on a shared phone; their session runs out and the
+-- tele-caller opens a page on it.
+select pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select (api.save_push_subscription('https://push.example/shared', (select k1 from keys), (select k2 from keys), 'en'))::text$$);
+select is(pg_temp.val('44444444-4444-4444-8444-000000000005', 'aal2', $$select api.check_push_subscription('https://push.example/shared') ->> 'mine'$$), 'true', 'the device is the counsellor''s own, so it stays');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000007', 'aal1', $$select api.check_push_subscription('https://push.example/shared')::text$$), '{"code": "not_permitted", "mine": null}', 'a sign-in without the second factor is told nothing');
+select is(pg_temp.val(null, null, $$select api.check_push_subscription('https://push.example/shared')::text$$), 'error:42501', 'nor is a signed-out caller');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000007', 'aal2', $$select api.check_push_subscription('https://push.example/nobody') ->> 'mine'$$), 'false', 'an endpoint nobody holds is not theirs');
+select is((select count(*) from app.push_subscriptions where endpoint in ('https://push.example/shared', 'https://push.example/tc-phone')), 2::bigint, 'and none of that removed a device');
+select is(pg_temp.svc($$select (select string_agg(t ->> 'endpoint', ',' order by t ->> 'endpoint') from jsonb_array_elements(api.svc_push_targets()) t)$$), 'https://push.example/shared', 'the shared phone gets the counsellor''s count');
+select is(pg_temp.val('44444444-4444-4444-8444-000000000007', 'aal2', $$select api.check_push_subscription('https://push.example/shared') ->> 'mine'$$), 'false', 'the tele-caller opens a page on it: it is not theirs');
+select is(pg_temp.svc($$select jsonb_array_length(api.svc_push_targets())::text$$), '0', 'and the counsellor''s reminder is gone from it');
 
 -- ---- C. imports ------------------------------------------------------------------------------------------------------------
 create temp table run as select '99999999-9999-4999-8999-000000000001'::uuid as id;
