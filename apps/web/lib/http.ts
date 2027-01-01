@@ -40,5 +40,5 @@ export function addQuery(path: string, q: Record<string, string | undefined>): s
     u.searchParams.delete(k);
     if (v !== undefined && v !== "") u.searchParams.set(k, v);
   }
-  return u.pathname + u.search;
+  return u.pathname + u.search + u.hash;
 }

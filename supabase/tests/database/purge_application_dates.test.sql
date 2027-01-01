@@ -1,8 +1,8 @@
 -- R2-M2: the purge clock reads the application too. A closed lead past its period with an application that changed inside
--- the period is not due, whichever R2 table holds the change. Every person here has a row in all thirteen tables that hold
+-- the period is not due, whichever R2 table holds the change. Every person here has a row in all fourteen tables that hold
 -- something about them, all 800 days old; each case then moves one table's row to 100 days ago. The period is two years.
 begin;
-select plan(23);
+select plan(24);
 
 create function pg_temp.lead(n integer) returns uuid language sql immutable as $$ select ('77777777-7777-4777-8777-' || lpad(n::text, 12, '0'))::uuid $$;
 create function pg_temp.app_id(n integer) returns uuid language sql immutable as $$ select ('99999999-9999-4999-8999-' || lpad(n::text, 12, '0'))::uuid $$;
@@ -32,6 +32,10 @@ insert into app.programmes (id, tenant_id, name, level) values ('22222222-2222-4
 insert into app.intakes (id, tenant_id, academic_year) values ('33333333-3333-4333-8333-000000000001', '11111111-1111-4111-8111-000000000001', '2027-28');
 insert into app.seat_matrix (id, tenant_id, programme_id, intake_id, category, sanctioned) values
   ('44444444-4444-4444-8444-0000000000a1', '11111111-1111-4111-8111-000000000001', '22222222-2222-4222-8222-000000000001', '33333333-3333-4333-8333-000000000001', 'gen', 100);
+insert into app.merit_rules (tenant_id, programme_id, intake_id, version, rules) values
+  ('11111111-1111-4111-8111-000000000001', '22222222-2222-4222-8222-000000000001', '33333333-3333-4333-8333-000000000001', 1, '{}');
+insert into app.score_imports (id, tenant_id, intake_id, programme_ids, label, sha256, heading, rows_total, matched) values
+  ('44444444-4444-4444-8444-0000000000c1', '11111111-1111-4111-8111-000000000001', '33333333-3333-4333-8333-000000000001', array['22222222-2222-4222-8222-000000000001']::uuid[], 'x', repeat('0', 64), 'Score', 1, 1);
 insert into app.merit_lists (id, tenant_id, programme_id, intake_id, round, category) values
   ('44444444-4444-4444-8444-0000000000b1', '11111111-1111-4111-8111-000000000001', '22222222-2222-4222-8222-000000000001', '33333333-3333-4333-8333-000000000001', 1, 'gen');
 
@@ -60,7 +64,9 @@ begin
   insert into app.offers (tenant_id, application_id, programme_id) values (t, v_app, '22222222-2222-4222-8222-000000000001');
   insert into app.payments (id, tenant_id, application_id, payer, purpose, amount_paise) values (v_pay, t, v_app, 'applicant', 'application_fee', 100);
   insert into app.refunds (tenant_id, application_id, payment_id, reason, amount_paise) values (t, v_app, v_pay, 'r', 1);
-  insert into app.merit_list_entries (tenant_id, merit_list_id, application_id, rank_overall, score) values (t, '44444444-4444-4444-8444-0000000000b1', v_app, n, 1);
+  insert into app.merit_list_entries (tenant_id, merit_list_id, application_id, rank_overall, rank_category, score) values (t, '44444444-4444-4444-8444-0000000000b1', v_app, n, n, 1);
+  insert into app.entrance_scores (tenant_id, application_id, programme_id, score, import_id)
+  values (t, v_app, '22222222-2222-4222-8222-000000000001', 1, '44444444-4444-4444-8444-0000000000c1');
   insert into app.waitlist_entries (tenant_id, programme_id, intake_id, round, category, application_id, position)
   values (t, '22222222-2222-4222-8222-000000000001', '33333333-3333-4333-8333-000000000001', 1, 'gen', v_app, n);
   insert into app.seat_allocations (tenant_id, seat_matrix_id, application_id, lead_id, intake_id, status)
@@ -72,7 +78,7 @@ create temp table cases (n integer primary key, tbl text, by_lead boolean);
 insert into cases values
   (1, 'applicants', true), (2, 'applicant_sensitive', true), (3, 'guardians', true), (4, 'academic_records', true), (5, 'applications', true),
   (6, 'application_status_history', false), (7, 'documents', false), (8, 'offers', false), (9, 'payments', false), (10, 'refunds', false),
-  (11, 'merit_list_entries', false), (12, 'waitlist_entries', false), (13, 'seat_allocations', true);
+  (11, 'merit_list_entries', false), (12, 'waitlist_entries', false), (13, 'seat_allocations', true), (21, 'entrance_scores', false);
 
 -- 14: every row old (due). 15: only the application's created_at is recent. 16: no application at all (due). 17 and 18: a
 -- person and the profile merged into them, whose application changed. 19: an erasure approval. 20: the application changes
@@ -123,7 +129,7 @@ update app.privacy_notices set sent_at = now();
 update app.applications set updated_at = now() + interval '1 hour' where id = pg_temp.app_id(20);
 select is(pg_temp.purge(now() + interval '3 days') ->> 'deleted_by_retention', '2', 'only the two with nothing recent are deleted');
 select is((select count(*) from app.leads where id in (pg_temp.lead(14), pg_temp.lead(16))), 0::bigint, 'those two');
-select is((select count(*) from app.leads where id in (select pg_temp.lead(n) from cases)), 13::bigint, 'none of the thirteen cases is deleted');
+select is((select count(*) from app.leads where id in (select pg_temp.lead(n) from cases)), 14::bigint, 'none of the fourteen cases is deleted');
 select is((select count(*) from app.leads where id = pg_temp.lead(20)), 1::bigint, 'an application changed after the notice stops the deletion');
 
 -- ---- an approved erasure -------------------------------------------------------------------------------------------------------------

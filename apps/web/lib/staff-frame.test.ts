@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canCheckIdentity, homeFor, StaffFrame } from "./staff-frame";
+import { canCheckIdentity, homeFor, notOnPhone, StaffFrame } from "./staff-frame";
 import { ENV, fakeFetch, jwt } from "./test-support";
 
 // The words on the phone bar of a person with these roles, read from the frame the staff pages are drawn in.
@@ -35,7 +35,7 @@ describe("the phone bar", () => {
 
   it("gives scrutiny and merit officers their own work, the home one first, and no Staff home", async () => {
     expect(await phoneBar(["SCR"])).toEqual(["Scrutiny", "Applications"]);
-    expect(await phoneBar(["MOF"])).toEqual(["Applications", "Scrutiny"]);
+    expect(await phoneBar(["MOF"])).toEqual(["Merit", "Applications", "Seats", "Scrutiny"]);
   });
 
   it("shows the count of the queue beside scrutiny, and nothing when the figures are refused", async () => {
@@ -57,12 +57,54 @@ describe("the phone bar", () => {
     expect(html).toContain('href="/staff/applications"');
     expect(homeFor(["SCR"])).toBe("/staff/scrutiny");
     expect(homeFor(["SCR", "MOF"])).toBe("/staff/scrutiny");
-    expect(homeFor(["MOF"])).toBe("/staff/applications");
+    expect(homeFor(["MOF"])).toBe("/staff/merit");
     expect(homeFor(["SCR", "CNS"])).toBeNull();
   });
 
-  it("keeps the bar of a counsellor and a director as it was before the Applications page", async () => {
+  it("keeps the bar of a counsellor, and gives a director the Seat Matrix in place of My Day, which Staff home links", async () => {
     expect(await phoneBar(["CNS"])).toEqual(["Staff home", "My Day", "Leads", "Inbox", "Follow-ups"]);
-    expect(await phoneBar(["DIR"])).toEqual(["Staff home", "Overview", "My Day", "Leads", "Inbox"]);
+    expect(await phoneBar(["DIR"])).toEqual(["Staff home", "Overview", "Leads", "Seats", "Inbox"]);
+  });
+
+  // R2-M8: the Seat Matrix is in the menu of the director, the leadership viewer, the administrator and the merit officer, and on the
+  // phone bar of all but the administrator.
+  it("puts the Seat Matrix in the menu and on the phone bar of the people who read it", async () => {
+    expect(await phoneBar(["LDR"])).toEqual(["Staff home", "Overview", "Seats"]);
+    const menu = async (role: string) => {
+      vi.stubGlobal("fetch", fakeFetch({ overdue_follow_ups: { json: 0 }, inbox_unread_count: { json: 0 }, scrutiny_summary: { json: { granted: false } } }).fetch);
+      const session = { kind: "staff" as const, sub: "u1", accessToken: jwt({ sub: "u1", email: "a@college.test" }), refreshToken: "RT", accessExp: 9999999999, issuedAt: 0, lastActive: 0 };
+      const html = renderToStaticMarkup((await StaffFrame({ session, roles: [role], current: "/staff", title: "x", children: null })) as ReactElement);
+      return [...(html.match(/<nav aria-label="Main".*?<\/nav>/s)?.[0] ?? "").matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    };
+    const at = (links: (string | undefined)[], href: string) => links.indexOf(href);
+    for (const role of ["DIR", "MOF", "ADM", "LDR"]) expect(await menu(role), role).toContain("/staff/seat-matrix");
+    for (const role of ["CNS", "TL", "SCR"]) expect(await menu(role), role).not.toContain("/staff/seat-matrix");
+    for (const [role, before] of [["DIR", "/staff/merit"], ["MOF", "/staff/applications"], ["ADM", "/staff/imports"], ["LDR", "/staff/overview"]] as const) {
+      const links = await menu(role);
+      expect(at(links, "/staff/seat-matrix"), role).toBe(at(links, before) + 1);
+    }
+  });
+
+  // R2-M8: Merit Lists is the director's and the merit officer's; the merit officer's first. The director's phone bar is full.
+  it("puts Merit Lists in the menu of the director and the merit officer only, with the director's count of drafts that wait", async () => {
+    const menu = async (role: string, waiting: number) => {
+      vi.stubGlobal("fetch", fakeFetch({ overdue_follow_ups: { json: 0 }, inbox_unread_count: { json: 0 }, scrutiny_summary: { json: { granted: false } }, merit_waiting: { json: waiting } }).fetch);
+      const session = { kind: "staff" as const, sub: "u1", accessToken: jwt({ sub: "u1", email: "a@college.test" }), refreshToken: "RT", accessExp: 9999999999, issuedAt: 0, lastActive: 0 };
+      const html = renderToStaticMarkup((await StaffFrame({ session, roles: [role], current: "/staff", title: "x", children: null })) as ReactElement);
+      return html.match(/<nav aria-label="Main".*?<\/nav>/s)?.[0] ?? "";
+    };
+    const links = (nav: string) => [...nav.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
+    const count = (nav: string) => nav.match(/Merit Lists<span[^>]*>(\d+)<\/span>/)?.[1] ?? null;
+
+    expect(links(await menu("MOF", 0))[0]).toBe("/staff/merit");
+    const director = await menu("DIR", 2);
+    expect(links(director).indexOf("/staff/merit")).toBe(links(director).indexOf("/staff/applications") + 1);
+    expect(count(director)).toBe("2");
+    expect(count(await menu("DIR", 0))).toBeNull();
+    for (const role of ["ADM", "LDR", "CNS", "TL", "SCR", "TC", "DPO"]) expect(links(await menu(role, 3)), role).not.toContain("/staff/merit");
+    expect(notOnPhone(["DIR"], "merit_lists")).toBe(true);
+    expect(notOnPhone(["MOF"], "merit_lists")).toBe(false);
+    expect(notOnPhone(["ADM"], "seat_matrix")).toBe(true);
+    expect(notOnPhone(["ADM"], "merit_lists")).toBe(false);
   });
 });

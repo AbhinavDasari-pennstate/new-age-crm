@@ -290,3 +290,36 @@ Decisions for the reviewer, each the safer reading where the blueprint is silent
 - rejecting alone sends nothing; asking sends once for everything, and asking again while that message waits sends no second one;
 - an officer's message is a person's press, like a counsellor's, so quiet hours do not hold it (the blueprint asks quiet hours of automations);
 - an officer who also reads other programmes' applications in another role gets the scrutiny link on those rows too, and the page refuses it.
+
+## R2-M8 Merit engine and Seat Matrix (branch `r2-m8`)
+
+Built: the Seat Matrix with the seats and the versioned rules of each programme; the entrance score import, checked against a SHA-256 checksum before the file is read; the merit engine; the draft list, the director's publish and the waitlists; the Merit Lists pages and the director's count in the menu. How it works and what a college enters first are in the README section of the same name.
+
+Acceptance, each with its check: the same inputs give the same ranks in any order (`merit-engine.test.ts`, `contract.test.ts`); a file whose checksum does not match stores nothing (`scores.test.ts`, the score pgTAP files, `merit-list.spec.ts` on the fake backend; `score-import.int.test.ts` has not run on a developer machine and first runs in CI); only a director publishes, and never a draft they made or a stale one (`publish_requires_dir.test.sql`, `merit_lists.test.sql`, `merit-list.spec.ts`); a category is read by the merit officer and the director only (pgTAP, and `merit-list.spec.ts` for five other roles).
+
+Not built, and why:
+- holds, allocations and payment races (R2-M9), offers and telling applicants (R2-M10), payments (R2-M6), more rounds (R4);
+- an interview weight (no interviews yet), marks of one subject as a part or a tie-break, minimum marks for a list;
+- a person's order of choice across programmes: each list stands alone, so one person can hold a place on two;
+- an entrance score added up from several columns of the file; exporting a list; copying rules between programmes;
+- a way for a college with one director to publish a draft that the same person made (asked of Abhinav).
+
+Readings taken (the safer one where the blueprint is silent):
+- only applications with documents complete are ranked;
+- a category without a verified certificate counts as general;
+- general seats are open to every category by rank; reserved seats only to their own;
+- empty reserved seats move only where the college writes a rule;
+- a missing mark leaves a person out and does not count as zero;
+- nobody publishes their own draft, and a published list cannot be taken back;
+- publishing tells no applicant and changes no status;
+- seats left counts the seats on a published list until R2-M9 counts holds and allocations;
+- the administrator and the leadership viewer see seats taken by programme only;
+- each quota has its own list and seats;
+- the checksum is required;
+- people who become ready after publication wait for a later round;
+- one fallback for each category in the rules for seats nobody takes (a true second choice would be an engine change; asked of Abhinav);
+- a draft with nobody ranked cannot be published.
+
+The next milestones inherit:
+- R2-M9 makes its holds from `merit_list_entries.seat_matrix_id` and the waitlists, and the count of seats left moves to `seat_allocations`;
+- R2-M10 checks at the offer that the application is still `docs_verified`, because a published list is not redone when a document is reopened; the page is renamed Merit and Offers then.

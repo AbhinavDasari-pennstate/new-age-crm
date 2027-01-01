@@ -9,7 +9,7 @@
 --   G. an approved erasure takes the account a student made for a claim at 18 that was not finished.
 --   E. the application rows of a purged and of a frozen profile go with it, and the log names no person.
 begin;
-select plan(46);
+select plan(48);
 
 create function pg_temp.uid(n integer) returns uuid language sql immutable as $fn$ select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $fn$;
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
@@ -281,6 +281,15 @@ insert into app.refunds (id, tenant_id, application_id, payment_id, reason, amou
 select pg_temp.uid(n + 300), pg_temp.uid(1), pg_temp.uid(n + 100), pg_temp.uid(n + 200), 'duplicate_capture', 100 from unnest(array[701, 702]) n;
 insert into app.payment_gaps (tenant_id, kind, payment_id, refund_id) select pg_temp.uid(1), 'refund_failed', pg_temp.uid(n + 200), pg_temp.uid(n + 300) from unnest(array[701, 702]) n;
 insert into app.payment_gaps (tenant_id, kind, gateway_payment_id) values (pg_temp.uid(1), 'unknown_payment', 'pay_nobody');
+-- R2-M8: an entrance score, and a place on a published merit list and on its waitlist.
+insert into app.merit_rules (tenant_id, programme_id, intake_id, version, rules) values (pg_temp.uid(1), pg_temp.uid(5), pg_temp.uid(4), 1, '{}');
+insert into app.score_imports (id, tenant_id, intake_id, programme_ids, label, sha256, heading, rows_total, matched)
+values (pg_temp.uid(6), pg_temp.uid(1), pg_temp.uid(4), array[pg_temp.uid(5)], 'Test', repeat('0', 64), 'Score', 2, 2);
+insert into app.entrance_scores (tenant_id, application_id, programme_id, score, import_id) select pg_temp.uid(1), pg_temp.uid(n + 100), pg_temp.uid(5), 1, pg_temp.uid(6) from unnest(array[701, 702]) n;
+insert into app.merit_lists (id, tenant_id, programme_id, intake_id, round, category, published_at) values (pg_temp.uid(7), pg_temp.uid(1), pg_temp.uid(5), pg_temp.uid(4), 1, 'gen', now());
+insert into app.merit_list_entries (tenant_id, merit_list_id, application_id, rank_overall, rank_category, score) select pg_temp.uid(1), pg_temp.uid(7), pg_temp.uid(n + 100), n, n, 1 from unnest(array[701, 702]) n;
+insert into app.waitlist_entries (tenant_id, programme_id, intake_id, round, category, application_id, position) select pg_temp.uid(1), pg_temp.uid(5), pg_temp.uid(4), 1, 'gen', pg_temp.uid(n + 100), n from unnest(array[701, 702]) n;
+select is((select (select count(*) from app.entrance_scores) + (select count(*) from app.merit_list_entries) + (select count(*) from app.waitlist_entries)), 6::bigint, 'both have a score and a place on a list and its waitlist');
 select pg_temp.due(array[701]);
 select pg_temp.freeze(702);
 select pg_temp.purge(array[701]);
@@ -293,6 +302,7 @@ select is((select (select count(*) from app.applications where lead_id in (pg_te
                 + (select count(*) from app.refunds where application_id in (pg_temp.uid(801), pg_temp.uid(802)))),
           0::bigint, 'the application, its file, what was asked for, the draft reminder and the money rows are gone with the profile, both ways');
 select is((select string_agg(kind, ',') from app.payment_gaps), 'unknown_payment', 'the gaps about their payments went with them; one that only names a gateway payment stays');
+select is((select (select count(*) from app.entrance_scores) + (select count(*) from app.merit_list_entries) + (select count(*) from app.waitlist_entries)), 0::bigint, 'and so are the entrance score, the place on a published list and the place on the waitlist');
 select is((select count(*) from app.audit_log a where a::text ~* '(zzperson|zz-[0-9]|98xxxxxx01)'), 0::bigint, 'and no audit row carries a name or a number');
 select is((select ok from app.verify_audit_chain()), true, 'and the chain still verifies');
 

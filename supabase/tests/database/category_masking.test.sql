@@ -68,8 +68,9 @@ begin
   insert into app.documents (tenant_id, application_id, doc_type, s3_key) values (v_t, v_app, 'class_10', 'a'), (v_t, v_app, 'category_certificate', 'b'),
     (v_t, v_app, 'passport', 'c'), (v_t, v_app, 'transfer_certificate', 'd');
   insert into app.offers (tenant_id, application_id, programme_id, category_seat) values (v_t, v_app, v_prog, 'obc_ncl');
+  insert into app.merit_rules (tenant_id, programme_id, intake_id, version, rules) values (v_t, v_prog, v_intake, 1, '{}');
   insert into app.merit_lists (tenant_id, programme_id, intake_id, round, category) values (v_t, v_prog, v_intake, 1, 'obc_ncl') returning id into v_list;
-  insert into app.merit_list_entries (tenant_id, merit_list_id, application_id, rank_overall, score) values (v_t, v_list, v_app, 1, 1);
+  insert into app.merit_list_entries (tenant_id, merit_list_id, application_id, rank_overall, rank_category, score) values (v_t, v_list, v_app, 1, 1, 1);
   insert into app.waitlist_entries (tenant_id, programme_id, intake_id, round, category, application_id, position) values (v_t, v_prog, v_intake, 1, 'obc_ncl', v_app, 1);
   insert into app.seat_matrix (tenant_id, programme_id, intake_id, category, sanctioned) values (v_t, v_prog, v_intake, 'obc_ncl', 1) returning id into v_cell;
   insert into app.seat_allocations (tenant_id, seat_matrix_id, application_id, lead_id, intake_id, status) values (v_t, v_cell, v_app, v_lead, v_intake, 'held');
