@@ -4,7 +4,7 @@
 --   C. one gap of each kind, the same day twice, closing
 --   D. a failed run, who reads it, closing by hand
 begin;
-select plan(86);
+select plan(94);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text language plpgsql as $fn$
 declare v text; v_state text; v_role text := case when p_sub is null then 'anon' else 'authenticated' end;
@@ -114,11 +114,26 @@ select is(pg_temp.days('2027-03-20 03:00+05:30'), 'true 2027-03-19', 'yesterday 
 select is(pg_temp.svc($$select api.svc_reconcile_failed('2027-03-10', 'timeout', '2027-03-11 02:00+05:30') ->> 'status'$$), 'noted', 'a failed run is noted');
 select is(pg_temp.days('2027-03-20 03:00+05:30'), 'true 2027-03-10,2027-03-11,2027-03-12,2027-03-13,2027-03-14,2027-03-15,2027-03-16', 'a failed day is not lost, and at most seven a time');
 update app.payment_checks set status = 'done' where day = '2027-03-10';
-select is(pg_temp.days('2027-03-14 03:00+05:30'), 'true 2027-03-11,2027-03-12,2027-03-13', 'each finished day after the last one done, oldest first');
+select is(pg_temp.days('2027-03-14 03:00+05:30'), 'true 2027-03-11,2027-03-12,2027-03-13', 'each finished day with no check done, oldest first');
 select is(pg_temp.days('2027-03-11 03:00+05:30'), 'true -', 'and none twice');
 select is(pg_temp.days('2027-05-01 03:00+05:30'), 'false -', 'off again after thirty days with no order');
 update app.settings set payments_ready_ref = 'OWNER-1';
 select is(pg_temp.days('2027-05-01 03:00+05:30'), 'true 2027-03-11,2027-03-12,2027-03-13,2027-03-14,2027-03-15,2027-03-16,2027-03-17', 'on while payments are on');
+
+-- A night that failed stays due until it is checked, however many later ones passed.
+delete from app.payment_checks;
+create function pg_temp.night(p_day date, p_ok boolean) returns text language sql as $$
+  select pg_temp.svc(case when p_ok then format($q$select api.svc_reconcile(%L, '[]', '[]', 0, '2027-03-20 03:00+05:30') ->> 'status'$q$, p_day)
+    else format($q$select api.svc_reconcile_failed(%L, 'timeout', '2027-03-20 03:00+05:30') ->> 'status'$q$, p_day) end) $$;
+create function pg_temp.failed_gap() returns text language sql as $$
+  select coalesce(string_agg(gateway_payment_id || ':' || coalesce(closed_how, 'open'), ','), '-') from app.payment_gaps where kind = 'check_failed' $$;
+select is(pg_temp.night('2027-03-13', false) || pg_temp.night('2027-03-14', true), 'noteddone', 'the 13th fails, the 14th passes');
+select is(pg_temp.days('2027-03-16 03:00+05:30'), 'true 2027-03-13,2027-03-15', 'the 13th is due again, the 14th is not');
+select is(pg_temp.night('2027-03-13', false) || pg_temp.night('2027-03-13', false), 'notednoted', 'the 13th fails twice more');
+select is(pg_temp.failed_gap(), '2027-03-13:open', 'the third failure says so, though a later night passed');
+select is(pg_temp.night('2027-03-15', true) || ' ' || pg_temp.failed_gap(), 'done 2027-03-13:open', 'another night passing does not close it');
+select is(pg_temp.night('2027-03-13', true) || ' ' || pg_temp.failed_gap(), 'done 2027-03-13:matched', 'its own night does');
+delete from app.payment_gaps;
 delete from app.payment_checks;
 delete from app.payments;
 
@@ -147,7 +162,7 @@ select is((pg_temp.run(jsonb_build_array(pg_temp.g('pay_1', 'order_1')), jsonb_b
 select is(pg_temp.open(), '-', 'no gap');
 select is((select settlement_id || ':' || (settled_at = to_timestamp(floor(extract(epoch from pg_temp.at()))))::text from app.payments where razorpay_payment_id = 'pay_1'), 'setl_1:true', 'the settlement is written on our payment');
 select is((select status || ':' || gateway_count || ':' || gateway_paise || ':' || our_count || ':' || our_paise || ':' || recovered || ':' || gaps from app.payment_checks where day = pg_temp.day()), 'done:1:50000:1:50000:0:0', 'the figures of the night');
-select is((select count(*) from app.audit_log where action = 'privileged_read' and detail ->> 'kind' = 'reconcile'), 1::bigint, 'with one audit row');
+select is((select count(*) from app.audit_log where action = 'privileged_read' and detail ->> 'kind' = 'reconcile' and detail ->> 'day' = pg_temp.day()::text), 1::bigint, 'with one audit row');
 
 -- The webhook missed a capture: the worker asks what is missing, applies it, and no gap is left.
 select pg_temp.pay(12, null, 'order_12', 'created', pg_temp.at());
@@ -232,6 +247,8 @@ select is((select status || ':' || last_error from app.payment_checks where day 
 select is(pg_temp.fail(pg_temp.day() + 100), 'noted', 'a fourth');
 select is((select count(*) from app.payment_gaps), 1::bigint, 'opens no second one');
 select is(pg_temp.run('[]', '[]', 0, pg_temp.day() + 101) ->> 'status', 'done', 'a later good run');
+select is((select closed_how from app.payment_gaps where kind = 'check_failed'), null, 'leaves it open');
+select is(pg_temp.run('[]', '[]', 0, pg_temp.day() + 100) ->> 'status', 'done', 'the day itself, checked');
 select is((select closed_how from app.payment_gaps where kind = 'check_failed'), 'matched', 'closes it');
 select is(pg_temp.fail(pg_temp.day()), 'done', 'a day already done is not marked failed');
 

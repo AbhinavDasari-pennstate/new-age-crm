@@ -5,7 +5,7 @@ import type { PaymentGateway } from "./types";
 
 // The nightly check (blueprint 7.17a). The database says which days are due. For each: the gateway's payments are listed, the captures we
 // missed are applied, the settlements of the day and the day before are read, and one call compares. A day that fails is recorded and the next
-// is still tried.
+// is still tried; the failed one stays due until it is checked.
 
 // India is five and a half hours ahead of UTC, all year.
 const IST_SECONDS = 19_800;

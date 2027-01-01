@@ -8,8 +8,9 @@ alter table app.payment_gaps add constraint payment_gaps_kind_check check (kind 
 -- The failed tries of one night.
 alter table app.payment_checks add column tries integer not null default 0;
 
--- The days still to check, from two o'clock in India for the day before: each finished day after the last one done, oldest first, at most
--- seven an answer, never before the first online order. With nothing done yet, yesterday (or the oldest day that failed).
+-- The days still to check, from two o'clock in India for the day before: each finished day with no check done, from the first day a check was
+-- ever recorded (with none yet, yesterday), oldest first, at most seven an answer, never before the first online order. A day that failed
+-- stays due until it is checked, whatever passed after it.
 create function app.reconcile_due_impl(p_now timestamptz)
 returns jsonb
 language plpgsql
@@ -29,11 +30,12 @@ begin
   select (min(m.created_at) at time zone 'Asia/Kolkata')::date into v_first from app.payments m
   where m.tenant_id = app.tenant_id() and m.channel = 'online' and m.razorpay_order_id is not null;
   v_last := v_local::date - case when v_local::time >= time '02:00' then 1 else 2 end;
-  v_from := greatest(v_first, coalesce(
-    (select max(c.day) + 1 from app.payment_checks c where c.tenant_id = app.tenant_id() and c.status = 'done'),
-    (select min(c.day) from app.payment_checks c where c.tenant_id = app.tenant_id()), v_last));
+  v_from := greatest(v_first, coalesce((select min(c.day) from app.payment_checks c where c.tenant_id = app.tenant_id()), v_last));
   return jsonb_build_object('on', v_on, 'days', case when v_on and v_first is not null then coalesce(
-    (select jsonb_agg(d::date order by d) from generate_series(v_from, least(v_last, v_from + 6), interval '1 day') d), '[]'::jsonb) else '[]'::jsonb end);
+    (select jsonb_agg(x.day order by x.day) from (
+      select d::date as day from generate_series(v_from, v_last, interval '1 day') d
+      where not exists (select 1 from app.payment_checks c where c.tenant_id = app.tenant_id() and c.day = d::date and c.status = 'done')
+      order by 1 limit 7) x), '[]'::jsonb) else '[]'::jsonb end);
 end
 $$;
 
@@ -159,7 +161,8 @@ begin
     recovered = greatest(app.payment_checks.recovered, excluded.recovered), last_error = null
   returning id into v_check;
 
-  -- What agrees now is closed as matched. A gap that needs the gateway's word (amount, missing there, settled amount) closes only on that word.
+  -- What agrees now is closed as matched. A gap that needs the gateway's word (amount, missing there, settled amount) closes only on that word,
+  -- and a night that could not be checked only when that day is.
   update app.payment_gaps g set closed_at = v_now, closed_how = 'matched', updated_at = v_now
   where g.tenant_id = v_tenant and g.closed_at is null and case g.kind
     when 'unknown_payment' then app.holds_captured(g.gateway_payment_id)
@@ -175,7 +178,7 @@ begin
     when 'wrong_settlement' then exists (select 1 from jsonb_to_recordset(p_settlements) x(type text, payment_ref text, amount_paise bigint)
       where x.payment_ref = g.gateway_payment_id and x.amount_paise = g.our_paise)
     when 'settlement_late' then exists (select 1 from app.payments m where m.id = g.payment_id and (m.settled_at is not null or m.status = 'refunded'))
-    else g.kind = 'check_failed' end;
+    when 'check_failed' then g.gateway_payment_id = p_day::text end;
 
   -- Captured at the gateway: not ours, another amount, or not captured here. The row compared is the one app.apply_payment_impl would take.
   for r in
@@ -247,8 +250,8 @@ begin
 end
 $$;
 
--- A night that could not be checked. The third failure for one day opens check_failed, which a later good run closes. The gap is keyed by the
--- day, so one a person closed does not silence the next night.
+-- A night that could not be checked. The third failure for one day opens check_failed, which a good run of that day closes. The gap is keyed
+-- by the day, so one a person closed does not silence the next night.
 create function app.reconcile_failed_impl(p_day date, p_code text, p_now timestamptz)
 returns jsonb
 language plpgsql
