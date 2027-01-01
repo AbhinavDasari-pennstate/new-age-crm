@@ -151,9 +151,9 @@ describe("payments in the frame", () => {
 });
 
 describe("the marketing roles", () => {
-  it("reach Communications (as Messages), Leads, Templates and Imports from the phone bar, with no Staff home", async () => {
-    expect(await phoneBar(["MKM"])).toEqual(["Messages", "Leads", "Templates", "Imports"]);
-    expect(await phoneBar(["MKE"])).toEqual(["Messages", "Leads", "Templates", "Imports"]);
+  it("reach Communications (as Messages), Leads, Campaigns, Templates and Imports from the phone bar, with no Staff home", async () => {
+    expect(await phoneBar(["MKM"])).toEqual(["Messages", "Leads", "Campaigns", "Templates", "Imports"]);
+    expect(await phoneBar(["MKE"])).toEqual(["Messages", "Leads", "Campaigns", "Templates", "Imports"]);
     // A person who also holds another kind of role keeps that role's bar.
     expect(await phoneBar(["CNS", "MKE"])).toEqual(["Staff home", "My Day", "Leads", "Inbox", "Follow-ups"]);
     // The manager's Overview is not on the bar: Communications links to it there.
@@ -167,12 +167,14 @@ describe("the marketing roles", () => {
       const html = renderToStaticMarkup((await StaffFrame({ session, roles: [role], current: "/staff", title: "t", children: null })) as ReactElement);
       return [...(html.match(new RegExp(`<ul aria-label="${label}".*?</ul>`, "s"))?.[0] ?? "").matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
     };
-    for (const role of ["MKM", "MKE"]) expect(await group(role, "Messages"), role).toEqual(["/staff/communications", "/staff/setup/templates"]);
+    for (const role of ["MKM", "MKE"]) expect(await group(role, "Messages"), role).toEqual(["/staff/communications", "/staff/campaigns", "/staff/setup/templates"]);
     const director = await group("DIR", "Leads");
     expect(director.indexOf("/staff/communications")).toBe(director.indexOf("/staff/inbox") + 1);
     expect(await group("ADM", "Leads")).toContain("/staff/communications");
     expect(await group("DIR", "Messages")).toEqual([]);
     expect(await group("CNS", "Leads")).not.toContain("/staff/communications");
+    // R3-M4: only marketing has Campaigns.
+    for (const role of ["DIR", "ADM", "CNS"]) expect(await group(role, "Messages"), role).not.toContain("/staff/campaigns");
   });
 
   it("find Templates in a group called Messages, not under Setup, and the manager alone publishes", async () => {

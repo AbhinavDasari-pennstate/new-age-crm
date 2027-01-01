@@ -43,11 +43,11 @@ test("the marketing manager lands on Communications and reads what arrived and w
   // The menu: first under Messages on a desk, first on the bar on a phone, which has no Staff home.
   if (phone(page)) {
     const bar = page.getByRole("navigation", { name: "Sections" });
-    await expect(bar.getByRole("link")).toHaveText(["Messages", "Leads", "Templates", "Imports"]);
+    await expect(bar.getByRole("link")).toHaveText(["Messages", "Leads", "Campaigns", "Templates", "Imports"]);
     // No label is cut off.
     for (const label of await bar.locator("a span.truncate").all()) expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   } else {
-    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("list", { name: "Messages" }).getByRole("link")).toHaveText(["Communications", "Templates"]);
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("list", { name: "Messages" }).getByRole("link")).toHaveText(["Communications", "Campaigns", "Templates"]);
   }
   await lookWhenShooting(page, info, "communications");
 
