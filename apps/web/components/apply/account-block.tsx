@@ -5,6 +5,8 @@ import type { MyApplication, OptionsAnswer } from "../../lib/apply-view";
 import type { Admissions } from "../../lib/config";
 import { withQuery } from "../../lib/http";
 import type { Lang } from "../../lib/messages";
+import type { MyPayments } from "../../lib/payments";
+import { onlineOpen } from "../../lib/payments-server";
 import { AdmissionsLinks } from "../../lib/page-bits";
 import { Button } from "../ui/button";
 import { MarginHeading, MarginRow } from "../ui/margin";
@@ -12,7 +14,7 @@ import { ApplicationSteps, needsAgreement } from "./steps";
 
 // The application part of the account page: one person's own applications, or one child's, and the way to start one.
 
-type Data = { mine: MyApplication[]; options: OptionsAnswer } | null;
+type Data = { mine: MyApplication[]; options: OptionsAnswer; /** Read only while an application waits on a fee. */ fees?: MyPayments | null } | null;
 
 /** The applications of a profile whose documents step on this page carries a link to Documents: not a withdrawn one, which has
  *  no steps, nor one whose documents step asks for the agreement instead. */
@@ -56,7 +58,7 @@ export function ApplicationBlock({ lang, leadId, child = false, data, admissions
                 ))}
               </ul>
             </MarginRow>
-            <ApplicationSteps a={a} lang={lang} options={data.options} admissions={admissions} documents={files ? withQuery("/account/documents", { lang }) : null} asked={files?.asked ?? 0} />
+            <ApplicationSteps a={a} lang={lang} options={data.options} admissions={admissions} documents={files ? withQuery("/account/documents", { lang }) : null} asked={files?.asked ?? 0} fees={{ view: data.fees ?? null, online: onlineOpen(data.fees ?? null), href: withQuery("/account/payments", { child: child ? leadId : undefined, lang }) }} />
           </div>
         );
       })}

@@ -59,6 +59,13 @@ async function visit(page: Page, path: string) {
       return page.getByRole("button", { name: "Start" }).click();
     case "/account/application/[id]/check":
       return page.getByRole("button", { name: "Check and send" }).click();
+    // Without a payment of their own these two say that nothing was found; payments.spec.ts reads them with one.
+    case "/account/payments/checkout":
+      path = "/account/payments/checkout?payment=00000000-0000-4000-8000-000000000999";
+      break;
+    case "/account/payments/[id]":
+      path = "/account/payments/00000000-0000-4000-8000-000000000999";
+      break;
     case "/privacy/withdraw": {
       const enquiryRef = (await backendState()).enquiries[0]!.ref;
       await page.context().clearCookies();

@@ -1,0 +1,124 @@
+import type { ReactNode } from "react";
+import type { Admissions } from "../../lib/config";
+import { fmtLong } from "../../lib/dates";
+import { withQuery } from "../../lib/http";
+import type { Lang } from "../../lib/messages";
+import { AdmissionsLinks } from "../../lib/page-bits";
+import { byOffice, type Due, type MyPayments, type Paid } from "../../lib/payments";
+import { money, pay, type PayKey } from "../../lib/payments-copy";
+import { pt } from "../../lib/portal-copy";
+import { Button } from "../ui/button";
+import { MarginRow } from "../ui/margin";
+import { StatusText } from "../ui/status-text";
+import { DayNote } from "./day-note";
+
+// What is due, what waits to be confirmed and the payments made, for the payments page and for a linked parent's view (blueprint 7.34).
+// A fee that is waited for is not listed as due and has no button.
+const link = "inline-flex min-h-11 min-w-11 items-center font-semibold text-pri underline underline-offset-4";
+
+type Shared = { lang: Lang; online: boolean; admissions: Admissions | null; /** Kept across the payment form, so that a parent comes back to the same child. */ child?: string | undefined; heading: (text: string) => ReactNode };
+
+const ofApplication = (lang: Lang, number: string) => <p className="text-body text-mut">{pay(lang, "applicationNo", { number })}</p>;
+
+function What({ lang, purpose, paise }: { lang: Lang; purpose: Due["purpose"]; paise: number }) {
+  return (
+    <p className="text-lead">
+      {pt(lang, purpose)} <span className="font-semibold tabular-nums">{money(paise, lang)}</span>
+    </p>
+  );
+}
+
+function DueRow({ d, lang, online, admissions, child }: { d: Due } & Omit<Shared, "heading">) {
+  const ask = (text: string) => (
+    <>
+      <p className="mt-1 text-body text-mut">{text}</p>
+      <AdmissionsLinks contact={admissions} />
+    </>
+  );
+  const amount = money(d.amount_paise, lang);
+  return (
+    <MarginRow>
+      <div className="py-2">
+        <What lang={lang} purpose={d.purpose} paise={d.amount_paise} />
+        {ofApplication(lang, d.application_number)}
+        {d.waiting ? (
+          <p className="mt-1 text-lead">{pay(lang, d.waiting === "office" ? "officeDue" : "confirmingDue")}</p>
+        ) : d.code === "expired" ? (
+          ask(pay(lang, "expired"))
+        ) : (
+          <>
+            {d.due_at ? <p className="text-body text-mut">{pt(lang, "dueBy", { date: fmtLong(d.due_at, lang) })}</p> : null}
+            {d.code === "answer_first" ? (
+              ask(pay(lang, "answerFirst"))
+            ) : online ? (
+              <form method="post" action="/api/v1/payments/start" className="mt-2">
+                <input type="hidden" name="app" value={d.application_id} />
+                <input type="hidden" name="purpose" value={d.purpose} />
+                <input type="hidden" name="lang" value={lang} />
+                {child ? <input type="hidden" name="child" value={child} /> : null}
+                <Button variant="primary" type="submit" wrap aria-label={`${pay(lang, "pay", { amount })}: ${pt(lang, d.purpose)}, ${d.application_number}`}>
+                  {pay(lang, "pay", { amount })}
+                </Button>
+              </form>
+            ) : (
+              ask(pt(lang, "askToPay"))
+            )}
+          </>
+        )}
+      </div>
+    </MarginRow>
+  );
+}
+
+const stateKey = (p: Paid): PayKey => (p.state === "checking" ? (byOffice(p.method) ? "state_office" : "state_confirming") : `state_${p.state}`);
+const methodKey = (method: string): PayKey => `method_${method}` as PayKey;
+
+function PaidRow({ p, lang }: { p: Paid; lang: Lang }) {
+  return (
+    <MarginRow margin={p.paid_at ? <DayNote at={p.paid_at} lang={lang} /> : null} marginClassName="pt-[9px]">
+      <div className="py-2">
+        <What lang={lang} purpose={p.purpose} paise={p.amount_paise} />
+        {ofApplication(lang, p.application_number)}
+        {p.method && p.method !== "waiver" ? <p className="text-body text-mut">{pay(lang, "how", { method: pay(lang, methodKey(p.method)) })}</p> : null}
+        <p className="text-lead">
+          <StatusText tone={p.state === "paid" ? "ok" : "plain"}>{pay(lang, stateKey(p))}</StatusText>
+        </p>
+        {p.receipt ? (
+          <a className={link} href={withQuery(`/account/payments/${p.id}`, { lang })}>
+            {pay(lang, "receiptLink", { number: p.receipt })}
+          </a>
+        ) : null}
+      </div>
+    </MarginRow>
+  );
+}
+
+export function PayLists({ v, heading, ...shared }: { v: MyPayments } & Shared) {
+  const toPay = v.due.filter((d) => !d.waiting);
+  const waiting = v.due.filter((d) => d.waiting);
+  const rows = (list: Due[]) => list.map((d) => <DueRow key={`${d.application_id}-${d.purpose}`} d={d} {...shared} />);
+  return (
+    <>
+      {toPay.length ? (
+        <>
+          {heading(pay(shared.lang, "toPay"))}
+          {rows(toPay)}
+        </>
+      ) : null}
+      {waiting.length ? (
+        <>
+          {heading(pay(shared.lang, "beingConfirmed"))}
+          {rows(waiting)}
+        </>
+      ) : null}
+      {v.payments.length ? (
+        <>
+          {heading(pay(shared.lang, "made"))}
+          {v.payments.map((p) => (
+            <PaidRow key={p.id} p={p} lang={shared.lang} />
+          ))}
+        </>
+      ) : null}
+    </>
+  );
+}

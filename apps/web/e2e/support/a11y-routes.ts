@@ -3,7 +3,7 @@
 export const routes = {
   public: ["/", "/accessibility", "/offline", "/privacy", "/programmes", "/programmes/[slug]", "/enquire/taken"],
   login: ["/sign-in", "/sign-in/verify", "/staff/sign-in", "/staff/mfa"],
-  applicant: ["/enquire", "/enquire/verify", "/account", "/account/documents", "/account/apply", "/account/application/[id]", "/account/application/[id]/check", "/account/privacy", "/account/messages", "/privacy/withdraw"],
+  applicant: ["/enquire", "/enquire/verify", "/account", "/account/documents", "/account/apply", "/account/application/[id]", "/account/application/[id]/check", "/account/privacy", "/account/messages", "/account/payments", "/account/payments/checkout", "/account/payments/[id]", "/privacy/withdraw"],
   family: ["/parent/start", "/parent/verify", "/parent/identify", "/parent/consent", "/parent/child", "/claim", "/claim/verify", "/claim/identify", "/staff/claims"],
   ravi: ["/staff/leads", "/staff/leads/[id]", "/staff/leads/new", "/staff/follow-ups", "/staff/my-day", "/staff/inbox", "/staff/inbox/[id]"],
   admin: ["/staff", "/staff/users", "/staff/duplicates", "/staff/imports", "/staff/setup", "/staff/setup/documents", "/staff/setup/forms", "/staff/setup/forms/[programmeId]", "/staff/setup/next-best-action",
