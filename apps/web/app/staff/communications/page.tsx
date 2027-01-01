@@ -105,7 +105,8 @@ export default async function Communications({ searchParams }: { searchParams: P
   const roles = who.kind === "staff" ? (who.roles ?? []) : [];
   const data = await communications(session, range.from, range.to);
   const frame = (children: ReactNode, sub?: string) => (
-    <StaffFrame session={session} roles={roles} current="/staff/communications" title={k("title")}>
+    // A phone's top bar has no room for the long word: it says Messages there, as the phone bar does.
+    <StaffFrame session={session} roles={roles} current="/staff/communications" title={k("navShort")}>
       <PageHeader
         title={k("title")}
         sub={sub}

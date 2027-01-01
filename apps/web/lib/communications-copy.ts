@@ -4,7 +4,7 @@ import type { Lang } from "./messages";
 // only the codes that page has no words for are here.
 export const COMMS_PAIRS = {
   title: ["Communications", "संचार"],
-  // The phone bar has room for a short word only.
+  // The top of the page and the bar of a phone have room for a short word only.
   navShort: ["Messages", "संदेश"],
   mfa: ["Finish your authenticator step first.", "पहले अपना ऑथेंटिकेटर सेट करें।"],
   refused: ["Your role does not see the message figures.", "आपकी भूमिका को संदेशों के आँकड़े नहीं दिखते।"],

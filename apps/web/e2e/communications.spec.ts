@@ -13,7 +13,7 @@ const isoDay = (offset: number): string => new Intl.DateTimeFormat("en-CA", { ti
 test("the marketing manager lands on Communications and reads what arrived and what was answered", async ({ page }, info) => {
   await seedOverview();
   await signInAndEnrol(page, "marketing@college.test");
-  await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toHaveText("Communications");
+  await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toHaveText(phone(page) ? "Messages" : "Communications");
   await expect(cell(page, "sent-whatsapp")).toContainText("1,250");
   await expect(cell(page, "sent-whatsapp")).toContainText("before: 990");
   await expect(cell(page, "delivered-whatsapp")).toContainText("92% of sent");
@@ -112,7 +112,7 @@ test("the links and two dates of one's own set the period, and a wrong range get
 test("the page reads in Hindi", async ({ page }) => {
   await signInAndEnrol(page, "marketing@college.test");
   await page.goto(`${PAGE}?lang=hi`);
-  await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toHaveText("संचार");
+  await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toHaveText(phone(page) ? "संदेश" : "संचार");
   await expect(cell(page, "read-email")).toHaveText("अभी मापा नहीं जाता");
   await expect(cell(page, "reply-time")).toHaveText("1 घंटे 35 मिनट");
   await expect(page.locator('[data-why="sms"] li').first()).toHaveText("ऑपरेटर ने पाठ स्वीकार नहीं किया: 4");

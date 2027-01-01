@@ -144,8 +144,7 @@ export function StaffShell({
         <header className={cn(marginGrid, "min-h-16 flex-none items-center py-2 md:min-h-[60px]")}>
           <div className={marginCell}>{stamp}</div>
           <div className={cn(columnCell, "flex items-center gap-2.5")}>
-            {/* One very long word (Communications) does not fit beside the search and add buttons of a phone at the title size. */}
-            <h1 className={cn("font-serif font-semibold tracking-[-0.025em] md:hidden", typeof title === "string" && /\S{13}/.test(title) ? "text-name" : "text-title-sm")}>
+            <h1 className="font-serif text-title-sm font-semibold tracking-[-0.025em] md:hidden">
               {title}
             </h1>
             {/* Posted, never GET: what is typed here can be a name or a phone number and must not land in the address. */}

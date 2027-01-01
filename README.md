@@ -541,6 +541,7 @@ The second factor is always needed. Publishing tells no applicant and changes no
 - `api.communications` returns counts only. Profiles that are deleted, restricted or frozen are left out, as on the Overview.
 - Sent and Failed count messages a provider was given. One that our own checks stopped (no consent, do-not-disturb, an unregistered text) is in neither, and the page says so. The codes of those checks are listed by name in the function: a new one in `packages/core/src/messaging/send.ts` or `render.ts` goes on that list too.
 - Not measured, and said so instead of showing 0: email opens, replies by email, SMS reads.
-- The answer time counts round the clock, because the product has no working hours.
+- The answer time ends at our first answer by the inbox's rules: a message or a logged call, in the thread or on the lead's page. A thread staff cannot answer (a number without a profile) is not waiting. It counts round the clock, because the product has no working hours.
+- People who replied: a person whose message failed is not counted.
 
 **Code.** `20270101200000` to `20270101220000`; `apps/web/app/staff/setup/templates`, `apps/web/app/staff/communications`. **Tests.** pgTAP: `rls_matrix_r3`, `marketing_roles`, `template_approval`, `communications`. Playwright: `templates-manager.spec.ts`, `messaging.spec.ts`, `communications.spec.ts`, `imports.spec.ts` on the fake backend.

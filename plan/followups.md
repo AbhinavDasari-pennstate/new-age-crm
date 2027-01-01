@@ -287,4 +287,4 @@ No way past the database rules or sign-in was found. Three findings. The review 
 2. **The one reply to an unknown number checks only the first active text.** An old active text that is not approved stops an approved one in the other language. Same fix as item 1.
 3. **A message that waits while its text is put back to draft, changed and approved again leaves with the new words.** The sender reads the text as it goes. The cancel step normally removes such a message first. R3-M4, whose messages wait longer, should tie a send to the version of the text.
 4. **The Hindi of the Templates and Communications pages needs a native reader.**
-5. **Communications over a year of 200,000 messages took 2.3 seconds on made-up data, 30 days about 1 second.** The reply time is the largest part. Look at it again when a college sends that many.
+5. **Communications took 1.3 seconds for 30 days and 2.9 seconds for a year on made-up data** (50,000 leads, 200,000 messages sent, 30,000 threads; a developer PC with nothing else running). The reply time is the largest part. Look at it again when a college sends that many.

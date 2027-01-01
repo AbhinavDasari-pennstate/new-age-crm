@@ -32,8 +32,8 @@ test("staff sign in with the college account, set up the authenticator, then see
   // The role list shows what rbac.yaml calls each role, and nothing is chosen until the person chooses.
   const role = page.getByLabel("Role", { exact: true });
   await expect(role).toHaveValue("");
-  await expect(role.locator("option")).toHaveText(["Choose a role", "Director of Admissions", "Leadership viewer", "CRM Administrator", "Data Protection and Grievance Officer", "Counselling Team Lead", "Admissions Counsellor", "Scrutiny Officer", "Merit and Offers Officer", "Tele-caller"]);
-  await expect(page.getByText(/^(DIR|LDR|ADM|DPO|TL|CNS|TC|SCR|MOF)$/)).toHaveCount(0);
+  await expect(role.locator("option")).toHaveText(["Choose a role", "Director of Admissions", "Leadership viewer", "CRM Administrator", "Data Protection and Grievance Officer", "Marketing Manager", "Marketing Executive", "Counselling Team Lead", "Admissions Counsellor", "Scrutiny Officer", "Merit and Offers Officer", "Tele-caller"]);
+  await expect(page.getByText(/^(DIR|LDR|ADM|DPO|MKM|MKE|TL|CNS|TC|SCR|MOF)$/)).toHaveCount(0);
   await page.getByLabel("College email address").fill("new.person@college.test");
   await page.getByLabel("Name", { exact: true }).fill("New Person");
   await page.getByRole("button", { name: "Invite" }).click();

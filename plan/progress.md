@@ -349,8 +349,11 @@ Readings taken (the safer one where the blueprint is silent):
 - marketing can find a lead by typing its whole phone number, as the administrator can; the number comes back masked;
 - "Sent" and "Failed" count what a provider was given, not what our own checks stopped;
 - STOP within 72 hours counts as a reply and as an opt-out;
-- a message from a number without a profile counts;
-- Imports stands on marketing's phone bar, which the blueprint's list does not name: a phone had no other way there. The bar says "Messages" for Communications, because the long word was cut off;
+- a message from a number without a profile counts as a message, and its thread never as waiting, because staff cannot answer it;
+- the WhatsApp answer time ends at any answer the inbox counts, a logged call too, and runs round the clock;
+- a person whose message failed is not counted as having replied, also when it was only never confirmed as sent;
+- a publisher can change the DLT id, header or class of an approved SMS through the API and it stays approved; the page does not offer it;
+- Imports stands on marketing's phone bar, which the blueprint's list does not name: a phone had no other way there. The bar and the top of that page on a phone say "Messages" for Communications, because the long word does not fit (the other choice is a smaller title on that page);
 - import runs are the college's: marketing, the director and the administrator see and can cancel each other's. They hold counts and row numbers, no contact.
 
 The next milestones inherit:
