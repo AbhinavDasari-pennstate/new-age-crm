@@ -327,14 +327,15 @@ select is(pg_temp.after(format('delete from app.applications where id = %L', pg_
   'and so is a draft that lost somebody altogether');
 
 -- ---- publish and the waitlists ------------------------------------------------------------------------------------------------
--- Two of them stand on the waitlist before the list is out: one was offered a seat and found the cell full, one lost the last seat with money paid.
+-- Two of them stood on the waitlist before the list is out. One found the cell full, was offered a seat later and let it run out; one lost the
+-- last seat with money paid, and so did that. Both wait again, as somebody does who let an offer run out and never stood there.
 select is(pg_temp.after(
-  format($$insert into app.waitlist_entries (tenant_id, programme_id, intake_id, quota, round, category, application_id, position, reason)
-    select a.tenant_id, %L, a.intake_id, 'general', 1, 'gen', a.id, 9, r.reason from app.applications a
+  format($$insert into app.waitlist_entries (tenant_id, programme_id, intake_id, quota, round, category, application_id, position, reason, promoted_at)
+    select a.tenant_id, %L, a.intake_id, 'general', 1, 'gen', a.id, 9, r.reason, now() from app.applications a
     join (values ('A-13', 'merit'), ('A-15', 'lost_last_seat')) r(number, reason) on r.number = a.application_number$$, pg_temp.uid(32))
   || ';' || format($$select api_answer from (select pg_temp.call(1, format('api.publish_merit_list(%%L, %%L, %%L, %%L)', %L, %L, 'general',
       (select run_id from app.merit_lists where programme_id = %L limit 1))) as api_answer) x$$, pg_temp.uid(32), pg_temp.uid(41), pg_temp.uid(32)),
-  format($$select string_agg(w.category || ' ' || w.position || ' ' || a.application_number, ', ' order by w.category, a.application_number)
+  format($$select string_agg(w.category || ' ' || w.position || ' ' || a.application_number || case when w.promoted_at is not null then ' passed over' else '' end, ', ' order by w.category, a.application_number)
     from app.waitlist_entries w join app.applications a on a.id = w.application_id where w.programme_id = %L$$, pg_temp.uid(32))),
   'gen 1 A-13, gen 2 A-14, gen 9 A-15, gen 4 A-16, sc 1 A-14', 'people on the waitlist already do not stop the list: one takes their rank, the lost seat keeps its place');
 select is(pg_temp.call(1, format('api.publish_merit_list(%L, %L, %L, %L)', pg_temp.uid(32), pg_temp.uid(41), 'general',

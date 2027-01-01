@@ -324,6 +324,7 @@ No way past the database rules or sign-in was found. Three findings. The review 
 8. **Four worker jobs log that they failed but not why.** `apps/worker/src/index.ts` writes `{ error: name }` for privacy-purge, abandonment, overview-refresh and audit-alerts; the logger keeps only `err`. On main before this branch.
 9. **The Hindi of the new sentences needs a native reader.**
 10. **The three integration tests run in CI only** (Docker); they also passed against a local Postgres with a small scratch server in place of the stack.
+11. **For R2-M10: an offer made while the same programme's merit list is being published can be stopped by Postgres** when its cell is full (reproduced with two sessions; the publishing goes through). Nothing makes offers yet. The offer screen must try again.
 
 ## From R3-M4 build
 

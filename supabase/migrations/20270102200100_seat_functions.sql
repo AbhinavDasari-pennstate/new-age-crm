@@ -300,7 +300,7 @@ as $$
 $$;
 
 -- The latest definition (20261231231000) with the last clause: somebody offered a seat before the list was out may stand on this waitlist
--- already. They take their rank on it; a person who lost the last seat keeps the place at the front.
+-- already, or have stood there. They wait again with their rank on it; a person who lost the last seat keeps the place at the front.
 create or replace function app.publish_merit_impl(p_programme_id uuid, p_intake_id uuid, p_quota text, p_run_id uuid)
 returns text
 language plpgsql
@@ -359,8 +359,8 @@ begin
   )
   insert into app.waitlist_entries (tenant_id, programme_id, intake_id, quota, round, category, application_id, position, created_by)
   select app.tenant_id(), p_programme_id, p_intake_id, p_quota, 1, w.category, w.application_id, w.position, app.uid() from waiting w
-  on conflict (application_id, intake_id, programme_id, quota, round, category) do update set position = excluded.position, updated_at = now()
-    where waitlist_entries.reason = 'merit';
+  on conflict (application_id, intake_id, programme_id, quota, round, category) do update set promoted_at = null, updated_at = now(),
+    position = case when waitlist_entries.reason = 'merit' then excluded.position else waitlist_entries.position end;
   return 'published';
 end
 $$;
