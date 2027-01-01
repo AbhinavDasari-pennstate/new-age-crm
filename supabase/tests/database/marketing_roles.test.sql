@@ -3,7 +3,7 @@
 -- person: no contact, no category, no date of birth, no note, no follow-up, no application, no document, no message.
 -- Every question below is asked twice, as the manager and as the executive, at aal2, about a lead that has all of it.
 begin;
-select plan(86);
+select plan(97);
 
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text
 language plpgsql as $fn$
@@ -136,6 +136,20 @@ select is(pg_temp.both($$select (api.open_document('bbbbbbbb-bbbb-4bbb-8bbb-0000
 select is(pg_temp.both($$select (api.decide_document('bbbbbbbb-bbbb-4bbb-8bbb-000000000221', 'accept', null, null, 'pending') ->> 'status')$$), 'no_access / no_access', 'is not decided');
 select is(pg_temp.both($$select (api.raise_deficiency('bbbbbbbb-bbbb-4bbb-8bbb-000000000201', array['class_10']) ->> 'status') || ':' || (api.finish_scrutiny('bbbbbbbb-bbbb-4bbb-8bbb-000000000201') ->> 'status')$$), 'no_access:no_access / no_access:no_access', 'or asked for again');
 select is(pg_temp.both($$select (api.my_documents() ->> 'applications')$$), '[] / []', 'and none are listed');
+-- Merit and seats (R2-M8)
+insert into app.seat_matrix (tenant_id, programme_id, intake_id, category, horizontal, quota, sanctioned) values
+  ('11111111-1111-4111-8111-000000000001', '33333333-3333-4333-8333-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000001', 'sc', 'none', 'general', 7);
+select is(pg_temp.both($$select (select sum((p ->> 'total')::integer)::text from jsonb_array_elements(api.seat_matrix() -> 'programmes') p) || ':' || (api.seat_matrix()::text ~ '(quotas|cells|categor|horizontal)')::text$$), '7:false / 7:false', 'of the Seat Matrix they read each programme''s total, as an aggregate report, and no category or quota');
+select is(pg_temp.both($$select (api.save_seats('33333333-3333-4333-8333-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000001', 'x', '[]'::jsonb) ->> 'status')$$), 'no_access / no_access', 'and its seats are not changed');
+select is(pg_temp.both($$select (api.merit_rules('33333333-3333-4333-8333-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000001') ->> 'code')$$), 'no_access / no_access', 'the merit rules are closed');
+select is(pg_temp.both($$select (api.save_merit_rules('33333333-3333-4333-8333-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000001', '{}'::jsonb, 0) ->> 'status')$$), 'no_access / no_access', 'and not changed');
+select is(pg_temp.both($$select (api.score_candidates('eeeeeeee-eeee-4eee-8eee-000000000001', array['33333333-3333-4333-8333-000000000001']::uuid[]) ->> 'code')$$), 'no_access / no_access', 'no applicant is listed for a score file');
+select is(pg_temp.both($$select (api.score_imports() ->> 'code')$$), 'no_access / no_access', 'and no score file');
+select is(pg_temp.both($$select (api.merit_inputs('33333333-3333-4333-8333-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000001', 'x') ->> 'code')$$), 'no_access / no_access', 'nobody is ranked');
+select is(pg_temp.both($$select (api.merit_home() ->> 'code')$$), 'no_access / no_access', 'there is no merit page for them');
+select is(pg_temp.both($$select (api.merit_list('33333333-3333-4333-8333-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000001', 'x') ->> 'code')$$), 'no_access / no_access', 'nor a merit list');
+select is(pg_temp.both($$select (api.publish_merit_list('33333333-3333-4333-8333-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000001', 'x', gen_random_uuid()) ->> 'status')$$), 'no_access / no_access', 'and none is published');
+select is(pg_temp.both($$select api.merit_waiting()::text$$), '0 / 0', 'and none waits for them');
 -- Setup
 select is(pg_temp.both($$select (api.save_stage(null, 'x', 'X', 'X', 99, 'open', '[]'::jsonb, true) ->> 'code')$$), 'not_permitted / not_permitted', 'stages are not changed');
 select is(pg_temp.both($$select (api.save_assignment_rule(null, 'x', '22222222-2222-4222-8222-000000000001', '{}', 5, true) ->> 'code')$$), 'not_permitted / not_permitted', 'or assignment rules');
