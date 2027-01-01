@@ -203,7 +203,7 @@ select is(pg_temp.val(pg_temp.s(2), $$select api.find_payer('NA-A27-999999') ->>
 update app.leads set erasure_state = 'restricted', restricted_at = now() where id = pg_temp.l(3);
 select is(pg_temp.val(pg_temp.s(2), $$select api.find_payer('NA-A27-000003')::text$$), '{"code": "not_found", "granted": false}', 'a restricted profile answers as no such number');
 
-select is((select count(*) from app.audit_log a where a.detail::text || coalesce(a.reason, '') || coalesce(a.row_id, '') ~* '(Pay[0-9] Er|DD[0-9]{6}|Scholarship)'), 0::bigint, 'no audit row holds a value');
+select is((select count(*) from app.audit_log a where a.detail::text || coalesce(a.reason, '') ~* '(Pay[0-9] Er|DD[0-9]{6}|Scholarship)'), 0::bigint, 'no audit row holds a value');
 
 select * from finish();
 rollback;

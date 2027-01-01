@@ -9,7 +9,7 @@
 -- The restriction here is set by a bare update, with the contact index and owner left in place, so the test proves the policies and
 -- helpers do the hiding, not the clearing of columns that the approval also does.
 begin;
-select plan(99);
+select plan(100);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -136,6 +136,8 @@ insert into app.payments (id, tenant_id, application_id, payer, purpose, status,
 insert into app.payments (id, tenant_id, application_id, payer, purpose, channel, method, amount_paise, reference, received_on, recorded_by, recorded_at) values
   ('d0d0d0d0-0000-4000-8000-000000000004', '11111111-1111-4111-8111-000000000001', 'abababab-abab-4bab-8bab-000000000001', 'applicant', 'admission_fee', 'office', 'bank_transfer', 50000, upper('bt' || 'one1'), current_date, '44444444-4444-4444-8444-000000000001', now());
 
+insert into app.payment_gaps (tenant_id, kind, gateway_payment_id, payment_id) values ('11111111-1111-4111-8111-000000000001', 'settlement_late', 'pay_l1', 'd0d0d0d0-0000-4000-8000-000000000003');
+
 -- ---- B. reads: before ---------------------------------------------------------------------------------------------------------
 -- Each probe counts what a caller gets back about L1 (by its id or its reference); the same probe runs again after the restriction.
 create temp table probes (n serial primary key, label text, sub uuid, aal text, stmt text, before_seen text, after_seen text);
@@ -197,7 +199,8 @@ insert into probes (label, sub, aal, stmt) values
   ('payment_receipt', '55555555-5555-4555-8555-000000000001', 'aal1', $$select api.payment_receipt('d0d0d0d0-0000-4000-8000-000000000003') ->> 'code'$$),
   ('payment_summary', '44444444-4444-4444-8444-000000000001', 'aal2', $$select api.payment_summary(current_date - 30, current_date + 1) ->> 'collected_paise'$$),
   ('export_payments', '44444444-4444-4444-8444-000000000001', 'aal2', $$select jsonb_array_length(api.export_payments(current_date - 30, current_date + 1) -> 'rows')::text$$),
-  ('payment_attention', '44444444-4444-4444-8444-000000000009', 'aal2', $$select api.payment_attention()::text$$);
+  ('payment_attention', '44444444-4444-4444-8444-000000000009', 'aal2', $$select api.payment_attention()::text$$),
+  ('payment_checks', '44444444-4444-4444-8444-000000000001', 'aal2', $$select count(*)::text from jsonb_array_elements(api.payment_checks() -> 'open') g where g ->> 'application_number' = 'NA-A27-900001'$$);
 
 -- The same call on a profile of the same shape that is never restricted, so a probe that answers "nothing" because it is built wrong
 -- cannot pass: the control L2 must show up in the probes that name a profile. (Probes that count what the caller may see in all are
@@ -264,7 +267,8 @@ select is((select before_seen || ',' || after_seen from probes where label = 'ge
 select is((select before_seen || ',' || after_seen from probes where label = 'payment_receipt'), 'ok,no_access', 'payment_receipt: nor its receipt for its own payer');
 select is((select before_seen || ' then ' || after_seen from probes where label = 'payment_summary'), '50000 then 0', 'payment_summary: nor in the figures');
 select is((select before_seen || ' then ' || after_seen from probes where label = 'export_payments'), '3 then 0', 'export_payments: nor in the file');
-select is((select before_seen || ' then ' || after_seen from probes where label = 'payment_attention'), '1 then 0', 'payment_attention: nor waiting for a check');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'payment_attention'), '2 then 1', 'payment_attention: the waiting one is gone, the open gap (money) stays');
+select is((select before_seen || ' then ' || after_seen from probes where label = 'payment_checks'), '1 then 0', 'payment_checks: a gap of L1 no longer says whose it is');
 select is((select after_seen from probes where label = 'list_leads'), '0', 'after: L1 is not in the list');
 select is((select after_seen from probes where label = 'search_leads'), '0', 'after: nor in the search');
 select is((select after_seen from probes where label = 'search_leads by name'), '0', 'after: nor found by name');
@@ -412,7 +416,9 @@ insert into classified (fn, how) values
   ('svc_attach_order', 'no profile'), ('svc_store_payment_event', 'no profile'), ('svc_claim_payment_events', 'no profile'), ('svc_finish_payment_event', 'no profile'),
   ('svc_retry_payment_event', 'no profile'), ('svc_claim_refunds', 'no profile'), ('svc_refund_result', 'no profile'),
   ('find_payer', 'exercised'), ('list_payments', 'exercised'), ('get_payment', 'exercised'), ('payment_receipt', 'exercised'), ('payment_summary', 'exercised'),
-  ('export_payments', 'exercised'), ('payment_attention', 'exercised'), ('record_office_payment', 'exercised'), ('check_office_payment', 'exercised'), ('fee_settings', 'no profile'), ('save_intake_fees', 'no profile'),
+  ('export_payments', 'exercised'), ('payment_attention', 'exercised'), ('payment_checks', 'exercised'), ('close_payment_gap', 'no profile'),
+  -- The nightly check compares money with the gateway whatever has happened to the profile since, as svc_apply_payment does.
+  ('svc_reconcile', 'elsewhere'), ('svc_reconcile_due', 'no profile'), ('svc_reconcile_missing', 'no profile'), ('svc_reconcile_failed', 'no profile'), ('record_office_payment', 'exercised'), ('check_office_payment', 'exercised'), ('fee_settings', 'no profile'), ('save_intake_fees', 'no profile'),
   -- R2-M3: the abandonment job takes live profiles only; abandonment.test.sql runs it beside a restricted and a frozen profile, and shows
   -- neither gets a row, a task or a message and that a queued reminder is cancelled when the profile is restricted afterwards.
   ('svc_abandonment_run', 'elsewhere'),
