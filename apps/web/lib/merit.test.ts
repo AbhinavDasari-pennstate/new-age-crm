@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeState, marginScore, marksLine, notStored, rowWords, scoreText, type HomeRow, type ListRow } from "./merit";
+import { homeState, marginScore, marksLine, notStored, rowsMatched, rowWords, scoreText, type HomeRow, type ListRow } from "./merit";
 
 const row = (over: Partial<ListRow> = {}): ListRow => ({
   application_id: "a", application_number: "NA-1", first_name: "Asha", last_name: "Rao", category: "gen", rank_overall: 12, rank_category: 7, score: 82.38,
@@ -24,6 +24,10 @@ describe("what an import did not store", () => {
     });
     expect(notStored({ counts: { twice: 1 }, errors: [{ row: 3, reason: "twice" }] }, "en")?.head).toBe("Not stored: 1 row. Row 1 is the headings.");
     expect(notStored({ counts: {}, errors: [] }, "en")).toBeNull();
+  });
+
+  it("counts the rows that were matched, not the applications: one row can give two applications of a person their score", () => {
+    expect(rowsMatched({ matched: 2, counts: { matched: 1 } })).toBe(1);
   });
 });
 

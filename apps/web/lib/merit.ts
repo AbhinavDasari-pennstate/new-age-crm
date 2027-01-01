@@ -38,7 +38,7 @@ export type MeritInputs =
 
 export type ScoreImport = {
   id: string; label: string; sha256: string; heading: string; rows_total: number; matched: number; at: string; by_name: string | null;
-  counts: Partial<Record<ScoreReason, number>>; errors: { row: number; reason: ScoreReason }[]; programmes: { id: string; name: Name }[];
+  counts: Partial<Record<ScoreReason | "matched", number>>; errors: { row: number; reason: ScoreReason }[]; programmes: { id: string; name: Name }[];
 };
 export type ScoreImports = { granted: true; intakes: Intake[]; intake_id: string | null; programmes: { id: string; name: Name }[]; imports: ScoreImport[] };
 
@@ -47,6 +47,9 @@ export const scoreText = (n: number): string => n.toFixed(8).replace(/\.?0+$/, "
 
 /** The score beside a person in the margin. The full figure, which is what is compared, stands with the marks where this hides digits. */
 export const marginScore = (n: number): string => n.toFixed(2);
+
+/** The rows of a file that were matched. `matched` itself counts applications, and one row can give two of a person's their score. */
+export const rowsMatched = (i: Pick<ScoreImport, "matched" | "counts">): number => i.counts.matched ?? i.matched;
 
 const REASONS: ScoreReason[] = ["not_found", "no_score", "twice", "ambiguous"];
 const ROWS_SHOWN = 50;

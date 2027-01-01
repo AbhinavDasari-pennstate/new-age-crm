@@ -7,7 +7,7 @@ import { MarginHeading, MarginNote, MarginRow, PageHeader } from "../../../../co
 import { fmtCount } from "../../../../lib/count";
 import { fmtDM } from "../../../../lib/dates";
 import type { Lang } from "../../../../lib/messages";
-import { notStored, type ScoreImport, type ScoreImports } from "../../../../lib/merit";
+import { notStored, rowsMatched, type ScoreImport, type ScoreImports } from "../../../../lib/merit";
 import { merit, mfill, type MeritKey } from "../../../../lib/merit-copy";
 import { LINK, meritFrame, meritRefused } from "../../../../lib/merit-page";
 import { SelectField } from "../../../../lib/select-field";
@@ -118,7 +118,7 @@ export default async function Scores({ searchParams }: { searchParams: Promise<Q
               <MarginRow margin={<MarginNote strong={fmtDM(i.at, lang)} />} marginClassName="pt-3" columnClassName="border-t border-line py-2.5">
                 <p className="font-serif text-name font-semibold">{i.label}</p>
                 <p className="text-small text-mut">{[i.by_name, ...i.programmes.map((p) => p.name[lang])].filter(Boolean).join(", ")}</p>
-                <p className="mt-1 text-lead">{mfill(t("importMatched"), { matched: fmtCount(i.matched), rows: fmtCount(i.rows_total) })}</p>
+                <p className="mt-1 text-lead">{mfill(t("importMatched"), { matched: fmtCount(rowsMatched(i)), rows: fmtCount(i.rows_total) })}</p>
                 <p className="text-small text-mut">{mfill(t("importFrom"), { heading: `“${i.heading}”` })}</p>
                 <p className="text-small break-all text-mut">{mfill(t("importSum"), { sum: i.sha256.slice(0, 12) })}</p>
               </MarginRow>
@@ -137,7 +137,7 @@ function Imported({ i, lang }: { i: ScoreImport; lang: Lang }) {
   return (
     <MarginRow columnClassName="py-2">
       <div role="status" className="grid gap-1 text-lead">
-        <p className="font-semibold text-ok">{mfill(t("imported"), { matched: fmtCount(i.matched), rows: fmtCount(i.rows_total) })}</p>
+        <p className="font-semibold text-ok">{mfill(t("imported"), { matched: fmtCount(rowsMatched(i)), rows: fmtCount(i.rows_total) })}</p>
         {left ? <p>{left.head}</p> : null}
         {left?.lines.map((line) => (
           <p key={line} className="break-words">{line}</p>
