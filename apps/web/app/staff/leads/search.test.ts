@@ -13,7 +13,7 @@ import Leads from "./page";
 const jar = vi.hoisted(() => new Map<string, string>());
 const lang = vi.hoisted(() => ({ value: "en" as "en" | "hi" }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined) }) }));
-vi.mock("../../../lib/staff-frame", () => ({ StaffFrame: ({ children }: { children: ReactNode }) => children, staffLang: () => lang.value }));
+vi.mock("../../../lib/staff-frame", () => ({ StaffFrame: ({ children }: { children: ReactNode }) => children, staffLang: () => lang.value, seesLeadHistory: () => true }));
 
 const reads = (inView = 120) =>
   fakeFetch({
