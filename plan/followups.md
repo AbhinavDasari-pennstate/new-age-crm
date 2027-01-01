@@ -301,3 +301,5 @@ No way past the database rules or sign-in was found. Three findings. The review 
 10. **One payment in the gateway's list that cannot be read fails that whole night on purpose,** and the third failure opens a gap.
 11. **The fee reminder has no template until the college writes one** (use "Unpaid application fee reminder", per channel and language, with `{{resume}}`); when messaging goes live it needs the provider's approval like the other messages. Without it the counsellor still gets the task.
 12. **A stopped fee reminder says only "could not be sent".** The lead's page has no words for `fee_not_due`; add them with `draft_moved` (R2-M5 item 4).
+13. **Before any screen records a verified date of birth,** settle what happens to a fee paid that month and to a refund still queued, since that path deletes the profile after 15 days.
+14. **A refund that failed for good and was returned another way** keeps the payment reading "being returned" until R2-M7 gives staff a way to say so.

@@ -335,7 +335,7 @@ Acceptance: to be filled in by the conductor against `plan/roadmap.md` "R2-M6".
 Readings taken (the safer one where the blueprint is silent; Abhinav can change them):
 - online payment stays off until `payments_ready_ref` is set by hand in the database;
 - GST is off and set by hand in the database; when on, the fee includes the tax;
-- a deleted person's payments go with the person: the blueprint gives financial records no rule of their own (the whole profile is hard-deleted after the college's period, never under one year, and a legal hold stops it);
+- a deleted person's payments go with the person: the blueprint gives financial records no rule of their own (the whole profile is hard-deleted after the college's period, never under one year, and a legal hold stops it). The path for a person found to be under 18 by a verified date of birth deletes after 15 days, not a year: no screen calls it today;
 - the raw webhook body is not kept, only its id and the payment's id (it can hold part of a card and the payer's contact);
 - nothing personal is sent to the gateway with an order;
 - office payments take the exact fee, no part payments; the proof is the written reference, no scan;
@@ -346,7 +346,8 @@ Readings taken (the safer one where the blueprint is silent; Abhinav can change 
 - a payment the webhook missed and the night recorded is shown in that night's figures and is not an alert;
 - counsellors and team leaders read only whether a fee is settled, for what and when, and a waived fee reads "paid"; the merit officer, accounts officer and director read all of it;
 - an admission fee gets no status change here (R2-M9 gives the seat, R2-M10 the state "Fee received");
-- a restricted, frozen or removed person stays out of every list, page and receipt, but the money stays in the totals and the accounts file, without the application and receipt number;
+- a restricted, frozen or removed person stays out of every list, page and receipt, but the money stays in the totals and the accounts file, without the application and receipt number (the one exception is the next line);
+- an office payment recorded before a person's data was closed (restricted, frozen or removed) can still be approved or refused by the second person, and is counted, without showing whose it is, because the money is already with the college; the erasure is not held up, and the row goes with the person when the profile is deleted;
 - an unpaid fee is reminded from 24 hours after sending, whatever the intake's closing date, because it can still be paid; if a college switches payments on late, everything already unpaid for a day is taken up in batches.
 
 Not built:
