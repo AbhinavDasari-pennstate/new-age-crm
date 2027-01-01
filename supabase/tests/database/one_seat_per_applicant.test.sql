@@ -1,7 +1,7 @@
 -- R2-M9 acceptance (blueprint 7.17a): one Allocated seat and at most one Held upgrade for a person in an intake while the college
 -- says so, and what a covered fee does. confirm_seat is called here as the payment functions will call it.
 begin;
-select plan(54);
+select plan(59);
 -- People and places are made up. Functions are called as the migration role; every person holds one application.
 create function pg_temp.uid(p integer) returns uuid language sql immutable as $$ select ('00000000-0000-4000-8000-' || lpad(p::text, 12, '0'))::uuid $$;
 create function pg_temp.lead(n integer) returns uuid language sql immutable as $$ select pg_temp.uid(1000 + n) $$;
@@ -226,6 +226,23 @@ select pg_temp.accept(36);
 select pg_temp.confirm(36, pg_temp.pay(36));
 select is(pg_temp.confirm(36, pg_temp.pay(36, 100000, (select id from o36))), 'no_seat', 'the older offer''s late money does not swap the seat');
 select is((select concat_ws(' ', pg_temp.rows(36), (seat_matrix_id = pg_temp.cell(5))::text) from app.seat_allocations where application_id = pg_temp.app(36) and status = 'allocated'), 'allocated,released:expired true', 'the newer seat stays');
+
+-- ---- a seat given while the policy was off is not carried -----------------------------------------------------------------------
+select pg_temp.person(40, '{2,1}');
+update app.settings set one_seat_per_applicant = false;
+select pg_temp.offer(40, 1);
+select pg_temp.accept(40);
+create temp table p40 as select pg_temp.pay(40) as id;
+select pg_temp.confirm(40, (select id from p40));
+update app.settings set one_seat_per_applicant = true;
+select is(pg_temp.offer(40, 2), 'held', 'another seat is offered once the policy is on again');
+select is(pg_temp.accept(40), 'accepted', 'the first payment stays with its own seat');
+select is(app.confirm_seat(pg_temp.app(40), (select id from p40)), 'unchanged', 'and cannot be used for a second one');
+select is((select count(*) from app.seat_allocations where payment_id = (select id from p40)), 1::bigint, 'one payment, one seat');
+-- An offer with no seat cannot be paid.
+select pg_temp.person(41, '{1}');
+insert into app.offers (id, tenant_id, application_id, programme_id, fee_due_paise) values (pg_temp.uid(9041), pg_temp.uid(900), pg_temp.app(41), pg_temp.prog(1), 100000);
+select is(pg_temp.confirm(41, pg_temp.pay(41, 100000, pg_temp.uid(9041))), 'no_seat', 'money for an offer with no seat goes back');
 
 select * from finish();
 rollback;

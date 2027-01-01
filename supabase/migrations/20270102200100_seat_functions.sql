@@ -486,8 +486,8 @@ as $$
     and (m.offer_id = p_offer_id or (app.one_seat_policy() and m.id in (
       select r.payment_id from app.seat_allocations r
       join app.applications a on a.lead_id = r.lead_id and a.intake_id = r.intake_id
-      where a.id = p_application_id
-        and exists (select 1 from app.seat_allocations h where h.lead_id = a.lead_id and h.intake_id = a.intake_id and h.status = 'allocated')
+      where a.id = p_application_id and r.one_seat
+        and exists (select 1 from app.seat_allocations h where h.lead_id = a.lead_id and h.intake_id = a.intake_id and h.status = 'allocated' and h.one_seat)
         and (r.status = 'allocated' or r.released_reason = 'upgraded'))))
 $$;
 
@@ -618,7 +618,9 @@ begin
   perform 1 from app.payments m where m.application_id in (select x.id from app.applications x where x.lead_id = a.lead_id and x.intake_id = a.intake_id and x.id <> a.id)
     order by m.id for key share nowait;
 
-  v_carried := exists (select 1 from app.seat_allocations s where s.lead_id = a.lead_id and s.intake_id = a.intake_id and s.status = 'allocated' and s.payment_id = p.id);
+  -- Only a seat that will be given up carries its payment: one given while the policy was off keeps it, or one payment would hold two.
+  v_carried := app.one_seat_policy() and exists (select 1 from app.seat_allocations s
+    where s.lead_id = a.lead_id and s.intake_id = a.intake_id and s.status = 'allocated' and s.one_seat and s.payment_id = p.id);
   if v_carried then
     select x.* into o from app.offers x join app.seat_allocations s on s.id = x.seat_allocation_id
     where x.application_id = a.id and x.deleted_at is null and x.status = 'accepted' and s.status = 'held'
