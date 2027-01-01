@@ -12,6 +12,9 @@ export const APP_PORT = Number(process.env.E2E_APP_PORT ?? 3100);
 export const OFF_PORT = Number(process.env.E2E_OFF_PORT ?? 3101);
 export const OFF_APP = `http://127.0.0.1:${OFF_PORT}`;
 export const FAKE = `http://127.0.0.1:${FAKE_PORT}`;
+// The payment gateway stand-in (e2e/support/gateway-server.ts). Its port follows the app's, so lanes and sessions that move the app move it too.
+export const GATEWAY_PORT = Number(process.env.E2E_GATEWAY_PORT ?? APP_PORT + 10_000);
+export const GATEWAY = `http://localhost:${GATEWAY_PORT}`;
 export const APP = `http://127.0.0.1:${APP_PORT}`;
 export const SESSION_SECRET = "e2e-session-secret-0123456789-abcdefghij";
 export const HOOK_SECRET = `v1,whsec_${Buffer.from("e2e-hook-secret-key-0123456789").toString("base64")}`;
@@ -100,7 +103,10 @@ export const appEnv: Record<string, string> = {
   VAPID_PUBLIC_KEY: vapidPublicKey(),
   IMPORT_STORE_DIR,
   DOCUMENT_STORE_DIR,
+  // Online payment through the stand-in, never the real gateway.
+  PAYMENT_GATEWAY: "local",
+  PAYMENT_GATEWAY_URL: GATEWAY,
 };
 
-// The same app, on its own port, with sending switched off.
-export const offEnv: Record<string, string> = { ...appEnv, PORT: String(OFF_PORT), APP_URL: OFF_APP, MESSAGING_PROVIDER: "" };
+// The same app, on its own port, with sending and online payment switched off.
+export const offEnv: Record<string, string> = { ...appEnv, PORT: String(OFF_PORT), APP_URL: OFF_APP, MESSAGING_PROVIDER: "", PAYMENT_GATEWAY: "" };

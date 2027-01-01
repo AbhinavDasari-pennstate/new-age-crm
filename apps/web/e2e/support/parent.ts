@@ -1,5 +1,6 @@
-import { expect, type Page } from "@playwright/test";
-import { backendState } from "./helpers";
+import { expect, type Browser, type Page } from "@playwright/test";
+import { APP } from "./env";
+import { backendState, digilockerPerson, openParentPath, turnEighteen } from "./helpers";
 
 // The parent-led start as a parent does it, in English. Each step is its own function, so a spec can stop and look at what the
 // database holds in between: before the last step no child row exists.
@@ -56,4 +57,34 @@ export async function readyParent(page: Page, contact = "meera@family.test"): Pr
   await enterCode(page);
   await declareAdult(page);
   await expect(page).toHaveURL(/\/parent\/consent/);
+}
+
+/** A parent adds Maya, Maya turns 18 and takes the profile over with DigiLocker. */
+export async function handOver(page: Page, browser: Browser): Promise<{ student: Page; leadId: string }> {
+  await openParentPath("signoff-ref", "digilocker-approval-ref");
+  await askForCode(page, "meera@family.test");
+  await enterCode(page);
+  await page.getByRole("button", { name: "Confirm with DigiLocker" }).click();
+  await consent(page);
+  await childDetails(page, "Maya");
+  await expect(page).toHaveURL(/\/account\?added=/);
+  await turnEighteen((await backendState()).parent.children[0]!.leadId);
+  const child = (await backendState()).parent.children[0]!;
+  const student = await (await browser.newContext({ baseURL: APP })).newPage();
+  await student.goto("/claim");
+  await student.getByLabel("Reference number").fill(child.ref);
+  const [y = "", m = "", d = ""] = child.dob.split("-");
+  await student.getByLabel("Day").fill(String(Number(d)));
+  await student.getByLabel("Month").fill(String(Number(m)));
+  await student.getByLabel("Year").fill(y);
+  await student.getByLabel("Your own mobile number or email address").fill("maya@student.test");
+  await expect(student.locator('input[name="cf-turnstile-response"]')).toBeAttached();
+  await student.getByRole("button", { name: "Send me a code" }).click();
+  await student.getByLabel("Code", { exact: true }).fill((await backendState()).outbox.at(-1)?.code ?? "");
+  await student.getByRole("button", { name: "Confirm and continue" }).click();
+  await expect(student).toHaveURL(/\/claim\/identify/);
+  await digilockerPerson("Maya Rao", child.dob);
+  await student.getByRole("button", { name: "Confirm with DigiLocker" }).click();
+  await expect(student).toHaveURL(/\/account/);
+  return { student, leadId: child.leadId };
 }
