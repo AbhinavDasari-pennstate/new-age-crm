@@ -7,7 +7,7 @@
 --   F. the admission fee, waiting, consent, the payer's own list
 --   G. the events from the webhook, GST
 begin;
-select plan(148);
+select plan(155);
 
 create function pg_temp.val(p_sub uuid, p_stmt text) returns text language plpgsql as $fn$
 declare v text; v_state text; v_role text := case when p_sub is null then 'anon' else 'authenticated' end;
@@ -242,7 +242,15 @@ from unnest(array['card', 'vpa', 'email', 'contact', 'notes']) k;
 select is(pg_temp.pay('pay_14', 'order_14', 'wrong'), 'error:22023', 'a status the gateway does not have is refused');
 select is((select status from app.payments where razorpay_order_id = 'order_14'), 'created', 'and nothing moved');
 select is(pg_temp.val(pg_temp.holder(1), $$select api.svc_apply_payment('{}'::jsonb, 'e')::text$$), 'error:42501', 'only the server applies news');
-select is(pg_temp.pay('pay_14', 'order_14', 'refunded', 'evt_14r'), 'captured', 'money the gateway gave back was taken first');
+-- An authorisation the gateway never captured goes back by itself: no money was taken, so it is a failed try and the fee is still due.
+select is(pg_temp.pay('pay_14', 'order_14', 'authorized', 'evt_14a'), 'authorized', 'an authorisation waits');
+select is(pg_temp.pay('pay_14', 'order_14', 'refunded', 'evt_14x', 50000, 'INR', 'upi', '{"captured": false, "amount_refunded": 50000}'), 'failed', 'given back uncaptured, it is a failed try');
+select is((select status || ':' || coalesce(receipt_number, 'none') from app.payments where razorpay_payment_id = 'pay_14'), 'failed:none', 'with no receipt number');
+select is((select status from app.applications where id = pg_temp.app(14)), 'submitted', 'the application stays where it was');
+select is((select count(*) from app.application_status_history where application_id = pg_temp.app(14)), 0::bigint, 'with no history row');
+select is(pg_temp.fee(14), '50000:due', 'the fee is still due');
+select is(pg_temp.val(pg_temp.holder(2), $$select api.start_payment(pg_temp.app(14), 'application_fee') ->> 'status'$$), 'ready', 'and the payer may start again');
+select is(pg_temp.pay('pay_14', 'order_14', 'refunded', 'evt_14r', 50000, 'INR', 'upi', '{"captured": true, "amount_refunded": 50000}'), 'captured', 'money the gateway gave back was taken first');
 
 -- ---- F. the admission fee ----------------------------------------------------------------------------------------------------
 select is(pg_temp.adm(10), '0:not_due', 'no offer, no admission fee');

@@ -344,7 +344,7 @@ function staffRpc(e: PaymentsEnv, name: string, args: Record<string, unknown>): 
   return undefined;
 }
 
-type GatewayNews = { id: string; order_id: string; amount: number; status: "created" | "authorized" | "captured" | "refunded" | "failed"; method: string | null };
+type GatewayNews = { id: string; order_id: string; amount: number; status: "created" | "authorized" | "captured" | "refunded" | "failed"; captured?: boolean; method: string | null };
 
 /** api.svc_attach_order and api.svc_apply_payment, which the app calls with the service key. */
 export function paymentsService(e: PaymentsEnv, name: string, args: Record<string, unknown>): unknown {
@@ -365,7 +365,7 @@ export function paymentsService(e: PaymentsEnv, name: string, args: Record<strin
     e.p.rows.push(row);
   }
   row.ref = news.id;
-  const status = news.status === "refunded" ? "captured" : news.status;
+  const status = news.status === "refunded" ? (news.captured ? "captured" : "failed") : news.status;
   const order = ["created", "authorized", "failed"];
   if (["captured", "duplicate", "refunded"].includes(row.status)) return { status: "unchanged", payment_id: row.id };
   if (status !== "captured") {

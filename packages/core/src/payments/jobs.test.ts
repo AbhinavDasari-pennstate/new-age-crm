@@ -201,6 +201,19 @@ describe("the nightly run", () => {
     expect(tooEarly.id).not.toBe(tooLate.id);
   });
 
+  it("records nothing for an authorisation the gateway gave back uncaptured", async () => {
+    const s = setup();
+    const p = s.fake.authorise((await order(s)).id, { at: at("2027-03-05T10:00:00+05:30") });
+    s.fake.expire(p.id);
+    s.api.due = { on: true, days: ["2027-03-05"] };
+    await runPaymentNightly(s);
+    const [, , rows, , recovered] = named(s.api, "reconcile")[0]!;
+    // The database tells it from money taken and given back by "captured".
+    expect(rows).toMatchObject([{ id: p.id, status: "refunded", captured: false, amount_refunded: 5000 }]);
+    expect(recovered).toBe(0);
+    expect(named(s.api, "applyPayment")).toEqual([]);
+  });
+
   it("records a day that failed and still tries the next", async () => {
     const s = setup();
     s.api.due = { on: true, days: ["2027-03-04", "2027-03-05"] };

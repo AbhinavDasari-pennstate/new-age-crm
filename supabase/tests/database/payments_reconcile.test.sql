@@ -4,7 +4,7 @@
 --   C. one gap of each kind, the same day twice, closing
 --   D. a failed run, who reads it, closing by hand
 begin;
-select plan(81);
+select plan(86);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text language plpgsql as $fn$
 declare v text; v_state text; v_role text := case when p_sub is null then 'anon' else 'authenticated' end;
@@ -131,7 +131,7 @@ create function pg_temp.now() returns timestamptz language sql stable as $$ sele
 create function pg_temp.at(p_back int default 0) returns timestamptz language sql stable as $$ select at - make_interval(days => p_back) from k $$;
 create function pg_temp.g(p_id text, p_order text, p_status text default 'captured', p_amount bigint default 50000, p_refunded bigint default 0, p_at timestamptz default null) returns jsonb
 language sql stable as $$
-  select jsonb_build_object('id', p_id, 'order_id', p_order, 'amount', p_amount, 'currency', 'INR', 'status', p_status, 'method', 'upi', 'captured', p_status = 'captured',
+  select jsonb_build_object('id', p_id, 'order_id', p_order, 'amount', p_amount, 'currency', 'INR', 'status', p_status, 'method', 'upi', 'captured', p_status in ('captured', 'refunded'),
     'amount_refunded', p_refunded, 'created_at', floor(extract(epoch from coalesce(p_at, pg_temp.at())))::bigint) $$;
 create function pg_temp.st(p_ref text, p_amount bigint default 50000, p_type text default 'payment', p_id text default 'setl_1') returns jsonb
 language sql stable as $$ select jsonb_build_object('type', p_type, 'payment_ref', p_ref, 'amount_paise', p_amount, 'settled_at', floor(extract(epoch from pg_temp.at()))::bigint, 'settlement_id', p_id) $$;
@@ -163,6 +163,18 @@ select is(pg_temp.svc($$select api.svc_reconcile_missing('[{"id":"x","email":"a"
 select is(pg_temp.svc(format($$select api.svc_reconcile(%L, %L::jsonb, '[]', 0, now())::text$$, pg_temp.day(), jsonb_build_array(pg_temp.g('p', 'o') || '{"vpa":"x"}'))), 'error:22023', 'in the comparing call too');
 select is(pg_temp.svc(format($$select api.svc_reconcile(%L, '[]', %L::jsonb, 0, now())::text$$, pg_temp.day(), jsonb_build_array(pg_temp.st('p') || '{"card_network":"x"}'))), 'error:22023', 'and of a settlement');
 select is(pg_temp.val(pg_temp.s(1), $$select api.svc_reconcile_due(now())::text$$), 'error:42501', 'only the server');
+
+-- An authorisation the gateway gave back without ever capturing it took no money: not missing, not counted, no gap.
+select pg_temp.pay(21, null, 'order_21', 'authorized', pg_temp.at());
+create temp table uncaptured as select pg_temp.g('pay_x', 'order_21', 'refunded', 50000, 50000) || '{"captured": false}' as r;
+grant select on uncaptured to service_role;
+select is(pg_temp.svc(format($$select api.svc_reconcile_missing(%L::jsonb)::text$$, jsonb_build_array((select r from uncaptured)))), '[]', 'an uncaptured one given back is not missing');
+select is((pg_temp.run(jsonb_build_array(pg_temp.g('pay_1', 'order_1'), pg_temp.g('pay_12', 'order_12'), (select r from uncaptured))) - 'day')::text,
+  '{"open": 0, "opened": 0, "status": "done", "our_count": 2, "gateway_count": 2}', 'nor counted, and it opens no gap');
+select is(pg_temp.svc(format($$select api.svc_reconcile_missing(%L::jsonb)::text$$, jsonb_build_array((select r from uncaptured) || '{"captured": true}'))), '["pay_x"]', 'one that was captured is still missing');
+select is((pg_temp.run(jsonb_build_array(pg_temp.g('pay_1', 'order_1'), pg_temp.g('pay_12', 'order_12'), (select r from uncaptured) || '{"captured": true}')) ->> 'opened'), '1', 'and is still a gap');
+select is(pg_temp.open(), 'not_recorded:pay_x', 'not recorded here');
+delete from app.payment_gaps;
 
 -- ---- C. one of each -----------------------------------------------------------------------------------------------------------
 delete from app.payments;

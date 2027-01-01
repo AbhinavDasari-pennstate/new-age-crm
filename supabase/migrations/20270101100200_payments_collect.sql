@@ -514,9 +514,9 @@ begin
     update app.payments set gateway_event_ids = array_append(gateway_event_ids, p_event_id) where id = p.id;
   end if;
 
-  -- Money the gateway gave back was taken first.
+  -- Money the gateway gave back was taken first. One it never captured goes back by itself and took nothing: a failed try.
   if v_status = 'refunded' then
-    v_status := 'captured';
+    v_status := case when p_payment ->> 'captured' = 'true' then 'captured' else 'failed' end;
   end if;
   if p.status not in ('captured', 'captured_no_seat', 'duplicate', 'refunded') then
     if v_status = 'captured' then

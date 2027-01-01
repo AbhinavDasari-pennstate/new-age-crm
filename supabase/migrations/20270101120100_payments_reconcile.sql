@@ -59,6 +59,18 @@ begin
 end
 $$;
 
+-- A payment the gateway gave back without ever capturing it took no money: it reads as failed, with nothing returned.
+create function app.gateway_rows(p_rows jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(case when r ->> 'status' = 'refunded' and r ->> 'captured' is distinct from 'true'
+      then r || '{"status": "failed", "amount_refunded": 0}' else r end order by n), '[]'::jsonb)
+  from jsonb_array_elements(p_rows) with ordinality x(r, n)
+$$;
+
 -- Do we hold this gateway payment as captured or later?
 create function app.holds_captured(p_ref text)
 returns boolean
@@ -90,6 +102,7 @@ set search_path = ''
 as $$
 begin
   perform app.check_gateway_data(p_rows, '[]'::jsonb);
+  p_rows := app.gateway_rows(p_rows);
   return coalesce((select jsonb_agg(distinct r ->> 'id') from jsonb_array_elements(p_rows) r
     where r ->> 'status' in ('captured', 'refunded') and app.our_order(r ->> 'order_id') and not app.holds_captured(r ->> 'id')), '[]'::jsonb);
 end
@@ -122,6 +135,7 @@ begin
     raise exception 'a day is needed' using errcode = '22023';
   end if;
   perform app.check_gateway_data(p_rows, p_settlements);
+  p_rows := app.gateway_rows(p_rows);
   perform set_config('app.job', 'reconcile', true);
 
   -- The settlement on our payments, once. updated_at stays: app.payment_waiting reads it as the time of an authorisation.
@@ -391,12 +405,12 @@ end
 $$;
 
 revoke all on function
-  app.reconcile_due_impl(timestamptz), app.check_gateway_data(jsonb, jsonb), app.holds_captured(text), app.our_order(text), app.reconcile_missing_impl(jsonb),
+  app.reconcile_due_impl(timestamptz), app.check_gateway_data(jsonb, jsonb), app.gateway_rows(jsonb), app.holds_captured(text), app.our_order(text), app.reconcile_missing_impl(jsonb),
   app.reconcile_impl(date, jsonb, jsonb, integer, timestamptz), app.reconcile_failed_impl(date, text, timestamptz), app.gap_item(app.payment_gaps),
   app.payment_checks_impl(), app.close_payment_gap_impl(uuid, text)
 from public;
 grant execute on function
-  app.reconcile_due_impl(timestamptz), app.check_gateway_data(jsonb, jsonb), app.holds_captured(text), app.our_order(text), app.reconcile_missing_impl(jsonb),
+  app.reconcile_due_impl(timestamptz), app.check_gateway_data(jsonb, jsonb), app.gateway_rows(jsonb), app.holds_captured(text), app.our_order(text), app.reconcile_missing_impl(jsonb),
   app.reconcile_impl(date, jsonb, jsonb, integer, timestamptz), app.reconcile_failed_impl(date, text, timestamptz), app.gap_item(app.payment_gaps),
   app.payment_checks_impl(), app.close_payment_gap_impl(uuid, text)
 to app_owner;

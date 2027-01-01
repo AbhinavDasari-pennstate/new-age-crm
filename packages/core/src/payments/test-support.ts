@@ -135,6 +135,11 @@ export function fakeGateway(secrets: Secrets) {
     authorise: (orderId: string | null, o: { at?: number } = {}) => addPayment(orderId, "authorized", o),
     fail: (orderId: string | null, o: { id?: string; at?: number } = {}) => addPayment(orderId, "failed", o),
     capture: (paymentId: string) => Object.assign(payments.get(paymentId)!, { status: "captured", captured: true }),
+    /** An authorisation nobody captured: the gateway gives the money back by itself. */
+    expire: (paymentId: string) => {
+      const p = payments.get(paymentId)!;
+      return Object.assign(p, { status: "refunded", captured: false, amount_refunded: p.amount, refund_status: "full" });
+    },
     patch: (paymentId: string, fields: Rec) => Object.assign(payments.get(paymentId)!, fields),
     /** A refund made from the gateway's own screen. */
     refundOutside: (paymentId: string, amount: number, receipt: string | null = null) => refundRow(paymentId, amount, receipt),
