@@ -48,7 +48,9 @@ describe("POST /api/v1/payments/start", () => {
     expect(w.called("start_payment")[0]?.headers.authorization).toBe("Bearer AT");
     expect(JSON.parse(w.called("start_payment")[0]!.body)).toEqual({ p_application_id: APP_ID, p_purpose: "application_fee" });
     const order = JSON.parse(w.gateway.calls[0]!.body) as { receipt: string; amount: number };
-    expect(order).toMatchObject({ amount: 100000, receipt: PAYMENT.replaceAll("-", "") });
+    expect(order.amount).toBe(100000);
+    // Ours, 40 characters at most, and another one on every try: the gateway takes a receipt once.
+    expect(order.receipt).toMatch(new RegExp(`^${PAYMENT.replaceAll("-", "")}[0-9a-f]{8}$`));
     expect(w.called("svc_attach_order")[0]?.headers.authorization).toBe("Bearer service-key");
     expect(JSON.parse(w.called("svc_attach_order")[0]!.body)).toEqual({ p_payment_id: PAYMENT, p_order_id: [...w.gateway.orders.keys()][0] });
     expect(await res.text()).not.toContain("service-key");

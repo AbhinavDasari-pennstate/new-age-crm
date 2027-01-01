@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { GatewayError, paymentsRuntime, type PaymentsRuntime } from "@newage/core/payments";
 import type { NextRequest } from "next/server";
 import { applicantPost, raisedFailure } from "../../../../../lib/applicant-route";
@@ -26,7 +27,8 @@ export async function POST(req: NextRequest): Promise<Response> {
       const s = await call<Started>("start_payment", { p_application_id: application, p_purpose: purpose });
       if (s.status !== "ready") return go(BACK, { error: s.status });
       if (!s.order_id) {
-        const order = await rt.gateway.createOrder(s.amount_paise, s.payment_id.replaceAll("-", ""));
+        // The gateway takes a receipt once and up to 40 characters: our payment id and eight more, so a try after a lost answer is not refused.
+        const order = await rt.gateway.createOrder(s.amount_paise, s.payment_id.replaceAll("-", "") + randomBytes(4).toString("hex"));
         await rt.api.attachOrder(s.payment_id, order.id);
       }
       return go(`${BACK}/checkout?payment=${s.payment_id}`);
