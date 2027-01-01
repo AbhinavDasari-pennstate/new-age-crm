@@ -39,7 +39,7 @@ function describedBy(hintId: string, errorId: string, hint?: ReactNode, error?: 
 
 export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "id"> & FieldProps;
 
-export function Input({ label, hint, error, invalid, className, ...rest }: InputProps) {
+export function Input({ label, hint, error, invalid, className, "aria-describedby": also, ...rest }: InputProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
@@ -51,7 +51,8 @@ export function Input({ label, hint, error, invalid, className, ...rest }: Input
       <input
         id={id}
         aria-invalid={error || invalid ? true : undefined}
-        aria-describedby={describedBy(hintId, errorId, hint, error)}
+        // A message shared by several boxes is read beside the box's own hint, not in place of it.
+        aria-describedby={[also, describedBy(hintId, errorId, hint, error)].filter(Boolean).join(" ") || undefined}
         className={cn(boxClass, "px-3", error || invalid ? "border-hot" : "border-edge")}
         {...rest}
       />

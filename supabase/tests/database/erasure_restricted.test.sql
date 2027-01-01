@@ -9,7 +9,7 @@
 -- The restriction here is set by a bare update, with the contact index and owner left in place, so the test proves the policies and
 -- helpers do the hiding, not the clearing of columns that the approval also does.
 begin;
-select plan(87);
+select plan(99);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text) returns text
 language plpgsql as $fn$
@@ -294,6 +294,52 @@ select is((select count(*) from app.audit_log a where a::text ~* '(Zebra|Alpha)'
 -- The index is what a new enquiry is matched on: a restricted profile has none left after a real approval (the two-person test shows it);
 -- here the bare update left it in place, and the duplicate pair above still did not show, which is the policy at work.
 
+-- R2-M8: the entrance score candidates and the import. Both applications were sent, L1 is restricted by now.
+insert into auth.users (id, email) values ('44444444-4444-4444-8444-000000000010', 'mof@rs.invalid');
+insert into app.staff_users (id, tenant_id, name) values ('44444444-4444-4444-8444-000000000010', '11111111-1111-4111-8111-000000000001', 'Mof');
+insert into app.memberships (tenant_id, staff_user_id, role_id, programme_ids)
+values ('11111111-1111-4111-8111-000000000001', '44444444-4444-4444-8444-000000000010', (select id from app.roles where code = 'MOF'), array['33333333-3333-4333-8333-000000000001']::uuid[]);
+insert into app.intakes (id, tenant_id, academic_year, opens_on) values ('eeeeeeee-eeee-4eee-8eee-000000000002', '11111111-1111-4111-8111-000000000001', '2028-29', current_date - 1);
+insert into app.applications (id, tenant_id, lead_id, intake_id, programme_ids, status, application_number)
+select a::uuid, '11111111-1111-4111-8111-000000000001', l::uuid, 'eeeeeeee-eeee-4eee-8eee-000000000002', array['33333333-3333-4333-8333-000000000001']::uuid[], 'submitted', n
+from (values ('abababab-abab-4bab-8bab-000000000021', '77777777-7777-4777-8777-000000000001', 'RS-1'),
+  ('abababab-abab-4bab-8bab-000000000022', '77777777-7777-4777-8777-000000000002', 'RS-2')) v(a, l, n);
+select is(pg_temp.val('44444444-4444-4444-8444-000000000010', 'aal2', $$select string_agg(c ->> 'application_number', ',') from jsonb_array_elements(api.score_candidates('eeeeeeee-eeee-4eee-8eee-000000000002', array['33333333-3333-4333-8333-000000000001']::uuid[]) -> 'candidates') c$$),
+  'RS-2', 'the score candidates leave the restricted profile out');
+create function pg_temp.import_for(p_app text) returns text language sql as $f$
+  select pg_temp.svc(format($$select api.svc_import_scores('44444444-4444-4444-8444-000000000010', 'eeeeeeee-eeee-4eee-8eee-000000000002', array['33333333-3333-4333-8333-000000000001']::uuid[], 't', repeat('0', 64), repeat('0', 64), 'Score', 1, '[{"application_id": "%s", "score": 1}]', '{}', '[]') ->> 'status'$$, p_app))
+$f$;
+select is(pg_temp.import_for('abababab-abab-4bab-8bab-000000000021'), 'bad_input', 'a score for the restricted profile is refused');
+select is((select count(*) from app.entrance_scores), 0::bigint, 'and nothing is stored');
+select is(pg_temp.import_for('abababab-abab-4bab-8bab-000000000022'), 'imported', 'the control''s is taken');
+select is((select count(*) from app.entrance_scores where application_id = 'abababab-abab-4bab-8bab-000000000022'), 1::bigint, 'and stored');
+
+-- R2-M8: the merit functions. L2 is ready for a list; L1, restricted, is not there.
+update app.applications set status = 'docs_verified' where id in ('abababab-abab-4bab-8bab-000000000021', 'abababab-abab-4bab-8bab-000000000022');
+insert into app.merit_rules (tenant_id, programme_id, intake_id, version, rules) values ('11111111-1111-4111-8111-000000000001', '33333333-3333-4333-8333-000000000001',
+  'eeeeeeee-eeee-4eee-8eee-000000000002', 1, '{"weights": {"class_12": 100}, "tie_breaks": [], "conversions": []}');
+insert into app.seat_matrix (tenant_id, programme_id, intake_id, category, sanctioned) values ('11111111-1111-4111-8111-000000000001', '33333333-3333-4333-8333-000000000001',
+  'eeeeeeee-eeee-4eee-8eee-000000000002', 'gen', 1);
+create function pg_temp.merit(p_sub int, p_call text) returns jsonb language sql as $f$
+  select pg_temp.val(('44444444-4444-4444-8444-' || lpad(p_sub::text, 12, '0'))::uuid, 'aal2', format('select (%s)::text', format(p_call,
+    '33333333-3333-4333-8333-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000002')))::jsonb
+$f$;
+select is((select string_agg(a ->> 'application_number', ',') from jsonb_array_elements(pg_temp.merit(10, 'api.merit_inputs(%L, %L, ''general'')') -> 'applicants') a),
+  'RS-2', 'the merit engine is not given the restricted profile');
+create function pg_temp.draft(p_app text) returns text language sql as $f$
+  select pg_temp.svc(format($$select api.svc_save_merit_draft('44444444-4444-4444-8444-000000000010', '33333333-3333-4333-8333-000000000001', 'eeeeeeee-eeee-4eee-8eee-000000000002', 'general', 1,
+    jsonb_build_array(jsonb_build_object('application_id', %L, 'category', 'gen', 'rank_overall', 1, 'rank_category', 1, 'score', 1, 'parts', '{}'::jsonb, 'input_hash', %L))) ->> 'status'$$,
+    p_app, pg_temp.merit(10, 'api.merit_inputs(%L, %L, ''general'')') -> 'applicants' -> 0 ->> 'hash'))
+$f$;
+select is(pg_temp.draft('abababab-abab-4bab-8bab-000000000021'), 'changed', 'a draft naming the restricted profile is refused');
+select is(pg_temp.draft('abababab-abab-4bab-8bab-000000000022'), 'saved', 'the control''s is saved');
+select is((select string_agg(r ->> 'application_number', ',') from jsonb_array_elements(pg_temp.merit(1, 'api.merit_list(%L, %L, ''general'')') -> 'rows') r), 'RS-2', 'the list shows the control');
+update app.leads set erasure_state = 'restricted', restricted_at = now() where id = '77777777-7777-4777-8777-000000000002';
+select is(pg_temp.merit(1, 'api.merit_list(%L, %L, ''general'')') -> 'rows', '[]'::jsonb, 'and not once it is restricted');
+select is((select r ->> 'ready' from jsonb_array_elements(pg_temp.merit(1, 'api.merit_home(''eeeeeeee-eeee-4eee-8eee-000000000002'')') -> 'rows') r), '0', 'nor is it counted on the home page');
+select is(pg_temp.merit(1, 'api.publish_merit_list(%L, %L, ''general'', ' || quote_literal((select run_id from app.merit_lists limit 1)) || ')') ->> 'status', 'stale',
+  'and the draft that holds it is not published');
+
 -- ---- D. the convention --------------------------------------------------------------------------------------------------------
 -- Functions that use a profile and are exercised above (reads in B, writes in C), by name.
 create temp table classified (fn text primary key, how text not null);
@@ -386,7 +432,13 @@ insert into classified (fn, how) values
   ('svc_push_forget', 'no profile'), ('svc_push_targets', 'no profile'), ('svc_store_inbound_events', 'no profile'), ('svc_system_template', 'no profile'),
   -- R2-M4: document setup, and the scan and deletion queues, which hand the worker random file keys.
   ('document_settings', 'no profile'), ('set_digilocker_documents', 'no profile'), ('set_required_documents', 'no profile'),
-  ('svc_documents_to_scan', 'no profile'), ('svc_document_result', 'no profile'), ('svc_files_to_delete', 'no profile'), ('svc_file_deleted', 'no profile');
+  ('svc_documents_to_scan', 'no profile'), ('svc_document_result', 'no profile'), ('svc_files_to_delete', 'no profile'), ('svc_file_deleted', 'no profile'),
+  -- R2-M8: seats, rules and the import log name no person; the score candidates and the import are exercised above.
+  ('seat_matrix', 'no profile'), ('save_seats', 'no profile'), ('merit_rules', 'no profile'), ('save_merit_rules', 'no profile'), ('score_imports', 'no profile'),
+  ('score_candidates', 'exercised'), ('svc_import_scores', 'exercised'),
+  -- R2-M8: the merit lists, exercised above; the count of waiting drafts names no person.
+  ('merit_inputs', 'exercised'), ('svc_save_merit_draft', 'exercised'), ('merit_list', 'exercised'), ('merit_home', 'exercised'), ('publish_merit_list', 'exercised'),
+  ('merit_waiting', 'no profile');
 
 select is(
   (select string_agg(p.proname::text, ',' order by p.proname) from pg_proc p where p.pronamespace = 'api'::regnamespace and p.proname not in (select fn from classified)),

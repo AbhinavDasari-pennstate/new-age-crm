@@ -559,6 +559,24 @@ export const TEMPLATES: Record<string, Template> = {
     updateSql: "update app.merit_lists set updated_at = now()",
     deleteSql: `delete from app.merit_lists where id = '${ID.meritList.ml1}'`, deleteRowId: ID.meritList.ml1,
   },
+  merit_rules: {
+    selectMode: "ids", selectSql: "select id from app.merit_rules",
+    insertSql: `insert into app.merit_rules (tenant_id, programme_id, intake_id, version, rules) values ('${tid("T1")}', '${ID.p1}', '${ID.intake1}', 9, '{}')`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.merit_rules set updated_at = now()",
+    deleteSql: `delete from app.merit_rules where id = '${ID.meritRule.r1}'`, deleteRowId: ID.meritRule.r1,
+  },
+  score_imports: {
+    selectMode: "ids", selectSql: "select id from app.score_imports",
+    insertSql: `insert into app.score_imports (tenant_id, intake_id, programme_ids, label, sha256, heading, rows_total, matched) values ('${tid("T1")}', '${ID.intake1}', '{${ID.p1}}', 'tmp', repeat('0', 64), 'Score', 0, 0)`, insertRow: { tenant: T1, cols: {} },
+    updateSql: "update app.score_imports set updated_at = now()",
+    deleteSql: `delete from app.score_imports where id = '${ID.scoreImport.i1}'`, deleteRowId: ID.scoreImport.i1,
+  },
+  entrance_scores: {
+    selectMode: "ids", selectSql: "select id from app.entrance_scores",
+    insertSql: `insert into app.entrance_scores (tenant_id, application_id, programme_id, score, import_id) values ('${tid("T1")}', '${ID.application.a4}', '${ID.p1}', 1, '${ID.scoreImport.i1}')`, insertRow: { tenant: T1, cols: { application_id: ID.application.a4 } },
+    updateSql: "update app.entrance_scores set updated_at = now()",
+    deleteSql: `delete from app.entrance_scores where id = '${ID.entranceScore.s1}'`, deleteRowId: ID.entranceScore.s1,
+  },
   applicants: {
     selectMode: "ids", selectSql: "select lead_id from app.applicants",
     insertSql: `insert into app.applicants (lead_id, tenant_id) values ('${ID.lead.L5}', '${tid("T1")}')`, insertRow: { tenant: T1, cols: { lead_id: ID.lead.L5 } },
@@ -627,7 +645,7 @@ export const TEMPLATES: Record<string, Template> = {
   },
   merit_list_entries: {
     selectMode: "ids", selectSql: "select id from app.merit_list_entries",
-    insertSql: `insert into app.merit_list_entries (tenant_id, merit_list_id, application_id, rank_overall, score) values ('${tid("T1")}', '${ID.meritList.ml2}', '${ID.application.a1}', 9, 1)`, insertRow: { tenant: T1, cols: {} },
+    insertSql: `insert into app.merit_list_entries (tenant_id, merit_list_id, application_id, rank_overall, rank_category, score) values ('${tid("T1")}', '${ID.meritList.ml2}', '${ID.application.a1}', 9, 9, 1)`, insertRow: { tenant: T1, cols: {} },
     updateSql: "update app.merit_list_entries set updated_at = now()",
     deleteSql: `delete from app.merit_list_entries where id = '${ID.meritEntry.e1}'`, deleteRowId: ID.meritEntry.e1,
   },

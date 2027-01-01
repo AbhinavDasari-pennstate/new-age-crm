@@ -274,3 +274,9 @@ No way past the database rules or sign-in was found. Three findings. The review 
 5. **`purge.int.test.ts` and the delivery test in `turning18.int.test.ts` run in CI only.** The second needs the reference the `postgrest-flows` job records after loading the fixture.
 6. **After an approved erasure, a thread on a number staff corrected earlier stays until the purge.** Approval clears the threads of the numbers the person holds then; the purge a year later clears the older ones.
 7. **The test fixture no longer holds values the calendar can reach.** It gave its seven people the enquiry references `NA-27-000001` to `NA-27-000007`, which the real counter hands out first in 2027, so from 1 January 2027 the first six enquiries of `postgrest-probe` and `postgrest-flows` were refused on any branch, main included. Real references come only from the counter, so the product was never affected. Its open turning-18 case was dated 1 to 31 January 2027, which would have failed `turning18.int.test.ts` from 3 January; it is dated 2099 now.
+
+## From R2-M8 build
+
+1. **The Hindi of the Seat Matrix and Merit Lists pages needs a native reader.**
+2. **`score-import.int.test.ts` has not run on a developer machine.** It needs the local stack, so it runs in CI only (`postgrest-flows`). Its first run there stopped in its own setup, before any score file: it listed a programme without a Hindi name, and it published a notice that the other files of the load job could then not use. A test that publishes a notice belongs in the flows job.
+3. **`lead_actions.test.sql` fails by chance, about once in 100 fresh databases, on any branch.** It looks for `c0ffee` in whole audit rows, and the random hash of one of the 2,600 rows the migrations write can hold those six characters (seen on 1 January 2027; the note was not in the log). Look in the row without `hash` and `prev_hash`.

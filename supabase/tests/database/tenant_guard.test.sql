@@ -234,7 +234,7 @@ do $r2$
 declare
   v_n integer;
   v_t uuid; v_lead uuid; v_prog uuid := '33333333-3333-4333-8333-000000000001'; v_intake uuid;
-  v_fs uuid; v_cell uuid; v_app uuid; v_pay uuid; v_list uuid;
+  v_fs uuid; v_cell uuid; v_app uuid; v_pay uuid; v_list uuid; v_import uuid;
 begin
   for v_n in 1..2 loop
     v_t := ('11111111-1111-4111-8111-00000000000' || v_n)::uuid;
@@ -256,8 +256,11 @@ begin
     insert into app.offers (tenant_id, application_id, programme_id) values (v_t, v_app, v_prog);
     insert into app.payments (tenant_id, application_id, payer, purpose, amount_paise) values (v_t, v_app, 'applicant', 'application_fee', 1) returning id into v_pay;
     insert into app.refunds (tenant_id, application_id, payment_id, reason, amount_paise) values (v_t, v_app, v_pay, 'guard', 1);
+    insert into app.merit_rules (tenant_id, programme_id, intake_id, version, rules) values (v_t, v_prog, v_intake, 1, '{}');
+    insert into app.score_imports (tenant_id, intake_id, programme_ids, label, sha256, heading, rows_total, matched) values (v_t, v_intake, array[v_prog], 'guard', repeat('0', 64), 'Score', 1, 1) returning id into v_import;
+    insert into app.entrance_scores (tenant_id, application_id, programme_id, score, import_id) values (v_t, v_app, v_prog, 1, v_import);
     insert into app.merit_lists (tenant_id, programme_id, intake_id, round, category) values (v_t, v_prog, v_intake, 1, 'gen') returning id into v_list;
-    insert into app.merit_list_entries (tenant_id, merit_list_id, application_id, rank_overall, score) values (v_t, v_list, v_app, 1, 1);
+    insert into app.merit_list_entries (tenant_id, merit_list_id, application_id, rank_overall, rank_category, score) values (v_t, v_list, v_app, 1, 1, 1);
     insert into app.waitlist_entries (tenant_id, programme_id, intake_id, round, category, application_id, position) values (v_t, v_prog, v_intake, 1, 'gen', v_app, 1);
     insert into app.seat_allocations (tenant_id, seat_matrix_id, application_id, lead_id, intake_id, status) values (v_t, v_cell, v_app, v_lead, v_intake, 'held');
     insert into app.erp_handovers (tenant_id, batch_id) values (v_t, 'guard');
@@ -273,7 +276,7 @@ select ok((select count(*) from pg_class c join pg_namespace n on n.oid = c.reln
 select is(
   (select string_agg(c.relname::text, ',' order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
    join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' where n.nspname = 'app' and c.relkind = 'r'
-   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'parent_starts', 'handover_cases', 'handover_notices', 'consent_supersessions', 'templates', 'conversations', 'message_sends', 'inbound_events', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views', 'import_runs', 'nba_rule_sets', 'nba_dismissals', 'push_subscriptions', 'privacy_requests', 'retention_policies', 'privacy_notices', 'processing_agreements', 'breach_register', 'breach_notifications', 'breach_affected', 'fee_schedules', 'fee_items', 'refund_policies', 'seat_matrix', 'applicants', 'applicant_sensitive', 'guardians', 'academic_records', 'applications', 'application_status_history', 'documents', 'deficiencies', 'offers', 'payments', 'refunds', 'merit_lists', 'merit_list_entries', 'waitlist_entries', 'seat_allocations', 'erp_handovers', 'application_forms', 'abandoned_drafts', 'file_deletions')),
+   and c.relname not in ('campuses', 'sub_processors', 'departments', 'programmes', 'intakes', 'teams', 'staff_users', 'memberships', 'membership_grants', 'account_holders', 'leads', 'lead_contact', 'lead_sensitive', 'account_profile_links', 'consents', 'parent_starts', 'handover_cases', 'handover_notices', 'consent_supersessions', 'templates', 'conversations', 'message_sends', 'inbound_events', 'consent_notices', 'settings', 'audit_log', 'stages', 'assignment_rules', 'interactions', 'tasks', 'saved_views', 'import_runs', 'nba_rule_sets', 'nba_dismissals', 'push_subscriptions', 'privacy_requests', 'retention_policies', 'privacy_notices', 'processing_agreements', 'breach_register', 'breach_notifications', 'breach_affected', 'fee_schedules', 'fee_items', 'refund_policies', 'seat_matrix', 'applicants', 'applicant_sensitive', 'guardians', 'academic_records', 'applications', 'application_status_history', 'documents', 'deficiencies', 'offers', 'payments', 'refunds', 'merit_rules', 'score_imports', 'entrance_scores', 'merit_lists', 'merit_list_entries', 'waitlist_entries', 'seat_allocations', 'erp_handovers', 'application_forms', 'abandoned_drafts', 'file_deletions')),
   null, 'every tenant table is covered by the fixture above'
 );
 

@@ -8,8 +8,10 @@ import { mtext } from "../../lib/myday-copy";
 import { otext } from "../../lib/overview-copy";
 import { apps } from "../../lib/applications-copy";
 import { st } from "../../lib/scrutiny-copy";
+import { merit, mfill } from "../../lib/merit-copy";
+import { fmtCount } from "../../lib/count";
 import { importsOn } from "../../lib/import-store";
-import { canCheckIdentity, canImport, canManageUsers, canOpenApplications, canOpenMyDay, canOpenOverview, canScrutinise, canSetup, homeFor, overviewIsHome, frameText, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
+import { canCheckIdentity, canImport, canManageUsers, canOpenApplications, canOpenMyDay, canOpenOverview, canScrutinise, canSetup, homeFor, notOnPhone, overviewIsHome, frameText, roleName, StaffFrame, staffLang } from "../../lib/staff-frame";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +50,9 @@ export default async function StaffHome() {
   // Sign-in lands here; a scrutiny officer's home is their queue, merit and offers go to the list of applications.
   const home = homeFor(roles);
   if (!unfinished && home) redirect(home);
+  // The director's phone bar is full: Merit Lists is reached from here, with the drafts that wait.
+  const showMerit = notOnPhone(roles, "merit_lists");
+  const waiting = showMerit ? await api<number>(session, "merit_waiting").catch(() => 0) : 0;
   // For the roles whose home is the Overview it is the first button; for an administrator or team lead it is one more, after the page they work from.
   const overviewButton = (
     <p className="mt-3">
@@ -125,6 +130,20 @@ export default async function StaffHome() {
           <p className="mt-3">
             <Button variant="secondary" asChild>
               <a href="/staff/imports">{mtext(lang, "navImports")}</a>
+            </Button>
+          </p>
+        ) : null}
+        {showMerit ? (
+          <p className="mt-3">
+            <Button variant="secondary" asChild>
+              <a href="/staff/merit">{waiting ? mfill(merit(lang)("meritWaiting"), { n: fmtCount(waiting) }) : merit(lang)("meritTitle")}</a>
+            </Button>
+          </p>
+        ) : null}
+        {notOnPhone(roles, "seat_matrix") ? (
+          <p className="mt-3">
+            <Button variant="secondary" asChild>
+              <a href="/staff/seat-matrix">{merit(lang)("title")}</a>
             </Button>
           </p>
         ) : null}

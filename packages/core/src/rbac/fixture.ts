@@ -69,6 +69,9 @@ export const ID = {
   payment: { p1: uuid("b", 241), p3: uuid("b", 243), p4: uuid("b", 244), pX: uuid("b", 245) },
   refund: { r1: uuid("b", 251), r3: uuid("b", 253), rX: uuid("b", 255) },
   meritList: { ml1: uuid("b", 261), ml2: uuid("b", 262), mlX: uuid("b", 263) },
+  meritRule: { r1: uuid("b", 381), r2: uuid("b", 382), rX: uuid("b", 383) },
+  scoreImport: { i1: uuid("b", 391), iX: uuid("b", 392) },
+  entranceScore: { s1: uuid("b", 401), s3: uuid("b", 403), sX: uuid("b", 405) },
   meritEntry: { e1: uuid("b", 271), e3: uuid("b", 273), eX: uuid("b", 275) },
   waitlist: { w1: uuid("b", 281), w3: uuid("b", 283), wX: uuid("b", 285) },
   seatCell: { sm1: uuid("b", 291), sm2: uuid("b", 292), smX: uuid("b", 293) },
@@ -509,10 +512,23 @@ function r2Rows(rows: Record<string, Row[]>, t: (k: TenantKey) => string): void 
     refund("R1", ID.refund.r1, "T1", ID.application.a1, ID.payment.p1), refund("R3", ID.refund.r3, "T1", ID.application.a3, ID.payment.p3),
     refund("RX", ID.refund.rX, "T2", ID.application.aX, ID.payment.pX),
   ];
+  // R2-M8: the rules a list points at, one score file, and a score beside an application of each programme.
+  const meritRule = (label: string, id: string, tenant: TenantKey, programme: string) =>
+    row(label, id, tenant, { programme_id: programme, intake_id: tenant === "T1" ? ID.intake1 : ID.intakeX, version: 1, rules: raw(`'{}'::jsonb`) });
+  rows.merit_rules = [meritRule("MR1", ID.meritRule.r1, "T1", ID.p1), meritRule("MR2", ID.meritRule.r2, "T1", ID.p2), meritRule("MRX", ID.meritRule.rX, "T2", ID.pX)];
+  const scoreImport = (label: string, id: string, tenant: TenantKey, programme: string) =>
+    row(label, id, tenant, { intake_id: tenant === "T1" ? ID.intake1 : ID.intakeX, programme_ids: arr([programme]), label: "Fixture test", sha256: raw("repeat('0', 64)"), heading: "Score", rows_total: 1, matched: 1 });
+  rows.score_imports = [scoreImport("SI1", ID.scoreImport.i1, "T1", ID.p1), scoreImport("SIX", ID.scoreImport.iX, "T2", ID.pX)];
+  const entrance = (label: string, id: string, tenant: TenantKey, app: string, programme: string) =>
+    row(label, id, tenant, { application_id: app, programme_id: programme, score: 612, import_id: tenant === "T1" ? ID.scoreImport.i1 : ID.scoreImport.iX });
+  rows.entrance_scores = [
+    entrance("ES1", ID.entranceScore.s1, "T1", ID.application.a1, ID.p1), entrance("ES3", ID.entranceScore.s3, "T1", ID.application.a3, ID.p2),
+    entrance("ESX", ID.entranceScore.sX, "T2", ID.application.aX, ID.pX),
+  ];
   const meritList = (label: string, id: string, tenant: TenantKey, programme: string) =>
     row(label, id, tenant, { programme_id: programme, intake_id: tenant === "T1" ? ID.intake1 : ID.intakeX, round: 1, category: "gen" });
   rows.merit_lists = [meritList("ML1", ID.meritList.ml1, "T1", ID.p1), meritList("ML2", ID.meritList.ml2, "T1", ID.p2), meritList("MLX", ID.meritList.mlX, "T2", ID.pX)];
-  const entry = (label: string, id: string, tenant: TenantKey, list: string, app: string) => row(label, id, tenant, { merit_list_id: list, application_id: app, rank_overall: 1, score: 91 });
+  const entry = (label: string, id: string, tenant: TenantKey, list: string, app: string) => row(label, id, tenant, { merit_list_id: list, application_id: app, rank_overall: 1, rank_category: 1, score: 91 });
   rows.merit_list_entries = [
     entry("E1", ID.meritEntry.e1, "T1", ID.meritList.ml1, ID.application.a1), entry("E3", ID.meritEntry.e3, "T1", ID.meritList.ml2, ID.application.a3),
     entry("EX", ID.meritEntry.eX, "T2", ID.meritList.mlX, ID.application.aX),
@@ -536,7 +552,7 @@ function r2Rows(rows: Record<string, Row[]>, t: (k: TenantKey) => string): void 
   rows.application_forms = [row("AF1", ID.applicationForm.af1, "T1", { programme_id: ID.p1, definition: emptyForm }), row("AFX", ID.applicationForm.afX, "T2", { programme_id: ID.pX, definition: emptyForm })];
 }
 
-export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions", "fee_schedules", "fee_items", "refund_policies", "seat_matrix", "applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "abandoned_drafts", "documents", "deficiencies", "offers", "payments", "refunds", "merit_lists", "merit_list_entries", "waitlist_entries", "seat_allocations", "erp_handovers", "application_forms", "file_deletions"];
+export const INSERT_ORDER = ["tenants", "campuses", "sub_processors", "departments", "programmes", "intakes", "teams", "staff_users", "memberships", "membership_grants", "account_holders", "leads", "lead_contact", "lead_sensitive", "account_profile_links", "consent_notices", "consents", "privacy_requests", "retention_policies", "privacy_notices", "processing_agreements", "breach_register", "breach_notifications", "breach_affected", "stages", "assignment_rules", "interactions", "tasks", "saved_views", "parent_starts", "handover_cases", "handover_notices", "consent_supersessions", "templates", "conversations", "message_sends", "inbound_events", "import_runs", "nba_rule_sets", "nba_dismissals", "push_subscriptions", "fee_schedules", "fee_items", "refund_policies", "seat_matrix", "applicants", "applicant_sensitive", "guardians", "academic_records", "applications", "application_status_history", "abandoned_drafts", "documents", "deficiencies", "offers", "payments", "refunds", "merit_rules", "score_imports", "entrance_scores", "merit_lists", "merit_list_entries", "waitlist_entries", "seat_allocations", "erp_handovers", "application_forms", "file_deletions"];
 
 const lit = (v: Val): string => {
   if (v === null) return "null";
