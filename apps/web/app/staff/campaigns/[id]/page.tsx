@@ -134,7 +134,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
                 : cmfill(t("sentBy"), { name: c.sent_by_name ?? "", when: dateTime(c.sent_at, lang) })}
             </p>
           ) : null}
-          {c.state === "stopped" && c.stopped_at ? <p className="text-body">{cmfill(t("stoppedBy"), { name: c.stopped_by_name ?? "", when: dateTime(c.stopped_at, lang), n: fmtCount(figures.sent) })}</p> : null}
+          {c.state === "stopped" && c.stopped_at ? <p className="text-body">{cmfill(t("stoppedBy"), { name: c.stopped_by_name ?? "", when: dateTime(c.stopped_at, lang) })}</p> : null}
         </MarginRow>
         <MarginHeading>{t("figuresHeading")}</MarginHeading>
         <MarginRow columnClassName="pb-2">

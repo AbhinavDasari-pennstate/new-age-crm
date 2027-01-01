@@ -202,7 +202,7 @@ test("the manager tests, schedules, stops, and sends now", async ({ page }, info
   await page.getByRole("button", { name: "Stop this campaign" }).click();
   await expect(page.getByRole("status")).toHaveText("The campaign is stopped.");
   await expect(page.locator("[data-state]")).toHaveText("Stopped");
-  await expect(page.getByText(/^Stopped by Mira Marketing on .*\. 0 had left\.$/)).toBeVisible();
+  await expect(page.getByText(/^Stopped by Mira Marketing on .+\.$/)).toBeVisible();
   await expect(scheduledBy).toBeVisible();
   await expect(page.locator('[data-why="not_sent"] li')).toHaveText(["The campaign was stopped: 4"]);
   await expect(page.locator('[data-why="failed"]')).toHaveCount(0);
@@ -307,7 +307,10 @@ test("every state is shown, and no campaign page holds a person's name, number o
     await holdsNobody(page, name);
     await lookWhenShooting(page, info, shot);
   }
-  await expect(page.getByText(/\. 200 had left\.$/)).toBeVisible();
+  // How many had left is the Sent figure, never a sentence about the past: the figure goes down when somebody is erased.
+  await expect(page.getByText(/^Stopped by Mira Marketing on .+\.$/)).toBeVisible();
+  await expect(page.locator("main")).not.toContainText("had left");
+  await expect(page.locator("main dl").first()).toContainText("200");
   // Pressed for later: one line says so, before the start and after it.
   for (const name of ["Hostel visit day", "Early reminder"]) {
     await open(page, name);

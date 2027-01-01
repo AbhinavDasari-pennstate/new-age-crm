@@ -76,7 +76,7 @@ const C = {
 
   sentBy: ["Sent by {name} on {when}.", "{name} ने {when} को भेजा।"],
   scheduledBy: ["Scheduled by {name} on {when}, to start on {start}.", "{name} ने {when} को तय किया, शुरू: {start}।"],
-  stoppedBy: ["Stopped by {name} on {when}. {n} had left.", "{name} ने {when} को रोका। {n} जा चुके थे।"],
+  stoppedBy: ["Stopped by {name} on {when}.", "{name} ने {when} को रोका।"],
   figuresHeading: ["Figures", "आँकड़े"],
   whyHeading: ["Why some did not go", "कुछ क्यों नहीं गए"],
   leftHeading: ["Left out of the audience", "पाने वालों से बाहर रखे गए"],
