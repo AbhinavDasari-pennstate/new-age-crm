@@ -2,7 +2,7 @@
 -- the manager sees (api.campaign) is beside it; and the same cases happen again after the campaign has been queued, where
 -- each is cancelled before it leaves and never claimed.
 begin;
-select plan(63);
+select plan(70);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text
 language plpgsql as $fn$
@@ -264,6 +264,31 @@ select is((select jsonb_array_length(out) from claimed), 2, 'only the two are cl
 select is(pg_temp.sent(31), 'sending claimed', 'one');
 select is(pg_temp.sent(32), 'sending claimed', 'and the other');
 select is((select count(*) from app.message_sends where campaign_id = (select id from camp where n = 6) and claimed_at is not null), 2::bigint, 'nothing else was ever claimed');
+
+-- ---- at the moment of sending, whatever the audience said ----------------------------------------------------------------
+-- Rows put in the queue by hand, as if the audience had let these people in, and claimed with no cancel step before: what stops
+-- them is app.queued_send_block_reason alone. Whoever replaces that function keeps the campaign's branch, or this goes red. The
+-- do-not-disturb register is asked by the sender, after the claim: campaign-send.int.test.ts and sms-send.test.ts.
+select pg_temp.lead(71, p_city => null, p_dob => pg_temp.twelve());  -- a minor
+select pg_temp.lead(n, p_city => null) from generate_series(72, 77) n;
+select pg_temp.lead(78, 'p-74', p_city => null);
+select pg_temp.given(n) from unnest(array[71, 73, 74, 75, 76, 77, 78]) n;  -- 72 never agreed
+select pg_temp.withdrawn(73);
+select pg_temp.withdrawn(78, 'link');                                -- the other profile on 74's number
+select pg_temp.handover(75);
+select pg_temp.erase(76);
+insert into app.lead_contact (lead_id, tenant_id, phone_enc) select pg_temp.lid(n), pg_temp.uid('1', 1), decode('0a', 'hex') from generate_series(71, 77) n;
+insert into app.message_sends (tenant_id, lead_id, channel, template_id, purpose, dest_bidx, campaign_id)
+select pg_temp.uid('1', 1), pg_temp.lid(n), 'whatsapp', pg_temp.uid('b', 1), 'marketing_whatsapp', 'p-' || n, (select id from camp where n = 6) from generate_series(71, 77) n;
+create temp table claimed2 as
+  select app.claim_sends_impl(20, (((now() at time zone 'Asia/Kolkata')::date + 1) + time '12:01') at time zone 'Asia/Kolkata') as out;
+select is((select string_agg(x ->> 'lead_id', ',') from claimed2, jsonb_array_elements(out) x), pg_temp.lid(77)::text, 'claimed without a cancel step: only the person who may be sent');
+select is(pg_temp.sent(71), 'cancelled:minor_marketing', 'a minor is stopped at the claim');
+select is(pg_temp.sent(72), 'cancelled:no_opt_in', 'a person without the consent');
+select is(pg_temp.sent(73), 'cancelled:withdrawn', 'a person who withdrew');
+select is(pg_temp.sent(74), 'cancelled:withdrawn', 'a number whose last answer was a withdrawal');
+select is(pg_temp.sent(75), 'cancelled:handover_open', 'an open handover at 18');
+select is(pg_temp.sent(76), 'cancelled:lead_unavailable', 'a restricted profile');
 
 -- ---- one campaign, one message per profile ----------------------------------------------------------------------------
 select throws_ok(
