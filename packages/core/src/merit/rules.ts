@@ -58,7 +58,7 @@ export function rulesFromForm(form: { get(name: string): unknown }): { rules: Ru
   const conversions = Array.from({ length: 12 }, (_, i) => ({ from: text(`from_${i + 1}`), to: text(`to_${i + 1}`) })).filter((c) => c.from || c.to);
   const rules = {
     weights,
-    ...(outOf ? { entrance_out_of: number(outOf, /^\d{1,6}(\.\d{1,4})?$/) } : {}),
+    ...(outOf ? { entrance_out_of: number(outOf, /^\d{1,6}(\.\d{1,8})?$/) } : {}),
     tie_breaks: TIE_BREAKS.map((_, i) => text(`tie_${i + 1}`)).filter(Boolean),
     conversions,
   };

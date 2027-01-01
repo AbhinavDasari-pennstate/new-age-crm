@@ -39,7 +39,7 @@ create table app.entrance_scores (
   tenant_id uuid not null references app.tenants (id),
   application_id uuid not null references app.applications (id) on delete cascade,
   programme_id uuid not null references app.programmes (id),
-  score numeric not null check (score between 0 and 100000 and score = round(score, 4)),
+  score numeric not null check (score between 0 and 100000 and score = round(score, 8)),
   import_id uuid not null references app.score_imports (id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),

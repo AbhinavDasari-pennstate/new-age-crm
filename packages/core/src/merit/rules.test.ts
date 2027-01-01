@@ -61,6 +61,10 @@ describe("rulesFromForm", () => {
     expect(rulesFromForm(f)).toEqual({ rules: good });
   });
 
+  it("takes a highest score with 8 decimals", () => {
+    expect(rulesFromForm(form({ weight_entrance: "100", entrance_out_of: "99.12345678" }))).toMatchObject({ rules: { entrance_out_of: 99.12345678 } });
+  });
+
   it("says the problem for what was typed wrong", () => {
     expect(rulesFromForm(form({ weight_class_12: "4o" }))).toEqual({ problem: "bad_weight" });
     expect(rulesFromForm(form({ weight_class_12: "1e2" }))).toEqual({ problem: "bad_weight" });

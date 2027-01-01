@@ -397,7 +397,7 @@ begin
        where not coalesce(
          jsonb_typeof(s) = 'object' and s ->> 'application_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
          and case when jsonb_typeof(s -> 'score') = 'number'
-               then (s ->> 'score')::numeric between 0 and 100000 and (s ->> 'score')::numeric = round((s ->> 'score')::numeric, 4) end,
+               then (s ->> 'score')::numeric between 0 and 100000 and (s ->> 'score')::numeric = round((s ->> 'score')::numeric, 8) end,
          false))
      -- Counts and row errors hold words and numbers only, so that nothing about a person can be kept in them.
      or exists (select 1 from jsonb_each(p_counts) c where c.key !~ '^[a-z_]{1,40}$' or jsonb_typeof(c.value) <> 'number')

@@ -115,16 +115,16 @@ select is((select string_agg(pg_temp.imp(u, pg_temp.scores(pg_temp.sc(201, '612'
 select is(pg_temp.imp(10, pg_temp.scores(pg_temp.sc(201, '612')), '{31,32}') ->> 'status', 'no_access', 'of every programme named');
 select is((select string_agg(pg_temp.imp(10, c.s) ->> 'status', ',' order by c.n) from (values
   (1, pg_temp.scores(pg_temp.sc(201, '1'), pg_temp.sc(209, '1'))), (2, pg_temp.scores(pg_temp.sc(203, '1'))), (3, pg_temp.scores(pg_temp.sc(208, '1'))),
-  (4, pg_temp.scores(pg_temp.sc(201, '1.00001'))), (5, pg_temp.scores(pg_temp.sc(201, '100001'))), (6, pg_temp.scores(pg_temp.sc(201, '-1'))),
+  (4, pg_temp.scores(pg_temp.sc(201, '1.000000001'))), (5, pg_temp.scores(pg_temp.sc(201, '100001'))), (6, pg_temp.scores(pg_temp.sc(201, '-1'))),
   (7, pg_temp.scores(pg_temp.sc(201, '"1"'))), (8, pg_temp.scores(pg_temp.sc(201, '1'), pg_temp.sc(201, '2'))), (9, '{}'), (10, '[{"application_id":"x","score":1}]')) c(n, s)),
   'bad_input,bad_input,bad_input,bad_input,bad_input,bad_input,bad_input,bad_input,bad_input,bad_input', 'an application that is not a candidate, or a bad score, refuses the whole call');
 select is((select string_agg(x, ',') from (values (pg_temp.imp(10, '[]', '{31}', null, '') ->> 'status'),
   (pg_temp.imp(10, '[]', '{31}', null, 'l', '[{"row": 2, "reason": "Zzname"}]') ->> 'status')) v(x)), 'bad_input,bad_input', 'a label and errors of the words allowed only');
 select is(pg_temp.imp(10, '[]') ->> 'status', 'nothing_matched', 'no score matched');
 select is((select count(*) from app.score_imports) + (select count(*) from app.entrance_scores), 0::bigint, 'nothing stored by any refusal');
-select is(pg_temp.imp(10, pg_temp.scores(pg_temp.sc(201, '612.5'), pg_temp.sc(202, '700'))) - 'import_id', '{"status":"imported","matched":2}'::jsonb, 'imported');
+select is(pg_temp.imp(10, pg_temp.scores(pg_temp.sc(201, '612.5'), pg_temp.sc(202, '700.12345678'))) - 'import_id', '{"status":"imported","matched":2}'::jsonb, 'imported');
 select is((select string_agg(right(application_id::text, 3) || ':' || right(programme_id::text, 2) || ':' || score, ',' order by application_id) from app.entrance_scores),
-  '201:31:612.5,202:31:700', 'each score on the named programmes the application chose');
+  '201:31:612.5,202:31:700.12345678', 'each score on the named programmes the application chose');
 select is(pg_temp.imp(10, pg_temp.scores(pg_temp.sc(201, '650')), '{31}', upper(pg_temp.sum_of('file'))) ->> 'status', 'imported', 'a second file, capitals forgiven');
 select is((select score from app.entrance_scores where application_id = pg_temp.uid(201)), 650::numeric, 'the newer value replaces the older');
 select is((select count(*) from app.score_imports), 2::bigint, 'the older import stays');
