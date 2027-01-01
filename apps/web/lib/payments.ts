@@ -45,7 +45,9 @@ export function paymentView(checkout: { state: "open" | "waiting" | "paid" | "cl
     // ponytail: "paid twice" is the only return there is until seats (R2-M9) add a payment with no seat.
     if (row.state === "refunding") return "returning";
     if (row.state === "refunded") return "returned";
-    return byOffice(row.method) ? "office" : "confirming";
+    if (byOffice(row.method)) return "office";
+    // Another try of this fee went through meanwhile: there is nothing to wait for.
+    return checkout.state === "paid" ? "already" : "confirming";
   }
   if (checkout.state === "paid") return "already";
   if (checkout.failed && checkout.state !== "waiting") return checkout.state === "open" ? "failed" : "failed_closed";

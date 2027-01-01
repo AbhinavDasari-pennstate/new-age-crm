@@ -4,7 +4,7 @@
 --   C. one gap of each kind, the same day twice, closing
 --   D. a failed run, who reads it, closing by hand
 begin;
-select plan(94);
+select plan(96);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text language plpgsql as $fn$
 declare v text; v_state text; v_role text := case when p_sub is null then 'anon' else 'authenticated' end;
@@ -189,6 +189,13 @@ select is((pg_temp.run(jsonb_build_array(pg_temp.g('pay_1', 'order_1'), pg_temp.
 select is(pg_temp.svc(format($$select api.svc_reconcile_missing(%L::jsonb)::text$$, jsonb_build_array((select r from uncaptured) || '{"captured": true}'))), '["pay_x"]', 'one that was captured is still missing');
 select is((pg_temp.run(jsonb_build_array(pg_temp.g('pay_1', 'order_1'), pg_temp.g('pay_12', 'order_12'), (select r from uncaptured) || '{"captured": true}')) ->> 'opened'), '1', 'and is still a gap');
 select is(pg_temp.open(), 'not_recorded:pay_x', 'not recorded here');
+-- Nothing else tells us that an authorisation went back, and its page would say "being confirmed" for good.
+create function pg_temp.held(p_for interval) returns text language sql as $$
+  update app.payments set updated_at = pg_temp.now() - p_for where razorpay_order_id = 'order_21';
+  select pg_temp.run('[]');
+  select status from app.payments where razorpay_order_id = 'order_21' $$;
+select is(pg_temp.held('2 days 23 hours'), 'authorized', 'an authorisation can be captured for three days');
+select is(pg_temp.held('3 days'), 'failed', 'after them it went back, so the night makes it a failed try');
 delete from app.payment_gaps;
 
 -- ---- C. one of each -----------------------------------------------------------------------------------------------------------

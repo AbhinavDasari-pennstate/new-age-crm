@@ -62,6 +62,8 @@ describe("paymentView: one payment after coming back", () => {
     expect(paymentView(open, row({ state: "refunded", receipt: null }))).toBe("returned");
     expect(paymentView(open, row({ state: "checking", receipt: null }))).toBe("confirming");
     expect(paymentView(open, row({ state: "checking", method: "dd", receipt: null }))).toBe("office");
+    // An authorisation that went back, whose fee was then paid by another try: the gateway sends the payer to this page.
+    expect(paymentView({ state: "paid", failed: false }, row({ state: "checking", receipt: null }))).toBe("already");
   });
   it("for a try the list does not carry, asks the checkout", () => {
     expect(paymentView(open, undefined)).toBe("confirming");

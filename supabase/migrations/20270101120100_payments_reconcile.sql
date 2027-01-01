@@ -146,6 +146,11 @@ begin
         from jsonb_to_recordset(p_settlements) x(type text, payment_ref text, settled_at bigint, settlement_id text) where x.type = 'payment' order by x.payment_ref, x.settled_at) s
   where m.tenant_id = v_tenant and m.channel = 'online' and m.razorpay_payment_id = s.payment_ref and m.settled_at is null;
 
+  -- The gateway gives back by itself what nobody captured within three days, and no event says so: from then on it is a failed try, as
+  -- app.payment_waiting has it. A capture that still comes is taken as after any failed try.
+  update app.payments m set status = 'failed', updated_at = v_now
+  where m.tenant_id = v_tenant and m.channel = 'online' and m.status = 'authorized' and m.updated_at <= v_now - interval '3 days';
+
   select count(*), coalesce(sum(g.amount), 0) into v_gateway_count, v_gateway_paise
   -- distinct: a list read page by page can name a payment twice.
   from (select distinct on (x.id) x.* from jsonb_to_recordset(p_rows) x(id text, amount bigint, status text, created_at bigint) order by x.id) g
