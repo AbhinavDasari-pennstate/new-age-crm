@@ -168,6 +168,7 @@ begin
   v := case
     when p_name in ('p_application_id') then 'abababab-abab-4bab-8bab-000000000001'
     when p_name = 'p_application_number' then 'NA-A27-000001'
+    when p_name = 'p_enquiry_ref' then (select enquiry_ref from asha)
     when p_name = 'p_received_on' then current_date::text
     when p_name = 'p_document_id' then 'abababab-abab-4bab-8bab-0000000000d1'
     when p_name in ('p_conversation_id') then 'c0c0c0c0-0000-4000-8000-000000000001'

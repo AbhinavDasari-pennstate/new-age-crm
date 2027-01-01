@@ -28,6 +28,7 @@ import { st } from "./scrutiny-copy";
 import { api } from "./session-server";
 import { ctext, type ComplianceKey } from "./compliance-copy";
 import { ktext } from "./communications-copy";
+import { cmtext } from "./campaigns-copy";
 
 // Which of the pages built so far this person's roles open (the generated nav lists every page by role).
 export const canManageUsers = (roles: string[]): boolean => roles.some((r) => navByRole[r]?.items.some((i) => i.id === "users_roles"));
@@ -114,6 +115,7 @@ const PAGES: Record<string, { href: string; icon: NavItem["icon"]; label: Label;
   application_forms: { href: "/staff/setup/forms", icon: "template", label: (lang) => ftext(lang, "navForms") },
   stages_rules: { href: "/staff/setup/stages", icon: "matrix", label: L("navStages") },
   nba_rules: { href: "/staff/setup/next-best-action", icon: "matrix", label: M("navNba") },
+  campaigns: { href: "/staff/campaigns", icon: "flag", label: (lang) => cmtext(lang, "title") },
   templates: { href: "/staff/setup/templates", icon: "template", label: L("navTemplates") },
   users_roles: { href: "/staff/users", icon: "user", label: L("navUsers"), short: L("navUsersShort") },
 };
@@ -189,7 +191,7 @@ export function phoneBar(roles: string[], lang: Lang): NavItem[] {
   // The merit officer's phone list names Applications only; scrutiny and Payments go beside it, as there is no Staff home to reach them from.
   const onPhone = (id: string): boolean => roles.some((r) => navByRole[r]?.mobile.includes(id));
   // Communications leads the bar of a person who is only marketing, who also have Imports there (Staff home, which links it, is not theirs).
-  const phonePlaces = ["home", ...(marketingOnly(roles) ? ["communications"] : []), ...(onPhone("merit_lists") ? ["merit_lists"] : []), ...(roles.some((r) => navByRole[r]?.mobile.includes("overview")) ? ["overview"] : []), "my_day", "leads", ...(onPhone("seat_matrix") && !onPhone("applications") ? ["seat_matrix"] : []), ...(inboxFirst ? ["inbox"] : []), "follow_ups", ...(onPhone("templates") ? ["templates"] : []), ...(marketingOnly(roles) ? ["imports"] : []),
+  const phonePlaces = ["home", ...(marketingOnly(roles) ? ["communications"] : []), ...(onPhone("merit_lists") ? ["merit_lists"] : []), ...(roles.some((r) => navByRole[r]?.mobile.includes("overview")) ? ["overview"] : []), "my_day", "leads", ...(onPhone("seat_matrix") && !onPhone("applications") ? ["seat_matrix"] : []), ...(inboxFirst ? ["inbox"] : []), "follow_ups", ...(onPhone("campaigns") ? ["campaigns"] : []), ...(onPhone("templates") ? ["templates"] : []), ...(marketingOnly(roles) ? ["imports"] : []),
     ...work.filter((id) => onPhone(id) || (id === "document_scrutiny" && onPhone("applications"))).flatMap((id) => (id === "applications" && onPhone("seat_matrix") ? [id, "seat_matrix"] : [id])), ...(onPhone("payments") || homeFor(roles) ? ["payments"] : []), "identity_checks", ...(inboxFirst ? [] : ["inbox"]), "consent_requests", "erasure_approvals", "breach_register", "audit_log", "setup", "users_roles"]
     .flatMap((id) => {
       if (id === "home") return homeFor(roles) ? [] : [{ label: t.staffHome, href: "/staff", icon: "home" as const }];
@@ -308,7 +310,7 @@ export async function StaffFrame({ session, roles, current, title, wide, childre
     { label: ctext(lang, "groupAudit"), items: ["breach_register", "audit_log"].flatMap(compliance) },
     { label: t.people, items: people },
     // Templates is a Setup page for those with Setup; marketing, who have none, find it under Messages.
-    { label: t.messages, items: [...(marketingOnly(roles) ? item("communications") : []), ...(canSetup(roles) ? [] : item("templates"))] },
+    { label: t.messages, items: [...(marketingOnly(roles) ? item("communications") : []), ...item("campaigns"), ...(canSetup(roles) ? [] : item("templates"))] },
     { label: t.setup, items: [...programmes, ...["application_forms", "stages_rules", "nba_rules", ...(canSetup(roles) ? ["templates"] : [])].flatMap(item), ...parentPath, ...documents, ...fees, ...["users_roles"].flatMap(item)] },
   ].filter((g) => g.items.length > 0);
   const phoneNav = phoneBar(roles, lang).map((i) => ({ ...i, current: i.href === current || (i.href.startsWith("/staff/setup") && current.startsWith("/staff/setup")) || (i.href === "/staff/leads" && current === "/staff/duplicates") || (i.href === "/staff/privacy" && current.startsWith("/staff/privacy") && !current.startsWith("/staff/privacy/approvals")) || (i.href === "/staff/breach" && current.startsWith("/staff/breach")) || (i.href === "/staff/seat-matrix" && current.startsWith("/staff/seat-matrix")) || (i.href === "/staff/merit" && current.startsWith("/staff/merit")) || (i.href === "/staff/payments" && current.startsWith("/staff/payments")) }));

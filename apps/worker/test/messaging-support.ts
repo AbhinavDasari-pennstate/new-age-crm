@@ -26,6 +26,7 @@ const now = Math.floor(Date.now() / 1000);
 const staff = (sub: string): string => mint({ aud: "authenticated", role: "authenticated", sub, aal: "aal2", iat: now, exp: now + 1700 });
 export const tokens = {
   director: staff(ID.staff.DIR), admin: staff(ID.staff.ADM), counsellor: staff(ID.staff.CNS_A), teamLeader: staff(ID.staff.TL_A),
+  marketingManager: staff(ID.staff.MKM), marketingExecutive: staff(ID.staff.MKE),
   applicant: mint({ aud: "authenticated", role: "authenticated", sub: ID.holder.APL, aal: "aal1", iat: now, exp: now + 1700 }),
   service: mint({ aud: "authenticated", role: "service_role", iat: now, exp: now + 1700 }),
 };

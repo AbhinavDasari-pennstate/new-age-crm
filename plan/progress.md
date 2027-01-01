@@ -435,3 +435,41 @@ Readings taken (the safer one where the blueprint is silent):
 The next milestones inherit:
 - R3-M4 builds its audience behind `comm.bulk` and `campaign.manage`, already granted, and asks `app.send_block_reason` for each person like every other path; a template a campaign uses can be put back to draft while it runs, and its waiting messages are then cancelled;
 - R3-M6 moves the home of both marketing roles to Marketing and Sources (`rbac.yaml`, `nav`).
+
+## R3-M4 Campaigns (branch `r3-m4`)
+
+Built: campaigns in the database on the existing queue and send check, and their pages (list, new, draft with the falling count, test, send now or at a time, figures, stop). How it works is in the README section of the same name.
+
+Acceptance, each with its check: minors, people without the consent, withdrawn (page, link, STOP), restricted, frozen, erased and deleted profiles are all out of the audience, and a person who becomes one of these after queueing gets nothing (`campaign_audience.test.sql`); do-not-disturb and the DLT id are respected, the executive cannot send, a withdrawal or STOP between two cycles stops that person's message (`campaign-send.int.test.ts`, `campaign_send.test.sql`). Demo: an audience built from a saved view, and the count drops as filters apply (`campaign_audience.test.sql`, `campaigns.spec.ts`).
+
+Found on the way: `app.send_block_reason`, which every message asks, does not ask whether a handover at 18 is open; `app.outreach_allowed` does. Campaigns ask both. Other messages are as before.
+
+Closed from R3-M3: a campaign message is tied to the words it was sent with (follow-up 3 there, for campaigns only).
+
+Not built, and why:
+- automations (R3-M5); spend, lead forms and where an enquiry came from (R3-M6). Until then no enquiry or application can be tied to a campaign;
+- "Add to campaign" on the Leads page (7.6);
+- clicks: no link of ours counts them;
+- pages in the list of campaigns: the newest 100 are shown.
+
+Readings taken (the safer one where the blueprint is silent):
+- marketing texts only, and only those without blanks: the sender fills in the reference and the withdraw link itself;
+- do-not-disturb is asked as each SMS leaves, so the audience does not show it; the page counts those people afterwards;
+- enquiries and applications that came from a campaign, clicks and answers by email are shown as not measured;
+- campaign messages wait from 21:00 to 9:00 India time; 7.24 says this of automations only;
+- at most 10,000 campaign messages wait at once, they leave after every other message, and a view with more than 20,000 people who might be written to is not counted;
+- one number gets one message, however many profiles hold it, and none if the last answer on that number was a withdrawal;
+- a test goes to one enquiry by its reference, through the same check, and only the manager can send it. Its answer says why that one person cannot be written to;
+- the manager may send a campaign they drafted: no second person is asked, as with templates;
+- the administrator has no Campaigns: 6.2 puts it in their menu, 4.3 gives `campaign.manage` to marketing only, and 4.3 was followed;
+- a campaign keeps a copy of the view's filters and of the text;
+- a campaign message is not a counsellor's contact: the enquiry still counts as not contacted;
+- what still waits three days after its time is not sent any more;
+- the manager can stop a campaign: 7.23 does not name it;
+- the number on the send button is the count when the page was opened. The audience is worked out again as it is sent, so a new enquiry can be in it;
+- a send that meets somebody else's long save stops, nothing is sent, and the manager presses again: nobody loses what they typed;
+- while sending is switched off a campaign can be drafted and neither tested nor sent.
+
+The next milestones inherit:
+- R3-M5 can use `app.campaign_extra_reason` and the quiet hours in `app.claim_sends_impl` for journeys;
+- R3-M6 fills `leads.campaign`; `api.campaign` then returns `leads_created` and `applications`, which are null today.

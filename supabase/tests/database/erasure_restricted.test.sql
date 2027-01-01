@@ -417,6 +417,10 @@ insert into classified (fn, how) values
   ('overview', 'elsewhere'), ('overview_drill', 'elsewhere'), ('pilot_metrics', 'elsewhere'), ('svc_refresh_overview', 'elsewhere'),
   -- R3-M3: counts only; communications.test.sql restricts, freezes and deletes profiles and checks every figure.
   ('communications', 'elsewhere'),
+  -- R3-M4: campaigns answer with counts only. campaign_audience.test.sql restricts and freezes profiles and shows neither is counted in a view or
+  -- sent to (before and after queueing), and campaign_send.test.sql that they drop out of the figures and that no answer holds a profile id.
+  ('list_campaigns', 'elsewhere'), ('campaign', 'elsewhere'), ('send_campaign', 'elsewhere'), ('test_campaign', 'elsewhere'), ('stop_campaign', 'elsewhere'),
+  ('save_campaign', 'no profile'),
   -- Read leads only through app.leads under its policies (the same base as my_day above), which hide a restricted profile; they return counts or other people's rows.
   ('my_day_summary', 'policy'), ('team_strip', 'policy'), ('nba_dismissal_counts', 'policy'),
   -- The applicant's sensitive record (R2-M1): p3_read_audit.test.sql reads a restricted profile's and is refused.

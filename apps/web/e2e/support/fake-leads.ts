@@ -121,7 +121,7 @@ export const dayStart = (): number => {
   return Math.floor(ist / 86_400_000) * 86_400_000 - 330 * 60_000;
 };
 
-function matches(st: LeadsState, who: Who, l: Lead, f: Record<string, string>): boolean {
+export function matches(st: LeadsState, who: Who, l: Lead, f: Record<string, string>): boolean {
   const q = (f.q ?? "").toLowerCase();
   if (q && !`${leadName(l)} ${l.enquiry_ref}`.toLowerCase().includes(q)) return false;
   if (f.stage && l.stage !== f.stage) return false;
