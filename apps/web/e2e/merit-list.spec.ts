@@ -73,7 +73,7 @@ test("scores come in, a draft is made, the director publishes it and the Seat Ma
   await expect(page.getByRole("link", { name: "Merit Lists, 1 waiting" }).first()).toBeVisible();
   await lookWhenShooting(page, info, "staff-home-director");
   await page.goto(HOME);
-  await expect(page.getByText("Draft of 8, waits for the director")).toBeVisible();
+  await expect(page.getByText("Draft of 8, not published yet")).toBeVisible();
   await expect(page.getByRole("link", { name: "Entrance scores" })).toHaveCount(0);
   await lookWhenShooting(page, info, "merit-home-director");
   await page.getByRole("link", { name: "BSc Physics" }).click();
@@ -155,6 +155,26 @@ test("a draft made before the rules changed cannot be published", async ({ page 
   await expect(page.getByRole("link", { name: "Publish" })).toHaveCount(0);
   await expectAccessible(page);
   await lookWhenShooting(page, info, "list-stale");
+});
+
+test("a draft with nobody ranked says so, has no Publish and does not wait for the director", async ({ page }, info) => {
+  // The rules need an entrance score and none is in yet, so everybody on the draft is left out.
+  await seedMeritSeats(LISTS);
+  await draftBy(OFFICER, "Meera Merit");
+  await signInAndEnrol(page, "director@college.test");
+  await page.goto("/staff");
+  await expect(page.getByRole("link", { name: /Merit Lists, \d+ waiting/ })).toHaveCount(0);
+  await page.goto(LIST);
+  await expect(page.getByText("Nobody on this draft could be ranked. The list says why for each person. Put that right, then make it again.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Publish" })).toHaveCount(0);
+  await expect(person(page, "Aarav Menon")).toContainText("Not ranked: no entrance score");
+  await expectAccessible(page);
+  await lookWhenShooting(page, info, "list-unranked");
+
+  await page.context().clearCookies();
+  await signInMerit(page);
+  await page.goto(LIST);
+  await expect(page.getByRole("button", { name: "Make it again" })).toBeVisible();
 });
 
 test("the director publishes with JavaScript off", async ({ page, browser, baseURL }) => {

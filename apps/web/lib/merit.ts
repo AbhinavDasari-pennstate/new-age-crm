@@ -22,7 +22,7 @@ export type ListRow = {
   seat: { category: Category; horizontal: "none" | Horizontal } | null; left_out: LeftOut | null; unproven: boolean; said: Category | null;
 };
 export type ListCell = MeritCell & { given: number };
-export type Stale = "rules" | "seats" | "people" | "facts";
+export type Stale = "rules" | "seats" | "people" | "facts" | "unranked";
 export type MeritList = {
   granted: true; programme: { id: string; name: Name } | null; academic_year: string | null; state: "none" | "draft" | "published";
   run_id: string | null; stale: Stale | null; own_draft: boolean; rule_version: number | null; latest_rule_version: number | null; rules: Rules | null;

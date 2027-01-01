@@ -109,13 +109,14 @@ function applicantsOf(k: Key): MeritApplicant[] {
   });
 }
 
-/** As app.merit_stale: the rule, somebody who left, the seats, or a fact about somebody on it. */
+/** As app.merit_stale: the rule, somebody who left, the seats, a fact about somebody on it, or nobody on it ranked. */
 function staleOf(l: List): string | null {
   if (l.rule_version !== latestRules(l)?.version) return "rules";
   const now = new Map(applicantsOf(l).map((a) => [a.application_id, a.hash]));
   if (l.entries.some((e) => !now.has(e.application_id))) return "people";
   if (l.entries.some((e) => now.get(e.application_id)!.split("|")[0] !== e.input_hash.split("|")[0])) return "seats";
-  return l.entries.some((e) => now.get(e.application_id) !== e.input_hash) ? "facts" : null;
+  if (l.entries.some((e) => now.get(e.application_id) !== e.input_hash)) return "facts";
+  return l.entries.every((e) => e.left_out) ? "unranked" : null;
 }
 
 function listAnswer(k: Key, show: string, limit: number, offset: number, who: Caller, programme: Programme | undefined, year: string | undefined) {
@@ -236,7 +237,7 @@ export function meritRpc(name: string, args: Record<string, unknown>, who: Calle
 
   const byOpening = () => [...all].sort((a, b) => (b.opens_on ?? "").localeCompare(a.opens_on ?? ""));
 
-  if (name === "merit_waiting") return ok(publish && mfa ? lists.filter((l) => !l.published_at && l.generated_by !== who.sub).length : 0);
+  if (name === "merit_waiting") return ok(publish && mfa ? lists.filter((l) => !l.published_at && l.generated_by !== who.sub && !staleOf(l)).length : 0);
 
   if (name === "merit_home" || name === "score_imports") {
     const refused = !(publish || generate.length) ? "no_access" : !mfa ? "mfa_required" : null;

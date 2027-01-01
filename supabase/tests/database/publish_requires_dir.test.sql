@@ -1,7 +1,7 @@
 -- R2-M8 (roadmap): a merit list is published by a director, and only if everything it was made from is still true. Nobody else
 -- can, nobody can publish their own draft, and a published list takes no second draft.
 begin;
-select plan(47);
+select plan(57);
 set local timezone = 'UTC';
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2', p_role text default 'authenticated') returns text
 language plpgsql as $fn$
@@ -172,6 +172,15 @@ select is(pg_temp.draft(13), 'saved', 'somebody with both roles makes a draft');
 select is(pg_temp.publish(13), 'own_draft', 'and cannot publish it');
 select is(pg_temp.published(), 0::bigint, 'nothing is published');
 
+-- ---- what waits for the director is only what can be published --------------------------------------------------------------------
+create function pg_temp.waiting() returns text language sql as $$ select pg_temp.call(1, 'api.merit_waiting()')::text $$;
+select is(pg_temp.draft(10), 'saved', 'the officer makes the draft again');
+select is(pg_temp.waiting(), '1', 'a good draft waits');
+select is(pg_temp.after(c.sql, 'select pg_temp.waiting()'), '0', 'a stale draft does not: ' || c.what)
+from changes c where c.what in ('a certificate rejected', 'back under scrutiny');
+select is(pg_temp.after(format('update app.seat_matrix set sanctioned = 0 where programme_id = %L', pg_temp.uid(31)), 'select pg_temp.waiting()'), '0',
+  'nor one whose quota has no seats left to give');
+
 -- ---- the director publishes -----------------------------------------------------------------------------------------------------
 -- A person who became ready after the draft does not make it stale.
 insert into app.applications (id, tenant_id, lead_id, intake_id, programme_ids, status, application_number, submitted_at)
@@ -183,6 +192,36 @@ select is(pg_temp.apps(), (select v from before_apps), 'no application, history,
 select is(pg_temp.publish(1), 'already', 'a second publish is already');
 select is(pg_temp.draft(10), 'published', 'and no draft can be saved after it');
 select is(pg_temp.published(), 5::bigint, 'the published lists are as they were');
+
+-- ---- a draft with nobody ranked is not published -------------------------------------------------------------------------------
+-- The management quota, rules that need an entrance score, and no score yet: both people on the draft are left out.
+insert into app.merit_rules (tenant_id, programme_id, intake_id, version, rules) values
+  (pg_temp.uid(900), pg_temp.uid(31), pg_temp.uid(41), 2, '{"weights": {"entrance": 100}, "entrance_out_of": 800, "tie_breaks": [], "conversions": []}');
+insert into app.seat_matrix (id, tenant_id, programme_id, intake_id, category, horizontal, quota, sanctioned) values
+  (pg_temp.uid(63), pg_temp.uid(900), pg_temp.uid(31), pg_temp.uid(41), 'gen', 'none', 'management', 1);
+insert into app.leads (id, tenant_id, enquiry_ref, first_name) select pg_temp.uid(100 + n), pg_temp.uid(900), 'NA-27-PB000' || n, 'Person ' || n from generate_series(5, 6) n;
+insert into app.applications (id, tenant_id, lead_id, intake_id, programme_ids, status, quota, application_number, submitted_at)
+select pg_temp.uid(200 + n), pg_temp.uid(900), pg_temp.uid(100 + n), pg_temp.uid(41), array[pg_temp.uid(31)], 'docs_verified', 'management', 'A-' || n, '2027-01-05 10:00:00+00'
+from generate_series(5, 6) n;
+create function pg_temp.mgmt(p_ranked boolean) returns text language sql as $$
+  select pg_temp.svc(format('api.svc_save_merit_draft(%L, %L, %L, %L, 2, %L::jsonb)', pg_temp.uid(10), pg_temp.uid(31), pg_temp.uid(41), 'management', (
+    select jsonb_agg(jsonb_build_object('application_id', x ->> 'application_id', 'category', x ->> 'category', 'parts', '{}'::jsonb, 'input_hash', x ->> 'hash',
+      'rank_overall', case when p_ranked then n end, 'rank_category', case when p_ranked then n end, 'score', case when p_ranked then 76.5 end,
+      'seat_matrix_id', case when p_ranked and n = 1 then pg_temp.uid(63) end, 'left_out', case when not p_ranked then 'no_entrance' end) order by n)
+    from (select x, row_number() over (order by x ->> 'application_number') as n
+          from jsonb_array_elements(pg_temp.call(10, format('api.merit_inputs(%L, %L, %L)', pg_temp.uid(31), pg_temp.uid(41), 'management')) -> 'applicants') x) a))) ->> 'status' $$;
+create function pg_temp.mgmt_publish() returns text language sql as $$
+  select pg_temp.call(1, format('api.publish_merit_list(%L, %L, %L, %L)', pg_temp.uid(31), pg_temp.uid(41), 'management',
+    (select run_id from app.merit_lists where programme_id = pg_temp.uid(31) and quota = 'management' limit 1))) ->> 'status' $$;
+select is(pg_temp.mgmt(false), 'saved', 'a draft of people all left out is saved, so that the reasons can be read');
+select is(concat_ws(' ', pg_temp.mgmt_publish(), pg_temp.call(1, format('api.merit_list(%L, %L, %L)', pg_temp.uid(31), pg_temp.uid(41), 'management')) ->> 'stale',
+  pg_temp.waiting()), 'stale unranked 0', 'it cannot be published, says why, and does not wait for the director');
+select is((select count(*) from app.merit_lists where quota = 'management' and published_at is not null), 0::bigint, 'nothing of it is published');
+select is(pg_temp.svc(format('api.svc_import_scores(%L, %L, %L::uuid[], %L, %L, %L, %L, 2, %L::jsonb, %L::jsonb, %L::jsonb)',
+  pg_temp.uid(10), pg_temp.uid(41), array[pg_temp.uid(31)], 'Entrance 2027', encode(sha256('file'), 'hex'), encode(sha256('file'), 'hex'), 'Score',
+  (select jsonb_agg(jsonb_build_object('application_id', pg_temp.uid(200 + n), 'score', 612)) from generate_series(5, 6) n), '{}', '[]')) ->> 'status',
+  'imported', 'the scores come in');
+select is(concat_ws(' ', pg_temp.mgmt(true), pg_temp.waiting(), pg_temp.mgmt_publish()), 'saved 1 published', 'a new draft is made, waits and is published');
 
 select * from finish();
 rollback;

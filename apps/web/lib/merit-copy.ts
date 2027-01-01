@@ -108,7 +108,7 @@ const C = {
   mPublished: ["Published", "जारी"],
   stNoRules: ["No rules yet", "अभी कोई नियम नहीं"],
   stReady: ["{n} ready, no list yet", "{n} तैयार, अभी कोई सूची नहीं"],
-  stDraft: ["Draft of {n}, waits for the director", "{n} का मसौदा, निदेशक का इंतज़ार"],
+  stDraft: ["Draft of {n}, not published yet", "{n} का मसौदा, अभी जारी नहीं"],
   stPublished: ["Published, {given} seats given, {waiting} waiting", "जारी, {given} सीटें दी गईं, {waiting} प्रतीक्षा में"],
   mlQuiet: ["{seats} seats, {ready} ready, {checking} with documents still being checked", "{seats} सीटें, {ready} तैयार, {checking} के दस्तावेज़ अभी जाँच में"],
 
@@ -124,6 +124,7 @@ const C = {
   stale_seats: ["The seats were changed after this draft was made. It must be made again.", "मसौदा बनने के बाद सीटें बदली गई हैं। इसे दोबारा बनाना होगा।"],
   stale_people: ["The people who belong on this list have changed since the draft was made. It must be made again.", "मसौदा बनने के बाद इस सूची के लोग बदल गए हैं। इसे दोबारा बनाना होगा।"],
   stale_facts: ["Somebody's marks or certificates changed after this draft was made. It must be made again.", "मसौदा बनने के बाद किसी के अंक या प्रमाणपत्र बदले हैं। इसे दोबारा बनाना होगा।"],
+  stale_unranked: ["Nobody on this draft could be ranked. The list says why for each person. Put that right, then make it again.", "इस मसौदे में किसी को क्रम नहीं दिया जा सका। सूची हर व्यक्ति के लिए कारण बताती है। उसे ठीक करें, फिर दोबारा बनाएँ।"],
   newSince: ["Became ready after this draft was made, and not on it: {n}.", "मसौदा बनने के बाद तैयार हुए और इसमें नहीं: {n}।"],
   ownDraft: ["You made this draft, so another director has to publish it.", "यह मसौदा आपने बनाया है, इसलिए इसे किसी दूसरे निदेशक को जारी करना होगा।"],
   needRules: ["Set them on the Seat Matrix page of this programme.", "इन्हें इस कार्यक्रम के सीट तालिका पेज पर तय करें।"],

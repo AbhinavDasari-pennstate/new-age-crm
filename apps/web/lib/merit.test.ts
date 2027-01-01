@@ -44,7 +44,7 @@ describe("where a list stands on the home page", () => {
     expect(homeState({ ...base, seats: 0 }, "en")).toBe("No seats set");
     expect(homeState({ ...base, rule_version: null }, "en")).toBe("No rules yet");
     expect(homeState(base, "en")).toBe("42 ready, no list yet");
-    expect(homeState({ ...base, state: "draft", ranked: 120 }, "en")).toBe("Draft of 120, waits for the director");
+    expect(homeState({ ...base, state: "draft", ranked: 120 }, "en")).toBe("Draft of 120, not published yet");
     expect(homeState({ ...base, state: "published", seated: 60, waiting: 60 }, "en")).toBe("Published, 60 seats given, 60 waiting");
   });
 });

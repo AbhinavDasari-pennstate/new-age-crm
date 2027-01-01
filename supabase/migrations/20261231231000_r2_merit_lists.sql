@@ -249,8 +249,8 @@ begin
 end
 $$;
 
--- Why the draft of this list is no longer true, or null: the rule, the seats, somebody who left it, or a fact about somebody on
--- it. People who became ready since do not make it stale.
+-- Why the draft of this list cannot be published as it stands, or null: the rule, the seats, somebody who left it, a fact about
+-- somebody on it, or nobody on it ranked. People who became ready since do not make it stale.
 create function app.merit_stale(p_programme_id uuid, p_intake_id uuid, p_quota text)
 returns text
 language sql
@@ -267,7 +267,8 @@ as $$
       bool_or(split_part(e.input_hash, ':', 1) <> split_part(a.hash, ':', 1)) as seats,
       bool_or(e.input_hash is distinct from a.hash) as facts,
       -- Somebody deleted outright took their entry with them and left a hole in the ranks.
-      count(e.rank_overall) <> coalesce(max(e.rank_overall), 0) as hole
+      count(e.rank_overall) <> coalesce(max(e.rank_overall), 0) as hole,
+      count(e.rank_overall) as ranked
     from app.merit_list_entries e
     left join app.merit_applicants(p_programme_id, p_intake_id, p_quota) a on a.application_id = e.application_id
     where e.tenant_id = app.tenant_id() and e.merit_list_id in (select id from l)
@@ -277,6 +278,8 @@ as $$
     when d.people or d.hole then 'people'
     when d.seats then 'seats'
     when d.facts then 'facts'
+    -- A published list is fixed, so one with nobody ranked would close the programme's only round with no list at all.
+    when d.ranked = 0 then 'unranked'
   end
   from diff d
 $$;
@@ -486,7 +489,8 @@ revoke all on function app.merit_applicants(uuid, uuid, text), app.merit_not_rea
   app.merit_stale(uuid, uuid, text), app.publish_merit_impl(uuid, uuid, text, uuid), app.merit_home_impl(uuid, uuid[]),
   app.merit_list_impl(uuid, uuid, text, text, integer, integer) from public;
 grant execute on function app.merit_inputs_impl(uuid, uuid, text), app.save_merit_draft_impl(uuid, uuid, uuid, text, integer, jsonb),
-  app.publish_merit_impl(uuid, uuid, text, uuid), app.merit_home_impl(uuid, uuid[]), app.merit_list_impl(uuid, uuid, text, text, integer, integer) to app_owner;
+  app.publish_merit_impl(uuid, uuid, text, uuid), app.merit_home_impl(uuid, uuid[]), app.merit_list_impl(uuid, uuid, text, text, integer, integer),
+  app.merit_stale(uuid, uuid, text) to app_owner;
 
 -- ---- the functions a person or the server calls --------------------------------------------------------------------------
 
@@ -560,10 +564,12 @@ security definer
 set search_path = ''
 as $$
   select case when app.merit_refusal(app.can_wide('merit.publish')) is null then (
-    select count(*)::integer from (
+    -- Once for each draft, not for each of its five rows.
+    with d as materialized (
       select distinct l.programme_id, l.intake_id, l.quota from app.merit_lists l
       where l.tenant_id = app.tenant_id() and l.published_at is null and l.deleted_at is null and l.generated_by is distinct from app.uid()
-    ) d) else 0 end
+    )
+    select count(*)::integer from d where app.merit_stale(d.programme_id, d.intake_id, d.quota) is null) else 0 end
 $$;
 
 create function api.merit_list(p_programme_id uuid, p_intake_id uuid, p_quota text, p_show text default 'all', p_limit integer default 50, p_offset integer default 0)
