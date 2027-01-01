@@ -33,7 +33,7 @@ describe("the falling table", () => {
 describe("the state in words", () => {
   const at = "2027-07-05T05:00:00+00:00"; // 10:30 in India
   const now = new Date("2027-07-04T00:00:00Z");
-  const row = (state: "draft" | "sent" | "stopped", waiting: number | null, scheduled_at: string | null) => ({ state, waiting, scheduled_at });
+  const row = (state: "draft" | "sent" | "stopped", waiting: number | null, scheduled_at: string | null, sent: number | null = 480) => ({ state, waiting, sent, scheduled_at });
 
   it("says draft, scheduled with the India date and time, leaving, sent and stopped", () => {
     expect(stateLine("en", row("draft", null, null), now)).toBe("Draft");
@@ -42,7 +42,10 @@ describe("the state in words", () => {
     expect(stateLine("en", row("sent", 0, at), new Date("2027-07-05T06:00:00Z"))).toBe("Sent");
     // Nothing waits any more, so nothing is scheduled, whatever its time says.
     expect(stateLine("en", row("sent", 0, at), now)).toBe("Sent");
-    expect(stateLine("en", row("stopped", 0, at), now)).toBe("Stopped");
+    // Our own checks stopped every one of them: it does not say "Sent" beside a 0.
+    expect(stateLine("en", row("sent", 0, at, 0), new Date("2027-07-05T06:00:00Z"))).toBe("Nothing sent");
+    expect(stateLine("en", row("sent", 120, at, 0), new Date("2027-07-05T06:00:00Z"))).toBe("120 waiting to leave");
+    expect(stateLine("en", row("stopped", 0, at, 0), now)).toBe("Stopped");
   });
 
   it("writes a time one way, with am and pm kept on the line of their number", () => {

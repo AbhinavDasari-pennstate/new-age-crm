@@ -25,7 +25,7 @@ const stub = (routes: Parameters<typeof fakeFetch>[0]) => {
   return f;
 };
 
-beforeEach(() => { for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v); });
+beforeEach(() => { for (const [k, v] of Object.entries({ ...ENV, MESSAGING_PROVIDER: "local", APP_ENV: "test" })) vi.stubEnv(k, v); });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("POST /staff/campaigns/action", () => {
@@ -60,6 +60,16 @@ describe("POST /staff/campaigns/action", () => {
     expect(sent(f.calls)).toEqual({ p_id: ID, p_seen: SEEN, p_enquiry_ref: "NA-26-000001" });
     expect(location(await POST(post({ intent: "stop", id: ID })))).toBe(`${LIST}/${ID}?done=stopped`);
     expect(sent(f.calls, 1)).toEqual({ p_id: ID });
+  });
+
+  it("queues nothing while sending is switched off, and still saves and stops", async () => {
+    vi.stubEnv("MESSAGING_PROVIDER", "none");
+    const f = stub({ save_campaign: { json: { saved: true, id: ID } }, stop_campaign: { json: { stopped: true, id: ID, n: 4 } } });
+    expect(location(await POST(post({ intent: "send", id: ID, seen: SEEN, confirm: "1", at: "" })))).toBe(`${LIST}/${ID}?error=sending_off`);
+    expect(location(await POST(post({ intent: "test", id: ID, seen: SEEN, ref: "NA-26-000001" })))).toBe(`${LIST}/${ID}?error=sending_off`);
+    expect(f.calls).toEqual([]);
+    expect(location(await POST(post({ intent: "save", id: ID, seen: SEEN, name: "x", view_id: "", template_id: TPL })))).toBe(`${LIST}/${ID}?done=saved`);
+    expect(location(await POST(post({ intent: "stop", id: ID })))).toBe(`${LIST}/${ID}?done=stopped`);
   });
 
   it("brings a reference back only when it names nobody, so a real one is never put on the page", async () => {

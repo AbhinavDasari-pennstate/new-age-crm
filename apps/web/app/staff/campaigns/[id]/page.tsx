@@ -1,4 +1,4 @@
-import { previewBody } from "@newage/core/messaging";
+import { messagingOn, previewBody } from "@newage/core/messaging";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -100,9 +100,10 @@ export default async function CampaignPage({ params, searchParams }: { params: P
   if (data.code === "not_found") notFound();
   const { campaign: c, may_send, seen, draft, figures, tests, template } = data as CampaignData;
   const now = new Date();
+  const sendOn = messagingOn(process.env as Record<string, string | undefined>);
   const head = (
     <>
-      <p data-state className="text-name font-semibold">{stateLine(lang, { state: c.state, waiting: figures?.waiting ?? null, scheduled_at: c.scheduled_at }, now)}</p>
+      <p data-state className="text-name font-semibold">{stateLine(lang, { state: c.state, waiting: figures?.waiting ?? null, sent: figures?.sent ?? null, scheduled_at: c.scheduled_at }, now)}</p>
       <p className="text-body text-mut [overflow-wrap:anywhere]">{`${text(lang, CHANNEL_KEY[c.channel])}, ${t(c.language === "hi" ? "hindi" : "english")}${c.template_name ? `, ${c.template_name}` : ""}`}</p>
     </>
   );
@@ -125,7 +126,7 @@ export default async function CampaignPage({ params, searchParams }: { params: P
       <>
         <MarginRow columnClassName="pt-1">
           {head}
-          {leaving ? <p className="text-note text-mut">{t("window")}</p> : null}
+          {leaving ? <p className="text-note text-mut">{t(sendOn ? "window" : "sendingOff")}</p> : null}
           {c.sent_at ? (
             <p className="text-body">
               {wasScheduled
@@ -228,7 +229,15 @@ export default async function CampaignPage({ params, searchParams }: { params: P
         </>
       ) : null}
       <Message lang={lang} campaign={c} />
-      {draft && may_send ? (
+      {draft && may_send && !sendOn ? (
+        <>
+          <MarginHeading>{t("sendHeading")}</MarginHeading>
+          <MarginRow columnClassName="pb-3">
+            <p className="text-lead">{t("sendingOff")}</p>
+          </MarginRow>
+        </>
+      ) : null}
+      {draft && may_send && sendOn ? (
         <>
           <MarginHeading>{t("testHeading")}</MarginHeading>
           <MarginRow columnClassName="pb-3">

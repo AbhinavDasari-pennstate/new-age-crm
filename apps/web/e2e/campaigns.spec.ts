@@ -2,7 +2,7 @@
 // No campaign page holds a name, a number or an enquiry reference of a person.
 import { expect, test, type Page } from "@playwright/test";
 import { campaignsState, seedCampaigns } from "./support/campaigns";
-import { APP } from "./support/env";
+import { APP, OFF_APP } from "./support/env";
 import { backendState, expectAccessible, resetBackend, signInAndEnrol } from "./support/helpers";
 import { expectFits, lookWhenShooting } from "./support/look";
 import { addMessageLine, addSend } from "./support/messaging";
@@ -353,6 +353,32 @@ test("a change made meanwhile is said, what was typed comes back, and an address
 
   const missing = await page.goto(`${LIST}/00000000-0000-4000-8000-000000000999`);
   expect(missing!.status()).toBe(404);
+});
+
+// A campaign is sent only once: while nothing can leave, the page says so and offers no form, and a post made by hand queues nothing.
+test.describe("sending is not switched on", () => {
+  test.use({ baseURL: OFF_APP });
+  test("a campaign can be drafted and not sent", async ({ page }, info) => {
+    await seedCampaigns("base");
+    await as(page, "marketing");
+    const id = await draft(page, "Open day for Kerala");
+    await expect(page.getByText("Sending is not switched on yet, so nothing can be sent.")).toBeVisible();
+    expect((await table(page)).at(-1)).toEqual(["Audience", "", "4"]);
+    await expect(heading(page, "Send a test")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Send/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save changes" })).toBeVisible();
+    await expectFits(page);
+    await expectAccessible(page);
+    await lookWhenShooting(page, info, "campaigns-draft-off");
+    const seen = await page.locator('input[name="seen"]').first().inputValue();
+    for (const form of [{ intent: "send", id, seen, confirm: "1" }, { intent: "test", id, seen, ref: "NA-26-000001" }] as Record<string, string>[]) {
+      const res = await page.request.post(`${OFF_APP}${LIST}/action`, { form, headers: { origin: OFF_APP }, maxRedirects: 0 });
+      expect(res.headers()["location"], form.intent).toBe(`${OFF_APP}${LIST}/${id}?error=sending_off`);
+    }
+    await page.goto(`${LIST}/${id}?error=sending_off`);
+    await expect(page.getByRole("status")).toHaveText("Sending is not switched on yet, so nothing was sent.");
+    expect((await campaignsState())[0]).toMatchObject({ state: "draft" });
+  });
 });
 
 test("a counsellor has no menu item and is refused by the address", async ({ page }) => {

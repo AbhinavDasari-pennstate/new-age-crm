@@ -72,6 +72,7 @@ const C = {
   sendMany: ["Send to {n} people", "{n} लोगों को भेजें"],
   window: ["Messages leave between 9 am and 9 pm India time, after all other messages.", "संदेश भारतीय समय के सुबह 9 से रात 9 बजे के बीच, बाकी सभी संदेशों के बाद जाते हैं।"],
   nobody: ["Nobody in this view can be sent this message.", "इस व्यू में किसी को यह संदेश नहीं भेजा जा सकता।"],
+  sendingOff: ["Sending is not switched on yet, so nothing can be sent.", "भेजना अभी चालू नहीं है, इसलिए कुछ नहीं भेजा जा सकता।"],
   managerSends: ["A marketing manager sends it.", "इसे मार्केटिंग प्रबंधक भेजते हैं।"],
 
   sentBy: ["Sent by {name} on {when}.", "{name} ने {when} को भेजा।"],
@@ -106,6 +107,7 @@ const C = {
   errNotMarketing: ["Only a marketing message can carry a campaign. Choose another.", "अभियान में केवल मार्केटिंग संदेश जा सकता है। कोई दूसरा चुनें।"],
   errBlanks: ["This message has blanks to fill in. Choose one without blanks.", "इस संदेश में भरने के लिए खाली जगहें हैं। बिना खाली जगह वाला चुनें।"],
   errTime: ["Pick a start time between now and 90 days from now.", "अभी से 90 दिन के भीतर का समय चुनें।"],
+  errSendingOff: ["Sending is not switched on yet, so nothing was sent.", "भेजना अभी चालू नहीं है, इसलिए कुछ नहीं भेजा गया।"],
   errTooMany: ["That is too many messages for now. Choose a narrower view, or wait for the waiting ones to leave.", "अभी इतने संदेश नहीं भेजे जा सकते। छोटा व्यू चुनें, या बाकी संदेश जाने तक रुकें।"],
   errNobody: ["Nobody in this view can be sent this message, so nothing was sent.", "इस व्यू में किसी को यह संदेश नहीं भेजा जा सकता, इसलिए कुछ नहीं भेजा गया।"],
   errNoProfile: ["No enquiry has that reference.", "इस संदर्भ की कोई पूछताछ नहीं है।"],
@@ -130,7 +132,7 @@ export const cmfill = (s: string, values: Record<string, string | number>): stri
 const ERRORS: Record<string, CampaignKey> = {
   no_access: "errNoAccess", forbidden: "errNoAccess", mfa_required: "mfa", cannot_send: "errCannotSend", not_found: "errNotFound", not_draft: "errNotDraft", changed: "errChanged",
   bad_name: "errName", view_gone: "errViewGone", template_unavailable: "errTplGone", template_unregistered: "errUnregistered", not_marketing: "errNotMarketing", has_blanks: "errBlanks",
-  bad_time: "errTime", too_many: "errTooMany", nobody: "errNobody", no_profile: "errNoProfile", test_waiting: "errTestWaiting", bad_state: "errBadState", confirm: "errConfirm", bad_input: "errBadInput",
+  bad_time: "errTime", sending_off: "errSendingOff", too_many: "errTooMany", nobody: "errNobody", no_profile: "errNoProfile", test_waiting: "errTestWaiting", bad_state: "errBadState", confirm: "errConfirm", bad_input: "errBadInput",
 };
 
 /** The sentence for a ?error= code. A code the shared check refused a test with says why in the words of the Leads page. */

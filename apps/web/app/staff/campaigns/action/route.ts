@@ -1,4 +1,5 @@
 import { ApiError } from "@newage/core/auth";
+import { messagingOn } from "@newage/core/messaging";
 import type { NextRequest, NextResponse } from "next/server";
 import { keepCampaignForm } from "../../../../lib/campaign-form";
 import { CAMPAIGNS } from "../../../../lib/campaigns";
@@ -20,6 +21,8 @@ async function run(c: StaffPost, intent: string, id: string | null): Promise<{ o
     return r.saved && r.id ? { ok: r.id } : { ok: "", code: r.code ?? "failed" };
   }
   if (!id || (intent !== "stop" && !seen)) return { ok: "", code: "bad_input" };
+  // Nothing goes out until a provider is configured: a message queued now would wait for ever, and a campaign is sent only once.
+  if (intent !== "stop" && !messagingOn(process.env as Record<string, string | undefined>)) return { ok: "", code: "sending_off" };
   if (intent === "test") {
     const r = await c.call<Answer>("test_campaign", { p_id: id, p_seen: seen, p_enquiry_ref: c.get("ref") });
     return r.tested ? { ok: id } : { ok: "", code: r.code ?? "failed" };
