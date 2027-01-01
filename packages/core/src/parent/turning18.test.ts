@@ -24,7 +24,7 @@ class MemoryWriter implements Turning18Writer {
   async requestRecovery() { return "requested" as const; }
   async recordVerifiedDob() { return "frozen" as const; }
 }
-const notice = (id: string): PendingNotice => ({ id, caseId: "c", leadId: "l", audience: "parent", kind: "first", dueOn: "2030-05-05" });
+const notice = (id: string): PendingNotice => ({ id, caseId: "c", leadId: "l", audience: "parent", kind: "first", dueOn: "2030-05-05", cleared: true });
 
 describe("the daily job with a fake clock", () => {
   it("runs the date it is given, not today's", async () => {
@@ -48,6 +48,15 @@ describe("the daily job with a fake clock", () => {
     const r = await new Turning18Job({ writer: w }).run("2030-05-05");
     expect(r).toMatchObject({ delivered: 0, queued: 2 });
     expect(w.sent).toEqual([]);
+  });
+  it("gives a notifier nothing while the notices are not cleared, and counts them as queued", async () => {
+    const w = new MemoryWriter();
+    w.queue = [{ ...notice("a"), cleared: false }, { ...notice("b"), cleared: false }, notice("c")];
+    const taken: string[] = [];
+    const r = await new Turning18Job({ writer: w, notifier: { send: async (n) => void taken.push(n.id) } }).run("2030-05-05");
+    expect(taken).toEqual(["c"]);
+    expect(w.sent).toEqual(["c"]);
+    expect(r).toMatchObject({ delivered: 1, failed: 0, queued: 2 });
   });
   it("marks a notice sent only after the notifier took it, and keeps the one that failed", async () => {
     const w = new MemoryWriter();
@@ -156,8 +165,11 @@ describe("PostgrestTurning18Writer", () => {
     expect(seen.body).toEqual({ p_on: "2030-05-05" });
   });
   it("reads the outbox into notices with no name in them", async () => {
-    const r = await writer([{ id: "n", case_id: "c", lead_id: "l", audience: "student", kind: "reminder", due_on: "2030-06-05" }]).pending(10);
-    expect(r).toEqual([{ id: "n", caseId: "c", leadId: "l", audience: "student", kind: "reminder", dueOn: "2030-06-05" }]);
+    const row = { id: "n", case_id: "c", lead_id: "l", audience: "student", kind: "reminder", due_on: "2030-06-05" };
+    const r = await writer([{ ...row, cleared: true }, row]).pending(10);
+    const read = { id: "n", caseId: "c", leadId: "l", audience: "student", kind: "reminder", dueOn: "2030-06-05" };
+    // An answer that does not say is not cleared.
+    expect(r).toEqual([{ ...read, cleared: true }, { ...read, cleared: false }]);
   });
   it("treats an answer it does not know as an error", async () => {
     await expect(writer({ status: "moved" }).claimDigiLocker("u", "t", "n", "2012-05-05")).rejects.toMatchObject({ code: "bad_response" });

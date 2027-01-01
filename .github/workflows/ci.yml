@@ -175,6 +175,8 @@ jobs:
       - run: pnpm exec supabase start
       - run: mkdir -p reports && pnpm exec tsx ci/src/rbac-generate.ts fixture > reports/flows-fixture.sql
       - run: docker exec -i supabase_db_newage psql -U postgres -d postgres -v ON_ERROR_STOP=1 -1 < reports/flows-fixture.sql
+      # Handover notices are held until the written clearance is recorded. The flow tests deliver one, so their world records it.
+      - run: docker exec supabase_db_newage psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c "update app.settings set handover_notices_ref = 'flows-fixture'"
       - run: pnpm exec supabase status -o env --override-name api.url=PROBE_API_URL --override-name auth.anon_key=PROBE_ANON_KEY --override-name auth.jwt_secret=PROBE_JWT_SECRET | grep -E '^PROBE_(API_URL|ANON_KEY|JWT_SECRET)=' | sed 's/"//g' >> "$GITHUB_ENV"
       - run: pnpm test:flows
 

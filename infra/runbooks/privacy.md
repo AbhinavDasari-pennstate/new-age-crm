@@ -25,6 +25,8 @@ The worker then asks `api.svc_pending_privacy_notices()` for the notices waiting
 
 Check on staging once a retention period has been set: lower a period by hand to 365 on a test lead older than that, run the worker, read `privacy-purge.done` (`queued: 1`), wait 48 hours after the sender marks the notice sent, run it again (`deleted: 1`). The clock is the worker's: it passes its own time to `api.svc_purge_run(p_now)`, and the 48 hours run from the send (or from the moment the lead was found undeliverable), not from the queueing.
 
+**Turning 18 notices** (the daily `turning18` job) are queued and not sent until `app.settings.handover_notices_ref` holds the reference of the written clearance, recorded only when the college's approved service templates exist too; it is set by hand in the database (`update app.settings set handover_notices_ref = '<reference>';`), by no screen and no api function.
+
 ## The one-tap withdrawal link
 
 `packages/core/src/privacy/withdraw-link.ts`. The message sender (`MessageSender`, R1-M10) calls `withdrawLink({ baseUrl, secret, enquiryRef, purpose, lang })` for the footer of every WhatsApp, email and SMS marketing message and puts the result in the message. `baseUrl` is the web app's `APP_URL` and `secret` its `SESSION_SECRET` (the signing key is derived from it with a label, so the signature opens nothing else); the worker needs both, and a marketing send fails as `no_withdraw_link` (nothing leaves) if either is missing.
