@@ -365,6 +365,8 @@ insert into classified (fn, how) values
   -- from app.leads at the moment of the call, so a profile restricted after the last refresh drops out at once. kpi_scope.test.sql restricts, freezes and deletes
   -- profiles after a refresh and checks every figure and list; pilot_metrics.test.sql does the same for the four pilot figures.
   ('overview', 'elsewhere'), ('overview_drill', 'elsewhere'), ('pilot_metrics', 'elsewhere'), ('svc_refresh_overview', 'elsewhere'),
+  -- R3-M3: counts only; communications.test.sql restricts, freezes and deletes profiles and checks every figure.
+  ('communications', 'elsewhere'),
   -- Read leads only through app.leads under its policies (the same base as my_day above), which hide a restricted profile; they return counts or other people's rows.
   ('my_day_summary', 'policy'), ('team_strip', 'policy'), ('nba_dismissal_counts', 'policy'),
   -- The applicant's sensitive record (R2-M1): p3_read_audit.test.sql reads a restricted profile's and is refused.
