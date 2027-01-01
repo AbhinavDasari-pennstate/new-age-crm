@@ -3,7 +3,7 @@
 --   current range   11 to 20 June 2026 (IST), 10 days
 --   previous range  1 to 10 June 2026 (IST)
 begin;
-select plan(41);
+select plan(46);
 
 create function pg_temp.val(p_sub uuid, p_stmt text, p_aal text default 'aal2') returns text
 language plpgsql as $fn$
@@ -41,10 +41,10 @@ insert into app.memberships (tenant_id, staff_user_id, role_id, team_id)
 select pg_temp.uid('1', 1), pg_temp.uid('4', v.n), (select id from app.roles where code = v.role), case when v.role in ('TL', 'CNS', 'TC') then pg_temp.uid('2', 1) end
 from (values (1, 'ADM'), (2, 'DIR'), (3, 'LDR'), (4, 'DPO'), (5, 'MKM'), (6, 'MKE'), (7, 'ACC'), (8, 'TL'), (9, 'CNS'), (10, 'SCR'), (11, 'MOF'), (12, 'TC')) v(n, role);
 
--- Profiles 1 to 8 live; 9 restricted, 10 frozen, 11 deleted; 12 merged into 1, 13 merged into the restricted 9.
+-- Profiles 1 to 8 and 20 to 22 live; 9 restricted, 10 frozen, 11 deleted; 12 merged into 1, 13 merged into the restricted 9.
 insert into app.leads (id, tenant_id, enquiry_ref, first_name, phone_masked, phone_bidx, dob_declared)
 select pg_temp.uid('7', n), pg_temp.uid('1', 1), 'NA-27-CM' || lpad(n::text, 4, '0'), 'Zzyname' || n, '98xxxxxx' || lpad(n::text, 2, '0'), 'p' || n, '2000-01-01'
-from generate_series(1, 13) n;
+from generate_series(1, 22) n where n not between 14 and 19;
 update app.leads set restricted_at = now(), erasure_state = 'restricted' where id = pg_temp.uid('7', 9);
 update app.leads set frozen_at = now() where id = pg_temp.uid('7', 10);
 update app.leads set deleted_at = now() where id = pg_temp.uid('7', 11);
@@ -56,10 +56,10 @@ insert into app.templates (id, tenant_id, code, name, channel, language, categor
   (pg_temp.uid('b', 2), pg_temp.uid('1', 1), 'c_sms', 'Sms', 'sms', 'en', 'utility', 'An update.', 0, 'counselling_contact', null, null, '1107160000000000001', 'COLLEG', 'service_implicit', null),
   (pg_temp.uid('b', 3), pg_temp.uid('1', 1), 'c_mail', 'Mail', 'email', 'en', 'utility', 'An update.', 0, 'counselling_contact', null, null, null, null, null, 'News');
 
--- Conversations: number n is the number of profile n (or of nobody, above 13).
+-- Conversations: number n is the number of profile n. Numbers 15 and 16 are nobody's, so their threads are on hold and staff cannot answer them.
 create function pg_temp.conv(p_n int, p_channel text) returns uuid language sql as $fn$
   insert into app.conversations (id, tenant_id, channel, phone_bidx, phone_masked, phone_enc, first_inbound_at, last_inbound_at, hold_until)
-  values (pg_temp.uid(case when p_channel = 'sms' then 'd' else 'c' end, p_n), pg_temp.uid('1', 1), p_channel, 'p' || p_n, '98xxxxxx99', decode('00', 'hex'), now(), now(), now() + interval '7 days')
+  values (pg_temp.uid(case when p_channel = 'sms' then 'd' else 'c' end, p_n), pg_temp.uid('1', 1), p_channel, 'p' || p_n, '98xxxxxx99', decode('00', 'hex'), now(), now(), case when p_n in (15, 16) then now() + interval '7 days' end)
   returning id
 $fn$;
 
@@ -97,7 +97,7 @@ language sql as $fn$
           case when p_what in ('in', 'auto') then 'system' else 'staff' end, p_at)
 $fn$;
 
-select pg_temp.conv(n, 'whatsapp') from unnest(array[1, 2, 3, 4, 9, 15, 20, 21, 22]) n;
+select pg_temp.conv(n, 'whatsapp') from unnest(array[1, 2, 3, 4, 5, 7, 8, 9, 10, 15, 16, 20, 21, 22]) n;
 select pg_temp.conv(1, 'sms');
 
 -- ---- WhatsApp, current: sent 9, delivered 5, read 1, failed 3 -----------------------------------------------------------------
@@ -154,9 +154,11 @@ select pg_temp.line(pg_temp.uid('c', 3), 'auto', pg_temp.ist('2026-06-16 12:00:0
 -- Thread 4: wrote before W4 (not a reply to it); the answer failed, so still waiting.
 select pg_temp.line(pg_temp.uid('c', 4), 'in', pg_temp.ist('2026-06-14 11:00:00'), 4);
 select pg_temp.line(pg_temp.uid('c', 4), 'lost', pg_temp.ist('2026-06-14 11:10:00'), 4);
--- Thread 15: a number with no profile answers W15, and is answered in 40.
+-- Thread 15: a number with no profile answers W15 (a reply). Staff cannot answer it, so it is no wait.
 select pg_temp.line(pg_temp.uid('c', 15), 'in', pg_temp.ist('2026-06-17 13:00:00'));
-select pg_temp.line(pg_temp.uid('c', 15), 'staff', pg_temp.ist('2026-06-17 13:40:00'));
+-- Thread 8: answered in 40.
+select pg_temp.line(pg_temp.uid('c', 8), 'in', pg_temp.ist('2026-06-17 13:00:00'), 8);
+select pg_temp.line(pg_temp.uid('c', 8), 'staff', pg_temp.ist('2026-06-17 13:40:00'), 8);
 -- Thread 9, the restricted profile: counts nowhere.
 select pg_temp.line(pg_temp.uid('c', 9), 'in', pg_temp.ist('2026-06-15 13:00:00'), 9);
 -- Thread 20: a wait that began late on the 10th (previous) and was answered on the 11th: 120 minutes, previous.
@@ -169,6 +171,23 @@ select pg_temp.line(pg_temp.uid('c', 21), 'in', pg_temp.ist('2026-06-15 10:00:00
 select pg_temp.line(pg_temp.uid('c', 22), 'in', pg_temp.ist('2026-06-05 10:00:00'));
 -- The SMS thread of number 1 answers the SMS within an hour. SMS has no reply time.
 select pg_temp.line(pg_temp.uid('d', 1), 'in', pg_temp.ist('2026-06-12 11:00:00'), 1, 'sms');
+
+-- ---- one case a day in August, outside both ranges ------------------------------------------------------------------------------
+-- 1 August: 7 writes; a template sent from the lead's page five minutes later names the profile and no thread.
+select pg_temp.line(pg_temp.uid('c', 7), 'in', pg_temp.ist('2026-08-01 10:00:00'), 7);
+select pg_temp.line(null, 'staff', pg_temp.ist('2026-08-01 10:05:00'), 7);
+-- 2 August: 8 writes; a call logged on the profile 50 minutes later, and a message in the thread the next day.
+select pg_temp.line(pg_temp.uid('c', 8), 'in', pg_temp.ist('2026-08-02 10:00:00'), 8);
+insert into app.interactions (tenant_id, lead_id, kind, direction, actor_kind, occurred_at) values (pg_temp.uid('1', 1), pg_temp.uid('7', 8), 'call', 'outbound', 'staff', pg_temp.ist('2026-08-02 10:50:00'));
+select pg_temp.line(pg_temp.uid('c', 8), 'staff', pg_temp.ist('2026-08-03 10:00:00'), 8);
+-- 4 August: number 16, nobody's, writes and gets the one automatic reply.
+select pg_temp.line(pg_temp.uid('c', 16), 'in', pg_temp.ist('2026-08-04 10:00:00'));
+select pg_temp.line(pg_temp.uid('c', 16), 'auto', pg_temp.ist('2026-08-04 10:00:01'));
+-- 5 August: the thread of the frozen 10, on a line that names nobody.
+select pg_temp.line(pg_temp.uid('c', 10), 'in', pg_temp.ist('2026-08-05 10:00:00'));
+-- 6 August: the provider refuses a message to 5, who writes of their own accord two hours later.
+select pg_temp.send(5, 'whatsapp', 'failed:meta_131026', pg_temp.ist('2026-08-06 10:00:00'));
+select pg_temp.line(pg_temp.uid('c', 5), 'in', pg_temp.ist('2026-08-06 12:00:00'), 5);
 
 -- ---- consents withdrawn ---------------------------------------------------------------------------------------------------------
 insert into app.consent_notices (id, tenant_id, version, language, body) values
@@ -213,6 +232,15 @@ select is(pg_temp.ch('email', 'previous'), '{"sent":0,"delivered":0,"read":null,
 select is(pg_temp.ch('email', 'top_failures'), '[{"code":"bounce","n":1}]'::jsonb, 'why email failed');
 select is((select j -> 'reply_time' -> 'current' from a), '{"answered":3,"waiting":2,"median_minutes":30}'::jsonb, 'reply time: 20, 30 and 40 minutes, two still waiting');
 select is((select j -> 'reply_time' -> 'previous' from a), '{"answered":2,"waiting":1,"median_minutes":65}'::jsonb, 'reply time before: 10 and 120 minutes, one waiting');
+
+create function pg_temp.day(p_day date) returns jsonb language sql as $fn$
+  select pg_temp.val(pg_temp.uid('4', 1), format('select api.communications(%L, %L)::text', p_day, p_day))::jsonb
+$fn$;
+select is(pg_temp.day('2026-08-01') -> 'reply_time' -> 'current', '{"answered":1,"waiting":0,"median_minutes":5}'::jsonb, 'a message sent from the lead''s page answers the thread');
+select is(pg_temp.day('2026-08-02') -> 'reply_time' -> 'current', '{"answered":1,"waiting":0,"median_minutes":50}'::jsonb, 'and so does a logged call, as the inbox counts it');
+select is(pg_temp.day('2026-08-04') -> 'reply_time' -> 'current', '{"answered":0,"waiting":0,"median_minutes":null}'::jsonb, 'a number with no profile, which staff cannot answer, is not waiting');
+select is(pg_temp.day('2026-08-05') -> 'reply_time' -> 'current', '{"answered":0,"waiting":0,"median_minutes":null}'::jsonb, 'nor is a frozen profile''s thread');
+select is((pg_temp.day('2026-08-06') -> 'channels' -> 0 -> 'current') - '{delivered,read,opt_outs,template_refused}'::text[], '{"sent":1,"failed":1,"replied":0}'::jsonb, 'a person whose message failed did not reply to it');
 
 select ok((select (j - 'now')::text !~ '([0-9a-f]{8}-[0-9a-f]{4}|Zzyname|NA-27|xxxx|"p[0-9]+"|An update)' from a), 'no id, name, reference, number or text comes out');
 select is((select string_agg(distinct k, ',' order by k) from a, jsonb_path_query(a.j, 'strict $.** ? (@.type() == "object")') o, jsonb_object_keys(o) k),

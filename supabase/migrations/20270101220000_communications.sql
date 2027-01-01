@@ -8,15 +8,16 @@
 --   delivered, read  what the delivery report on the message's timeline line says (read counts as delivered too).
 --   failed           refused by the provider, or by a later delivery report. Sent less delivered less failed has no report yet.
 --   replied          threads (the send's, or the thread of the number it went to) with a message from the person within 72 hours after one of
---                    these sends; one per thread.
+--                    these sends that did not fail; one per thread.
 --   opt_outs         people (a profile and the profiles merged into it) whose consent to marketing on that channel was withdrawn in the
 --                    range, by any way but the rows an erasure writes.
 --   template_refused SMS failed as dlt_rejected.
---   reply_time       WhatsApp: from the first message of a wait to the first staff answer in that thread (app.counts_as_response). Waits that
---                    began in the range; round the clock, as the product has no working hours.
+--   reply_time       WhatsApp: from the first message of a wait to our first answer, by the inbox's rules (app.conversation_awaiting_ids): a call
+--                    or a message, in the thread or on a live profile that holds the number. Only threads staff can answer: not on hold, and
+--                    with such a profile. Waits that began in the range; round the clock, as the product has no working hours.
 -- A figure the product does not measure is null, never zero: email opens (read) and replies, and an SMS read no provider reports.
 -- Left out everywhere: profiles that are deleted, restricted or frozen, and profiles merged into one that is, as on the Overview. A message
--- with no profile counts.
+-- with no profile counts as a message, and never as a wait.
 
 -- What the range reads: sends by the time they left, withdrawals by their time.
 create index message_sends_done_idx on app.message_sends (tenant_id, (coalesce(sent_at, claimed_at))) where status in ('sent', 'failed');
@@ -81,7 +82,7 @@ begin
   replied as (
     select x.channel, x.cur, count(distinct x.conv) as n
     from sends x
-    where x.conv is not null and exists (
+    where x.conv is not null and x.code is null and exists (
       select 1 from app.interactions r
       where r.conversation_id = x.conv and r.direction = 'inbound' and r.occurred_at > x.at and r.occurred_at <= x.at + interval '72 hours'
         and not exists (select 1 from gone g where g.id = r.lead_id))
@@ -118,19 +119,27 @@ begin
     where x.cur and x.code is not null
     group by x.channel, x.code
   ),
-  -- The WhatsApp threads somebody wrote in, in either range, and every message and answer in them: a wait may have begun before.
-  threads as (
-    select distinct i.conversation_id as conv
-    from app.interactions i
-    where i.tenant_id = v_tenant and i.kind = 'whatsapp' and i.direction = 'inbound' and i.conversation_id is not null
-      and i.occurred_at >= v_pfrom and i.occurred_at < v_to
+  -- The WhatsApp threads somebody wrote in, in either range, that staff can answer, and every message and answer in them: a wait may have
+  -- begun before.
+  threads as materialized (
+    select c.id as conv, v.live
+    from app.conversations c
+    cross join lateral (select array(select l.id from app.leads l where l.tenant_id = v_tenant and l.phone_bidx = c.phone_bidx and l.deleted_at is null
+                          and l.duplicate_of is null and l.erasure_state = 'none' and l.frozen_at is null) as live) v
+    where c.tenant_id = v_tenant and c.channel = 'whatsapp' and c.hold_until is null and c.text_purged_at is null and cardinality(v.live) > 0
+      and exists (select 1 from app.interactions i where i.conversation_id = c.id and i.direction = 'inbound' and i.occurred_at >= v_pfrom and i.occurred_at < v_to)
   ),
   lines as (
     select i.conversation_id as conv, i.occurred_at as at, i.direction = 'outbound' as answer
     from threads t
     join app.interactions i on i.conversation_id = t.conv
-    where (i.direction = 'inbound' or (i.direction = 'outbound' and app.counts_as_response(i.kind, i.direction, i.delivery_status, i.actor_kind)))
+    where (i.direction = 'inbound' or app.counts_as_response(i.kind, i.direction, i.delivery_status, i.actor_kind))
       and not exists (select 1 from gone g where g.id = i.lead_id)
+    union all
+    select t.conv, o.occurred_at, true
+    from threads t
+    join app.interactions o on o.lead_id = any (t.live) and o.conversation_id is distinct from t.conv
+    where app.counts_as_response(o.kind, o.direction, o.delivery_status, o.actor_kind)
   ),
   -- A wait ends with an answer, so the answers before a line number the wait it belongs to.
   numbered as (
