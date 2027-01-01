@@ -1,17 +1,15 @@
 import type { Metadata } from "next";
-import { cache, type ReactNode } from "react";
+import { cache } from "react";
+import { ReceiptSheet } from "../../../../components/payments/receipt-sheet";
 import { PrintButton } from "../../../../components/portal/print-button";
 import { Button } from "../../../../components/ui/button";
 import { MarginRow } from "../../../../components/ui/margin";
 import { applicant, ApplyFrame, NothingFound, UUID } from "../../../../lib/apply-page";
-import { fmtLong } from "../../../../lib/dates";
 import { withQuery } from "../../../../lib/http";
-import type { Lang } from "../../../../lib/messages";
 import { H1 } from "../../../../lib/page-bits";
 import { paymentView, type Checkout, type MyPayments, type PaymentView, type Receipt } from "../../../../lib/payments";
 import { money, pay, type PayKey } from "../../../../lib/payments-copy";
 import { onlineOpen } from "../../../../lib/payments-server";
-import { college } from "../../../../lib/portal";
 import { pt } from "../../../../lib/portal-copy";
 import { api } from "../../../../lib/session-server";
 
@@ -41,43 +39,6 @@ const link = "inline-flex min-h-11 min-w-11 items-center font-semibold text-pri 
 const SAYS: Record<Exclude<PaymentView, "receipt">, PayKey> = {
   waived: "waived", returning: "returning", returned: "returned", office: "officeChecking", confirming: "confirming", already: "already", failed: "failed", failed_closed: "failed",
 };
-
-function ReceiptSheet({ r, lang }: { r: Extract<Receipt, { granted: true }>; lang: Lang }) {
-  const lines: [string, ReactNode][] = [
-    [pay(lang, "rCollege"), college(process.env, lang).name],
-    [pay(lang, "rNumber"), r.receipt_number],
-    [pay(lang, "rDate"), fmtLong(r.paid_on, lang)],
-    [pay(lang, "rFrom"), r.name],
-    ...(r.payer ? [[pay(lang, "rPaidBy"), pay(lang, `payer_${r.payer}`)] as [string, ReactNode]] : []),
-    [pay(lang, "rFor"), pt(lang, r.purpose)],
-    [pay(lang, "rApplication"), r.application_number],
-    [pay(lang, "rMethod"), pay(lang, `method_${r.method}` as PayKey)],
-    ...(r.tax
-      ? ([
-          ...(r.tax.gstin ? [[pay(lang, "rGstin"), r.tax.gstin]] : []),
-          [pay(lang, "rBeforeTax"), money(r.tax.rest_paise, lang)],
-          [pay(lang, "rTax", { percent: String(r.tax.percent) }), money(r.tax.tax_paise, lang)],
-        ] as [string, ReactNode][])
-      : []),
-    [pay(lang, "rAmount"), <b key="amount" className="font-semibold">{money(r.amount_paise, lang)}</b>],
-    ...(r.returned_on ? [[pay(lang, "rReturned"), fmtLong(r.returned_on, lang)] as [string, ReactNode]] : []),
-  ];
-  return (
-    <MarginRow>
-      <article data-receipt data-testid="receipt">
-        <H1>{pay(lang, "receiptTitle")}</H1>
-        <dl className="mt-3">
-          {lines.map(([label, value]) => (
-            <div key={label} className="border-b border-line py-2">
-              <dt className="text-small text-mut">{label}</dt>
-              <dd className="text-lead break-words tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </article>
-    </MarginRow>
-  );
-}
 
 export default async function Payment({ params, searchParams }: Props) {
   const { id } = await params;
