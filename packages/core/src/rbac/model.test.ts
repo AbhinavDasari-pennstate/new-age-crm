@@ -61,10 +61,10 @@ const mutate = (from: string, to: string) => {
 };
 
 describe("loadModel on rbac.yaml", () => {
-  it("has the R1 and R2 roles and every permission of blueprint 4.3", () => {
-    expect(model.roles.map((r) => r.code)).toEqual(["DIR", "LDR", "ADM", "DPO", "TL", "CNS", "TC", "SCR", "MOF", "ACC", "APL", "GRD"]);
-    // The 56 of blueprint 4.3, and the two of the identity check at turning 18 (R1-M7): record it, approve it.
-    expect(model.permissions).toHaveLength(58);
+  it("has the R1, R2 and R3 roles and every permission of blueprint 4.3", () => {
+    expect(model.roles.map((r) => r.code)).toEqual(["DIR", "LDR", "ADM", "DPO", "MKM", "MKE", "TL", "CNS", "TC", "SCR", "MOF", "ACC", "APL", "GRD"]);
+    // The 56 of blueprint 4.3, the two of the identity check at turning 18 (R1-M7): record it, approve it, and template.publish (R3-M3).
+    expect(model.permissions).toHaveLength(59);
   });
 
   it("marks the director as the one role whose grant needs a second approver", () => {
@@ -101,7 +101,7 @@ describe("loadModel on rbac.yaml", () => {
     expect(grant("lead.create", "LDR")).toBeUndefined();
   });
 
-  it("matches every R1 and R2 cell of the matrix in plan/blueprint.md section 4.3, and grants nothing a cell leaves empty", () => {
+  it("matches every R1, R2 and R3 cell of the matrix in plan/blueprint.md section 4.3, and grants nothing a cell leaves empty", () => {
     const lines = blueprint.split("\n");
     const start = lines.findIndex((l) => l.startsWith("| Permission | DIR |"));
     expect(start).toBeGreaterThan(0);
@@ -124,6 +124,12 @@ describe("loadModel on rbac.yaml", () => {
       rows++;
     }
     expect(rows).toBe(56);
+  });
+
+  // R3-M3: publishing a template is not a row of the blueprint's table. The administrator and the marketing manager hold it.
+  it("gives template.publish to the administrator and the marketing manager only", () => {
+    const grants = model.permissions.find((p) => p.code === "template.publish")?.grants ?? {};
+    expect(Object.keys(grants).sort()).toEqual(["ADM", "MKM"]);
   });
 
   it("gives every table a rule for every operation and names only known permissions", () => {

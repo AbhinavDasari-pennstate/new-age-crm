@@ -50,12 +50,12 @@ export function generateMatrix(model: Model): Matrix {
   lines.push(
     GENERATED_SQL_BANNER,
     `-- model sha256: ${modelHash(model)}`,
-    "-- Every principal against every R1 and R2 table for select, insert, update and delete (blueprint 4.5 item 9).",
+    "-- Every principal against every R1, R2 and R3 table for select, insert, update and delete (blueprint 4.5 item 9).",
     "-- Each statement runs as app_owner (the role api functions run as, RLS forced) with the principal's",
     "-- JWT claims. Insert, update and delete are rolled back inside matrix_run, so assertions do not interfere.",
     "begin;",
     `select plan(${total});`,
-    `select diag('rls_matrix_r2: ${asserts.length} matrix assertions, ${tables.length} tables, ${principals().length} principals');`,
+    `select diag('rls_matrix_r3: ${asserts.length} matrix assertions, ${tables.length} tables, ${principals().length} principals');`,
     "",
     "-- The world the matrix runs in: two colleges, two teams, seven leads and the people around them.",
     // The matrix supplies its own register and templates with fixed IDs.

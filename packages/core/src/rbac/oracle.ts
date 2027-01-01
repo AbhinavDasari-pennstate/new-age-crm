@@ -14,7 +14,7 @@ export type Principal = {
   holder: HolderKey | null;
 };
 
-const STAFF_ROLES: StaffKey[] = ["DIR", "LDR", "ADM", "DPO", "TL_A", "TL_B", "CNS_A", "CNS_B", "TC", "SCR", "MOF", "ACC"];
+const STAFF_ROLES: StaffKey[] = ["DIR", "LDR", "ADM", "DPO", "TL_A", "TL_B", "CNS_A", "CNS_B", "TC", "SCR", "MOF", "ACC", "MKM", "MKE"];
 
 // Staff are tested at aal2 and aal1; the rest have no second factor.
 export function principals(): Principal[] {
