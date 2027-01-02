@@ -325,6 +325,7 @@ No way past the database rules or sign-in was found. Three findings. The review 
 9. **The Hindi of the new sentences needs a native reader.**
 10. **The three integration tests run in CI only** (Docker); they also passed against a local Postgres with a small scratch server in place of the stack.
 11. **For R2-M10: an offer made while the same programme's merit list is being published can be stopped by Postgres** when its cell is full (reproduced with two sessions; the publishing goes through). Nothing makes offers yet. The offer screen must try again.
+12. **For R2-M10: one person with two applications for the same programme.** If one application has a confirmed seat there and the other waits for a seat of the same cell, that seat never passes on (played by the reviewer). A published list takes one application for each person, and no screen makes offers yet, so nothing reaches it today. The fix then: `app.seat_settled` also counts a confirmed seat in that programme on any application of the person.
 
 ## From R3-M4 build
 
