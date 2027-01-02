@@ -288,6 +288,8 @@ select is((select count(*) from app.refunds where application_id = pg_temp.app(4
 -- An offer with no seat cannot be paid.
 select pg_temp.person(41, '{1}');
 insert into app.offers (id, tenant_id, application_id, programme_id, fee_due_paise) values (pg_temp.uid(9041), pg_temp.uid(900), pg_temp.app(41), pg_temp.prog(1), 100000);
+-- As on a connection that confirms its first payment: a plan kept from the calls above would hide a variable that was never set.
+discard plans;
 select is(pg_temp.confirm(41, pg_temp.pay(41, 100000, pg_temp.uid(9041))), 'no_seat', 'money for an offer with no seat goes back');
 
 select * from finish();

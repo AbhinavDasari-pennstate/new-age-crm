@@ -767,9 +767,8 @@ begin
     return 'waiting';
   end if;
 
-  if r.id is not null then
-    select * into v_credit from app.seat_credit(a.id, o.id);
-  end if;
+  -- On every path, also with no seat row: PL/pgSQL cannot read an expression that names a record nothing was ever put in.
+  select * into v_credit from app.seat_credit(a.id, o.id);
   if r.id is not null and v_credit.covered < o.fee_due_paise and (v_carried or p.method = 'waiver') then
     return 'waiting';
   end if;
