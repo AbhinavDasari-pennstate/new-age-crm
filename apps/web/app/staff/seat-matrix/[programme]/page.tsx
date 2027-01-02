@@ -176,6 +176,8 @@ function Version({ v, lang }: { v: RuleVersion; lang: Lang }) {
 function Seats({ p, intake, quota, lang, typed, below }: { p: Programme; intake: string; quota: string; lang: Lang; typed: ((k: string) => string) | null; below: boolean }) {
   const t = merit(lang);
   const cells = p.quotas?.find((x) => x.quota === quota)?.cells ?? [];
+  // A refusal for seats promised on a published list marks no box by what is taken: then every box that was lowered is marked.
+  const short = !!typed && cells.some((x) => boxAtFault(p.detail, typed(seatField(x.category, x.horizontal)), typed(openedField(x.category, x.horizontal)), x));
   return (
     <form method="post" action={`${LIST}/${p.id}/action`} className="grid gap-4 pt-2">
       <input type="hidden" name="intent" value="seats" />
@@ -190,7 +192,7 @@ function Seats({ p, intake, quota, lang, typed, below }: { p: Programme; intake:
               const field = seatField(c, h);
               // A refused form keeps the numbers the page was first opened with.
               const opened = openedField(c, h);
-              const fault = below && !!typed && boxAtFault(p.detail, typed(field), typed(opened), cell);
+              const fault = below && !!typed && boxAtFault(p.detail && short, typed(field), typed(opened), cell);
               return (
                 <div key={`${quota}-${field}`}>
                   <input type="hidden" name={opened} value={typed ? typed(opened) : (cell?.sanctioned ?? "")} />
@@ -204,7 +206,7 @@ function Seats({ p, intake, quota, lang, typed, below }: { p: Programme; intake:
                     aria-describedby={fault ? SEATS_SAID : undefined}
                     readOnly={!p.can_manage}
                     defaultValue={typed ? typed(field) : (cell?.sanctioned ?? "")}
-                    hint={p.detail && cell ? mfill(t("takenLeft"), { taken: cell.filled ?? 0, left: cell.remaining ?? 0 }) : undefined}
+                    hint={p.detail && cell ? mfill(t(cell.held ? "takenHeldLeft" : "takenLeft"), { taken: cell.filled ?? 0, held: cell.held ?? 0, left: cell.remaining ?? 0 }) : undefined}
                   />
                 </div>
               );

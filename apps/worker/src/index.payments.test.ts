@@ -62,3 +62,16 @@ it("stops the worker on a wrong setting", async () => {
   expect(exit).toHaveBeenCalledWith(1);
   exit.mockRestore();
 });
+
+it("runs holds out and checks the seats with no gateway set", async () => {
+  vi.stubEnv("PAYMENT_GATEWAY", "none");
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    asked.push(url.split("/rpc/")[1] ?? url);
+    return Response.json(url.endsWith("/svc_expire_holds") ? { released: 0, promoted: 0 } : url.endsWith("/svc_reconcile_due") ? { on: false, days: [] } : []);
+  });
+  await import("./index");
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(asked.filter((f) => f === "svc_expire_holds")).toHaveLength(2);
+  expect(asked).toContain("svc_check_seats");
+});

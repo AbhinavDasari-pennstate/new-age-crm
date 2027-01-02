@@ -534,6 +534,29 @@ The second factor is always needed. Publishing tells no applicant and changes no
 
 **Tests.** pgTAP: `payments_*`, `intake_fees`, `no_card_columns`, and additions to `abandonment` and `privacy_requests`. Vitest: `packages/core/src/payments`, the routes and the worker loop, against an in-memory stand-in. Playwright: `payments.spec.ts`, with a stand-in payment page, and `payments-staff.spec.ts` for the staff's pages. Through PostgREST: `payments-replay.int.test.ts` and `reconcile.int.test.ts` (`vitest.flows.config.ts`); both need Docker, so they run in CI only.
 
+## Seats and payment races (R2-M9)
+
+**What is built.** Every seat is a row in `app.seat_allocations`: held by an offer, allocated by a payment, or released with a reason. That table alone says how many seats of a cell are taken; an application's status frees nothing. A payment of the admission fee confirms the seat it was paid for. If the hold ran out and a seat is still free, the late payment takes it. If the seat is still free but the person has said yes to another one since, the late payment pays that other one. If none is free, the whole amount goes back and the person goes to the front of that waitlist. The worker releases holds that ran out and offers freed seats to the next person every minute, and checks seats against payments once a day, from 02:00 India time.
+
+**Nothing makes an offer yet.** Offers, their letters and their screens come with R2-M10, which calls the functions below. Until then the Seat Matrix shows every seat as left.
+
+**Rules that hold everywhere.**
+- A hold lasts as long as its offer. The checkout opens only while the hold is valid, and a payment begun just before the end has one grace of 15 minutes. The gateway is never told a time.
+- One person has one seat in an intake, across all their applications, and at most one better one on hold (setting `one_seat_per_applicant`). Taking the better one gives the old one back in the same moment; letting it run out keeps the old one.
+- An upgrade that costs more asks for the difference; one that costs less returns it.
+- Over-offering is off and the database refuses to switch it on.
+- A freed seat goes first to somebody who paid and lost the last seat, then by rank, and never while somebody on the published list still has it coming.
+- Every function takes its locks in the order written at the top of `20270102200100_seat_functions.sql`. Keep to it: another order deadlocks with a payment or with publishing a list.
+
+| What | Where |
+|---|---|
+| Tables | `supabase/migrations/20270102200000_seat_tables.sql` |
+| Offers, holds, confirming, releasing, the waitlist, expiry | `supabase/migrations/20270102200100_seat_functions.sql` |
+| Payments wired to seats; the nightly seat check; the message | `supabase/migrations/20270102210000` to `20270102210200` |
+| The minute job and the nightly check | `apps/worker/src/seats.ts` |
+
+**Tests.** pgTAP: `seat_lifecycle`, `one_seat_per_applicant`, `over_offer_locked`, `seat_payments`, `seat_invariants`. Vitest: `apps/worker/src/seats.test.ts`. With real parallel sessions: `seat-race.int.test.ts`, `late-capture.int.test.ts` and `webhook-replay.int.test.ts` in `apps/worker/test` (`vitest.flows.config.ts`); they need Docker, so CI runs them.
+
 ## Marketing roles, Templates and Communications (R3-M3)
 
 **Roles.** The marketing manager (MKM) and the marketing executive (MKE) hold the grants of blueprint 4.3: they read every lead with the contact masked, add, import and export them (masked), write templates and read the college's totals. They read no full contact, category, disability, date of birth, note, follow-up, document, application or payment, and send nothing to a person. `marketing_roles.test.sql` asks for each of these as both roles.

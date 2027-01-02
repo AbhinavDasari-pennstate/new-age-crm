@@ -30,6 +30,9 @@ export function ReceiptSheet({ r, lang, section }: { r: Extract<Receipt, { grant
       : []),
     [pay(lang, "rAmount"), <b key="amount" className="font-semibold">{money(r.amount_paise, lang)}</b>],
     ...(r.returned_on ? [[pay(lang, "rReturned"), fmtLong(r.returned_on, lang)] as [string, ReactNode]] : []),
+    ...(r.part_returned_paise && r.part_returned_on
+      ? [[pay(lang, "rPartReturned"), pay(lang, "rPartOn", { amount: money(r.part_returned_paise, lang), day: fmtLong(r.part_returned_on, lang) })] as [string, ReactNode]]
+      : []),
   ];
   return (
     <MarginRow>

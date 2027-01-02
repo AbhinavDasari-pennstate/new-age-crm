@@ -7,7 +7,8 @@ export const parseQuota = (v: string | undefined): Quota => QUOTA_CODES.find((q)
 export const CELL_HORIZONTALS = ["none", ...HORIZONTALS] as const;
 
 export type Name = { en: string; hi: string };
-export type Cell = { id?: string; category: Category; horizontal: "none" | Horizontal; sanctioned: number; filled?: number; remaining?: number };
+/** filled counts the seats held by an offer and those confirmed; held is the first of the two. */
+export type Cell = { id?: string; category: Category; horizontal: "none" | Horizontal; sanctioned: number; filled?: number; held?: number; remaining?: number };
 export type QuotaSeats = { quota: Quota; published_at: string | null; cells: Cell[] };
 export type Programme = { id: string; name: Name; can_manage: boolean; detail: boolean; total: number; filled: number; remaining: number; quotas?: QuotaSeats[] };
 export type Intake = { id: string; academic_year: string; opens_on: string | null; closes_on: string | null };

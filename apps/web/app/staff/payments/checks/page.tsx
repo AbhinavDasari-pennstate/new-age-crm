@@ -9,7 +9,7 @@ import { baseConfig } from "../../../../lib/config";
 import { fmtCount } from "../../../../lib/count";
 import { fmtDate, fmtDM } from "../../../../lib/dates";
 import type { Lang } from "../../../../lib/messages";
-import { nights, type Checks, type Gap, type Night } from "../../../../lib/payments";
+import { isSeatGap, nights, type Checks, type Gap, type Night } from "../../../../lib/payments";
 import { money, pay, type PayKey } from "../../../../lib/payments-copy";
 import { GAP_FORM, typed } from "../../../../lib/payments-server";
 import { staffError } from "../../../../lib/payments-staff";
@@ -77,6 +77,9 @@ export default async function NightlyChecks({ searchParams }: { searchParams: Pr
       ) : null}
 
       <MarginHeading>{pay(lang, "s_nightsHead")}</MarginHeading>
+      <MarginRow columnClassName="pb-2">
+        <p className="text-note text-mut">{pay(lang, d.checks.length ? "s_seatsNightly" : "s_never")}</p>
+      </MarginRow>
       {nights(d.checks, new Date()).map((n) => (
         <MarginRow key={n.day} marginClassName="pt-2.5" margin={<MarginNote strong={fmtDM(n.day, lang)} />} columnClassName="border-t border-line py-2">
           <NightLine lang={lang} night={n.check} />
@@ -159,10 +162,13 @@ function GapFacts({ lang, gap: g, closed }: { lang: Lang; gap: Gap; closed?: boo
     <>
       <p className="font-serif text-name font-semibold">{pay(lang, known)}</p>
       {closed ? null : <p className="text-lead">{pay(lang, `s_do_${g.kind}` as PayKey)}</p>}
+      {g.programme && g.academic_year ? <p className="text-note text-mut">{pay(lang, "s_seatOver", { programme: g.programme[lang], year: g.academic_year })}</p> : null}
       <p className="text-note break-all text-mut tabular-nums">
         {g.application_number ? keepWhole(pay(lang, "applicationNo", { number: g.application_number }), g.application_number) : g.gateway_payment_id ? pay(lang, "s_gatewayId", { id: g.gateway_payment_id }) : ""}
       </p>
-      {g.gateway_paise !== null || g.our_paise !== null ? (
+      {isSeatGap(g.kind) ? (
+        g.our_paise === null ? null : <p className="tabular-nums">{pay(lang, "s_seatAmount", { amount: money(g.our_paise, lang) })}</p>
+      ) : g.gateway_paise !== null || g.our_paise !== null ? (
         <p className="tabular-nums">
           {pay(lang, "s_gatewayPaise")}: {g.gateway_paise === null ? pay(lang, "s_nothingThere") : money(g.gateway_paise, lang)}, {pay(lang, "s_ourPaise")}: {g.our_paise === null ? pay(lang, "s_nothingThere") : money(g.our_paise, lang)}
         </p>

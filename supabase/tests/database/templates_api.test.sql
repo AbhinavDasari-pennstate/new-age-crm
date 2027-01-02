@@ -3,7 +3,7 @@
 --   B. api.list_templates: every staff member reads, a visitor does not
 --   C. the timeline carries a message's delivery state and the template it came from
 begin;
-select plan(55);
+select plan(58);
 
 create function pg_temp.val(p_sub uuid, p_aal text, p_stmt text, p_role text default 'authenticated') returns text
 language plpgsql as $fn$
@@ -135,6 +135,10 @@ select is(pg_temp.sys('draft_ok', 'draft_reminder', 'Continue here: {{resume}}')
 -- Called directly, without the purpose the form sends: the table refuses it.
 select is(pg_temp.sys('docs_nopurpose', 'document_deficiency', 'Open the Documents page.', null) ->> 'constraint', 'templates_system_use', 'the documents message without the application consent is refused');
 select is(pg_temp.sys('docs_contact', 'document_deficiency', 'Open the Documents page.', 'counselling_contact') ->> 'constraint', 'templates_system_use', 'and with the contact consent');
+-- The message about a payment that got no seat (R2-M9): a utility text with no values, for application processing.
+select is(pg_temp.sys('seat_ok', 'seat_lost', 'Your admission payment did not get a seat.') ->> 'saved', 'true', 'a good lost seat message is saved');
+select is(pg_temp.sys('seat_value', 'seat_lost', 'Your payment of {{1}} did not get a seat.') ->> 'constraint', 'templates_system_use', 'it may name no value');
+select is(pg_temp.sys('seat_contact', 'seat_lost', 'Your payment did not get a seat.', 'counselling_contact') ->> 'constraint', 'templates_system_use', 'and it takes the application consent only');
 
 select * from finish();
 rollback;

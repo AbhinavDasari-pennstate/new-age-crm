@@ -129,6 +129,7 @@ export default async function SeatMatrixPage({ searchParams }: { searchParams: P
       <MarginRow>
         {split ? <p className="mt-3 text-small text-mut md:hidden">{t("slideHint")}</p> : null}
         <p className="mt-3 text-small text-mut">{t("key")}</p>
+        <p className="mt-1 text-small text-mut">{t("keyList")}</p>
         {detail ? <p className="mt-1 text-small text-mut">{t("shadedKey")}</p> : null}
         {data.programmes.some(opens) ? <p className="mt-1 text-small text-mut">{t("openKey")}</p> : null}
       </MarginRow>

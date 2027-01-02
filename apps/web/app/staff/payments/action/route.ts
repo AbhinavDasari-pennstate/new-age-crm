@@ -44,7 +44,8 @@ async function check(c: StaffPost): Promise<NextResponse> {
   if (!id || (ok !== "1" && ok !== "0")) return c.go(PAGE, { error: "bad_input" });
   const note = c.get("note").slice(0, 600);
   const r = await c.call<{ status: string }>("check_office_payment", { p_payment_id: id, p_ok: ok === "1", p_note: note || null });
-  const done = r.status === "approved" || r.status === "refused";
+  // no_seat is an answer too: the payment was checked, the seat was gone and the office returns the money.
+  const done = r.status === "approved" || r.status === "refused" || r.status === "no_seat";
   return keepTyped(c.go(`${PAGE}/${id}`, done ? { done: r.status } : { error: r.status }), c.cfg, CHECK_FORM, c.session.sub, done || !note ? null : { id, note });
 }
 

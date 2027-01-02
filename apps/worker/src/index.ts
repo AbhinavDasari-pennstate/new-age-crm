@@ -11,6 +11,7 @@ import { startMessagingLoop } from "./messaging-loop";
 import { OVERVIEW_REFRESH_EVERY_MS, overviewTick, runOverviewRefresh } from "./overview-refresh";
 import { startPaymentJobs } from "./payments";
 import { runPrivacyPurge } from "./privacy-purge";
+import { startSeatJobs } from "./seats";
 
 // Logs, traces and error tracking start here (blueprint 1.1); every line goes through the logger: counts only, never a name or a contact.
 const obs = initServerObservability(process.env, "worker");
@@ -143,6 +144,12 @@ if (name) {
     );
     refresh();
     setInterval(refresh, OVERVIEW_REFRESH_EVERY_MS);
+  }
+  // Seats (R2-M9): holds run out and freed seats move on every minute, and the nightly seat check runs once a day. Both need only the
+  // database, so they run with no gateway too.
+  if (baseUrl && serviceKey) {
+    jobs += 2;
+    startSeatJobs({ baseUrl, serviceKey, log: obs.log });
   }
   // The on-call path (R1-M13): once a minute, the alert rows the audit log wrote since the last look become log lines the cloud's alarm counts. A read that
   // fails is logged and tried again the next minute from the same place, so no alert is skipped.

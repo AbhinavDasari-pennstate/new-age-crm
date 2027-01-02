@@ -65,7 +65,7 @@ export const SCORE_FILE = [
 /** The same rules again as a new version: a draft made before it is no longer true. */
 export const NEW_RULES: MeritSeed = { rules: [{ programme: PHYSICS, rules: { ...rules, weights: { class_12: 50, entrance: 50 } } }] };
 
-/** Physics with general seats by category, two of the general ones taken by a published list, and English with none taken. */
+/** Physics with general seats by category, 12 taken (3 of the ordinary general ones held by an offer) and listed on a published list, and English with none taken. */
 export const COLLEGE: MeritSeed = {
   mine: [PHYSICS],
   seats: [
@@ -78,4 +78,5 @@ export const COLLEGE: MeritSeed = {
     { programme: ENGLISH, category: "gen", sanctioned: 10 },
   ],
   published: [{ programme: PHYSICS, at: "2027-01-03T06:00:00Z", taken: { "gen:none": 8, "gen:women": 2, "st:none": 2 } }],
+  allotted: [{ programme: PHYSICS, held: { "gen:none": 3 }, confirmed: { "gen:none": 5, "gen:women": 2, "st:none": 2 } }],
 };

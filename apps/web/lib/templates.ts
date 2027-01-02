@@ -8,7 +8,7 @@ export const ACTION = `${TEMPLATES}/action`;
 export const CHANNEL_KEY: Record<Template["channel"], "kSms" | "kWhatsapp" | "kEmail"> = { sms: "kSms", whatsapp: "kWhatsapp", email: "kEmail" };
 export const CATEGORY_KEY: Record<Template["category"], TplKey> = { utility: "catUtility", marketing: "catMarketing", authentication: "catAuthentication" };
 export const SYSTEM_KEY: Record<NonNullable<Template["system_use"]>, TplKey> = {
-  unknown_sender_reply: "sysUnknown", otp_fallback: "sysOtp", breach_notice: "sysBreach", draft_reminder: "sysDraft", fee_reminder: "sysFee", document_deficiency: "sysDocuments",
+  unknown_sender_reply: "sysUnknown", otp_fallback: "sysOtp", breach_notice: "sysBreach", draft_reminder: "sysDraft", fee_reminder: "sysFee", document_deficiency: "sysDocuments", seat_lost: "sysSeatLost",
 };
 /** The sign-in code and breach notice texts are the administrator's (setup.manage); everybody else only reads them. */
 export const isAdminText = (use: Template["system_use"]): boolean => use === "otp_fallback" || use === "breach_notice";

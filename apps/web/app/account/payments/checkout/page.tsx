@@ -57,7 +57,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
           </>
         ) : (
           <>
-            <Say>{pay(lang, c.state === "paid" ? "already" : c.state === "waiting" ? "confirmingDue" : rt ? "notOpen" : "err_off")}</Say>
+            <Say>{pay(lang, c.state === "paid" ? "already" : c.state === "no_seat" ? "noSeatOther" : c.state === "waiting" ? "confirmingDue" : rt ? "notOpen" : "err_off")}</Say>
             {!rt && c.state !== "paid" ? <AdmissionsLinks contact={admissionsContact()} /> : null}
             <a className="inline-flex min-h-11 items-center font-semibold text-pri underline underline-offset-4" href={back}>{pay(lang, "backToPayments")}</a>
           </>

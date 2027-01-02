@@ -74,6 +74,12 @@ describe("POST /staff/setup/templates/action, a draft", () => {
     expect(location(await POST(post({ ...wa, system_use: "draft_reminder", body: "Finish it here: {{resume}}" })))).toBe(`${PAGE}/${ID}?done=saved`);
   });
 
+  it("saves the message about a lost seat as part of the application, with no link slot", async () => {
+    const f = fakeFetch({ save_template: saved });
+    vi.stubGlobal("fetch", f.fetch);
+    await POST(post({ ...sms, category: "utility", body: "The seat was gone. Ref {{ref}}", system_use: "seat_lost" }));
+    expect(sent(f.calls).p_fields).toMatchObject({ system_use: "seat_lost", consent_purpose: "application_processing" });
+  });
   it("saves the breach notice text with its system use, so the administrator can register and edit it (R1-M13)", async () => {
     const f = fakeFetch({ save_template: saved });
     vi.stubGlobal("fetch", f.fetch);

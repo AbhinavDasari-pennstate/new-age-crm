@@ -65,13 +65,13 @@ select is(pg_temp.svc(format($$select api.svc_refund_result(%L, 'sent', 'rfnd_x'
 
 -- A day on, the one still not accepted is late, once, and it stays closed once a person closed it with a note.
 select is(pg_temp.svc($$select jsonb_array_length(api.svc_claim_refunds(10, '2027-03-02 10:00:01+05:30'))::text$$), '1', 'the queued one is claimed again, the failed and processed ones not');
-select is((select string_agg(refund_id::text, ',') from app.payment_gaps where kind = 'refund_late'), pg_temp.rid(4)::text, 'late after a day');
+select is((select string_agg(refund_id::text, ',' order by refund_id) from app.payment_gaps where kind = 'refund_late'), pg_temp.rid(4) || ',' || pg_temp.rid(6), 'late after a day, the office''s refund too');
 select is(pg_temp.svc($$select jsonb_array_length(api.svc_claim_refunds(10, '2027-03-02 12:00+05:30'))::text$$), '1', 'and again');
-select is((select count(*) from app.payment_gaps where kind = 'refund_late'), 1::bigint, 'one gap');
+select is((select count(*) from app.payment_gaps where kind = 'refund_late'), 2::bigint, 'one gap each');
 update app.payment_gaps set closed_at = now(), closed_how = 'note', close_note = 'returned by cheque' where kind = 'refund_late';
 select is(pg_temp.svc($$select jsonb_array_length(api.svc_claim_refunds(10, '2027-03-03 12:00+05:30'))::text$$), '1', 'still claimed');
-select is((select count(*) from app.payment_gaps where kind = 'refund_late'), 1::bigint, 'a gap closed with a note is not opened again');
-select is((select count(*) from app.audit_log where action = 'alert' and detail ->> 'kind' = 'payment_gap'), 2::bigint, 'one alert for each gap');
+select is((select count(*) from app.payment_gaps where kind = 'refund_late'), 2::bigint, 'a gap closed with a note is not opened again');
+select is((select count(*) from app.audit_log where action = 'alert' and detail ->> 'kind' = 'payment_gap'), 3::bigint, 'one alert for each gap');
 select is(pg_temp.svc($$select api.svc_claim_refunds(10, '2027-03-03 12:00+05:30')::text$$) ~ 'rfnd_2', false, 'a processed refund is not asked about again');
 
 -- Given back whole by hand in the gateway's dashboard, in parts: done, with no refund id to hold.

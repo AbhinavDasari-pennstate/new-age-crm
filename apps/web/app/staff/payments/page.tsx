@@ -241,7 +241,8 @@ function Line({ row, lang }: { row: StaffPayment; lang: Lang }) {
             {row.amount_paise === undefined ? null : <span className="ml-2 font-semibold tabular-nums">{money(row.amount_paise, lang)}</span>}
           </span>
           <span className="min-w-0">
-            {pay(lang, `s_state_${row.state}` as PayKey)}
+            {/* Office money is returned by a person: nothing sends it. */}
+            {pay(lang, row.state === "returning" && row.channel === "office" ? "s_state_byHand" : (`s_state_${row.state}` as PayKey))}
             {row.method ? <span className="block text-note text-mut">{pay(lang, `method_${row.method}` as PayKey)}</span> : null}
           </span>
           {row.receipt_number || row.settled_at ? (

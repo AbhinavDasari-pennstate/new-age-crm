@@ -7,7 +7,9 @@ import type { Due, Gap, MyPayments, Night, Paid, Purpose, StaffPayment, StaffSta
 export type FakeApp = { id: string; leadId: string; status: string; number: string | null; feeCharged?: boolean; closed?: boolean; dates?: { fee_paid_at?: string | null } };
 export type PaymentRow = {
   id: string; appId: string; payer: "applicant" | "guardian"; purpose: Purpose; amount: number; channel: "online" | "office"; method: string | null;
-  status: "created" | "authorized" | "failed" | "captured" | "duplicate" | "refunded";
+  status: "created" | "authorized" | "failed" | "captured" | "captured_no_seat" | "duplicate" | "refunded";
+  /** R2-M9: on the waitlist for the seat it lost (given on a refunded row, the refund is for that); a cheaper seat's difference going back; an office payment whose seat is gone by the time it is checked; the balance of a dearer seat, which is for another offer than the first payment. */
+  onWaitlist?: boolean; part?: { paise: number; returned: boolean }; seatGone?: boolean; balance?: boolean;
   orderId: string | null; ref: string | null; receipt: string | null; capturedAt: string | null; updatedAt: string;
   // The office's facts, for a row it recorded.
   office?: { reference: string | null; bank: string | null; receivedOn: string; note: string | null; recordedBy: string; checkedBy?: string; checkedAt?: string; checkNote?: string | null };
@@ -34,7 +36,7 @@ export type PaymentsEnv = {
 };
 
 const FEE = 100_000;
-const SETTLED = ["captured"];
+const SETTLED = ["captured", "captured_no_seat"];
 
 function feeDue(e: PaymentsEnv, a: FakeApp, purpose: string): { amount: number; dueAt: string | null; code: "due" | "not_due" | "answer_first" | "expired" } {
   const settled = e.p.rows.some((r) => r.appId === a.id && r.purpose === purpose && SETTLED.includes(r.status));
@@ -54,7 +56,7 @@ const waiting = (e: PaymentsEnv, appId: string, purpose: string): "office" | "ga
 };
 
 const stateOf = (r: PaymentRow): Paid["state"] =>
-  r.status === "captured" ? (r.method === "waiver" ? "waived" : "paid") : r.status === "duplicate" ? "refunding" : r.status === "refunded" ? "refunded" : "checking";
+  r.status === "captured" ? (r.method === "waiver" ? "waived" : "paid") : r.status === "captured_no_seat" ? "no_seat" : r.status === "duplicate" ? "refunding" : r.status === "refunded" ? (r.onWaitlist === undefined ? "refunded" : "no_seat_returned") : "checking";
 
 function myPayments(e: PaymentsEnv, leadId: string): MyPayments | { granted: false; code: string } {
   if (!e.mayPay(leadId)) return { granted: false, code: "no_access" };
@@ -67,8 +69,9 @@ function myPayments(e: PaymentsEnv, leadId: string): MyPayments | { granted: fal
     }),
   );
   const payments: Paid[] = e.p.rows
-    .filter((r) => apps.some((a) => a.id === r.appId) && (["authorized", "captured", "duplicate", "refunded"].includes(r.status) || (r.channel === "office" && r.status === "created")))
-    .map((r) => ({ id: r.id, application_number: apps.find((a) => a.id === r.appId)!.number ?? "", purpose: r.purpose, amount_paise: r.amount, method: r.method, state: stateOf(r), paid_at: r.capturedAt, receipt: r.receipt }))
+    .filter((r) => apps.some((a) => a.id === r.appId) && (["authorized", "captured", "captured_no_seat", "duplicate", "refunded"].includes(r.status) || (r.channel === "office" && r.status === "created")))
+    .map((r) => ({ id: r.id, application_number: apps.find((a) => a.id === r.appId)!.number ?? "", purpose: r.purpose, amount_paise: r.amount, method: r.method, state: stateOf(r), paid_at: r.capturedAt, receipt: r.receipt,
+      ...(r.status === "captured_no_seat" || r.onWaitlist !== undefined ? { on_waitlist: !!r.onWaitlist } : {}), ...(r.part ? { part_paise: r.part.paise, part_returned: r.part.returned } : {}) }))
     .sort((x, y) => (y.paid_at ?? "9").localeCompare(x.paid_at ?? "9"));
   for (const f of (seeded?.fees_due ?? []) as { purpose: Purpose; amount_paise: number; due_at: string | null }[]) {
     due.push({ application_id: "00000000-0000-4000-8000-0000000000f0", application_number: "NA-A27-000900", ...f, code: "due", waiting: null });
@@ -103,8 +106,9 @@ function myCheckout(e: PaymentsEnv, paymentId: string): unknown {
   const a = e.apps.find((x) => x.id === p?.appId);
   if (!p || !a || !e.mayPay(a.leadId)) return { granted: false, code: "no_access" };
   const d = feeDue(e, a, p.purpose);
-  const paid = ["captured", "duplicate"].includes(p.status) || e.p.rows.some((r) => r.appId === a.id && r.purpose === p.purpose && SETTLED.includes(r.status));
-  const state = paid ? "paid" : waiting(e, a.id, p.purpose) ? "waiting"
+  const paid = ["captured", "duplicate"].includes(p.status) || e.p.rows.some((r) => r.appId === a.id && r.purpose === p.purpose && r.status === "captured");
+  const noSeat = p.status === "captured_no_seat" || (!paid && e.p.rows.some((r) => r.appId === a.id && r.purpose === p.purpose && r.status === "captured_no_seat"));
+  const state = noSeat ? "no_seat" : paid ? "paid" : waiting(e, a.id, p.purpose) ? "waiting"
     : e.p.on && p.channel === "online" && ["created", "authorized", "failed"].includes(p.status) && d.code === "due" && d.amount === p.amount && e.consented(a.leadId) ? "open" : "closed";
   return { granted: true, code: "ok", state, failed: p.status === "failed", order_id: p.orderId, amount_paise: p.amount, purpose: p.purpose, application_number: a.number, lead_id: a.leadId };
 }
@@ -117,6 +121,7 @@ function receipt(e: PaymentsEnv, paymentId: string): unknown {
   return {
     granted: true, code: "ok", receipt_number: p.receipt, paid_on: new Date(Date.parse(p.capturedAt!) + 330 * 60_000).toISOString().slice(0, 10), name: e.name(a.leadId),
     application_number: a.number, purpose: p.purpose, method: p.method, amount_paise: p.amount, payer: p.channel === "online" ? p.payer : null, returned_on: null, tax: null,
+    ...(p.part?.returned ? { part_returned_paise: p.part.paise, part_returned_on: new Date(Date.parse(p.capturedAt!) + 330 * 60_000).toISOString().slice(0, 10) } : {}),
   };
 }
 
@@ -147,7 +152,7 @@ const indiaDay = (at: string): string => new Date(Date.parse(at) + 330 * 60_000)
 const staffState = (r: PaymentRow): StaffState =>
   r.status === "captured" ? (r.method === "waiver" ? "waived" : "paid")
     : r.status === "created" ? (r.channel === "office" ? "to_check" : "started")
-    : r.status === "authorized" ? "confirming" : r.status === "duplicate" ? "returning" : r.status === "refunded" ? "returned" : r.channel === "office" ? "refused" : "failed";
+    : r.status === "authorized" ? "confirming" : r.status === "duplicate" || r.status === "captured_no_seat" ? "returning" : r.status === "refunded" ? "returned" : r.channel === "office" ? "refused" : "failed";
 
 function shaped(e: PaymentsEnv, r: PaymentRow, full: boolean): StaffPayment {
   const a = e.apps.find((x) => x.id === r.appId)!;
@@ -155,6 +160,14 @@ function shaped(e: PaymentsEnv, r: PaymentRow, full: boolean): StaffPayment {
   const base = { id: r.id, application_id: a.id, application_number: a.number, name: e.name(a.leadId), purpose: r.purpose, state: !full && state === "waived" ? "paid" : state, paid_at: r.capturedAt, made_at: r.updatedAt };
   const out = full ? { ...base, amount_paise: r.amount, method: r.method, channel: r.channel, receipt_number: r.receipt, settled_at: null } : base;
   return a.closed ? { ...out, application_id: null, application_number: null, name: "" } : out;
+}
+
+/** What goes back of a payment and why, as api.get_payment gives the refund. Office money is queued and stays so: nothing sends it. */
+function refundOf(r: PaymentRow) {
+  const reason = r.status === "duplicate" ? "duplicate_capture" : r.status === "captured_no_seat" ? "captured_no_seat" : r.part ? "upgrade_difference" : null;
+  if (!reason) return null;
+  const done = !!r.part?.returned;
+  return { status: done ? "processed" : "queued", amount_paise: r.part?.paise ?? r.amount, requested_at: r.updatedAt, processed_at: done ? r.updatedAt : null, reason, by_hand: r.channel === "office" };
 }
 
 /** A closed record is in no answer, except money waiting for its check, for who reads every row. */
@@ -217,7 +230,7 @@ function staffRpc(e: PaymentsEnv, name: string, args: Record<string, unknown>): 
       const base = { granted: true, code: "ok", payment: shaped(e, r, full), others, can_check: isWide(roles) && staffState(r) === "to_check" && o?.recordedBy !== s!.id, can_record: canRecord };
       if (!full) return base;
       return {
-        ...base, refund: null,
+        ...base, refund: refundOf(r),
         office: o ? { reference: o.reference, bank: o.bank, received_on: o.receivedOn, ...(a.closed ? {} : { note: o.note }), recorded_by: e.staffName(o.recordedBy), recorded_at: r.updatedAt, checked_by: o.checkedBy ? e.staffName(o.checkedBy) : null, checked_at: o.checkedAt ?? null, check_note: o.checkNote ?? null } : null,
         ...(isWide(roles) ? { gateway: { order_id: r.orderId, payment_id: r.ref } } : {}),
       };
@@ -270,13 +283,17 @@ function staffRpc(e: PaymentsEnv, name: string, args: Record<string, unknown>): 
       if (r.office!.recordedBy === s!.id) return { status: "own" };
       const note = String(args.p_note ?? "").trim();
       if (note.length > 300 || (args.p_ok !== true && note.length < 3)) return { status: "bad_input" };
-      if (args.p_ok === true && e.p.rows.some((x) => x !== r && x.appId === r.appId && x.purpose === r.purpose && SETTLED.includes(x.status))) return { status: "already_paid" };
+      if (args.p_ok === true && e.p.rows.some((x) => x !== r && x.appId === r.appId && x.purpose === r.purpose && x.balance === r.balance && SETTLED.includes(x.status))) return { status: "already_paid" };
       Object.assign(r.office!, { checkedBy: s!.id, checkedAt: new Date().toISOString(), checkNote: note || null });
       if (args.p_ok !== true) {
         Object.assign(r, { status: "failed" });
         return { status: "refused" };
       }
       issueReceipt(e, r);
+      if (r.seatGone) {
+        Object.assign(r, { status: "captured_no_seat" });
+        return { status: "no_seat" };
+      }
       return { status: "approved" };
     }
     case "payment_summary": {
@@ -290,7 +307,7 @@ function staffRpc(e: PaymentsEnv, name: string, args: Record<string, unknown>): 
         collected_paise: part(taken).paise, count: taken.length,
         by_purpose: { application_fee: part(taken.filter((r) => r.purpose === "application_fee")), admission_fee: part(taken.filter((r) => r.purpose === "admission_fee")) },
         by_channel: { online: part(taken.filter((r) => r.channel === "online")), office: part(taken.filter((r) => r.channel === "office")) },
-        returning_paise: part(e.p.rows.filter((r) => r.status === "duplicate")).paise, returned_paise: part(e.p.rows.filter((r) => r.status === "refunded")).paise,
+        returning_paise: part(e.p.rows.filter((r) => r.status === "duplicate" || r.status === "captured_no_seat")).paise, returned_paise: part(e.p.rows.filter((r) => r.status === "refunded")).paise,
         to_check: e.p.rows.filter((r) => staffState(r) === "to_check").length, open_gaps: isWide(roles) ? e.p.gaps.filter((g) => !g.closed_at).length : null,
       };
     }
@@ -301,7 +318,8 @@ function staffRpc(e: PaymentsEnv, name: string, args: Record<string, unknown>): 
         .filter((r) => staffState(r) !== "started" && indiaDay(r.capturedAt ?? r.updatedAt) >= String(args.p_from) && indiaDay(r.capturedAt ?? r.updatedAt) <= String(args.p_to))
         .map((r) => ({
           application_number: e.apps.find((a) => a.id === r.appId)!.number, receipt_number: r.receipt, purpose: r.purpose, channel: r.channel, method: r.method, amount_paise: r.amount,
-          state: staffState(r), paid_at: r.capturedAt, settled_at: null, settlement_id: null, gateway_payment_id: r.ref, returned_paise: null, returned_at: null,
+          state: staffState(r), paid_at: r.capturedAt, settled_at: null, settlement_id: null, gateway_payment_id: r.ref,
+          returned_paise: r.part?.returned ? r.part.paise : null, returned_at: r.part?.returned ? r.updatedAt : null,
         }));
       return { granted: true, code: "ok", rows, cut: false };
     }

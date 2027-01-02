@@ -312,6 +312,23 @@ No way past the database rules or sign-in was found. Three findings. The review 
 4. **The Hindi of the Templates and Communications pages needs a native reader.**
 5. **Communications took 1.3 seconds for 30 days and 2.9 seconds for a year on made-up data** (50,000 leads, 200,000 messages sent, 30,000 threads; a developer PC with nothing else running). The reply time is the largest part. Look at it again when a college sends that many.
 
+## From R2-M9 build
+
+1. **Other functions may deadlock with publishing a merit list.** Found by reading, not reproduced: `20261223110200_application_writes.sql:527`, `20261223200200_r2_documents_person.sql:63`, `20261223200400_r2_documents_service.sql:107`, `20261224210100_r2_scrutiny.sql:281` and `20261224210200_r2_scrutiny_applicant.sql:94` lock the application `for update` before an audited write, while publishing holds the audit lock and needs a key share of the same row. In this branch the same pattern did deadlock (reproduced with two sessions), and `for no key update` cured it. The same one word change is likely right there; reproduce each first.
+2. **The nightly reconciliation may meet a webhook for the same payment.** Not reproduced: `app.reconcile_impl` updates payment rows after its first audited write, so the two can wait for each other. Postgres then stops one, and both are tried again. Setting an application fee to nothing (`app.save_intake_fees_impl`, on main before this branch) has the same shape: it writes, then takes the rows of submitted applications, and a webhook may hold one.
+3. **After a cancellation the nightly seat check names the payment every night** (`payment_no_seat`) until R2-M7 settles the money.
+4. **An office refund that is late stays an open gap until somebody closes it by hand:** the gateway cannot return that money, and R2-M7 gives the record of it.
+5. **A purge frees a seat but does not offer it to the next person,** and neither is a seat promised to somebody whose profile is erased or frozen before any offer, unless another seat of that cell is released. The person's copy of their data says nothing of a seat or a waitlist place.
+6. **The lost seat message needs a text the college has had approved** (Templates, use "Payment that got no seat", nothing to fill in). Without one, no message goes; the payment page always says it.
+7. **A seat given by a direct offer is not marked as passed on,** so the history of the seat before it reads "released" and no more.
+8. **Four worker jobs log that they failed but not why.** `apps/worker/src/index.ts` writes `{ error: name }` for privacy-purge, abandonment, overview-refresh and audit-alerts; the logger keeps only `err`. On main before this branch.
+9. **The Hindi of the new sentences needs a native reader.**
+10. **The three integration tests run in CI only** (Docker); they also passed against a local Postgres with a small scratch server in place of the stack.
+11. **For R2-M10: an offer made while the same programme's merit list is being published can be stopped by Postgres** when its cell is full (reproduced with two sessions; the publishing goes through). Nothing makes offers yet. The offer screen must try again.
+12. **For R2-M10: one person with two applications for the same programme.** If one application has a confirmed seat there and the other waits for a seat of the same cell, that seat never passes on (played by the reviewer). A published list takes one application for each person, and no screen makes offers yet, so nothing reaches it today. The fix then: `app.seat_settled` also counts a confirmed seat in that programme on any application of the person.
+13. **Two unit tests on main fail by chance.** `packages/core/src/imports/check.test.ts:95` forbids the digits 2345, 6789 and 0124 anywhere in the result, and `apps/web/app/staff/leads/action/route.test.ts:97` the letters Rao in a sealed cookie. Both texts hold freshly encrypted data, which can contain them. Each was seen once here in about twenty runs of the unit tests. They should look at everything but the sealed part.
+14. **A variable of type `record` must be filled on every path before an expression names it.** PL/pgSQL reads the shape of it when a session runs that expression for the first time, and a plan kept from an earlier call in the same test hides the fault. Running every database test with `discard plans;` before each statement shows it: done here for all 112 files, none left. CI does not do that yet.
+
 ## From R3-M4 build
 
 1. **`campaign-send.int.test.ts` runs in CI only.** It needs the local stack in Docker. Here it ran against a small stand-in for PostgREST.

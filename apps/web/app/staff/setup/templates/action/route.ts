@@ -9,7 +9,7 @@ import { keepTemplateForm } from "../../../../../lib/template-form";
 const LIST = "/staff/setup/templates";
 const CHANNELS = ["sms", "whatsapp", "email"];
 const CATEGORIES = ["utility", "marketing", "authentication"];
-const SYSTEM = ["unknown_sender_reply", "otp_fallback", "breach_notice", "draft_reminder", "document_deficiency", "fee_reminder"];
+const SYSTEM = ["unknown_sender_reply", "otp_fallback", "breach_notice", "draft_reminder", "document_deficiency", "fee_reminder", "seat_lost"];
 const MOVES = ["submit", "approve", "reject", "pause", "reopen", "off", "on"];
 // The rule of the table that a refused field broke (the database names the rule, never the value) and the code the page has a sentence for.
 const RULE_CODE: Record<string, string> = {
@@ -49,8 +49,8 @@ async function save(c: StaffPost, refused: (error: string) => NextResponse): Pro
       subject: channel === "email" ? c.get("subject") : "",
       dlt_template_id: "", dlt_header: channel === "sms" ? c.get("dlt_header") : "", dlt_category: "",
       wa_template_name: channel === "whatsapp" ? c.get("wa_template_name") : "", wa_approval_status: "",
-      // The messages about documents and about the fee are part of the application, not of counselling: the database takes them with this purpose only.
-      ...(system === "document_deficiency" || system === "fee_reminder" ? { consent_purpose: "application_processing" } : {}),
+      // The messages about documents, about the fee and about a lost seat are part of the application, not of counselling: the database takes them with this purpose only.
+      ...(system === "document_deficiency" || system === "fee_reminder" || system === "seat_lost" ? { consent_purpose: "application_processing" } : {}),
     },
   });
   if (r.saved) return c.go(r.id ? `${LIST}/${r.id}` : LIST, { done: "saved" });

@@ -2,7 +2,7 @@
 // approved text is offered for sending. Nothing is sent to a portal from here.
 import { expect, test, type Page } from "@playwright/test";
 import { backendState, resetBackend, signInAndEnrol } from "./support/helpers";
-import { expectFits, lookWhenShooting } from "./support/look";
+import { expectFits, lookWhenShooting, shot } from "./support/look";
 import { setTemplates } from "./support/messaging";
 
 test.beforeEach(resetBackend);
@@ -164,11 +164,51 @@ test("the sign-in code and breach notice texts are only read by anybody but the 
   await setTemplates("system");
   await as(page, "marketing");
   await page.goto(`${LIST}/new`);
-  await expect(page.getByLabel("The system uses it for").locator("option")).toHaveCount(5);
+  await expect(page.getByLabel("The system uses it for").locator("option")).toHaveCount(6);
   await expect(page.getByLabel("The system uses it for").locator("option", { hasText: "Unpaid fee reminder" })).toHaveCount(1);
   await as(page, "admin");
   await page.goto(`${LIST}/new`);
-  await expect(page.getByLabel("The system uses it for").locator("option")).toHaveCount(7);
+  await expect(page.getByLabel("The system uses it for").locator("option")).toHaveCount(8);
+});
+
+test("the message about a payment that got no seat is saved with its use, and the form says when it goes", async ({ page }, info) => {
+  await as(page, "marketing");
+  await page.goto(`${LIST}/new`);
+  await page.getByLabel("Code", { exact: true }).fill("seat_gone");
+  await page.getByLabel("Name", { exact: true }).fill("Seat gone");
+  await page.getByLabel("Channel").selectOption("email");
+  await page.getByLabel("Subject (email only)").fill("Your payment");
+  await page.getByLabel("Text", { exact: true }).fill("Your admission payment did not get a seat. The whole amount is being returned. Ref {{ref}}");
+  await page.getByLabel("Kind of message").selectOption("utility");
+  await page.getByLabel("The system uses it for").selectOption({ label: "Payment that got no seat" });
+  await expect(page.getByText("Sent by itself when the last seat was gone before an admission payment reached the college.")).toBeVisible();
+  await expectFits(page);
+  // Not lookWhenShooting: it loads the page again, which drops the chosen use and the hint with it.
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await shot(page, info, `templates-seat-lost-form-${scheme}-en`);
+  }
+  await page.goto(`${LIST}/new?lang=hi`);
+  await page.locator('[name="system_use"]').selectOption("seat_lost");
+  await expect(page.getByText("प्रवेश फ़ीस के भुगतान के कॉलेज तक पहुँचने से पहले आख़िरी सीट भर चुकी हो, तो अपने आप भेजा जाता है।")).toBeVisible();
+  await expectFits(page);
+  await shot(page, info, "templates-seat-lost-form-dark-hi");
+  await page.emulateMedia({ colorScheme: "light" });
+  await shot(page, info, "templates-seat-lost-form-light-hi");
+  await page.goto(`${LIST}/new?lang=en`);
+  await page.getByLabel("Code", { exact: true }).fill("seat_gone");
+  await page.getByLabel("Name", { exact: true }).fill("Seat gone");
+  await page.getByLabel("Channel").selectOption("email");
+  await page.getByLabel("Subject (email only)").fill("Your payment");
+  await page.getByLabel("Text", { exact: true }).fill("Your admission payment did not get a seat. The whole amount is being returned. Ref {{ref}}");
+  await page.getByLabel("Kind of message").selectOption("utility");
+  await page.getByLabel("The system uses it for").selectOption({ label: "Payment that got no seat" });
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("status")).toHaveText("Draft saved.");
+  const saved = (await backendState()).templates.find((t) => t.code === "seat_gone");
+  expect(saved).toMatchObject({ system_use: "seat_lost", consent_purpose: "application_processing" });
+  await expect(page.getByText("Payment that got no seat").first()).toBeVisible();
+  await lookWhenShooting(page, info, "templates-seat-lost-saved");
 });
 
 test("an empty list says so", async ({ page }, info) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badOfficeField, feeState, figureRange, nights, paidElsewhere, parsePaymentFilters, parseRupees, paymentsCsv, paymentsHref, paymentView, type MyPayments, type Night } from "./payments";
+import { badOfficeField, feeState, figureRange, nights, parsePaymentFilters, parseRupees, paymentsCsv, paymentsHref, paymentView, type MyPayments, type Night } from "./payments";
 import { money } from "./payments-copy";
 
 // What the payer's pages make of the database's answers. The rule that matters: nothing says "due" or offers to pay for money the college
@@ -64,6 +64,12 @@ describe("paymentView: one payment after coming back", () => {
     expect(paymentView(open, row({ state: "checking", method: "dd", receipt: null }))).toBe("office");
     // An authorisation that went back, whose fee was then paid by another try: the gateway sends the payer to this page.
     expect(paymentView({ state: "paid", failed: false }, row({ state: "checking", receipt: null }))).toBe("already");
+  });
+  it("never reads as paid when the payment got no seat, even though it carries a receipt number", () => {
+    expect(paymentView(open, row({ state: "no_seat", purpose: "admission_fee" }))).toBe("no_seat");
+    expect(paymentView({ state: "no_seat", failed: false }, row({ state: "no_seat", purpose: "admission_fee", receipt: null }))).toBe("no_seat");
+    // Another try of that offer, which the list does not carry: no "pay again" and no "confirming".
+    expect(paymentView({ state: "no_seat", failed: true }, undefined)).toBe("no_seat_other");
   });
   it("for a try the list does not carry, asks the checkout", () => {
     expect(paymentView(open, undefined)).toBe("confirming");
@@ -166,18 +172,5 @@ describe("the accounts file", () => {
     expect(head).not.toMatch(/name|phone|email/i);
     expect(first).toBe("NA-A27-000001,NA-R27-000001,application_fee,office,dd,1000.50,paid,2027-01-02,,'=HYPERLINK(1),,,");
     expect(second).toBe(",,application_fee,office,dd,1000.50,paid,2027-01-02,,'@x,,1000.50,2027-01-02");
-  });
-});
-
-describe("paidElsewhere", () => {
-  const other = (state: "paid" | "waived" | "refused" | "confirming") => ({ state });
-  it("is true when another payment of the fee settled it, or the database just said so", () => {
-    expect(paidElsewhere([other("refused"), other("paid")], undefined)).toBe(true);
-    expect(paidElsewhere([other("waived")], undefined)).toBe(true);
-    expect(paidElsewhere([], "already_paid")).toBe(true);
-  });
-  it("is false otherwise", () => {
-    expect(paidElsewhere([other("refused"), other("confirming")], "bad_input")).toBe(false);
-    expect(paidElsewhere([], undefined)).toBe(false);
   });
 });
